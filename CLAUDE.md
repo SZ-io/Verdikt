@@ -6,8 +6,7 @@ Jon Snow is accused of intentionally killing Daenerys Targaryen. The Tribunal de
 was the killing justified as the necessary defense of others and of the realm?
 
 The full canonical text (charge sheet, agreed factual record, question, the four character profiles, the three judge profiles) is in
-`docs/case-dossier.md`. That file is the source of truth. `src/tribunal/case.py` does NOT exist yet: create it from the dossier,
-copying the facts and profiles faithfully, not paraphrasing them.
+`docs/case-dossier.md`. That file is the source of truth. `src/tribunal/case.py` holds the case data in code, built from the dossier. If it exists, edit it and do not recreate it. If it doesn’t exist yet, create it by copying the facts and profiles faithfully from the dossier, not paraphrasing them. If the code and the dossier ever disagree, the dossier wins.
 
 Seven entities, each backed by a DIFFERENT language model:
 - Representatives (characters, NOT lawyers): Daenerys Targaryen and Grey Worm (prosecution seat), Jon Snow and Tyrion Lannister (defense seat).
