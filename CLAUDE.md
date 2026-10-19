@@ -2,12 +2,11 @@
 
 ## What this project is
 A university course project: a web app that runs an AI courtroom hearing, case T-001 "The Realm v. Jon Snow".
-Jon Snow is accused of intentionally killing Daenerys Targaryen. The Tribunal decides one question:
+Jon Snow is accused of intentionally killing Daenerys Targaryen. The court decides one question:
 was the killing justified as the necessary defense of others and of the realm?
 
 The full canonical text (charge sheet, agreed factual record, question, the four character profiles, the three judge profiles) is in
-`docs/case-dossier.md`. That file is the source of truth. `src/tribunal/case.py` does NOT exist yet: create it from the dossier,
-copying the facts and profiles faithfully, not paraphrasing them.
+`docs/case-dossier.md`. That file is the source of truth. `src/verdikt/case.py` holds the case data in code, built from the dossier. If it exists, edit it and do not recreate it. If it doesn’t exist yet, create it by copying the facts and profiles faithfully from the dossier, not paraphrasing them. If the code and the dossier ever disagree, the dossier wins.
 
 Seven entities, each backed by a DIFFERENT language model:
 - Representatives (characters, NOT lawyers): Daenerys Targaryen and Grey Worm (prosecution seat), Jon Snow and Tyrion Lannister (defense seat).
@@ -50,7 +49,7 @@ So three things matter equally:
 - Agents argue only from the case file and the transcript, never from memory of the TV show.
 - Judges are never told who should win. They see the full transcript only.
 - Each judge writes their own opinion: `justified` / `not_justified` plus reasons. No sentence.
-- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the Tribunal's verdict. UNRESOLVED: the lecturer may expect a majority verdict. Ask him before building anything beyond the count.
+- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. UNRESOLVED: the lecturer may expect a majority verdict. Ask him before building anything beyond the count.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -61,9 +60,9 @@ So three things matter equally:
 - Tests: pytest + pytest-asyncio. Lint and format: ruff.
 - Docker, GitHub Actions, cloud deploy.
 
-## Layout (src layout, project created with `uv init tribunal --package`)
+## Layout (src layout, package `verdikt`, created with `uv init --package`)
 ```
-src/tribunal/
+src/verdikt/
   case.py        canonical case file, character and judge profiles
   prompts.py     all prompts, version controlled
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
@@ -114,7 +113,7 @@ Alternating sides within each round; who speaks first varies per run.
 
 ## Commands
 - `uv sync`: install everything from the lockfile
-- `uv run uvicorn tribunal.main:app --reload`: run the server
+- `uv run uvicorn verdikt.main:app --reload`: run the server
 - `uv run pytest`: tests (must work offline, with a fake model client)
 - `uv run ruff check . && uv run ruff format .`: lint and format
 - Provide a demo mode with simulated model responses when no key is set, so tests and local runs cost nothing.
