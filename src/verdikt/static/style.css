@@ -35,3 +35,20 @@ main {
 .question {
   font-size: 1.2rem;
 }
+
+h2 {
+  margin-top: 2.5rem;
+  font-size: 1.2rem;
+}
+
+.charge-sheet dt {
+  font-weight: bold;
+}
+
+.charge-sheet dd {
+  margin: 0 0 0.75rem;
+}
+
+.facts li {
+  margin-bottom: 0.75rem;
+}

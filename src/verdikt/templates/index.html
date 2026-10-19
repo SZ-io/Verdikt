@@ -7,18 +7,39 @@
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
 </head>
 <body>
+  {% set sheet = case.charge_sheet %}
   <main>
-    <p class="case-number">Case T-001</p>
-    <h1>The Realm v. Jon Snow</h1>
-    <p class="question">
-      Was Jon Snow's intentional killing of Daenerys Targaryen justified as the necessary
-      defense of others and of the realm?
-    </p>
-    <p class="note">
-      Fictional proceeding. The judge profiles adapt judicial methods; they do not
-      impersonate the judges or predict a real court.
-    </p>
-    <p class="status">Hearings are not available yet. This page is the deployment skeleton.</p>
+    <p class="case-number">Case {{ sheet.case_number }}</p>
+    <h1>{{ sheet.title }}</h1>
+    <p class="note">{{ case.disclaimer }}</p>
+
+    <section>
+      <h2>Charge sheet</h2>
+      <dl class="charge-sheet">
+        <dt>Accused</dt>
+        <dd>{{ sheet.accused }}</dd>
+        <dt>Deceased</dt>
+        <dd>{{ sheet.deceased }}</dd>
+        <dt>Act alleged</dt>
+        <dd>{{ sheet.act_alleged }}</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2>Agreed factual record</h2>
+      <ol class="facts">
+        {% for fact in case.agreed_facts %}
+        <li>{{ fact }}</li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section>
+      <h2>Question for judgment</h2>
+      <p class="question">{{ case.issue }}</p>
+    </section>
+
+    <p class="status">Hearings are not available yet.</p>
   </main>
 </body>
 </html>

@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
+from markupsafe import escape
 
+from verdikt.case import CASE
 from verdikt.main import app
 
 client = TestClient(app)
@@ -12,11 +14,27 @@ def test_healthz_reports_ok():
     assert response.json() == {"status": "ok"}
 
 
-def test_index_shows_the_case():
+def test_index_shows_the_charge_sheet():
     response = client.get("/")
+    sheet = CASE.charge_sheet
 
     assert response.status_code == 200
-    assert "The Realm v. Jon Snow" in response.text
+    for text in (sheet.case_number, sheet.title, sheet.accused, sheet.deceased, sheet.act_alleged):
+        assert escape(text) in response.text
+
+
+def test_index_shows_every_agreed_fact():
+    response = client.get("/")
+
+    for fact in CASE.agreed_facts:
+        assert escape(fact) in response.text
+
+
+def test_index_shows_the_question_and_status():
+    response = client.get("/")
+
+    assert escape(CASE.issue) in response.text
+    assert "Hearings are not available yet." in response.text
 
 
 def test_stylesheet_is_served():

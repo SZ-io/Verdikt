@@ -1,1 +1,1 @@
-"""Verdikt: an AI courtroom hearing for case T-001, The Realm v. Jon Snow."""
+"""Verdikt: an AI courtroom hearing. The case itself lives in verdikt.case."""
