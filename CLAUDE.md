@@ -110,6 +110,7 @@ Alternating sides within each round; who speaks first varies per run.
 - Never commit `.env` or any key. Commit `.env.example` with empty values.
 - Do not commit, push, deploy or spend model credits unless I ask.
 - Keep the app working at every merge.
+- Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
 
 ## Commands
 - `uv sync`: install everything from the lockfile

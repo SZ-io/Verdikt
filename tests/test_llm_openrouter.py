@@ -1,0 +1,226 @@
+"""The real client against a fake network (httpx.MockTransport). Nothing leaves the machine."""
+
+import json
+import logging
+
+import httpx
+import pytest
+from pydantic import SecretStr
+
+from verdikt.config import Settings
+from verdikt.llm import LLMError, OpenRouterClient, Usage, get_client
+
+KEY = "sk-or-test-SECRET-1234567890"
+MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
+
+
+def sse(*events: dict) -> bytes:
+    """Build a streamed reply the way OpenRouter sends it, including a keep-alive comment."""
+    lines = [": OPENROUTER PROCESSING"]
+    lines += [f"data: {json.dumps(event)}" for event in events]
+    lines.append("data: [DONE]")
+    return ("\n\n".join(lines) + "\n\n").encode()
+
+
+def ok_reply() -> httpx.Response:
+    return httpx.Response(
+        200,
+        content=sse(
+            {"choices": [{"delta": {"content": "Hello "}}]},
+            {"choices": [{"delta": {"content": "court."}}]},
+            {
+                "choices": [{"delta": {}}],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.00042},
+            },
+        ),
+    )
+
+
+class Sleeps:
+    """Records the waits between retries instead of actually waiting."""
+
+    def __init__(self):
+        self.calls: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)
+
+
+def make_client(handler, sleeps=None) -> OpenRouterClient:
+    return OpenRouterClient(KEY, transport=httpx.MockTransport(handler), sleep=sleeps or Sleeps())
+
+
+async def collect(client, **kwargs):
+    items = [
+        item
+        async for item in client.stream(
+            "vendor/some-model", MESSAGES, max_tokens=300, max_reasoning_tokens=100, **kwargs
+        )
+    ]
+    *pieces, usage = items
+    assert isinstance(usage, Usage)
+    return "".join(pieces), usage
+
+
+async def test_streams_text_then_usage():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return ok_reply()
+
+    text, usage = await collect(make_client(handler))
+
+    assert text == "Hello court."
+    assert usage.input_tokens == 12
+    assert usage.output_tokens == 3
+    assert usage.cost_usd == 0.00042
+    assert usage.simulated is False
+    assert usage.model == "vendor/some-model"
+
+    body = json.loads(requests[0].content)
+    assert body["model"] == "vendor/some-model"
+    assert body["messages"] == MESSAGES
+    assert body["max_tokens"] == 300
+    assert body["reasoning"] == {"max_tokens": 100}
+    assert body["stream"] is True
+    assert "response_format" not in body
+    assert requests[0].headers["authorization"] == f"Bearer {KEY}"
+
+
+async def test_json_output_asks_for_json_mode():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return ok_reply()
+
+    await collect(make_client(handler), json_output=True)
+
+    assert json.loads(requests[0].content)["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503])
+async def test_retries_rate_limits_and_server_errors(status):
+    responses = [httpx.Response(status), ok_reply()]
+    sleeps = Sleeps()
+
+    text, _ = await collect(make_client(lambda request: responses.pop(0), sleeps))
+
+    assert text == "Hello court."
+    assert len(sleeps.calls) == 1
+
+
+async def test_honors_retry_after_header():
+    responses = [httpx.Response(429, headers={"Retry-After": "7"}), ok_reply()]
+    sleeps = Sleeps()
+
+    await collect(make_client(lambda request: responses.pop(0), sleeps))
+
+    # 7 seconds from the server, plus at most half a second of jitter.
+    assert 7 <= sleeps.calls[0] <= 7.5
+
+
+async def test_backoff_grows_between_attempts():
+    sleeps = Sleeps()
+
+    with pytest.raises(LLMError, match="failed after 3 attempts"):
+        await collect(make_client(lambda request: httpx.Response(503), sleeps))
+
+    # 1s then 2s, each plus at most half a second of jitter.
+    assert len(sleeps.calls) == 2
+    assert 1 <= sleeps.calls[0] <= 1.5
+    assert 2 <= sleeps.calls[1] <= 2.5
+
+
+async def test_retries_after_a_timeout():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("timed out", request=request)
+        return ok_reply()
+
+    text, _ = await collect(make_client(handler))
+
+    assert text == "Hello court."
+    assert len(calls) == 2
+
+
+async def test_gives_up_when_every_attempt_times_out():
+    def handler(request):
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    with pytest.raises(LLMError, match="ReadTimeout"):
+        await collect(make_client(handler))
+
+
+async def test_client_errors_are_not_retried():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(400, json={"error": {"message": "bad model name"}})
+
+    with pytest.raises(LLMError, match="HTTP 400"):
+        await collect(make_client(handler))
+
+    assert len(calls) == 1
+
+
+async def test_error_inside_the_stream_is_reported():
+    def handler(request):
+        return httpx.Response(200, content=sse({"error": {"message": "model overloaded"}}))
+
+    with pytest.raises(LLMError, match="model overloaded"):
+        await collect(make_client(handler))
+
+
+async def test_no_retry_once_text_has_been_sent():
+    calls = []
+
+    async def broken_stream():
+        yield sse({"choices": [{"delta": {"content": "Hello "}}]}).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=broken_stream())
+
+    with pytest.raises(LLMError, match="broke off midway"):
+        await collect(make_client(handler))
+
+    assert len(calls) == 1
+
+
+async def test_key_never_appears_in_logs_or_errors(caplog):
+    caplog.set_level(logging.DEBUG)
+
+    def handler(request):
+        # A badly behaved server that echoes the key back in its error text.
+        return httpx.Response(401, json={"error": {"message": f"invalid key {KEY}"}})
+
+    client = make_client(handler)
+    with pytest.raises(LLMError) as error:
+        await collect(client)
+
+    assert KEY not in str(error.value)
+    assert KEY not in repr(client)
+
+    # Also exercise the retry path, which writes warnings to the log.
+    with pytest.raises(LLMError) as error:
+        await collect(make_client(lambda request: httpx.Response(503)))
+
+    assert KEY not in str(error.value)
+    assert caplog.text  # the retries were logged
+    assert KEY not in caplog.text
+
+
+def test_key_is_hidden_when_settings_are_printed():
+    settings = Settings(_env_file=None, openrouter_api_key=SecretStr(KEY))
+
+    assert not settings.demo_mode
+    assert KEY not in repr(settings)
+    assert KEY not in str(settings)
+    assert isinstance(get_client(settings), OpenRouterClient)
