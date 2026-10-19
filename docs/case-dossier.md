@@ -1,5 +1,5 @@
 <!-- Course material: the lecturer's Case Design Dossier, converted from .docx to markdown. -->
-<!-- Canonical source for src/tribunal/case.py. Do not paraphrase the facts or profiles. -->
+<!-- Canonical source for src/verdikt/case.py. Do not paraphrase the facts or profiles. -->
 
 **CASE DESIGN DOSSIER**
 

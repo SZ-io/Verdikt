@@ -1,6 +1,6 @@
 # Verdikt
 
-[![CI](https://github.com/SZ-io/tribunal/actions/workflows/ci.yml/badge.svg)](https://github.com/SZ-io/tribunal/actions/workflows/ci.yml)
+[![CI](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml/badge.svg)](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml)
 
 An AI courtroom hearing for case T-001, *The Realm v. Jon Snow*.
 Four characters argue the case and three judges, each following a different judicial method, write separate opinions.
