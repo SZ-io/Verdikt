@@ -36,3 +36,4 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 The case text comes from [`docs/case-dossier.md`](docs/case-dossier.md).
+For a plain-language tour of how the project works, see [`docs/how-it-works.md`](docs/how-it-works.md).
