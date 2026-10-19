@@ -1,5 +1,5 @@
 [project]
-name = "tribunal"
+name = "verdikt"
 version = "0.1.0"
 description = "An AI courtroom hearing: seven language models argue and judge case T-001, The Realm v. Jon Snow."
 readme = "README.md"

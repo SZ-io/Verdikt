@@ -1,4 +1,4 @@
-# The Tribunal
+# Verdikt
 
 [![CI](https://github.com/SZ-io/tribunal/actions/workflows/ci.yml/badge.svg)](https://github.com/SZ-io/tribunal/actions/workflows/ci.yml)
 
@@ -14,7 +14,7 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync
-uv run uvicorn tribunal.main:app --reload
+uv run uvicorn verdikt.main:app --reload
 ```
 
 Then open http://localhost:8000.
@@ -22,8 +22,8 @@ Then open http://localhost:8000.
 With Docker:
 
 ```sh
-docker build -t tribunal .
-docker run -p 8000:8000 tribunal
+docker build -t verdikt .
+docker run -p 8000:8000 verdikt
 ```
 
 ## Tests and lint

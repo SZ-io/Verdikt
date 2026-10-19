@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from tribunal.main import app
+from verdikt.main import app
 
 client = TestClient(app)
 

@@ -32,4 +32,4 @@ USER app
 EXPOSE 8000
 
 # Shell form so $PORT is read at start-up: hosting platforms set it, locally it defaults to 8000.
-CMD uvicorn tribunal.main:app --host 0.0.0.0 --port $PORT
+CMD uvicorn verdikt.main:app --host 0.0.0.0 --port $PORT

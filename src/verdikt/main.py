@@ -9,7 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 PACKAGE_DIR = Path(__file__).parent
 
-app = FastAPI(title="The Tribunal")
+app = FastAPI(title="Verdikt")
 app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
