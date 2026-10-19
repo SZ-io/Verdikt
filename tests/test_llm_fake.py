@@ -10,6 +10,7 @@ from verdikt.llm import (
     SIMULATED_MARKER,
     FakeClient,
     Usage,
+    get_client,
 )
 
 MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
@@ -115,6 +116,13 @@ async def test_fake_judges_do_not_all_agree():
         outcomes.add(json.loads(text)["opinion"])
 
     assert outcomes == {"justified", "not_justified"}
+
+
+def test_no_key_means_demo_mode_and_fake_client():
+    settings = Settings(_env_file=None, openrouter_api_key=None)
+
+    assert settings.demo_mode
+    assert isinstance(get_client(settings), FakeClient)
 
 
 def test_empty_key_means_demo_mode():

@@ -1,22 +1,30 @@
 """The only module that talks to a language model provider.
 
 The rest of the app asks for a reply through one interface, LLMClient, and gets text back piece
-by piece, followed by one Usage record (tokens, cost, time taken). FakeClient fills that role
-for now:
+by piece, followed by one Usage record (tokens, cost, time taken). Two clients fill that role:
 
+- OpenRouterClient sends the request to OpenRouter over the internet. It costs money.
 - FakeClient makes up a simulated reply on the spot. It is offline, free and always gives the
   same answer to the same question. It is used in demo mode (no API key) and in every test.
 
 Model names always come in as arguments. This module never picks a model.
 """
 
+import asyncio
 import hashlib
 import json
+import logging
 import random
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
+
+import httpx
+
+from verdikt.config import Settings
+
+log = logging.getLogger(__name__)
 
 # One chat message, e.g. {"role": "user", "content": "..."}. Roles are "system", "user" or
 # "assistant", as in the OpenAI-style chat format that OpenRouter accepts.
@@ -64,6 +72,13 @@ class LLMClient(Protocol):
     async def aclose(self) -> None:
         """Release network connections. Safe to call more than once."""
         ...
+
+
+def get_client(settings: Settings) -> LLMClient:
+    """The real client when a key is configured, otherwise the fake one (demo mode)."""
+    if settings.demo_mode:
+        return FakeClient()
+    return OpenRouterClient(settings.openrouter_api_key.get_secret_value())
 
 
 # --- Fake client ---------------------------------------------------------------------------
@@ -164,3 +179,175 @@ def _fake_opinion(model: str, rng: random.Random) -> str:
 
 def _split_into_pieces(text: str, size: int = 16) -> list[str]:
     return [text[i : i + size] for i in range(0, len(text), size)]
+
+
+# --- OpenRouter client ---------------------------------------------------------------------
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+class _Retryable(Exception):
+    """Internal: a failure worth trying again (rate limit, server error, timeout)."""
+
+    def __init__(self, reason: str, retry_after: float | None = None):
+        super().__init__(reason)
+        self.reason = reason
+        self.retry_after = retry_after
+
+
+class OpenRouterClient:
+    """Streams replies from OpenRouter, retrying short-lived failures.
+
+    Retries happen only before any text has been handed to the caller. Once text has been
+    shown, it cannot be taken back, so a failure after that point is reported as an LLMError.
+
+    The API key is only ever placed in the request header. It is never logged, and it is
+    removed from any error text before that text is raised.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        max_attempts: int = 3,
+        base_delay_s: float = 1.0,
+        max_delay_s: float = 30.0,
+        timeout: httpx.Timeout = httpx.Timeout(60.0, connect=10.0),  # noqa: B008
+        transport: httpx.AsyncBaseTransport | None = None,  # tests pass a fake network here
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,  # tests skip the waiting
+    ):
+        self._api_key = api_key
+        self._max_attempts = max_attempts
+        self._base_delay_s = base_delay_s
+        self._max_delay_s = max_delay_s
+        self._sleep = sleep
+        self._http = httpx.AsyncClient(timeout=timeout, transport=transport)
+
+    def __repr__(self) -> str:
+        return "OpenRouterClient(api_key=***)"
+
+    async def stream(
+        self,
+        model: str,
+        messages: list[Message],
+        *,
+        max_tokens: int,
+        max_reasoning_tokens: int,
+        json_output: bool = False,
+    ) -> AsyncIterator[str | Usage]:
+        body = {
+            "model": model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "reasoning": {"max_tokens": max_reasoning_tokens},
+            "stream": True,
+            "usage": {"include": True},  # ask OpenRouter to report tokens and cost at the end
+        }
+        if json_output:
+            body["response_format"] = {"type": "json_object"}
+
+        start = time.monotonic()
+        text_sent = False
+        for attempt in range(1, self._max_attempts + 1):
+            try:
+                async for item in self._one_attempt(model, body, start):
+                    if isinstance(item, str):
+                        text_sent = True
+                    yield item
+                return
+            except (_Retryable, httpx.TransportError) as exc:
+                reason = exc.reason if isinstance(exc, _Retryable) else type(exc).__name__
+                if text_sent:
+                    raise LLMError(f"{model}: the reply broke off midway ({reason})") from None
+                if attempt == self._max_attempts:
+                    raise LLMError(
+                        f"{model}: failed after {attempt} attempts (last: {reason})"
+                    ) from None
+                retry_after = exc.retry_after if isinstance(exc, _Retryable) else None
+                delay = self._delay(attempt, retry_after)
+                log.warning(
+                    "%s: %s on attempt %d/%d, retrying in %.1fs",
+                    model,
+                    reason,
+                    attempt,
+                    self._max_attempts,
+                    delay,
+                )
+                await self._sleep(delay)
+
+    async def _one_attempt(
+        self, model: str, body: dict, start: float
+    ) -> AsyncIterator[str | Usage]:
+        headers = {"Authorization": f"Bearer {self._api_key}"}
+        async with self._http.stream("POST", OPENROUTER_URL, json=body, headers=headers) as resp:
+            if resp.status_code == 429 or resp.status_code >= 500:
+                raise _Retryable(f"HTTP {resp.status_code}", _parse_retry_after(resp))
+            if resp.status_code != 200:
+                detail = (await resp.aread()).decode(errors="replace")[:300]
+                raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
+
+            usage: dict = {}
+            async for data in _sse_data(resp):
+                if "error" in data:
+                    message = str(data["error"].get("message", data["error"]))
+                    raise LLMError(self._scrub(f"{model}: provider error: {message}"))
+                for choice in data.get("choices", []):
+                    piece = (choice.get("delta") or {}).get("content")
+                    if piece:
+                        yield piece
+                usage = data.get("usage") or usage
+
+        yield Usage(
+            model=model,
+            input_tokens=usage.get("prompt_tokens", 0),
+            output_tokens=usage.get("completion_tokens", 0),
+            cost_usd=usage.get("cost"),
+            latency_s=time.monotonic() - start,
+            simulated=False,
+        )
+
+    def _delay(self, attempt: int, retry_after: float | None) -> float:
+        """Seconds to wait before the next attempt.
+
+        Uses the server's Retry-After when it gives one, otherwise doubles the wait each time
+        (1s, 2s, 4s, ...). A little randomness ("jitter") is added so that many clients that
+        failed together do not all retry at the same instant.
+        """
+        if retry_after is not None:
+            wait = retry_after
+        else:
+            wait = self._base_delay_s * 2 ** (attempt - 1)
+        return min(wait, self._max_delay_s) + random.uniform(0, self._base_delay_s / 2)
+
+    def _scrub(self, text: str) -> str:
+        """Remove the API key from text, in case a server ever echoes it back."""
+        return text.replace(self._api_key, "***") if self._api_key else text
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+
+def _parse_retry_after(resp: httpx.Response) -> float | None:
+    """The Retry-After header in seconds, if the server sent one as a plain number."""
+    try:
+        return max(0.0, float(resp.headers["retry-after"]))
+    except (KeyError, ValueError):
+        return None
+
+
+async def _sse_data(resp: httpx.Response) -> AsyncIterator[dict]:
+    """Read a Server-Sent Events stream and yield each event's JSON data.
+
+    SSE is a plain-text format: each event is a line starting with "data: ". Lines starting
+    with ":" are comments (OpenRouter sends them as keep-alives), and "data: [DONE]" ends it.
+    """
+    async for line in resp.aiter_lines():
+        if not line.startswith("data:"):
+            continue
+        payload = line.removeprefix("data:").strip()
+        if payload == "[DONE]":
+            return
+        try:
+            yield json.loads(payload)
+        except json.JSONDecodeError:
+            log.warning("Skipping a malformed stream line")
