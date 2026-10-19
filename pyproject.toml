@@ -1,17 +1,38 @@
 [project]
 name = "tribunal"
 version = "0.1.0"
-description = "Add your description here"
+description = "An AI courtroom hearing: seven language models argue and judge case T-001, The Realm v. Jon Snow."
 readme = "README.md"
 authors = [
     { name = "SZ-IO", email = "elgrissi2000@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
-
-[project.scripts]
-tribunal = "tribunal:main"
+dependencies = [
+    "fastapi>=0.148.0",
+    "jinja2>=3.1.6",
+    "uvicorn[standard]>=0.54.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.17.1",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: pycodestyle and pyflakes, I: import order, B: likely bugs, UP: modern syntax.
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
