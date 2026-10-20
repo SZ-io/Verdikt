@@ -144,16 +144,21 @@ def _neutralise(text: str) -> str:
 # --- Shared parts of the case file ---------------------------------------------------------
 
 
+def _case_title(case: Case) -> str:
+    """The case as the dossier writes it, e.g. "T-001: <title>"."""
+    return f"{case.charge_sheet.case_number}: {case.charge_sheet.title}"
+
+
 def _case_file(case: Case) -> str:
-    """Background, charge, agreed facts and question, word for word from the dossier."""
+    """Charge, background, agreed facts and question, word for word and in the dossier's order."""
     sheet = case.charge_sheet
     return "\n\n".join(
         [
+            "THE CHARGE",
+            f"Case {_case_title(case)}\nAccused: {sheet.accused}\nDeceased: {sheet.deceased}\n"
+            f"Act alleged: {sheet.act_alleged}",
             "BACKGROUND FROM THE CASE FILE",
             *case.base_premises,
-            "THE CHARGE",
-            f"Case {sheet.case_number}, {sheet.title}. Accused: {sheet.accused}. "
-            f"Deceased: {sheet.deceased}.\nAct alleged: {sheet.act_alleged}",
             "AGREED FACTS\nThese facts are agreed by everyone in the hearing. Do not dispute "
             "them and do not add facts of your own.",
             "\n".join(f"- {fact}" for fact in case.agreed_facts),
@@ -196,9 +201,8 @@ def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
         for other in case.representatives
         if other.key != rep.key
     ]
-    sheet = case.charge_sheet
     opening = (
-        f"This is a fictional, simulated hearing in case {sheet.case_number}, {sheet.title}. "
+        f"This is a fictional, simulated hearing in case {_case_title(case)}. "
         f"You speak as {rep.name}, in the {rep.seat.value} seat."
     )
     if others:
@@ -293,11 +297,10 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
     It never says or hints which answer is right, and it is the same for every judge apart
     from the method itself.
     """
-    sheet = case.charge_sheet
     limits = LIMITS[Turn.OPINION]
     return "\n\n".join(
         [
-            f"This is a fictional, simulated hearing in case {sheet.case_number}, {sheet.title}. "
+            f"This is a fictional, simulated hearing in case {_case_title(case)}. "
             f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
             "any other judge's opinion, and none of them will see yours.",
             "YOUR METHOD",

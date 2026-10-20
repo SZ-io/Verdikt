@@ -131,6 +131,23 @@ def test_character_sees_the_dossier_text_word_for_word():
             assert paragraph in system
 
 
+def test_case_file_follows_the_dossier_order_and_title():
+    sheet = CASE.charge_sheet
+    headings = [
+        "THE CHARGE",
+        "BACKGROUND FROM THE CASE FILE",
+        "AGREED FACTS",
+        "THE QUESTION BEFORE THE COURT",
+    ]
+    for _, messages in [*all_character_messages(), *all_judge_messages()]:
+        system = messages[0]["content"]
+        positions = [system.index(heading) for heading in headings]
+
+        assert positions == sorted(positions)
+        assert f"Case {sheet.case_number}: {sheet.title}" in system
+        assert f"in case {sheet.case_number}: {sheet.title}." in system
+
+
 def test_seat_rule_is_the_start_of_the_dossier_rule():
     assert CASE.simulation_rule.startswith(SEAT_RULE)
 
@@ -427,7 +444,7 @@ def test_judges_cannot_be_given_other_opinions():
 
 # The fingerprint of every prompt for the sample transcript above, per prompt version.
 FINGERPRINTS = {
-    "v1": "d1eb96fdff33cd2522cff3fdfe337aeaaf3a530b6809f61cae831a21212e66ac",
+    "v1": "3e54e7c3d6c74fe5a678533b338b30e589d7daedc9dae13eab375807b70d0976",
 }
 
 
