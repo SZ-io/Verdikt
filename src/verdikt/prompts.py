@@ -151,9 +151,20 @@ def _judges_sentence(count: int) -> str:
 
 
 NO_OUTSIDE_KNOWLEDGE = (
-    "Argue only from this case file and the hearing transcript. Ignore anything you may "
-    "remember about these people or events from books, television or any other source."
+    "Ignore anything you may remember about these people or events from books, television or "
+    "any other source."
 )
+
+
+def _seat_rule(case: Case) -> str:
+    """The dossier's simulation rule without its last sentence.
+
+    The first two sentences are copied word for word. The last ("Let the model reason in
+    character.") is a note to whoever runs the hearing; telling a character about "the model"
+    could pull it out of the fiction.
+    """
+    sentences = re.split(r"(?<=\.)\s+", case.simulation_rule.strip())
+    return " ".join(sentences[:2])
 
 
 # --- Characters ----------------------------------------------------------------------------
@@ -182,12 +193,13 @@ def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
             "YOUR PROFILE",
             rep.profile,
             "YOUR SEAT",
-            case.simulation_rule,
+            _seat_rule(case),
             _case_file(case),
             "HOW TO SPEAK",
             "\n".join(
                 [
-                    f"- {NO_OUTSIDE_KNOWLEDGE}",
+                    "- Argue only from this case file and the hearing transcript. "
+                    f"{NO_OUTSIDE_KNOWLEDGE}",
                     "- Do not invent facts. When you draw an inference from the record, present "
                     "it as an inference.",
                     "- Your seat fixes your role, not your opinion. You may concede points, agree "
@@ -283,7 +295,8 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
                     "- Decide the question before the court: was the killing justified, or not "
                     "justified? Both answers are open to you, and nothing in these instructions "
                     "favours either.",
-                    f"- {NO_OUTSIDE_KNOWLEDGE}",
+                    "- Rely only on this case file and the hearing transcript. "
+                    f"{NO_OUTSIDE_KNOWLEDGE}",
                     "- The agreed facts are not in dispute. The speeches are arguments about "
                     "them: weigh each on its merits, whoever made it.",
                     "- Write your own reasons, in the manner your method describes.",
