@@ -1,0 +1,229 @@
+import pytest
+
+from verdikt.case import CASE
+from verdikt.config import Settings
+from verdikt.lineup import Lineup, LineupError, Pool, draw_lineup, family
+
+SETTINGS = Settings(_env_file=None)
+JUDGES = SETTINGS.judge_models
+REPRESENTATIVES = SETTINGS.representative_models
+SEEDS = range(50)  # fixed seeds, so every run checks the same lineups
+
+
+def models(lineup: Lineup) -> list[str]:
+    return [a.model for a in lineup.assignments]
+
+
+def test_default_pools_are_fake_and_big_enough():
+    assert all(model.startswith("fake/") for model in JUDGES + REPRESENTATIVES)
+    assert len(JUDGES) == 5
+    assert len(REPRESENTATIVES) == 7
+
+
+def test_pools_can_be_set_from_the_environment(monkeypatch):
+    monkeypatch.setenv("JUDGE_MODELS", '["a/x", "b/y", "c/z", "d/w"]')
+    monkeypatch.setenv("REQUIRE_DISTINCT_FAMILIES", "true")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.judge_models == ["a/x", "b/y", "c/z", "d/w"]
+    assert settings.require_distinct_families
+
+
+def test_every_entity_gets_a_different_model():
+    for seed in SEEDS:
+        lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=seed)
+
+        assert len(models(lineup)) == len(CASE.judges) + len(CASE.representatives)
+        assert len(set(models(lineup))) == len(models(lineup))
+
+
+def test_judges_and_representatives_come_from_their_own_pools():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+
+    assert [a.entity_key for a in lineup.assignments] == [j.key for j in CASE.judges] + [
+        r.key for r in CASE.representatives
+    ]
+    for assignment in lineup.assignments:
+        pool = JUDGES if assignment.pool is Pool.JUDGE else REPRESENTATIVES
+        assert assignment.model in pool
+
+
+def test_models_stay_distinct_when_the_pools_overlap():
+    # Judge models 1-4 are also representative models; eight different models in total.
+    shared = [f"x/model-{i}" for i in range(1, 6)]
+
+    for seed in SEEDS:
+        lineup = draw_lineup(
+            CASE, shared[:4], shared + ["x/model-6", "x/model-7", "x/model-8"], seed=seed
+        )
+
+        assert len(set(models(lineup))) == 7
+        assert lineup.spares[Pool.JUDGE] and lineup.spares[Pool.REPRESENTATIVE]
+
+
+def test_overlapping_pools_without_room_for_spares_give_a_clear_error():
+    # Seven different models in total: enough for the hearing, but no spare would be left.
+    shared = [f"x/model-{i}" for i in range(1, 8)]
+
+    with pytest.raises(LineupError, match="keeping at least one spare in each pool"):
+        draw_lineup(CASE, shared[:4], shared, seed=1)
+
+
+def test_same_seed_gives_same_lineup():
+    first = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1234)
+    second = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1234)
+
+    assert first == second
+
+
+def test_different_seeds_give_different_lineups():
+    # Seeds 1 and 2 were checked by hand to give different lineups with the default pools.
+    first = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+    second = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=2)
+
+    assert models(first) != models(second)
+
+
+def test_seed_is_made_and_recorded_when_not_given():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES)
+
+    again = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=lineup.seed)
+    assert models(again) == models(lineup)
+
+
+def test_spares_are_never_in_the_lineup():
+    for seed in SEEDS:
+        lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=seed)
+
+        assert len(lineup.spares[Pool.JUDGE]) == len(JUDGES) - len(CASE.judges)
+        assert len(lineup.spares[Pool.REPRESENTATIVE]) == len(REPRESENTATIVES) - len(
+            CASE.representatives
+        )
+        for spares in lineup.spares.values():
+            assert not set(spares) & set(models(lineup))
+
+
+def test_a_spare_from_the_same_pool_replaces_a_failed_model():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+    for entity, spares in [
+        (CASE.judges[0].key, lineup.spares[Pool.JUDGE]),
+        (CASE.representatives[0].key, lineup.spares[Pool.REPRESENTATIVE]),
+    ]:
+        old = lineup.model_for(entity)
+
+        substitution = lineup.substitute(entity, "timed out")
+
+        assert substitution.old_model == old
+        assert substitution.new_model == spares[0]
+        assert lineup.model_for(entity) == spares[0]
+        assert substitution in lineup.substitutions
+        assert len(set(models(lineup))) == 7
+
+
+def test_a_failed_model_is_never_used_again():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+    judge = CASE.judges[0].key
+    first_model = lineup.model_for(judge)
+
+    lineup.substitute(judge, "error")
+    lineup.substitute(judge, "error again")  # 5 judge models: 3 used + 2 spares
+
+    assert lineup.model_for(judge) != first_model
+    with pytest.raises(LineupError, match="No usable spare left in the judge pool"):
+        lineup.substitute(judge, "error a third time")
+
+
+def test_too_small_judge_pool_gives_a_clear_error():
+    with pytest.raises(LineupError, match=r"judge pool has 3 models; it needs at least 4"):
+        draw_lineup(CASE, JUDGES[:3], REPRESENTATIVES, seed=1)
+
+
+def test_too_small_representative_pool_gives_a_clear_error():
+    with pytest.raises(LineupError, match=r"representative pool has 4 models; it needs at least 5"):
+        draw_lineup(CASE, JUDGES, REPRESENTATIVES[:4], seed=1)
+
+
+def test_repeated_ids_do_not_count_twice():
+    with pytest.raises(LineupError, match="judge pool has 3 models"):
+        draw_lineup(CASE, JUDGES[:3] + JUDGES[:1], REPRESENTATIVES, seed=1)
+
+
+# --- One model per family ------------------------------------------------------------------
+
+REAL_LOOKING_JUDGES = ["a/x", "b/y", "c/z", "d/w"]
+REAL_LOOKING_REPRESENTATIVES = ["e/1", "f/2", "g/3", "h/4", "i/5"]
+
+
+def test_family_is_the_part_before_the_slash():
+    assert family("vendor/model-name") == "vendor"
+    assert family("vendor/model:free") == "vendor"
+
+
+def test_distinct_families_gives_seven_families():
+    for seed in SEEDS:
+        lineup = draw_lineup(
+            CASE,
+            REAL_LOOKING_JUDGES,
+            REAL_LOOKING_REPRESENTATIVES,
+            seed=seed,
+            require_distinct_families=True,
+        )
+
+        assert len({family(m) for m in models(lineup)}) == 7
+
+
+def test_distinct_families_steps_back_when_a_first_choice_blocks_the_rest():
+    # If the judges took a, b and c, the representatives would be left with only e, f and g.
+    # The only valid lineups give d/1 to a judge.
+    judges = ["a/1", "b/1", "c/1", "d/1"]
+    representatives = ["a/2", "b/2", "c/2", "e/1", "f/1", "g/1"]
+
+    for seed in SEEDS:
+        lineup = draw_lineup(
+            CASE, judges, representatives, seed=seed, require_distinct_families=True
+        )
+
+        assert len({family(m) for m in models(lineup)}) == 7
+        assert "d/1" in models(lineup)[: len(CASE.judges)]
+
+
+def test_distinct_families_fails_clearly_when_the_pools_cannot_satisfy_it():
+    judges = ["a/1", "b/1", "c/1", "d/1"]
+    representatives = ["a/2", "b/2", "c/2", "d/2", "e/1"]  # only five families in total
+
+    with pytest.raises(LineupError, match="different models from different families"):
+        draw_lineup(CASE, judges, representatives, seed=1, require_distinct_families=True)
+
+    # The same pools are fine when families may repeat.
+    draw_lineup(CASE, judges, representatives, seed=1)
+
+
+def test_distinct_families_fails_clearly_when_one_pool_has_too_few_families():
+    judges = ["a/1", "a/2", "b/1", "b/2"]
+
+    with pytest.raises(LineupError, match="judge pool covers 2 families; it needs at least 3"):
+        draw_lineup(
+            CASE, judges, REAL_LOOKING_REPRESENTATIVES, seed=1, require_distinct_families=True
+        )
+
+
+def test_a_spare_must_keep_the_families_distinct():
+    # Three of the four judge models are drawn, one from each of a, b and c.
+    # The only spare is the other "a" model.
+    judges = ["a/1", "b/1", "c/1", "a/2"]
+
+    for seed in SEEDS:
+        lineup = draw_lineup(
+            CASE, judges, REAL_LOOKING_REPRESENTATIVES, seed=seed, require_distinct_families=True
+        )
+        judge_models = {family(lineup.model_for(j.key)): j.key for j in CASE.judges}
+
+        # Replacing the "b" judge with the "a" spare would repeat family a: refused.
+        with pytest.raises(LineupError, match="No usable spare"):
+            lineup.substitute(judge_models["b"], "error")
+
+        # Replacing the "a" judge frees family a, so the "a" spare may take over.
+        substitution = lineup.substitute(judge_models["a"], "error")
+        assert family(substitution.new_model) == "a"
+        assert len({family(m) for m in models(lineup)}) == 7

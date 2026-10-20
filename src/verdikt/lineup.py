@@ -1,0 +1,205 @@
+"""Choose which model speaks for which entity in one hearing (the "lineup").
+
+Every entity in the case (each representative and each judge) gets its own model, and no model
+is used twice. Judges are drawn from the judge pool, representatives from the representative
+pool. Models left over in each pool are spares: if a model fails during a hearing, a spare
+from the same pool takes over, and the swap is recorded.
+
+The draw is a shuffle driven by a seed (a number). The same seed and pools always give the
+same lineup, so a hearing can be reproduced. This module never names a model or an entity:
+model ids come from settings and entities come from the case.
+"""
+
+import random
+import secrets
+from dataclasses import dataclass, field
+from enum import Enum
+
+from verdikt.case import Case
+
+
+class Pool(Enum):
+    JUDGE = "judge"
+    REPRESENTATIVE = "representative"
+
+
+@dataclass(frozen=True)
+class Assignment:
+    entity_key: str  # a representative's or judge's key from the case
+    pool: Pool
+    model: str
+
+
+@dataclass(frozen=True)
+class Substitution:
+    """A record that a failed model was replaced by a spare during a hearing."""
+
+    entity_key: str
+    old_model: str
+    new_model: str
+    reason: str
+
+
+class LineupError(Exception):
+    """The pools cannot give a valid lineup, or no spare is left. The message says why."""
+
+
+def family(model: str) -> str:
+    """The part of a model id before the "/", usually the company, e.g. "vendor" in "vendor/x"."""
+    return model.split("/", 1)[0]
+
+
+@dataclass
+class Lineup:
+    seed: int
+    require_distinct_families: bool
+    assignments: list[Assignment]
+    spares: dict[Pool, tuple[str, ...]]  # in draw order; never part of the starting lineup
+    substitutions: list[Substitution] = field(default_factory=list)
+
+    def model_for(self, entity_key: str) -> str:
+        return self._assignment(entity_key).model
+
+    def substitute(self, entity_key: str, reason: str) -> Substitution:
+        """Give this entity the next usable spare from its own pool, and record the swap.
+
+        A usable spare is not in the lineup, has not failed before, and (when families must be
+        distinct) does not share a family with any of the other entities' models.
+        """
+        current = self._assignment(entity_key)
+        in_use = {a.model for a in self.assignments}
+        failed = {s.old_model for s in self.substitutions} | {current.model}
+        other_families = {family(a.model) for a in self.assignments if a is not current}
+
+        for model in self.spares[current.pool]:
+            if model in in_use or model in failed:
+                continue
+            if self.require_distinct_families and family(model) in other_families:
+                continue
+            break
+        else:
+            raise LineupError(
+                f"No usable spare left in the {current.pool.value} pool to replace"
+                f" {current.model} for {entity_key}."
+            )
+
+        index = self.assignments.index(current)
+        self.assignments[index] = Assignment(entity_key, current.pool, model)
+        substitution = Substitution(entity_key, current.model, model, reason)
+        self.substitutions.append(substitution)
+        return substitution
+
+    def _assignment(self, entity_key: str) -> Assignment:
+        for assignment in self.assignments:
+            if assignment.entity_key == entity_key:
+                return assignment
+        raise KeyError(entity_key)
+
+
+def draw_lineup(
+    case: Case,
+    judge_pool: list[str],
+    representative_pool: list[str],
+    *,
+    seed: int | None = None,
+    require_distinct_families: bool = False,
+) -> Lineup:
+    """Pair every judge and representative in the case with a different model.
+
+    With no seed, a random one is made. Either way it is stored in the lineup.
+    Raises LineupError, with the reason, when the pools are too small.
+    """
+    if seed is None:
+        seed = secrets.randbelow(2**32)
+    judge_pool = list(dict.fromkeys(judge_pool))  # drop repeated ids, keep the order
+    representative_pool = list(dict.fromkeys(representative_pool))
+    judges_needed = len(case.judges)
+    representatives_needed = len(case.representatives)
+
+    _check_pool("judge", judge_pool, judges_needed, require_distinct_families)
+    _check_pool(
+        "representative", representative_pool, representatives_needed, require_distinct_families
+    )
+    if len(set(judge_pool) | set(representative_pool)) < judges_needed + representatives_needed:
+        raise LineupError("The two pools together have too few different models.")
+
+    rng = random.Random(seed)
+    judge_order = rng.sample(judge_pool, len(judge_pool))
+    representative_order = rng.sample(representative_pool, len(representative_pool))
+
+    chosen = _choose(
+        [(judge_order, judges_needed), (representative_order, representatives_needed)],
+        require_distinct_families,
+    )
+    if chosen is None:
+        rule = " from different families" if require_distinct_families else ""
+        raise LineupError(
+            f"The pools cannot give {judges_needed + representatives_needed} different models"
+            f"{rule} while keeping at least one spare in each pool."
+        )
+
+    judge_models, representative_models = chosen[:judges_needed], chosen[judges_needed:]
+    assignments = [
+        Assignment(judge.key, Pool.JUDGE, model)
+        for judge, model in zip(case.judges, judge_models, strict=True)
+    ] + [
+        Assignment(rep.key, Pool.REPRESENTATIVE, model)
+        for rep, model in zip(case.representatives, representative_models, strict=True)
+    ]
+    return Lineup(
+        seed=seed,
+        require_distinct_families=require_distinct_families,
+        assignments=assignments,
+        spares={
+            Pool.JUDGE: tuple(m for m in judge_order if m not in chosen),
+            Pool.REPRESENTATIVE: tuple(m for m in representative_order if m not in chosen),
+        },
+    )
+
+
+def _check_pool(name: str, pool: list[str], needed: int, require_distinct_families: bool) -> None:
+    """Fail early, with a clear message, when a pool cannot possibly be enough."""
+    if len(pool) < needed + 1:
+        raise LineupError(
+            f"The {name} pool has {len(pool)} models; it needs at least {needed + 1}"
+            f" ({needed} for the hearing + 1 spare)."
+        )
+    families = {family(model) for model in pool}
+    if require_distinct_families and len(families) < needed:
+        raise LineupError(
+            f"The {name} pool covers {len(families)} families; it needs at least {needed}"
+            " because models must come from different families."
+        )
+
+
+def _choose(groups: list[tuple[list[str], int]], distinct_families: bool) -> list[str] | None:
+    """Pick models for every group, in each group's shuffled order, or None if impossible.
+
+    Each group is (shuffled pool, how many to take). The first combination found that keeps
+    every model different (and every family different, if asked) and leaves at least one spare
+    in each pool wins. Because the pools are shuffled by the seed, that first combination is
+    the seeded draw. When the first choices would make the later ones impossible (for example a
+    judge taking the only model of a family the representatives need), it steps back and tries
+    the next option, so a valid lineup is found whenever one exists.
+    """
+    chosen: list[str] = []
+
+    def fill(group: int, start: int, still_needed: int) -> bool:
+        if still_needed == 0:
+            if group + 1 < len(groups):
+                return fill(group + 1, 0, groups[group + 1][1])
+            return all(any(m not in chosen for m in pool) for pool, _ in groups)
+        pool = groups[group][0]
+        for i in range(start, len(pool)):
+            model = pool[i]
+            if model in chosen:
+                continue
+            if distinct_families and family(model) in {family(m) for m in chosen}:
+                continue
+            chosen.append(model)
+            if fill(group, i + 1, still_needed - 1):
+                return True
+            chosen.pop()
+        return False
+
+    return chosen if fill(0, 0, groups[0][1]) else None

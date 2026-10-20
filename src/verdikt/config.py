@@ -8,11 +8,23 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # env_ignore_empty: a variable left empty (as in .env.example) means "use the default".
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     # The OpenRouter key. SecretStr hides it when settings are printed or logged.
     # Missing or empty means demo mode: simulated answers, no internet, no cost.
     openrouter_api_key: SecretStr | None = None
+
+    # Candidate models for one hearing, as "family/model" ids. Each hearing draws the judges
+    # from the first pool and the representatives from the second; the rest are spares.
+    # Set them as JSON lists, e.g. JUDGE_MODELS='["vendor/model-a", "vendor/model-b"]'.
+    # The defaults are made-up names for demo mode; real ids go in before the first real run.
+    judge_models: list[str] = [f"fake/judge-model-{i}" for i in range(1, 6)]
+    representative_models: list[str] = [f"fake/rep-model-{i}" for i in range(1, 8)]
+
+    # When on, no two models in a lineup may come from the same family (the part of the id
+    # before the "/", usually the company). Off for the fake pools, which share one family.
+    require_distinct_families: bool = False
 
     @property
     def demo_mode(self) -> bool:
