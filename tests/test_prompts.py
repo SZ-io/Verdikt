@@ -201,6 +201,27 @@ def test_each_speech_gets_its_own_labelled_block():
     assert speech_blocks(transcript_block([])) == []
 
 
+@pytest.mark.parametrize(
+    "turn, round_number",
+    [
+        (Turn.OPINION, None),
+        (Turn.REPLY, None),
+        (Turn.REPLY, 0),
+        (Turn.OPENING, 1),
+        (Turn.CLOSING, 2),
+    ],
+)
+def test_speech_refuses_impossible_states(turn, round_number):
+    with pytest.raises(ValueError):
+        Speech(FIRST.key, turn, "Some words.", round_number=round_number)
+
+
+def test_speech_accepts_valid_states():
+    Speech(FIRST.key, Turn.OPENING, "Words.")
+    Speech(FIRST.key, Turn.REPLY, "Words.", round_number=1)
+    Speech(FIRST.key, Turn.CLOSING, "Words.")
+
+
 # --- Prompt injection ----------------------------------------------------------------------
 
 

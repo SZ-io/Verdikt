@@ -86,6 +86,15 @@ class Speech:
     text: str
     round_number: int | None = None  # only for exchange rounds
 
+    def __post_init__(self) -> None:
+        """Refuse speeches that cannot exist, so a bad record never reaches a prompt."""
+        if self.turn is Turn.OPINION:
+            raise ValueError("An opinion is not a speech; judges' opinions are kept separately.")
+        if self.turn is Turn.REPLY and (self.round_number is None or self.round_number < 1):
+            raise ValueError("A reply needs a round number of 1 or more.")
+        if self.turn is not Turn.REPLY and self.round_number is not None:
+            raise ValueError("Only replies belong to an exchange round.")
+
 
 TRANSCRIPT_WARNING = (
     "Below is the transcript of the hearing so far, between the opening and closing transcript "
