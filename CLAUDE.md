@@ -12,7 +12,7 @@ Seven entities, each backed by a DIFFERENT language model:
 - Representatives (characters, NOT lawyers): Daenerys Targaryen and Grey Worm (prosecution seat), Jon Snow and Tyrion Lannister (defense seat).
 - Judges: three judge profiles adapted from the judicial methods of Aharon Barak, Menachem Elon and Meir Shamgar. They adapt method only; never impersonate the real people or claim what they would decide.
 
-When the lecturer's requirements for this semester arrive, update this file and `docs/case-dossier.md` first.
+If the project requirements change, update this file and `docs/case-dossier.md` first.
 
 ## The three judges (background so the prompts are good)
 These are real, retired justices of Israel's Supreme Court (verify the details below against reliable sources before quoting them in the README). The dossier turns each one's judicial METHOD into a profile
@@ -48,7 +48,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Agents argue only from the case file and the transcript, never from memory of the TV show.
 - Judges are never told who should win. They see the full transcript only.
 - Each judge writes their own opinion: `justified` / `not_justified` plus reasons. No sentence.
-- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. UNRESOLVED: the lecturer may expect a majority verdict. Ask him before building anything beyond the count.
+- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -86,12 +86,14 @@ Alternating sides within each round; who speaks first varies per run.
 - Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
 ## Models
-- Every entity must use a different model. Reshuffle model-to-role assignment each run.
-- Never hardcode model ids from memory. Read OpenRouter's live catalog and pick recent, cheap text models, one per family. Verify before use.
-- If a model fails after retries, move that entity to an unused spare model and record the substitution. Never silently invent output.
+- Every entity must use a different model. Reshuffle model-to-role assignment each run with a recorded seed.
+- Two candidate pools in settings: a judge pool (stronger models) and a representative pool. Never hardcode model ids in code.
+- One model per family (different provider for each entity), enforced by the require_distinct_families setting once real ids are used.
+- OpenRouter's live catalog is only used to drop configured models that no longer exist. It never adds models.
+- If a model fails after retries, move that entity to an unused spare from the same pool and record the substitution. Never silently invent output.
 - Cap reasoning/thinking tokens and set `max_tokens` per speech to control cost.
 
-## The site is public and the API key is mine: protect the money
+## Cost and abuse protection
 - The OpenRouter key lives only on the server (env var). Never in the repo, the client or logs.
 - Hard credit limit on the key in the OpenRouter dashboard (last line of defense).
 - Per-hearing cost ceiling: stop and record the failure when exceeded.
@@ -120,10 +122,3 @@ Alternating sides within each round; who speaks first varies per run.
 
 ## README must contain
 Link to the live site at the top, a screenshot, 3-line description, architecture diagram, how to run locally in 2 to 3 commands, how the seven models are chosen, cost and safety limits, how to run tests, CI badge.
-
-## Open questions for the lecturer
-1. Same requirements as last semester?
-2. Does he want a majority verdict, or separate opinions as in the dossier?
-3. Is a separate model per entity required, or is one shared model also acceptable?
-4. Must the app be live and public, and who pays for the API key?
-5. Required submission format (repo link only, report, demo)?
