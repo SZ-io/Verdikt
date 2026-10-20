@@ -99,7 +99,7 @@ mistaken for real models.
 
 ### Not built yet
 
-- Choosing which seven real models take part in a hearing.
+- Choosing which seven models take part in a hearing (added in the next section).
 - The hearing itself: the prompts, the speaking order and the rounds.
 - Reading and checking the judges' opinions.
 - Spending limits, rate limits and the daily cap.
@@ -107,6 +107,104 @@ mistaken for real models.
 
 Also, not every real model supports the JSON answer mode that judges use; a later step will
 handle models that do not.
+
+## Choosing the seven models (the lineup)
+
+### What it is
+
+Before a hearing starts, Verdikt decides which AI model will speak for whom. Each of the seven
+speakers (four characters and three judges) gets a different model. We call this pairing the
+**lineup**. The characters and judges stay the same; only the model behind each one changes.
+
+Think of a theatre company with two groups of actors. Before each show, names are drawn from a
+hat to decide who plays which part. The stronger actors are kept in their own hat for the
+three judge parts, and the others go in the second hat for the four character parts. Everyone
+not drawn waits backstage as an understudy.
+
+The code lives in [`src/verdikt/lineup.py`](../src/verdikt/lineup.py).
+
+### Two pools
+
+The list of models to choose from is kept in the settings, not in the code, so it can be
+changed without touching the program. There are two lists, called **pools**:
+
+- The **judge pool**. Judges must read the whole hearing and write a careful opinion, so this
+  pool is meant for stronger models. Three are drawn from it.
+- The **representative pool**, for the four characters. Four are drawn from it.
+
+No model is used twice in the same hearing, even if it appears in both pools.
+
+For now, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
+and 7 representative models, so there are always some left over. Real model names go in just
+before the first real hearing.
+
+### Spares
+
+The models that were not drawn are **spares**. They never take part at the start. If a model
+stops answering during a hearing, even after retries, a spare from the same pool takes over:
+a judge is replaced by a judge-pool model, a character by a representative-pool model. The swap
+is written down (which model, which replacement and why), and the failed model is not used
+again in that hearing. If no spare is left, the program says so clearly. It never makes up an
+answer.
+
+### The seed: the same draw, every time
+
+The draw is random, but it is driven by a number called the **seed**. The same seed with the
+same pools always gives exactly the same lineup. The seed is saved with the hearing, so anyone
+can repeat the draw later and check it. A new hearing gets a new random seed, so the lineup
+changes from one hearing to the next.
+
+### One model per company
+
+A model's name starts with its **family**, usually the company that made it: in
+`vendor/model-name`, the family is `vendor`. There is a setting that requires all seven models
+to come from seven different families, so the hearing really hears from seven different makers.
+A spare must follow the same rule. If the pools cannot meet it, the program stops with a clear
+message instead of drawing a lineup that breaks the rule.
+
+This setting is off for now, because all the made-up models share the family `fake`. It will be
+turned on once real models are in the pools.
+
+### Checking that the models still exist (optional)
+
+AI companies retire models from time to time. OpenRouter publishes a list of the models it
+currently offers, the **catalog**. Reading it is free and needs no password. When the check is
+switched on, any model in our pools that is no longer in the catalog is skipped before the
+draw. The list is remembered for an hour, so it is not fetched before every hearing. If the
+list cannot be reached, Verdikt uses the pools as they are and carries on.
+
+The check is off for now. Our tests use a saved copy of a small, made-up list, so they never
+need the internet.
+
+### When the pools are too small
+
+Each pool needs enough models for its speakers plus at least one spare: at least 4 in the
+judge pool and at least 5 in the representative pool. If a pool is too small, the program stops
+before the hearing and explains which pool is short and by how much.
+
+### Try it yourself
+
+From the project folder, run:
+
+```sh
+uv run python -m verdikt.lineup_demo
+```
+
+It works offline and costs nothing. It prints:
+
+1. A lineup for seed 1: each speaker next to the model drawn for them, then the spares.
+2. A lineup for seed 2, which is different. Running the demo again prints exactly the same two
+   lineups, because the seeds are the same.
+3. A model failing: one judge's model is replaced by a spare from the judge pool, and the reason
+   is recorded.
+4. A lineup with the one-model-per-family rule switched on, using short made-up names such as
+   `a/x` and `b/y`.
+
+### Not built yet
+
+- Real model names in the pools. They go in just before the first real hearing.
+- The speaking order. It is decided when the hearing itself is built.
+- Using the lineup in an actual hearing.
 
 ## Glossary
 
@@ -126,3 +224,9 @@ handle models that do not.
   free.
 - **Demo mode**: how the site runs when it has no API key: it uses the fake client, so nothing
   is spent.
+- **Lineup**: which model speaks for which character or judge in one hearing.
+- **Pool**: a list of models to draw from. There is one for judges and one for the characters.
+- **Spare**: a model in a pool that was not drawn. It takes over if a model fails.
+- **Seed**: a number that drives a random draw. The same seed always gives the same result.
+- **Family**: the first part of a model's name, before the "/", usually the company that made it.
+- **Catalog**: OpenRouter's public list of the models it currently offers.
