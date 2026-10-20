@@ -36,12 +36,11 @@ you are not that person; do not predict what he would have decided.
 Why three different methods: the same transcript should be able to produce different opinions, because the judges weigh
 different things. That disagreement is the point, not a bug. Judges must not see each other's opinions.
 
-## How the lecturer will grade
-He opens the live website, runs a hearing as an ordinary user (no instructions, no API key), and inspects the GitHub repo and README.
-So three things matter equally:
-1. The live site works on the first try, with no setup from him.
+## Definition of done
+A visitor opens the live site and runs a hearing with no setup and no API key. The project is done when:
+1. The live site works on the first try, with no setup.
 2. The repo shows real engineering: readable history, issues, PRs, passing CI, tests.
-3. The README lets a stranger understand and run the project in minutes.
+3. The README lets a newcomer understand and run the project in minutes.
 
 ## Hard rules from the dossier
 - The agreed factual record is canonical. Never randomize, drop or add facts.
@@ -99,10 +98,10 @@ Alternating sides within each round; who speaks first varies per run.
 - Rate limit per IP and a daily global cap. At the cap, the site keeps working and shows past hearings plus a clear message.
 - Show tokens, cost and latency per call and in total in the UI.
 
-## Differentiation (this must feel like my own project, not a copy)
-- Do NOT read, clone or reuse any other student's repo. Build from the dossier and this file only.
-- My angles: FastAPI/Python and DevOps depth (Docker, CI, early deploy, cost and latency monitoring), real multi-round debate where speakers answer each other, live streaming, and a batch mode that runs many hearings and reports how outcomes vary by model and role.
-- I must understand every line. Prefer small, readable code over clever code. Explain non-obvious decisions in short docs.
+## Approach and scope
+- Build only from the case dossier (docs/case-dossier.md) and this file. No external code from other projects.
+- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring); a real multi-round debate where speakers respond to each other; live streaming; and a batch mode that runs many hearings and reports how outcomes vary by model and role.
+- Code must be small and readable over clever. Every non-obvious decision is explained in short docs.
 
 ## Workflow
 - Deploy a minimal skeleton EARLY (one page, Docker, auto-deploy from GitHub) so hosting problems appear in week one.
