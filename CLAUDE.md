@@ -12,7 +12,7 @@ Seven entities, each backed by a DIFFERENT language model:
 - Representatives (characters, NOT lawyers): Daenerys Targaryen and Grey Worm (prosecution seat), Jon Snow and Tyrion Lannister (defense seat).
 - Judges: three judge profiles adapted from the judicial methods of Aharon Barak, Menachem Elon and Meir Shamgar. They adapt method only; never impersonate the real people or claim what they would decide.
 
-When the lecturer's requirements for this semester arrive, update this file and `docs/case-dossier.md` first.
+If the project requirements change, update this file and `docs/case-dossier.md` first.
 
 ## The three judges (background so the prompts are good)
 These are real, retired justices of Israel's Supreme Court (verify the details below against reliable sources before quoting them in the README). The dossier turns each one's judicial METHOD into a profile
@@ -36,12 +36,11 @@ you are not that person; do not predict what he would have decided.
 Why three different methods: the same transcript should be able to produce different opinions, because the judges weigh
 different things. That disagreement is the point, not a bug. Judges must not see each other's opinions.
 
-## How the lecturer will grade
-He opens the live website, runs a hearing as an ordinary user (no instructions, no API key), and inspects the GitHub repo and README.
-So three things matter equally:
-1. The live site works on the first try, with no setup from him.
+## Definition of done
+A visitor opens the live site and runs a hearing with no setup and no API key. The project is done when:
+1. The live site works on the first try, with no setup.
 2. The repo shows real engineering: readable history, issues, PRs, passing CI, tests.
-3. The README lets a stranger understand and run the project in minutes.
+3. The README lets a newcomer understand and run the project in minutes.
 
 ## Hard rules from the dossier
 - The agreed factual record is canonical. Never randomize, drop or add facts.
@@ -49,7 +48,7 @@ So three things matter equally:
 - Agents argue only from the case file and the transcript, never from memory of the TV show.
 - Judges are never told who should win. They see the full transcript only.
 - Each judge writes their own opinion: `justified` / `not_justified` plus reasons. No sentence.
-- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. UNRESOLVED: the lecturer may expect a majority verdict. Ask him before building anything beyond the count.
+- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -87,22 +86,24 @@ Alternating sides within each round; who speaks first varies per run.
 - Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
 ## Models
-- Every entity must use a different model. Reshuffle model-to-role assignment each run.
-- Never hardcode model ids from memory. Read OpenRouter's live catalog and pick recent, cheap text models, one per family. Verify before use.
-- If a model fails after retries, move that entity to an unused spare model and record the substitution. Never silently invent output.
+- Every entity must use a different model. Reshuffle model-to-role assignment each run with a recorded seed.
+- Two candidate pools in settings: a judge pool (stronger models) and a representative pool. Never hardcode model ids in code.
+- One model per family (different provider for each entity), enforced by the require_distinct_families setting once real ids are used.
+- OpenRouter's live catalog is only used to drop configured models that no longer exist. It never adds models.
+- If a model fails after retries, move that entity to an unused spare from the same pool and record the substitution. Never silently invent output.
 - Cap reasoning/thinking tokens and set `max_tokens` per speech to control cost.
 
-## The site is public and the API key is mine: protect the money
+## Cost and abuse protection
 - The OpenRouter key lives only on the server (env var). Never in the repo, the client or logs.
 - Hard credit limit on the key in the OpenRouter dashboard (last line of defense).
 - Per-hearing cost ceiling: stop and record the failure when exceeded.
 - Rate limit per IP and a daily global cap. At the cap, the site keeps working and shows past hearings plus a clear message.
 - Show tokens, cost and latency per call and in total in the UI.
 
-## Differentiation (this must feel like my own project, not a copy)
-- Do NOT read, clone or reuse any other student's repo. Build from the dossier and this file only.
-- My angles: FastAPI/Python and DevOps depth (Docker, CI, early deploy, cost and latency monitoring), real multi-round debate where speakers answer each other, live streaming, and a batch mode that runs many hearings and reports how outcomes vary by model and role.
-- I must understand every line. Prefer small, readable code over clever code. Explain non-obvious decisions in short docs.
+## Approach and scope
+- Build only from the case dossier (docs/case-dossier.md) and this file. No external code from other projects.
+- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring); a real multi-round debate where speakers respond to each other; live streaming; and a batch mode that runs many hearings and reports how outcomes vary by model and role.
+- Code must be small and readable over clever. Every non-obvious decision is explained in short docs.
 
 ## Workflow
 - Deploy a minimal skeleton EARLY (one page, Docker, auto-deploy from GitHub) so hosting problems appear in week one.
@@ -121,10 +122,3 @@ Alternating sides within each round; who speaks first varies per run.
 
 ## README must contain
 Link to the live site at the top, a screenshot, 3-line description, architecture diagram, how to run locally in 2 to 3 commands, how the seven models are chosen, cost and safety limits, how to run tests, CI badge.
-
-## Open questions for the lecturer
-1. Same requirements as last semester?
-2. Does he want a majority verdict, or separate opinions as in the dossier?
-3. Is a separate model per entity required, or is one shared model also acceptable?
-4. Must the app be live and public, and who pays for the API key?
-5. Required submission format (repo link only, report, demo)?
