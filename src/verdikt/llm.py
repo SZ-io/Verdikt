@@ -351,3 +351,25 @@ async def _sse_data(resp: httpx.Response) -> AsyncIterator[dict]:
             yield json.loads(payload)
         except json.JSONDecodeError:
             log.warning("Skipping a malformed stream line")
+
+
+# --- Model catalog -------------------------------------------------------------------------
+
+OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
+
+
+async def fetch_model_ids(
+    *, timeout_s: float = 10.0, transport: httpx.AsyncBaseTransport | None = None
+) -> set[str]:
+    """The ids of every model OpenRouter lists right now.
+
+    Reading the list needs no API key and costs nothing. Raises LLMError when the list cannot
+    be read, so the caller can fall back to the models it already knows.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=timeout_s, transport=transport) as http:
+            resp = await http.get(OPENROUTER_MODELS_URL)
+            resp.raise_for_status()
+            return {model["id"] for model in resp.json()["data"]}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise LLMError(f"Could not read the model catalog ({type(exc).__name__})") from None

@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # before the "/", usually the company). Off for the fake pools, which share one family.
     require_distinct_families: bool = False
 
+    # When on, models that OpenRouter no longer lists are dropped from the pools before each
+    # draw. Off by default: it needs the internet, and the fake pools are not listed anyway.
+    check_catalog: bool = False
+
     @property
     def demo_mode(self) -> bool:
         return self.openrouter_api_key is None or not self.openrouter_api_key.get_secret_value()

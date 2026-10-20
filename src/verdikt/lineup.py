@@ -8,14 +8,24 @@ from the same pool takes over, and the swap is recorded.
 The draw is a shuffle driven by a seed (a number). The same seed and pools always give the
 same lineup, so a hearing can be reproduced. This module never names a model or an entity:
 model ids come from settings and entities come from the case.
+
+Optionally, the pools are first checked against OpenRouter's live list of models, so a model
+that has been retired is not drawn. If the list cannot be read, the pools are used as they are.
 """
 
+import logging
 import random
 import secrets
+import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum
 
 from verdikt.case import Case
+from verdikt.config import Settings
+from verdikt.llm import LLMError, fetch_model_ids
+
+log = logging.getLogger(__name__)
 
 
 class Pool(Enum):
@@ -203,3 +213,75 @@ def _choose(groups: list[tuple[list[str], int]], distinct_families: bool) -> lis
         return False
 
     return chosen if fill(0, 0, groups[0][1]) else None
+
+
+# --- Live catalog --------------------------------------------------------------------------
+
+
+class ModelCatalog:
+    """Remembers OpenRouter's list of model ids for a while, so it is not fetched every hearing."""
+
+    def __init__(
+        self,
+        fetch: Callable[[], Awaitable[set[str]]] = fetch_model_ids,
+        ttl_s: float = 3600.0,
+        clock: Callable[[], float] = time.monotonic,  # tests pass a fake clock
+    ):
+        self._fetch = fetch
+        self._ttl_s = ttl_s
+        self._clock = clock
+        self._ids: set[str] | None = None
+        self._fetched_at = 0.0
+
+    async def model_ids(self) -> set[str] | None:
+        """The listed model ids, or None if the list has never been read successfully.
+
+        A fresh copy is fetched at most once per ttl_s. If a refresh fails, the last good copy
+        is kept.
+        """
+        if self._ids is not None and self._clock() - self._fetched_at < self._ttl_s:
+            return self._ids
+        try:
+            self._ids = await self._fetch()
+            self._fetched_at = self._clock()
+        except LLMError as exc:
+            log.warning("%s; using the last known list or the configured pools", exc)
+        return self._ids
+
+
+_default_catalog = ModelCatalog()
+
+
+async def lineup_from_settings(
+    case: Case,
+    settings: Settings,
+    *,
+    seed: int | None = None,
+    catalog: ModelCatalog | None = None,
+) -> Lineup:
+    """Draw a lineup from the pools in settings, checked against the live catalog if enabled."""
+    judge_pool = settings.judge_models
+    representative_pool = settings.representative_models
+
+    if settings.check_catalog:
+        listed = await (catalog or _default_catalog).model_ids()
+        if listed is None:
+            log.warning("Model catalog unavailable; using the configured pools as they are")
+        else:
+            judge_pool = _only_listed("judge", judge_pool, listed)
+            representative_pool = _only_listed("representative", representative_pool, listed)
+
+    return draw_lineup(
+        case,
+        judge_pool,
+        representative_pool,
+        seed=seed,
+        require_distinct_families=settings.require_distinct_families,
+    )
+
+
+def _only_listed(name: str, pool: list[str], listed: set[str]) -> list[str]:
+    missing = [model for model in pool if model not in listed]
+    if missing:
+        log.warning("Dropping %s pool models not in the catalog: %s", name, ", ".join(missing))
+    return [model for model in pool if model in listed]

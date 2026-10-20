@@ -1,0 +1,14 @@
+{
+  "_note": "Hand-made sample in the shape of OpenRouter's GET /api/v1/models reply. The ids are invented; nothing was downloaded.",
+  "data": [
+    {"id": "a/x", "name": "A: X", "context_length": 128000, "pricing": {"prompt": "0.0000001", "completion": "0.0000004"}},
+    {"id": "b/y", "name": "B: Y", "context_length": 128000, "pricing": {"prompt": "0.0000001", "completion": "0.0000004"}},
+    {"id": "c/z", "name": "C: Z", "context_length": 64000, "pricing": {"prompt": "0.0000002", "completion": "0.0000008"}},
+    {"id": "d/w", "name": "D: W", "context_length": 32000, "pricing": {"prompt": "0.0000001", "completion": "0.0000002"}},
+    {"id": "e/1", "name": "E: 1", "context_length": 32000, "pricing": {"prompt": "0", "completion": "0"}},
+    {"id": "f/2", "name": "F: 2", "context_length": 32000, "pricing": {"prompt": "0.00000005", "completion": "0.0000001"}},
+    {"id": "g/3", "name": "G: 3", "context_length": 128000, "pricing": {"prompt": "0.0000001", "completion": "0.0000003"}},
+    {"id": "h/4", "name": "H: 4", "context_length": 16000, "pricing": {"prompt": "0.00000005", "completion": "0.0000001"}},
+    {"id": "i/5", "name": "I: 5", "context_length": 64000, "pricing": {"prompt": "0.0000001", "completion": "0.0000002"}}
+  ]
+}
