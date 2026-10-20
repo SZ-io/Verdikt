@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
-from verdikt.case import CASE, Case, Representative
+from verdikt.case import CASE, Case, JudgeProfile, Representative
 from verdikt.llm import Message
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
@@ -238,5 +238,70 @@ def representative_messages(
     )
     return [
         {"role": "system", "content": representative_system_prompt(rep, case)},
+        {"role": "user", "content": request},
+    ]
+
+
+# --- Judges --------------------------------------------------------------------------------
+
+OPINION_FORMAT = '{"opinion": "justified" or "not_justified", "reasons": "your reasons as text"}'
+
+
+def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
+    """The fixed part for one judge: the method to follow, the case file and the task.
+
+    It never says or hints which answer is right, and it is the same for every judge apart
+    from the method itself.
+    """
+    sheet = case.charge_sheet
+    limits = LIMITS[Turn.OPINION]
+    return "\n\n".join(
+        [
+            f"This is a fictional, simulated hearing in case {sheet.case_number}, {sheet.title}. "
+            f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
+            "any other judge's opinion, and none of them will see yours.",
+            "YOUR METHOD",
+            f"You follow the judicial method described below, adapted from published opinions "
+            f"of {judge.name}. You are not {judge.name} and do not speak for {judge.name}. Do "
+            f"not predict, claim or imply how {judge.name} would have decided this case. Apply "
+            "the method to this record yourself.",
+            judge.character_signal,
+            *judge.judicial_character,
+            _case_file(case),
+            "YOUR TASK",
+            "\n".join(
+                [
+                    "- Decide the question before the court: was the killing justified, or not "
+                    "justified? Both answers are open to you, and nothing in these instructions "
+                    "favours either.",
+                    f"- {NO_OUTSIDE_KNOWLEDGE}",
+                    "- The agreed facts are not in dispute. The speeches are arguments about "
+                    "them: weigh each on its merits, whoever made it.",
+                    "- Write your own reasons, in the manner your method describes.",
+                    "- Do not set or discuss any sentence. Do not try to anticipate, combine "
+                    "with or speak for the other judges' opinions.",
+                    f"- Your reasons should be {limits.length_text}.",
+                ]
+            ),
+            "ANSWER FORMAT",
+            "Reply with one JSON object and nothing else: no code fences, no text before or "
+            f"after it.\n{OPINION_FORMAT}",
+        ]
+    )
+
+
+def judge_messages(
+    judge: JudgeProfile, transcript: list[Speech], case: Case = CASE
+) -> list[Message]:
+    """The messages for one judge: the fixed part, then the full transcript and the request."""
+    request = "\n\n".join(
+        [
+            transcript_block(transcript, case),
+            "The hearing is over. Write your opinion now, as one JSON object in the answer "
+            "format above.",
+        ]
+    )
+    return [
+        {"role": "system", "content": judge_system_prompt(judge, case)},
         {"role": "user", "content": request},
     ]

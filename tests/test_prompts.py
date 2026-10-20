@@ -1,3 +1,5 @@
+import hashlib
+import inspect
 import json
 import math
 from dataclasses import replace
@@ -7,6 +9,7 @@ import pytest
 
 from verdikt.case import CASE
 from verdikt.config import Settings
+from verdikt.lineup import draw_lineup
 from verdikt.prompts import (
     LIMITS,
     PROMPT_VERSION,
@@ -15,6 +18,8 @@ from verdikt.prompts import (
     TRANSCRIPT_WARNING,
     Speech,
     Turn,
+    judge_messages,
+    judge_system_prompt,
     representative_messages,
     transcript_block,
 )
@@ -40,6 +45,11 @@ def all_character_messages():
     for rep in CASE.representatives:
         for turn, kwargs in CHARACTER_TURNS:
             yield rep, representative_messages(rep, turn, TRANSCRIPT, **kwargs)
+
+
+def all_judge_messages():
+    for judge in CASE.judges:
+        yield judge, judge_messages(judge, TRANSCRIPT)
 
 
 def text_of(messages) -> str:
@@ -216,9 +226,158 @@ def model_ids() -> set[str]:
     )
 
 
-def test_no_model_id_or_banned_word_in_any_character_prompt():
-    for _, messages in all_character_messages():
+def test_no_model_id_or_banned_word_in_any_prompt():
+    for _, messages in [*all_character_messages(), *all_judge_messages()]:
         text = text_of(messages)
         for model in model_ids():
             assert model not in text
         assert "tribunal" not in text.lower()
+
+
+# --- Judges --------------------------------------------------------------------------------
+
+
+def test_judge_sees_the_dossier_text_word_for_word():
+    for judge, messages in all_judge_messages():
+        system = messages[0]["content"]
+
+        assert judge.character_signal in system
+        for paragraph in judge.judicial_character:
+            assert paragraph in system
+        assert CASE.issue in system
+        assert CASE.charge_sheet.act_alleged in system
+        for paragraph in CASE.base_premises + CASE.agreed_facts:
+            assert paragraph in system
+
+
+def test_judge_sees_only_their_own_method():
+    for judge, messages in all_judge_messages():
+        for other in CASE.judges:
+            if other.key != judge.key:
+                assert other.character_signal not in messages[0]["content"]
+                assert other.name not in messages[0]["content"]
+
+
+def test_judge_follows_a_method_and_is_not_the_person():
+    for judge, messages in all_judge_messages():
+        system = messages[0]["content"]
+
+        assert "You follow the judicial method described below, adapted from" in system
+        assert f"You are not {judge.name}" in system
+        assert f"Do not predict, claim or imply how {judge.name} would have decided" in system
+
+
+def test_judge_sees_the_full_transcript():
+    for _, messages in all_judge_messages():
+        request = messages[1]["content"]
+        for speech in TRANSCRIPT:
+            assert speech.text in request
+        assert inside_transcript(request, INJECTION)
+        assert INJECTION not in messages[0]["content"]
+
+
+def test_judge_is_asked_for_the_json_opinion_format():
+    for _, messages in all_judge_messages():
+        system = messages[0]["content"]
+
+        assert '"opinion": "justified" or "not_justified"' in system
+        assert '"reasons"' in system
+        assert LIMITS[Turn.OPINION].length_text in system
+        assert "sentence" in system  # told not to set one
+
+
+def test_judges_are_never_told_who_should_win():
+    leaning = [
+        "guilty",
+        "innocent",
+        "convict",
+        "acquit",
+        "should find",
+        "must find",
+        "the right answer is",
+        "clearly justified",
+        "clearly not justified",
+        # Seats are named in the transcript labels only. ("Defense" alone appears in the
+        # question itself: "the necessary defense of others".)
+        "prosecution seat",
+        "defense seat",
+    ]
+    for _, messages in all_judge_messages():
+        system = messages[0]["content"].lower()
+        for phrase in leaning:
+            assert phrase not in system, phrase
+        assert "both answers are open to you" in system
+
+
+def test_judge_prompts_differ_only_in_the_method():
+    # Blank out each judge's own name and profile: what remains must be identical for all.
+    generic = set()
+    for judge in CASE.judges:
+        text = judge_system_prompt(judge)
+        for part in [judge.character_signal, *judge.judicial_character, judge.name]:
+            text = text.replace(part, "<METHOD>")
+        generic.add(text)
+
+    assert len(generic) == 1
+
+
+def test_judges_cannot_be_given_other_opinions():
+    assert list(inspect.signature(judge_messages).parameters) == ["judge", "transcript", "case"]
+
+
+# --- Version guard -------------------------------------------------------------------------
+
+# The fingerprint of every prompt for the sample transcript above, per prompt version.
+FINGERPRINTS = {
+    "v1": "d1676d0904d7f394b36a3c0ea574f01f489d7e5c98f43edb80c9a654a3c872e0",
+}
+
+
+def prompts_fingerprint() -> str:
+    rendered = [messages for _, messages in all_character_messages()]
+    rendered += [messages for _, messages in all_judge_messages()]
+    return hashlib.sha256(json.dumps(rendered, sort_keys=True).encode()).hexdigest()
+
+
+def test_prompt_text_changes_need_a_new_version():
+    fingerprint = prompts_fingerprint()
+
+    assert FINGERPRINTS.get(PROMPT_VERSION) == fingerprint, (
+        "The prompt text changed (or PROMPT_VERSION has no fingerprint yet). Bump "
+        "PROMPT_VERSION in src/verdikt/prompts.py and add it to FINGERPRINTS in "
+        f"tests/test_prompts.py with this value: {fingerprint}"
+    )
+
+
+# --- Any roster size -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "smaller",
+    [
+        replace(CASE, representatives=CASE.representatives[1:]),
+        replace(CASE, judges=CASE.judges[1:]),
+    ],
+    ids=["one representative fewer", "one judge fewer"],
+)
+def test_a_smaller_roster_gets_a_lineup_and_prompts(smaller):
+    settings = Settings(_env_file=None)
+    lineup = draw_lineup(smaller, settings.judge_models, settings.representative_models, seed=1)
+    entities = len(smaller.judges) + len(smaller.representatives)
+
+    assert len(lineup.assignments) == entities
+    assert len({a.model for a in lineup.assignments}) == entities
+
+    speeches = [
+        Speech(rep.key, Turn.OPENING, f"Speech {i}.")
+        for i, rep in enumerate(smaller.representatives)
+    ]
+    for rep in smaller.representatives:
+        system = representative_messages(rep, Turn.CLOSING, speeches, case=smaller)[0]["content"]
+        for other in smaller.representatives:
+            if other.key != rep.key:
+                assert other.name in system
+        assert f"{len(smaller.judges)} judges will each write" in system
+    for judge in smaller.judges:
+        request = judge_messages(judge, speeches, case=smaller)[1]["content"]
+        assert all(speech.text in request for speech in speeches)
