@@ -1,0 +1,147 @@
+"""The live model catalog, tested against a fake network and a saved sample. Fully offline."""
+
+import json
+import logging
+from pathlib import Path
+
+import httpx
+import pytest
+
+from verdikt.case import CASE
+from verdikt.config import Settings
+from verdikt.lineup import ModelCatalog, lineup_from_settings
+from verdikt.llm import OPENROUTER_MODELS_URL, LLMError, fetch_model_ids
+
+SAMPLE = json.loads((Path(__file__).parent / "data" / "openrouter_models_sample.json").read_text())
+SAMPLE_IDS = {model["id"] for model in SAMPLE["data"]}
+
+# Real-looking pools in which one model per pool is no longer listed.
+CHECKED = Settings(
+    _env_file=None,
+    judge_models=["a/x", "b/y", "retired/judge", "c/z", "d/w"],
+    representative_models=["e/1", "f/2", "gone/rep", "g/3", "h/4", "i/5"],
+    require_distinct_families=True,
+    check_catalog=True,
+)
+
+
+def sample_transport(requests: list | None = None) -> httpx.MockTransport:
+    def handler(request):
+        if requests is not None:
+            requests.append(request)
+        return httpx.Response(200, json=SAMPLE)
+
+    return httpx.MockTransport(handler)
+
+
+def failing_transport() -> httpx.MockTransport:
+    def handler(request):
+        raise httpx.ConnectError("no internet", request=request)
+
+    return httpx.MockTransport(handler)
+
+
+class Fetches:
+    """A catalog fetch that counts its calls and can be switched to failing."""
+
+    def __init__(self):
+        self.calls = 0
+        self.fail = False
+
+    async def __call__(self) -> set[str]:
+        self.calls += 1
+        transport = failing_transport() if self.fail else sample_transport()
+        return await fetch_model_ids(transport=transport)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_fetch_reads_the_ids_without_a_key():
+    requests = []
+
+    ids = await fetch_model_ids(transport=sample_transport(requests))
+
+    assert ids == SAMPLE_IDS
+    assert str(requests[0].url) == OPENROUTER_MODELS_URL
+    assert "authorization" not in requests[0].headers
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        lambda request: httpx.Response(503),
+        lambda request: httpx.Response(200, text="not json"),
+        lambda request: httpx.Response(200, json={"unexpected": []}),
+    ],
+)
+async def test_fetch_failures_become_llm_errors(handler):
+    with pytest.raises(LLMError, match="Could not read the model catalog"):
+        await fetch_model_ids(transport=httpx.MockTransport(handler))
+
+
+async def test_unlisted_models_are_dropped_before_the_draw():
+    catalog = ModelCatalog(fetch=Fetches())
+
+    for seed in range(20):
+        lineup = await lineup_from_settings(CASE, CHECKED, seed=seed, catalog=catalog)
+
+        used = [a.model for a in lineup.assignments] + [
+            m for spares in lineup.spares.values() for m in spares
+        ]
+        assert "retired/judge" not in used
+        assert "gone/rep" not in used
+        assert set(used) <= SAMPLE_IDS
+
+
+async def test_catalog_is_fetched_once_and_reused_until_it_expires():
+    fetches, clock = Fetches(), Clock()
+    catalog = ModelCatalog(fetch=fetches, ttl_s=3600, clock=clock)
+
+    await lineup_from_settings(CASE, CHECKED, seed=1, catalog=catalog)
+    await lineup_from_settings(CASE, CHECKED, seed=2, catalog=catalog)
+    assert fetches.calls == 1
+
+    clock.now += 3601
+    await lineup_from_settings(CASE, CHECKED, seed=3, catalog=catalog)
+    assert fetches.calls == 2
+
+
+async def test_failed_refresh_keeps_the_last_good_list():
+    fetches, clock = Fetches(), Clock()
+    catalog = ModelCatalog(fetch=fetches, ttl_s=3600, clock=clock)
+    assert await catalog.model_ids() == SAMPLE_IDS
+
+    clock.now += 3601
+    fetches.fail = True
+
+    assert await catalog.model_ids() == SAMPLE_IDS
+    assert fetches.calls == 2
+
+
+async def test_unreachable_catalog_falls_back_to_the_configured_pools(caplog):
+    caplog.set_level(logging.WARNING)
+    fetches = Fetches()
+    fetches.fail = True
+    settings = Settings(_env_file=None, check_catalog=True)  # the fake pools
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=ModelCatalog(fetch=fetches))
+
+    assert fetches.calls == 1
+    assert all(a.model.startswith("fake/") for a in lineup.assignments)
+    assert "using the configured pools" in caplog.text
+
+
+async def test_catalog_is_not_used_when_the_check_is_off():
+    fetches = Fetches()
+    settings = Settings(_env_file=None)
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=ModelCatalog(fetch=fetches))
+
+    assert fetches.calls == 0
+    assert len({a.model for a in lineup.assignments}) == 7
