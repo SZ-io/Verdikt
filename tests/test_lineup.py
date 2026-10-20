@@ -188,6 +188,23 @@ def test_distinct_families_steps_back_when_a_first_choice_blocks_the_rest():
         assert "d/1" in models(lineup)[: len(CASE.judges)]
 
 
+def test_same_seed_gives_same_lineup_with_distinct_families():
+    # Plain real-looking pools, and pools where the draw must step back. With seed 1 the judge
+    # shuffle is b/1, c/1, a/1, d/1: taking the first three would leave the representatives
+    # short of families, so the draw has to drop a/1 and take d/1 instead (checked by hand).
+    for judges, representatives in [
+        (REAL_LOOKING_JUDGES, REAL_LOOKING_REPRESENTATIVES),
+        (["a/1", "b/1", "c/1", "d/1"], ["a/2", "b/2", "c/2", "e/1", "f/1", "g/1"]),
+    ]:
+        first = draw_lineup(CASE, judges, representatives, seed=1, require_distinct_families=True)
+        second = draw_lineup(CASE, judges, representatives, seed=1, require_distinct_families=True)
+
+        assert first == second
+
+    assert models(first)[: len(CASE.judges)] == ["b/1", "c/1", "d/1"]
+    assert first.spares[Pool.JUDGE] == ("a/1",)
+
+
 def test_distinct_families_fails_clearly_when_the_pools_cannot_satisfy_it():
     judges = ["a/1", "b/1", "c/1", "d/1"]
     representatives = ["a/2", "b/2", "c/2", "d/2", "e/1"]  # only five families in total
