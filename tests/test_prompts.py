@@ -203,7 +203,7 @@ def roster_names() -> set[str]:
     return names | {sheet.accused, sheet.deceased, sheet.title}
 
 
-@pytest.mark.parametrize("module", ["prompts.py"])
+@pytest.mark.parametrize("module", ["prompts.py", "prompts_demo.py"])
 def test_no_names_or_banned_words_in_our_source(module):
     source = (SRC / module).read_text()
 
