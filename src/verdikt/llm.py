@@ -63,9 +63,10 @@ class LLMClient(Protocol):
     ) -> AsyncIterator[str | Usage]:
         """Yield the reply as text pieces, then exactly one Usage record.
 
-        max_tokens caps the length of the visible reply. max_reasoning_tokens caps the hidden
-        "thinking" some models do first, which is also billed. json_output asks for a reply that
-        is a single JSON object (used for judge opinions).
+        max_tokens is the overall ceiling for the call. Some models count their hidden
+        "thinking" inside it, so prompts.py sets it to the room for the answer plus the thinking
+        cap. max_reasoning_tokens caps that thinking, which is also billed. json_output asks for
+        a reply that is a single JSON object (used for judge opinions).
         """
         ...
 
