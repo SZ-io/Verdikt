@@ -75,8 +75,18 @@ def test_word_targets_match_the_plan():
 def test_max_tokens_follows_the_word_target():
     for limits in LIMITS.values():
         expected = math.ceil(limits.max_words * TOKENS_PER_WORD * SAFETY_MARGIN)
-        assert limits.max_tokens == expected + limits.extra_tokens
-        assert limits.max_tokens > limits.max_words  # always room for every word
+        assert limits.answer_tokens == expected + limits.extra_tokens
+        assert limits.answer_tokens > limits.max_words  # always room for every word
+
+
+def test_thinking_can_never_use_up_the_room_for_the_answer():
+    for limits in LIMITS.values():
+        assert limits.max_tokens == limits.answer_tokens + limits.max_reasoning_tokens
+        # Even if a model spends its whole thinking cap inside max_tokens, the answer still fits.
+        assert limits.max_tokens - limits.max_reasoning_tokens >= limits.answer_tokens
+
+    more_thinking = replace(LIMITS[Turn.OPINION], max_reasoning_tokens=5000)
+    assert more_thinking.max_tokens == LIMITS[Turn.OPINION].answer_tokens + 5000
 
 
 def test_changing_the_word_target_changes_both_text_and_ceiling():

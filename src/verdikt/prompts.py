@@ -42,9 +42,18 @@ class TurnLimits:
     extra_tokens: int = 0  # room for anything around the words, such as JSON
 
     @property
-    def max_tokens(self) -> int:
-        """The hard ceiling for the answer, worked out from the word target."""
+    def answer_tokens(self) -> int:
+        """Room for the answer itself, worked out from the word target."""
         return math.ceil(self.max_words * TOKENS_PER_WORD * SAFETY_MARGIN) + self.extra_tokens
+
+    @property
+    def max_tokens(self) -> int:
+        """The hard ceiling sent with the request: room for the answer plus the thinking cap.
+
+        Some models count their thinking inside max_tokens. Adding the cap on top means the
+        thinking can never use up the room meant for the answer.
+        """
+        return self.answer_tokens + self.max_reasoning_tokens
 
     @property
     def length_text(self) -> str:

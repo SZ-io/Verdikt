@@ -289,11 +289,13 @@ Target lengths for every kind of turn sit in one small table:
 | Closing statement | about 200 words |
 | Judge's reasons | 300 to 500 words |
 
-From each target, the program also works out a hard ceiling on how much the model may write
-(its `max_tokens`), with room to spare. Change one number and both the instruction and the
-ceiling follow. The same table holds a cap on each model's hidden "thinking". These caps will
-be checked with real models before the first real hearing, because models handle them
-differently.
+From each target, the program also works out how much room the answer needs, with some to
+spare. Change one number and both the instruction and the room follow. The same table holds a
+cap on each model's hidden "thinking". The hard ceiling sent to the model (its `max_tokens`) is
+the room for the answer plus the thinking cap. Some models count their thinking inside that
+ceiling, and adding the cap on top means the thinking can never crowd out the answer. These
+caps will be checked with real models before the first real hearing, because models handle
+them differently.
 
 ### Prompt versions
 
