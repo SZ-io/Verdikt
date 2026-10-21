@@ -50,3 +50,6 @@ Bugs we found and how we fixed them.
 - [ ] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
   Found: review of PR #14. Fix at: now.
   Fix: a test checks the request asks for usage, so cost tracking can't silently break.
+- [ ] **B15. Nothing proved the tests clear a real API key from the terminal (no test depended on the key, so a leak wouldn't be noticed).**
+  Found: re-check of PR #14. Fix at: now.
+  Fix: a test checks the settings stay in demo mode with fake pools even when a key is set.
