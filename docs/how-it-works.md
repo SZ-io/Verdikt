@@ -8,9 +8,10 @@ glossary at the bottom.
 
 ### What it is
 
-Verdikt runs a hearing where seven AI **models** speak: four characters argue and three judges
-write opinions. Each of them is a different model, run by a different company. We reach all of
-them through one service, OpenRouter, which passes our questions on to the right model.
+Verdikt runs a hearing where seven AI **models** speak: in this case, four characters argue and
+three judges write opinions. Each of them is a different model, run by a different company. We
+reach all of them through one service, OpenRouter, which passes our questions on to the right
+model.
 
 The **LLM client** is the part of our code that makes those calls. ("LLM" means large language
 model, the kind of AI that writes text.)
@@ -105,7 +106,6 @@ mistaken for real models.
 
 ### Not built yet
 
-- Choosing which seven models take part in a hearing (added in the next section).
 - The hearing itself: the speaking order and the rounds. (The prompts are described further
   down.)
 - Reading and checking the judges' opinions.
@@ -120,8 +120,9 @@ handle models that do not.
 ### What it is
 
 Before a hearing starts, Verdikt decides which AI model will speak for whom. Each of the seven
-speakers (four characters and three judges) gets a different model. We call this pairing the
-**lineup**. The characters and judges stay the same; only the model behind each one changes.
+speakers (in this case, four characters and three judges) gets a different model. We call this
+pairing the **lineup**. The characters and judges stay the same; only the model behind each one
+changes.
 
 Think of a theatre company with two groups of actors. Before each show, names are drawn from a
 hat to decide who plays which part. The stronger actors are kept in their own hat for the

@@ -62,6 +62,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 ## Layout (src layout, package `verdikt`, created with `uv init --package`)
 ```
 src/verdikt/
+  config.py      settings from environment variables (pydantic-settings)
   case.py        canonical case file, character and judge profiles
   prompts.py     all prompts, version controlled
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
@@ -71,6 +72,7 @@ src/verdikt/
   budget.py      cost ceilings and rate limits
   db.py, models.py   persistence
   main.py        FastAPI app and routes
+  fake_demo.py, lineup_demo.py, prompts_demo.py   offline demo scripts (python -m verdikt.<name>)
   static/, templates/
 tests/
 docs/            short intent, spec, architecture notes
