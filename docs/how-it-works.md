@@ -340,8 +340,11 @@ them differently.
 
 The prompts have a version name, currently `v2`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
-every prompt. If someone changes a prompt without changing the version, the test fails and
-explains what to do.
+every prompt, for a short sample hearing. It does this for three versions of the cast: this
+case as it is, the same case without the person who died among the speakers, and the case with
+a single judge. The last two exist because some lines of the prompts read differently for
+them. If someone changes a prompt without changing the version, the test fails and explains
+what to do. Lines that only appear for other casts would not be noticed.
 
 Version `v2` changed only the line about the person who died (see above). For this case the
 prompts read exactly as in `v1`, because the person who died is one of the speakers.
