@@ -47,3 +47,6 @@ Bugs we found and how we fixed them.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
+- [ ] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
+  Found: review of PR #14. Fix at: now.
+  Fix: a test checks the request asks for usage, so cost tracking can't silently break.
