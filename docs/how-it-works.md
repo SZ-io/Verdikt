@@ -62,6 +62,10 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
 
+The tests stay offline even if a key or real model names are set on the computer running
+them: before each test, those settings are cleared, so a test can never reach a real model or
+spend money by accident.
+
 ### Demo mode
 
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of

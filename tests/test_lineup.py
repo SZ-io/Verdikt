@@ -4,9 +4,10 @@ from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.lineup import Lineup, LineupError, Pool, draw_lineup, family
 
-SETTINGS = Settings(_env_file=None)
-JUDGES = SETTINGS.judge_models
-REPRESENTATIVES = SETTINGS.representative_models
+# The default (fake) pools. Read from the class, not from Settings(), because module-level code
+# runs before the conftest fixture clears the terminal's settings.
+JUDGES = Settings.model_fields["judge_models"].default
+REPRESENTATIVES = Settings.model_fields["representative_models"].default
 SEEDS = range(50)  # fixed seeds, so every run checks the same lineups
 
 
