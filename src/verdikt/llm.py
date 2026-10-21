@@ -41,7 +41,7 @@ class Usage:
     input_tokens: int
     output_tokens: int
     cost_usd: float | None  # None when the provider did not report a cost
-    latency_s: float  # from sending the request to receiving the last piece
+    latency_s: float  # from the first attempt to the last piece, including any retry waits
     simulated: bool  # True when the reply came from FakeClient, not a real model
 
 
