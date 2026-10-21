@@ -26,6 +26,13 @@ jobs:
 
       - name: Test
         run: uv run pytest
+        # Junk model settings: tests/conftest.py must clear them, or the tests fail.
+        env:
+          OPENROUTER_API_KEY: junk-key-for-ci
+          JUDGE_MODELS: '["junk/judge"]'
+          REPRESENTATIVE_MODELS: '["junk/rep"]'
+          REQUIRE_DISTINCT_FAMILIES: "true"
+          CHECK_CATALOG: "true"
 
   docker:
     runs-on: ubuntu-latest

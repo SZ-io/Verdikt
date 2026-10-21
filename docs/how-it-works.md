@@ -65,9 +65,11 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
 
-The tests stay offline even if a key or real model names are set on the computer running
-them: before each test, those settings are cleared, so a test can never reach a real model or
-spend money by accident.
+The tests never use the internet: they talk only to the fake client, or to a pretend
+connection that stands in for OpenRouter. On top of that, before each test the settings for the
+key and the model names are cleared, so a key or real model names set on the computer running
+the tests are ignored. The automatic checks on GitHub set junk values for these settings on
+purpose, to prove that clearing them works.
 
 ### Demo mode
 
