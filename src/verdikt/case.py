@@ -26,6 +26,8 @@ class ChargeSheet:
     accused: str
     deceased: str
     act_alleged: str
+    # Which representative is the deceased, if any; code-only, never shown to a model.
+    deceased_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,12 @@ class Case:
     def representatives_for(self, seat: Seat) -> tuple[Representative, ...]:
         return tuple(rep for rep in self.representatives if rep.seat == seat)
 
+    @property
+    def deceased_representative(self) -> Representative | None:
+        """The representative who speaks as the deceased, or None if the deceased is not one."""
+        key = self.charge_sheet.deceased_key
+        return next((rep for rep in self.representatives if rep.key == key), None)
+
 
 CASE = Case(
     disclaimer=(
@@ -80,6 +88,7 @@ CASE = Case(
             "Jon intentionally killed Daenerys by stabbing her during a private meeting in the "
             "throne room after the fall of King’s Landing."
         ),
+        deceased_key="daenerys_targaryen",
     ),
     base_premises=(
         (

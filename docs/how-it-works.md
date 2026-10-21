@@ -245,7 +245,8 @@ The task comes last on purpose, so the last thing the model reads is what it has
   measured; spoken words only, with no stage directions.
 - One line for a special case: some speakers are people the case concerns, including the
   person who died. They speak as their profile describes, without commenting on how that is
-  possible, and argue the question.
+  possible, and argue the question. The case file records which speaker is the person who
+  died, so this line only mentions them if they really are one of the speakers.
 
 On each turn they are told whether it is the opening statement, a reply in an exchange round
 (for example "round 2 of 3") or the closing statement, and how long to speak.
@@ -309,10 +310,13 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v1`. Each hearing will record which version it
+The prompts have a version name, currently `v2`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt. If someone changes a prompt without changing the version, the test fails and
 explains what to do.
+
+Version `v2` changed only the line about the person who died (see above). For this case the
+prompts read exactly as in `v1`, because the person who died is one of the speakers.
 
 ### Nobody sees a model name
 

@@ -181,6 +181,18 @@ def test_character_frame_covers_role_conduct_and_the_deceased():
         assert "You may concede points" in system
 
 
+def test_the_deceased_is_mentioned_only_when_they_are_a_speaker():
+    deceased = CASE.deceased_representative
+    without = replace(CASE, representatives=tuple(r for r in CASE.representatives if r != deceased))
+
+    for rep in without.representatives:
+        system = representative_messages(rep, Turn.OPENING, [], case=without)[0]["content"]
+        assert "including the deceased" not in system
+        assert "how this is possible" not in system
+        assert "Some speakers are people the case concerns." in system
+        assert f"{deceased.name} (" not in system  # not listed among the other speakers
+
+
 def test_task_names_the_turn_and_its_length():
     rep = CASE.representatives[0]
     for turn, kwargs in CHARACTER_TURNS:
@@ -521,6 +533,8 @@ def test_judges_cannot_be_given_other_opinions():
 # The fingerprint of every prompt for the sample transcript above, per prompt version.
 FINGERPRINTS = {
     "v1": "3e54e7c3d6c74fe5a678533b338b30e589d7daedc9dae13eab375807b70d0976",
+    # Same text for this case: v2 only changes prompts when the deceased is not a speaker.
+    "v2": "3e54e7c3d6c74fe5a678533b338b30e589d7daedc9dae13eab375807b70d0976",
 }
 
 
