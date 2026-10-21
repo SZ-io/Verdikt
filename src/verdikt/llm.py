@@ -41,13 +41,21 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float | None  # None when the provider did not report a cost
+    cost_usd: float  # a reply that reports no cost is treated as a failed call
     latency_s: float  # from the first attempt to the last piece, including any retry waits
     simulated: bool  # True when the reply came from FakeClient, not a real model
 
 
 class LLMError(Exception):
-    """A model call failed for good (after any retries). The message never contains the key."""
+    """A model call failed for good (after any retries). The message never contains the key.
+
+    `usage` holds the failed call's tokens and cost when the provider reported them (a reply cut
+    off at max_tokens is still paid for), so money spent on failed calls can be counted.
+    """
+
+    def __init__(self, message: str, *, usage: Usage | None = None):
+        super().__init__(message)
+        self.usage = usage
 
 
 class LLMClient(Protocol):
@@ -216,6 +224,30 @@ class _Chunk(BaseModel):
     error: dict | str | None = None
 
 
+class _ReportedUsage(BaseModel):
+    """What OpenRouter reports at the end of a reply when asked to include usage."""
+
+    prompt_tokens: int
+    completion_tokens: int
+    cost: float
+
+
+def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None:
+    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost."""
+    try:
+        counts = _ReportedUsage.model_validate(reported)
+    except ValidationError:
+        return None
+    return Usage(
+        model=model,
+        input_tokens=counts.prompt_tokens,
+        output_tokens=counts.completion_tokens,
+        cost_usd=counts.cost,
+        latency_s=time.monotonic() - start,
+        simulated=False,
+    )
+
+
 class OpenRouterClient:
     """Streams replies from OpenRouter, retrying short-lived failures.
 
@@ -297,7 +329,7 @@ class OpenRouterClient:
                 detail = (await resp.aread()).decode(errors="replace")[:300]
                 raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
 
-            usage: dict = {}
+            reported: dict | None = None
             async for payload in _sse_data(resp):
                 if payload == "[DONE]":
                     break
@@ -310,16 +342,12 @@ class OpenRouterClient:
                     piece = choice.delta.content if choice.delta else None
                     if piece:
                         yield piece
-                usage = chunk.usage or usage
+                reported = chunk.usage or reported
 
-        yield Usage(
-            model=model,
-            input_tokens=usage.get("prompt_tokens", 0),
-            output_tokens=usage.get("completion_tokens", 0),
-            cost_usd=usage.get("cost"),
-            latency_s=time.monotonic() - start,
-            simulated=False,
-        )
+        usage = _usage_from(model, reported, start)
+        if usage is None:
+            raise LLMError(f"{model}: the reply did not report its token counts and cost")
+        yield usage
 
     def _read_chunk(self, model: str, payload: str) -> _Chunk:
         """One piece of the stream, checked against the shape above.

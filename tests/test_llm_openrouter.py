@@ -235,6 +235,30 @@ async def test_keep_alive_comments_and_blank_lines_are_ignored():
     assert usage.cost_usd == 0.00042
 
 
+@pytest.mark.parametrize(
+    "usage",
+    [
+        None,
+        {"prompt_tokens": 12, "completion_tokens": 3},
+        {"cost": 0.00042},
+        {"prompt_tokens": 12, "completion_tokens": 3, "cost": None},
+    ],
+    ids=["no usage", "no cost", "no token counts", "cost is null"],
+)
+async def test_a_reply_without_tokens_and_cost_is_a_failure(usage):
+    final = {"choices": [{"delta": {"content": "court."}}]}
+    if usage is not None:
+        final["usage"] = usage
+
+    def handler(request):
+        return httpx.Response(200, content=sse(final))
+
+    with pytest.raises(LLMError, match="did not report its token counts and cost") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.usage is None
+
+
 async def test_no_retry_once_text_has_been_sent():
     calls = []
 

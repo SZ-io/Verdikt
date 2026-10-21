@@ -42,7 +42,8 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    the end. Later this lets the website show a speech appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
    The time is counted from the first try, so it includes any waiting between retries (see the
-   next point).
+   next point). If OpenRouter does not report the tokens and the cost, the call counts as
+   failed: the spending limits (built later) need a cost for every call.
 5. If the service is busy or briefly broken, it waits and tries again (a **retry**), up to three
    times in total. Each wait is longer than the last, plus a small random extra so that many
    waiting callers do not all try again at the same moment. If the service says how long to
