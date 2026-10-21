@@ -53,6 +53,17 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    be read (it is not proper JSON, or has the wrong shape), the call is reported as failed, with
    a short reason, instead of crashing the program. The "still working" notes OpenRouter sends
    while a model is thinking are skipped, as they should be.
+7. A reply can also arrive without any error and still be unusable. Each of these counts as a
+   failed call, with a reason:
+   - it stops before OpenRouter's "finished" signal;
+   - it was cut off because it reached its length limit;
+   - it is empty, or only spaces;
+   - it does not say how many tokens it used and what it cost.
+
+   The client does not retry these itself, because part of the text may already have been
+   passed on. The hearing (a later step) decides whether to try again or switch to a spare
+   model, and throws away any text that arrived. If the failed call was still paid for, its
+   cost travels with the failure, so the spending limits can count it.
 
 ### The fake client
 

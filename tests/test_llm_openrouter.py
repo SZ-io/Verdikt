@@ -14,11 +14,15 @@ KEY = "sk-or-test-SECRET-1234567890"
 MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
 
 
-def sse(*events: dict) -> bytes:
+USAGE = {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.00042}
+
+
+def sse(*events: dict, done: bool = True) -> bytes:
     """Build a streamed reply the way OpenRouter sends it, including a keep-alive comment."""
     lines = [": OPENROUTER PROCESSING"]
     lines += [f"data: {json.dumps(event)}" for event in events]
-    lines.append("data: [DONE]")
+    if done:
+        lines.append("data: [DONE]")
     return ("\n\n".join(lines) + "\n\n").encode()
 
 
@@ -28,10 +32,7 @@ def ok_reply() -> httpx.Response:
         content=sse(
             {"choices": [{"delta": {"content": "Hello "}}]},
             {"choices": [{"delta": {"content": "court."}}]},
-            {
-                "choices": [{"delta": {}}],
-                "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.00042},
-            },
+            {"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": USAGE},
         ),
     )
 
@@ -257,6 +258,46 @@ async def test_a_reply_without_tokens_and_cost_is_a_failure(usage):
         await collect(make_client(handler))
 
     assert failure.value.usage is None
+
+
+@pytest.mark.parametrize(
+    ("events", "done", "reason"),
+    [
+        ([{"choices": [{"delta": {"content": "Hello"}}], "usage": USAGE}], False, "without"),
+        (
+            [{"choices": [{"delta": {"content": "Hello"}, "finish_reason": "length"}]}],
+            True,
+            "cut off at max_tokens",
+        ),
+        ([{"choices": [{"delta": {}, "finish_reason": "stop"}]}], True, "was empty"),
+        ([{"choices": [{"delta": {"content": " \n "}}]}], True, "was empty"),
+    ],
+    ids=["no [DONE]", "cut off", "empty", "only whitespace"],
+)
+async def test_an_incomplete_reply_is_a_failure(events, done, reason):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=sse(*events, {"usage": USAGE}, done=done))
+
+    with pytest.raises(LLMError, match=reason):
+        await collect(make_client(handler))
+
+    assert len(calls) == 1  # not retried in the client: the hearing decides what to do
+
+
+async def test_a_failed_reply_carries_the_cost_already_spent():
+    def handler(request):
+        cut_off = {"choices": [{"delta": {"content": "Hel"}, "finish_reason": "length"}]}
+        return httpx.Response(200, content=sse(cut_off, {"usage": USAGE}))
+
+    with pytest.raises(LLMError, match="cut off") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.usage is not None
+    assert failure.value.usage.cost_usd == 0.00042
+    assert failure.value.usage.output_tokens == 3
 
 
 async def test_no_retry_once_text_has_been_sent():

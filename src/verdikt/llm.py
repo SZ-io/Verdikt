@@ -248,6 +248,21 @@ def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None
     )
 
 
+def _why_incomplete(
+    finished: bool, finish_reason: str | None, has_text: bool, usage: Usage | None
+) -> str | None:
+    """Why a reply that arrived without errors still cannot count as a success, if it can't."""
+    if not finished:
+        return "the reply ended without [DONE]"
+    if finish_reason == "length":
+        return "the reply was cut off at max_tokens"
+    if not has_text:
+        return "the reply was empty"
+    if usage is None:
+        return "the reply did not report its token counts and cost"
+    return None
+
+
 class OpenRouterClient:
     """Streams replies from OpenRouter, retrying short-lived failures.
 
@@ -330,8 +345,11 @@ class OpenRouterClient:
                 raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
 
             reported: dict | None = None
+            finished = has_text = False
+            finish_reason = None
             async for payload in _sse_data(resp):
                 if payload == "[DONE]":
+                    finished = True
                     break
                 chunk = self._read_chunk(model, payload)
                 if chunk.error is not None:
@@ -341,12 +359,17 @@ class OpenRouterClient:
                 for choice in chunk.choices:
                     piece = choice.delta.content if choice.delta else None
                     if piece:
+                        has_text = has_text or bool(piece.strip())
                         yield piece
+                    finish_reason = choice.finish_reason or finish_reason
                 reported = chunk.usage or reported
 
         usage = _usage_from(model, reported, start)
-        if usage is None:
-            raise LLMError(f"{model}: the reply did not report its token counts and cost")
+        problem = _why_incomplete(finished, finish_reason, has_text, usage)
+        if problem:
+            # Not retried here: text may already have been handed out. The caller decides
+            # whether to retry or use a spare, and must discard any text it received.
+            raise LLMError(f"{model}: {problem}", usage=usage)
         yield usage
 
     def _read_chunk(self, model: str, payload: str) -> _Chunk:
