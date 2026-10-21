@@ -27,6 +27,9 @@ from verdikt.llm import LLMError, fetch_model_ids
 
 log = logging.getLogger(__name__)
 
+# How many unused models each pool must keep, so a failed model can always be replaced.
+MIN_SPARES = 1
+
 
 class Pool(Enum):
     JUDGE = "judge"
@@ -169,10 +172,10 @@ def draw_lineup(
 
 def _check_pool(name: str, pool: list[str], needed: int, require_distinct_families: bool) -> None:
     """Fail early, with a clear message, when a pool cannot possibly be enough."""
-    if len(pool) < needed + 1:
+    if len(pool) < needed + MIN_SPARES:
         raise LineupError(
-            f"The {name} pool has {len(pool)} models; it needs at least {needed + 1}"
-            f" ({needed} for the hearing + 1 spare)."
+            f"The {name} pool has {len(pool)} models; it needs at least {needed + MIN_SPARES}"
+            f" ({needed} for the hearing + {MIN_SPARES} spare)."
         )
     families = {family(model) for model in pool}
     if require_distinct_families and len(families) < needed:
@@ -186,8 +189,8 @@ def _choose(groups: list[tuple[list[str], int]], distinct_families: bool) -> lis
     """Pick models for every group, in each group's shuffled order, or None if impossible.
 
     Each group is (shuffled pool, how many to take). The first combination found that keeps
-    every model different (and every family different, if asked) and leaves at least one spare
-    in each pool wins. Because the pools are shuffled by the seed, that first combination is
+    every model different (and every family different, if asked) and leaves at least MIN_SPARES
+    spare in each pool wins. Because the pools are shuffled by the seed, that first combination is
     the seeded draw. When the first choices would make the later ones impossible (for example a
     judge taking the only model of a family the representatives need), it steps back and tries
     the next option, so a valid lineup is found whenever one exists.
@@ -198,7 +201,7 @@ def _choose(groups: list[tuple[list[str], int]], distinct_families: bool) -> lis
         if still_needed == 0:
             if group + 1 < len(groups):
                 return fill(group + 1, 0, groups[group + 1][1])
-            return all(any(m not in chosen for m in pool) for pool, _ in groups)
+            return _every_pool_keeps_a_spare(groups, chosen)
         pool = groups[group][0]
         for i in range(start, len(pool)):
             model = pool[i]
@@ -213,6 +216,11 @@ def _choose(groups: list[tuple[list[str], int]], distinct_families: bool) -> lis
         return False
 
     return chosen if fill(0, 0, groups[0][1]) else None
+
+
+def _every_pool_keeps_a_spare(groups: list[tuple[list[str], int]], chosen: list[str]) -> bool:
+    """True when every pool still has at least MIN_SPARES models that were not chosen."""
+    return all(sum(model not in chosen for model in pool) >= MIN_SPARES for pool, _ in groups)
 
 
 # --- Live catalog --------------------------------------------------------------------------
