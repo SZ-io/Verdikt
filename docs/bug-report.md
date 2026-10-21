@@ -23,18 +23,24 @@ Bugs we found and how we fixed them.
 - [x] **B6. A judge's hidden thinking could use up the room meant for its answer.**
   Found: reading the step 6 prompts. Fixed in: PR #12.
   Fix: the thinking allowance is added on top of the answer's room.
+- [x] **B7. A new kind of turn would silently get the closing-statement instructions.**
+  Found: health check. Fixed in: PR #14.
+  Fix: one lookup table of instructions per turn, so a missing entry fails loudly.
+- [x] **B8. The "including the deceased" line is shown even if the deceased isn't a speaker.**
+  Found: health check. Fixed in: PR #14.
+  Fix: show it only when the deceased is one of the representatives.
+- [x] **B9. Tests fail if model settings are set in the terminal.**
+  Found: health check. Fixed in: PR #14.
+  Fix: tests clear those settings, so they always run offline with fake models.
+- [x] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
+  Found: review of PR #14. Fixed in: PR #14.
+  Fix: a test checks the request asks for usage, so cost tracking can't silently break.
+- [x] **B15. Nothing proved the tests clear a real API key from the terminal (no test depended on the key, so a leak wouldn't be noticed).**
+  Found: re-check of PR #14. Fixed in: PR #14.
+  Fix: a test checks the settings stay in demo mode with fake pools even when a key is set.
 
 ## Open
 
-- [ ] **B7. A new kind of turn would silently get the closing-statement instructions.**
-  Found: health check. Fix at: now.
-  Fix: one lookup table of instructions per turn, so a missing entry fails loudly.
-- [ ] **B8. The "including the deceased" line is shown even if the deceased isn't a speaker.**
-  Found: health check. Fix at: now.
-  Fix: show it only when the deceased is one of the representatives.
-- [ ] **B9. Tests fail if model settings are set in the terminal.**
-  Found: health check. Fix at: now.
-  Fix: tests clear those settings, so they always run offline with fake models.
 - [ ] **B10. The judge's answer format is defined in more than one place.**
   Found: health check. Fix at: step 7.
   Fix: one definition that the prompt, the fake client and the checker all follow.
@@ -47,9 +53,3 @@ Bugs we found and how we fixed them.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
-  Found: review of PR #14. Fix at: now.
-  Fix: a test checks the request asks for usage, so cost tracking can't silently break.
-- [ ] **B15. Nothing proved the tests clear a real API key from the terminal (no test depended on the key, so a leak wouldn't be noticed).**
-  Found: re-check of PR #14. Fix at: now.
-  Fix: a test checks the settings stay in demo mode with fake pools even when a key is set.
