@@ -67,8 +67,8 @@ need no internet) and demo mode.
 
 The tests never use the internet: they talk only to the fake client, or to a pretend
 connection that stands in for OpenRouter. On top of that, before each test the settings for the
-key and the model names are cleared, so a key or real model names set on the computer running
-the tests are ignored. The automatic checks on GitHub set junk values for these settings on
+key and the model names are cleared, and the local settings file (`.env`) is switched off, so a
+key or real model names set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
 purpose, to prove that clearing them works.
 
 ### Demo mode
