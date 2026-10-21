@@ -117,10 +117,10 @@ It works offline and costs nothing. It prints three things:
 After each answer comes a receipt line, for example:
 
 ```
-  -> 10 tokens in, 69 out, $0.0000, 0.1 ms, simulated=True
+  -> 10 tokens in, 67 out, $0.0000, 0.1 ms, simulated=True
 ```
 
-That reads: the question was about 10 tokens long, the answer about 69, it cost nothing, it took
+That reads: the question was about 10 tokens long, the answer about 67, it cost nothing, it took
 a tenth of a millisecond, and it was simulated. (The fake client counts words as a stand-in for
 tokens.) The model names, such as `fake/speaker-a`, are made up on purpose so they can never be
 mistaken for real models.
