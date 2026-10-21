@@ -84,6 +84,7 @@ async def test_streams_text_then_usage():
     assert body["max_tokens"] == 300
     assert body["reasoning"] == {"max_tokens": 100}
     assert body["stream"] is True
+    assert body["usage"] == {"include": True}  # without it, tokens and cost are never reported
     assert "response_format" not in body
     assert requests[0].headers["authorization"] == f"Bearer {KEY}"
 
