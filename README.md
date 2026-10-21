@@ -7,6 +7,7 @@ Four characters argue the case and three judges, each following a different judi
 Every one of the seven speakers is backed by a different language model.
 
 > Work in progress: the deployment skeleton is live. The hearing, screenshot and architecture diagram follow.
+
 **Live site:** https://verdikt-r1dx.onrender.com/
 (On the free plan, the first load after inactivity can take up to a minute.)
 
