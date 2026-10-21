@@ -114,6 +114,7 @@ Alternating sides within each round; who speaks first varies per run.
 - Do not commit, push, deploy or spend model credits unless I ask.
 - Keep the app working at every merge.
 - Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
+- Bugs are logged in docs/bug-report.md, one line each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
 
 ## Commands
 - `uv sync`: install everything from the lockfile
