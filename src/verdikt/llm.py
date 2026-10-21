@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+from pydantic import BaseModel, ValidationError
 
 from verdikt.config import Settings
 
@@ -196,6 +197,25 @@ class _Retryable(Exception):
         self.retry_after = retry_after
 
 
+# The shape of one streamed piece from OpenRouter. Only the fields we use are listed; others
+# are ignored. A piece that does not fit (wrong types, a list, plain text) fails validation.
+
+
+class _Delta(BaseModel):
+    content: str | None = None
+
+
+class _Choice(BaseModel):
+    delta: _Delta | None = None
+    finish_reason: str | None = None
+
+
+class _Chunk(BaseModel):
+    choices: list[_Choice] = []
+    usage: dict | None = None
+    error: dict | str | None = None
+
+
 class OpenRouterClient:
     """Streams replies from OpenRouter, retrying short-lived failures.
 
@@ -278,15 +298,19 @@ class OpenRouterClient:
                 raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
 
             usage: dict = {}
-            async for data in _sse_data(resp):
-                if "error" in data:
-                    message = str(data["error"].get("message", data["error"]))
+            async for payload in _sse_data(resp):
+                if payload == "[DONE]":
+                    break
+                chunk = self._read_chunk(model, payload)
+                if chunk.error is not None:
+                    error = chunk.error
+                    message = error.get("message", error) if isinstance(error, dict) else error
                     raise LLMError(self._scrub(f"{model}: provider error: {message}"))
-                for choice in data.get("choices", []):
-                    piece = (choice.get("delta") or {}).get("content")
+                for choice in chunk.choices:
+                    piece = choice.delta.content if choice.delta else None
                     if piece:
                         yield piece
-                usage = data.get("usage") or usage
+                usage = chunk.usage or usage
 
         yield Usage(
             model=model,
@@ -296,6 +320,18 @@ class OpenRouterClient:
             latency_s=time.monotonic() - start,
             simulated=False,
         )
+
+    def _read_chunk(self, model: str, payload: str) -> _Chunk:
+        """One piece of the stream, checked against the shape above.
+
+        Anything else (not JSON, a list, wrong types, ...) becomes an LLMError, so a strange
+        reply can never crash the caller with some other kind of error.
+        """
+        try:
+            return _Chunk.model_validate_json(payload)
+        except ValidationError as exc:
+            kind = "not JSON" if exc.errors()[0]["type"] == "json_invalid" else "unexpected shape"
+            raise LLMError(f"{model}: unreadable reply ({kind})") from None
 
     def _delay(self, attempt: int, retry_after: float | None) -> float:
         """Seconds to wait before the next attempt.
@@ -347,22 +383,16 @@ def _parse_retry_after(resp: httpx.Response) -> float | None:
         return None
 
 
-async def _sse_data(resp: httpx.Response) -> AsyncIterator[dict]:
-    """Read a Server-Sent Events stream and yield each event's JSON data.
+async def _sse_data(resp: httpx.Response) -> AsyncIterator[str]:
+    """Read a Server-Sent Events stream and yield the data of each event, as text.
 
-    SSE is a plain-text format: each event is a line starting with "data: ". Lines starting
-    with ":" are comments (OpenRouter sends them as keep-alives), and "data: [DONE]" ends it.
+    SSE is a plain-text format: each event is a line starting with "data: ". Blank lines
+    separate events, and lines starting with ":" are comments (OpenRouter sends them as
+    keep-alives); both are skipped. The last event is "[DONE]".
     """
     async for line in resp.aiter_lines():
-        if not line.startswith("data:"):
-            continue
-        payload = line.removeprefix("data:").strip()
-        if payload == "[DONE]":
-            return
-        try:
-            yield json.loads(payload)
-        except json.JSONDecodeError:
-            log.warning("Skipping a malformed stream line")
+        if line.startswith("data:"):
+            yield line.removeprefix("data:").strip()
 
 
 # --- Model catalog -------------------------------------------------------------------------

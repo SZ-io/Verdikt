@@ -48,6 +48,10 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    waiting callers do not all try again at the same moment. If the service says how long to
    wait, the client follows that. Once part of an answer has already arrived, it does not retry,
    because text already shown cannot be taken back; it reports the failure instead.
+6. It checks every piece of the reply against the format OpenRouter promises. If a piece cannot
+   be read (it is not proper JSON, or has the wrong shape), the call is reported as failed, with
+   a short reason, instead of crashing the program. The "still working" notes OpenRouter sends
+   while a model is thinking are skipped, as they should be.
 
 ### The fake client
 

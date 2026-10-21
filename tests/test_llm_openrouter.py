@@ -178,6 +178,63 @@ async def test_error_inside_the_stream_is_reported():
         await collect(make_client(handler))
 
 
+async def test_an_error_given_as_plain_text_is_reported():
+    def handler(request):
+        return httpx.Response(200, content=sse({"error": "overloaded"}))
+
+    with pytest.raises(LLMError, match="provider error: overloaded"):
+        await collect(make_client(handler))
+
+
+@pytest.mark.parametrize(
+    ("payload", "kind"),
+    [
+        ("not json {", "not JSON"),
+        ('["a", "list"]', "unexpected shape"),
+        ('"just text"', "unexpected shape"),
+        ("42", "unexpected shape"),
+        ('{"error": 503}', "unexpected shape"),
+        ('{"choices": {"delta": {"content": "Hi"}}}', "unexpected shape"),
+        ('{"choices": ["Hi"]}', "unexpected shape"),
+        ('{"choices": [{"delta": "Hi"}]}', "unexpected shape"),
+        ('{"choices": [{"delta": {"content": 5}}]}', "unexpected shape"),
+        ('{"usage": "free"}', "unexpected shape"),
+    ],
+)
+async def test_an_unreadable_reply_becomes_an_llm_error(payload, kind):
+    def handler(request):
+        return httpx.Response(200, content=f"data: {payload}\n\ndata: [DONE]\n\n".encode())
+
+    with pytest.raises(LLMError, match=rf"unreadable reply \({kind}\)"):
+        await collect(make_client(handler))
+
+
+async def test_keep_alive_comments_and_blank_lines_are_ignored():
+    def handler(request):
+        body = "\n".join(
+            [
+                ": OPENROUTER PROCESSING",
+                "",
+                ": OPENROUTER PROCESSING",
+                'data: {"choices": [{"delta": {"content": "Hello "}}]}',
+                "",
+                "",
+                ": OPENROUTER PROCESSING",
+                'data: {"choices": [{"delta": {"content": "court."}}],'
+                ' "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.00042}}',
+                "",
+                "data: [DONE]",
+                "",
+            ]
+        )
+        return httpx.Response(200, content=body.encode())
+
+    text, usage = await collect(make_client(handler))
+
+    assert text == "Hello court."
+    assert usage.cost_usd == 0.00042
+
+
 async def test_no_retry_once_text_has_been_sent():
     calls = []
 
