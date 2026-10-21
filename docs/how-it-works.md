@@ -95,7 +95,7 @@ purpose, to prove that clearing them works.
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
 real models. Nothing is spent, and every answer is marked as simulated.
 
-Right now the live site has no key, so it is in demo mode. A key will only be added after the
+Right now the live site doesn't call any models yet. A key will only be added after the
 spending limits are built.
 
 ### Try it yourself
@@ -188,8 +188,9 @@ changes from one hearing to the next.
 A model's name starts with its **family**, usually the company that made it: in
 `vendor/model-name`, the family is `vendor`. There is a setting that requires all seven models
 to come from seven different families, so the hearing really hears from seven different makers.
-A spare must follow the same rule. If the pools cannot meet it, the program stops with a clear
-message instead of drawing a lineup that breaks the rule.
+If the pools cannot meet it, the program stops with a clear message instead of drawing a lineup
+that breaks the rule. With this setting on, a spare can only replace a model if no other speaker
+already uses a model from the spare's company.
 
 This setting is off for now, because all the made-up models share the family `fake`. It will be
 turned on once real models are in the pools.
