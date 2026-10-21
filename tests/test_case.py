@@ -11,7 +11,7 @@ DOSSIER = (Path(__file__).parents[1] / "docs" / "case-dossier.md").read_text(enc
 
 
 def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, str]]:
-    """Yield (path, text) for every string in the case, except the code-only `key` ids."""
+    """Yield (path, text) for every string in the case, except the code-only key ids."""
     if isinstance(value, str):
         yield path, value
     elif isinstance(value, tuple):
@@ -19,7 +19,7 @@ def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, st
             yield from canonical_texts(item, f"{path}[{index}]")
     elif dataclasses.is_dataclass(value):
         for field in dataclasses.fields(value):
-            if field.name != "key":
+            if field.name != "key" and not field.name.endswith("_key"):
                 yield from canonical_texts(getattr(value, field.name), f"{path}.{field.name}")
     elif not isinstance(value, Enum):
         raise TypeError(f"{path}: unexpected type {type(value).__name__}")
@@ -69,3 +69,20 @@ def test_judge_name_is_spelled_as_we_author_it():
     names = [judge.name for judge in CASE.judges]
     assert "Aharon Barak" in names
     assert not any("Aaron" in name for name in names)
+
+
+def test_the_deceased_is_recorded_by_key_and_matches_the_dossier():
+    deceased = CASE.deceased_representative
+
+    assert deceased is not None
+    assert deceased.key == CASE.charge_sheet.deceased_key
+    assert deceased.name == CASE.charge_sheet.deceased  # the charge sheet copies the dossier
+
+
+def test_no_deceased_representative_when_they_are_not_on_the_roster():
+    deceased = CASE.deceased_representative
+    without = dataclasses.replace(
+        CASE, representatives=tuple(r for r in CASE.representatives if r != deceased)
+    )
+
+    assert without.deceased_representative is None

@@ -41,7 +41,7 @@ class Usage:
     input_tokens: int
     output_tokens: int
     cost_usd: float | None  # None when the provider did not report a cost
-    latency_s: float  # from sending the request to receiving the last piece
+    latency_s: float  # from the first attempt to the last piece, including any retry waits
     simulated: bool  # True when the reply came from FakeClient, not a real model
 
 
@@ -236,17 +236,7 @@ class OpenRouterClient:
         max_reasoning_tokens: int,
         json_output: bool = False,
     ) -> AsyncIterator[str | Usage]:
-        body = {
-            "model": model,
-            "messages": messages,
-            "max_tokens": max_tokens,
-            "reasoning": {"max_tokens": max_reasoning_tokens},
-            "stream": True,
-            "usage": {"include": True},  # ask OpenRouter to report tokens and cost at the end
-        }
-        if json_output:
-            body["response_format"] = {"type": "json_object"}
-
+        body = _request_body(model, messages, max_tokens, max_reasoning_tokens, json_output)
         start = time.monotonic()
         text_sent = False
         for attempt in range(1, self._max_attempts + 1):
@@ -326,6 +316,27 @@ class OpenRouterClient:
 
     async def aclose(self) -> None:
         await self._http.aclose()
+
+
+def _request_body(
+    model: str,
+    messages: list[Message],
+    max_tokens: int,
+    max_reasoning_tokens: int,
+    json_output: bool,
+) -> dict:
+    """The JSON body OpenRouter expects for one streamed chat request."""
+    body = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "reasoning": {"max_tokens": max_reasoning_tokens},
+        "stream": True,
+        "usage": {"include": True},  # ask OpenRouter to report tokens and cost at the end
+    }
+    if json_output:
+        body["response_format"] = {"type": "json_object"}
+    return body
 
 
 def _parse_retry_after(resp: httpx.Response) -> float | None:

@@ -8,9 +8,10 @@ glossary at the bottom.
 
 ### What it is
 
-Verdikt runs a hearing where seven AI **models** speak: four characters argue and three judges
-write opinions. Each of them is a different model, run by a different company. We reach all of
-them through one service, OpenRouter, which passes our questions on to the right model.
+Verdikt runs a hearing where seven AI **models** speak: in this case, four characters argue and
+three judges write opinions. Each of them is a different model, run by a different company. We
+reach all of them through one service, OpenRouter, which passes our questions on to the right
+model.
 
 The **LLM client** is the part of our code that makes those calls. ("LLM" means large language
 model, the kind of AI that writes text.)
@@ -40,6 +41,8 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
 3. It receives the answer by **streaming**: word by word, as it is written, not all at once at
    the end. Later this lets the website show a speech appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
+   The time is counted from the first try, so it includes any waiting between retries (see the
+   next point).
 5. If the service is busy or briefly broken, it waits and tries again (a **retry**), up to three
    times in total. Each wait is longer than the last, plus a small random extra so that many
    waiting callers do not all try again at the same moment. If the service says how long to
@@ -61,6 +64,12 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
+
+The tests never use the internet: they talk only to the fake client, or to a pretend
+connection that stands in for OpenRouter. On top of that, before each test the settings for the
+key and the model names are cleared, so a key or real model names set on the computer running
+the tests are ignored. The automatic checks on GitHub set junk values for these settings on
+purpose, to prove that clearing them works.
 
 ### Demo mode
 
@@ -99,7 +108,6 @@ mistaken for real models.
 
 ### Not built yet
 
-- Choosing which seven models take part in a hearing (added in the next section).
 - The hearing itself: the speaking order and the rounds. (The prompts are described further
   down.)
 - Reading and checking the judges' opinions.
@@ -114,8 +122,9 @@ handle models that do not.
 ### What it is
 
 Before a hearing starts, Verdikt decides which AI model will speak for whom. Each of the seven
-speakers (four characters and three judges) gets a different model. We call this pairing the
-**lineup**. The characters and judges stay the same; only the model behind each one changes.
+speakers (in this case, four characters and three judges) gets a different model. We call this
+pairing the **lineup**. The characters and judges stay the same; only the model behind each one
+changes.
 
 Think of a theatre company with two groups of actors. Before each show, names are drawn from a
 hat to decide who plays which part. The stronger actors are kept in their own hat for the
@@ -245,7 +254,8 @@ The task comes last on purpose, so the last thing the model reads is what it has
   measured; spoken words only, with no stage directions.
 - One line for a special case: some speakers are people the case concerns, including the
   person who died. They speak as their profile describes, without commenting on how that is
-  possible, and argue the question.
+  possible, and argue the question. The case file records which speaker is the person who
+  died, so this line only mentions them if they really are one of the speakers.
 
 On each turn they are told whether it is the opening statement, a reply in an exchange round
 (for example "round 2 of 3") or the closing statement, and how long to speak.
@@ -309,10 +319,13 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v1`. Each hearing will record which version it
+The prompts have a version name, currently `v2`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt. If someone changes a prompt without changing the version, the test fails and
 explains what to do.
+
+Version `v2` changed only the line about the person who died (see above). For this case the
+prompts read exactly as in `v1`, because the person who died is one of the speakers.
 
 ### Nobody sees a model name
 

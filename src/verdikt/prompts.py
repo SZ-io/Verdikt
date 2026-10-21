@@ -14,7 +14,7 @@ from verdikt.llm import Message
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 
 class Turn(Enum):
@@ -194,6 +194,20 @@ def _seat_rule(case: Case) -> str:
 # --- Characters ----------------------------------------------------------------------------
 
 
+def _who_speaks(case: Case) -> str:
+    """Tell the characters who is speaking, mentioning the deceased only if they are a speaker."""
+    if case.deceased_representative is None:
+        return (
+            "Some speakers are people the case concerns. Speak as described in your profile and "
+            "argue the question before the court."
+        )
+    return (
+        "Some speakers are people the case concerns, including the deceased. Speak as described "
+        "in your profile, without commenting on how this is possible, and argue the question "
+        "before the court."
+    )
+
+
 def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
     """The fixed part for one character: who they are and what they know."""
     others = [
@@ -210,9 +224,7 @@ def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
     return "\n\n".join(
         [
             f"{opening} {_judges_sentence(len(case.judges))}",
-            "Some speakers are people the case concerns, including the deceased. Speak as "
-            "described in your profile, without commenting on how this is possible, and argue "
-            "the question before the court.",
+            _who_speaks(case),
             "YOUR PROFILE",
             rep.profile,
             "YOUR SEAT",
@@ -239,6 +251,24 @@ def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
     )
 
 
+# What a character is asked to do on each turn. A turn missing here fails loudly (KeyError)
+# instead of quietly getting another turn's instructions.
+TASKS = {
+    Turn.OPENING: (
+        "It is time for your opening statement. Set out your position on the question before "
+        "the court."
+    ),
+    Turn.REPLY: (
+        "This is exchange round {round_number}{of_total}. Reply to what has been said, "
+        "especially the latest points you disagree with. Engage with specific arguments."
+    ),
+    Turn.CLOSING: (
+        "It is time for your closing statement. Sum up your position in light of the whole "
+        "hearing, including any points you now concede."
+    ),
+}
+
+
 def representative_messages(
     rep: Representative,
     turn: Turn,
@@ -257,23 +287,8 @@ def representative_messages(
     if turn is Turn.REPLY and round_number is None:
         raise ValueError("A reply needs a round number.")
 
-    if turn is Turn.OPENING:
-        task = (
-            "It is time for your opening statement. Set out your position on the question "
-            "before the court."
-        )
-    elif turn is Turn.REPLY:
-        of_total = f" of {total_rounds}" if total_rounds else ""
-        task = (
-            f"This is exchange round {round_number}{of_total}. Reply to what has been said, "
-            "especially the latest points you disagree with. Engage with specific arguments."
-        )
-    else:
-        task = (
-            "It is time for your closing statement. Sum up your position in light of the whole "
-            "hearing, including any points you now concede."
-        )
-
+    of_total = f" of {total_rounds}" if total_rounds else ""
+    task = TASKS[turn].format(round_number=round_number, of_total=of_total)
     request = "\n\n".join(
         [
             transcript_block(transcript, case),

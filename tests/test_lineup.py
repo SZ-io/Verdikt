@@ -2,11 +2,12 @@ import pytest
 
 from verdikt.case import CASE
 from verdikt.config import Settings
-from verdikt.lineup import Lineup, LineupError, Pool, draw_lineup, family
+from verdikt.lineup import MIN_SPARES, Lineup, LineupError, Pool, draw_lineup, family
 
-SETTINGS = Settings(_env_file=None)
-JUDGES = SETTINGS.judge_models
-REPRESENTATIVES = SETTINGS.representative_models
+# The default (fake) pools. Read from the class, not from Settings(), because module-level code
+# runs before the conftest fixture clears the terminal's settings.
+JUDGES = Settings.model_fields["judge_models"].default
+REPRESENTATIVES = Settings.model_fields["representative_models"].default
 SEEDS = range(50)  # fixed seeds, so every run checks the same lineups
 
 
@@ -66,7 +67,7 @@ def test_overlapping_pools_without_room_for_spares_give_a_clear_error():
     # Seven different models in total: enough for the hearing, but no spare would be left.
     shared = [f"x/model-{i}" for i in range(1, 8)]
 
-    with pytest.raises(LineupError, match="keeping at least one spare in each pool"):
+    with pytest.raises(LineupError, match=f"keeping at least {MIN_SPARES} spare in each pool"):
         draw_lineup(CASE, shared[:4], shared, seed=1)
 
 
