@@ -148,7 +148,7 @@ def draw_lineup(
         rule = " from different families" if require_distinct_families else ""
         raise LineupError(
             f"The pools cannot give {judges_needed + representatives_needed} different models"
-            f"{rule} while keeping at least one spare in each pool."
+            f"{rule} while keeping at least {MIN_SPARES} spare in each pool."
         )
 
     judge_models, representative_models = chosen[:judges_needed], chosen[judges_needed:]
