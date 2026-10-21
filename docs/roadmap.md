@@ -1,0 +1,66 @@
+# Roadmap
+
+Verdikt runs a simulated courtroom hearing in which AI models argue a case and AI judges write
+their opinions; it is built one small step at a time.
+
+```mermaid
+flowchart LR
+  A["Foundation<br/>steps 1–3"] --> B["Building blocks<br/>steps 4–6"] --> C["The hearing<br/>steps 7–10"] --> D["Going live<br/>steps 11–13"]
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef current fill:#0969da,stroke:#0550ae,color:#ffffff,stroke-width:3px
+  classDef planned fill:#6e7781,stroke:#57606a,color:#ffffff
+  class A,B done
+  class C current
+  class D planned
+```
+
+Green = done, blue = in progress, grey = planned.
+
+## Steps
+
+| # | Step | What it delivers | Status | PR |
+|---|---|---|---|---|
+| 1 | Skeleton | A minimal web app with automatic checks and a container, so it runs the same everywhere. | ✅ Done | [#2](https://github.com/SZ-io/Verdikt/pull/2) |
+| 2 | Deploy | A live website that updates by itself whenever new work is merged. | ✅ Done | [#3](https://github.com/SZ-io/Verdikt/pull/3) |
+| 3 | The case | The case file in code, and a home page that shows the charge and the agreed facts. | ✅ Done | [#5](https://github.com/SZ-io/Verdikt/pull/5) |
+| 4 | Model connection | One place that talks to the AI models, plus a free offline stand-in for testing. | ✅ Done | [#7](https://github.com/SZ-io/Verdikt/pull/7) |
+| 5 | Lineup | A fair, repeatable draw that gives each of the seven speakers a different model, with spares. | ✅ Done | [#9](https://github.com/SZ-io/Verdikt/pull/9) |
+| 6 | Prompts | The exact instructions each character and judge receives, kept under version control. | ✅ Done | [#12](https://github.com/SZ-io/Verdikt/pull/12) |
+| — | Code health check | A review of everything built so far, and fixes for what it found. | ✅ Done | [#14](https://github.com/SZ-io/Verdikt/pull/14) |
+| — | Independent audit | An outside review of the code, and fixes for what it found. | ✅ Done | [#16](https://github.com/SZ-io/Verdikt/pull/16) |
+| 7 | Opinions | Each judge's written opinion (justified or not justified, with reasons), checked for the right format. | ⏭️ Next | |
+| 8 | Hearing engine | A full hearing run in order: openings, exchange rounds, closings, then the judges. | ⬜ Planned | |
+| 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
+| 10 | Hearing page | A web page where you watch the speeches appear live and read the opinions. | ⬜ Planned | |
+| 11 | Limits | A cost ceiling for each hearing, a limit per visitor and a daily cap. | ⬜ Planned | |
+| 12 | Batch mode (optional) | Many hearings in a row, with a report on how the outcomes vary by model and role. | ⬜ Planned | |
+| 13 | First real hearing | The first hearing with real AI models, and a complete README. | ⬜ Planned | |
+
+## Try it yourself
+
+You need [uv](https://docs.astral.sh/uv/). Run `uv sync` once, then any of these. They work
+offline and cost nothing, because they use simulated answers instead of real models.
+
+- `uv run python -m verdikt.fake_demo`: two simulated speeches and a simulated judge's opinion,
+  each followed by a small receipt (length, cost, time).
+- `uv run python -m verdikt.lineup_demo`: which model is drawn for each speaker, how the same
+  draw can be repeated, and how a spare takes over when a model fails.
+- `uv run python -m verdikt.prompts_demo`: the full instructions every character and judge
+  receives.
+
+## How this project is built
+
+1. An issue describes one piece of work.
+2. The work happens on its own branch.
+3. It is saved in small commits, each with a clear message.
+4. A pull request proposes the change.
+5. Automatic checks (CI) run the code style check, the tests and a Docker build.
+6. An independent review checks the change.
+7. Only then is it merged.
+
+Bugs found along the way are listed in [bug-report.md](bug-report.md). How each part works is
+explained in plain language in [how-it-works.md](how-it-works.md).
+
+---
+
+This roadmap is updated whenever a step is merged.

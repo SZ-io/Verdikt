@@ -11,6 +11,8 @@ Every one of the seven speakers is backed by a different language model.
 **Live site:** https://verdikt-r1dx.onrender.com/
 (On the free plan, the first load after inactivity can take up to a minute.)
 
+**Roadmap:** [what's built and what's next](docs/roadmap.md)
+
 ## Run locally
 
 Requires [uv](https://docs.astral.sh/uv/).

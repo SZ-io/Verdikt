@@ -115,6 +115,7 @@ Alternating sides within each round; who speaks first varies per run.
 - Keep the app working at every merge.
 - Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
 - Bugs are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
+- When a step is merged, update docs/roadmap.md in the same PR or right after.
 
 ## Commands
 - `uv sync`: install everything from the lockfile
