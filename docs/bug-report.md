@@ -53,3 +53,18 @@ Bugs we found and how we fixed them.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
+- [ ] **B16. Tests would read a real key from a .env file.**
+  Found: independent audit. Fix at: now.
+  Fix: the test setup also switches off the .env file, and a test proves a .env with a key changes nothing.
+- [ ] **B17. Some malformed replies from OpenRouter crashed the client with the wrong kind of error.**
+  Found: independent audit. Fix at: now.
+  Fix: every reply is checked, and anything the client can't read becomes a clear model error.
+- [ ] **B18. A cut-off, empty or unfinished reply, or one with no cost, counted as a success.**
+  Found: independent audit. Fix at: now.
+  Fix: each of these is reported as a failure with a reason, carrying any known cost.
+- [ ] **B19. Fake replies included the model's id, which then reached later prompts.**
+  Found: independent audit. Fix at: now.
+  Fix: fake text no longer names the model, and a test checks that no model id reaches a prompt.
+- [ ] **B20. The prompt-version fingerprint only covered this case's roster.**
+  Found: independent audit. Fix at: now.
+  Fix: the fingerprint also covers a roster without the deceased and one with a single judge.
