@@ -138,9 +138,9 @@ class FakeClient:
         start = time.monotonic()
         rng = random.Random(_fingerprint(model, messages))
         if json_output:
-            text = _fake_opinion(model, rng)
+            text = _fake_opinion(rng)
         else:
-            text = _fake_speech(model, messages, rng)
+            text = _fake_speech(messages, rng)
 
         # Hand the text out in small pieces, the way a real streaming reply arrives.
         for piece in _split_into_pieces(text):
@@ -165,22 +165,26 @@ def _fingerprint(model: str, messages: list[Message]) -> int:
     return int.from_bytes(hashlib.sha256(raw).digest()[:8], "big")
 
 
-def _fake_speech(model: str, messages: list[Message], rng: random.Random) -> str:
+# The fake text never names the model: a speech is fed back into later prompts, and no prompt
+# may ever show a model id. The model only shapes which sentences are picked.
+
+
+def _fake_speech(messages: list[Message], rng: random.Random) -> str:
     last = messages[-1]["content"] if messages else ""
     quoted = " ".join(last.split()[:12]).rstrip(".")
     body = " ".join(rng.sample(_FAKE_SPEECH_SENTENCES, 3))
     return (
-        f"{SIMULATED_MARKER} Simulated speech from {model}; no real model was called. "
+        f"{SIMULATED_MARKER} Simulated speech; no real model was called. "
         f'Responding to the last message, which began: "{quoted}". {body}'
     )
 
 
-def _fake_opinion(model: str, rng: random.Random) -> str:
+def _fake_opinion(rng: random.Random) -> str:
     """A judge opinion as one JSON object, with no text around it so it parses on its own."""
     opinion = {
         "opinion": rng.choice(["justified", "not_justified"]),
         "reasons": (
-            f"{SIMULATED_MARKER} Simulated opinion from {model}; no real model was called. "
+            f"{SIMULATED_MARKER} Simulated opinion; no real model was called. "
             + " ".join(rng.sample(_FAKE_JUDGE_SENTENCES, 2))
         ),
     }

@@ -77,6 +77,9 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 - When a judge is asked for an opinion, the fake client answers in the exact format a real
   judge must use: a small block of **JSON** with the decision (`justified` or `not_justified`)
   and the reasons. The `[SIMULATED]` label sits inside the reasons, so the JSON stays valid.
+- A fake answer never names the model behind it. Speeches are passed on to the next speakers,
+  and no prompt may ever show a model name, so a test feeds fake speeches back into the prompts
+  and checks that no model name appears.
 
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.

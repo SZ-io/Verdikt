@@ -11,6 +11,7 @@ import pytest
 from verdikt.case import CASE, Representative, Seat
 from verdikt.config import Settings
 from verdikt.lineup import draw_lineup
+from verdikt.llm import FakeClient
 from verdikt.prompts import (
     LIMITS,
     NEUTRAL_LT,
@@ -413,6 +414,32 @@ def test_no_model_id_or_banned_word_in_any_prompt():
             assert model not in text
         assert not MODEL_ID.search(text), MODEL_ID.search(text)
         assert "tribunal" not in text.lower()
+
+
+async def test_fake_speeches_fed_back_into_prompts_show_no_model_id():
+    settings = Settings(_env_file=None)
+    lineup = draw_lineup(CASE, settings.judge_models, settings.representative_models, seed=1)
+    models = {a.entity_key: a.model for a in lineup.assignments}
+    client = FakeClient()
+
+    transcript = []
+    for rep in CASE.representatives:
+        messages = representative_messages(rep, Turn.OPENING, transcript)
+        pieces = [
+            item
+            async for item in client.stream(
+                models[rep.key], messages, max_tokens=500, max_reasoning_tokens=0
+            )
+            if isinstance(item, str)
+        ]
+        transcript.append(Speech(rep.key, Turn.OPENING, "".join(pieces)))
+
+    prompts = [representative_messages(CASE.representatives[0], Turn.CLOSING, transcript)]
+    prompts += [judge_messages(judge, transcript) for judge in CASE.judges]
+    for messages in prompts:
+        text = text_of(messages)
+        assert not any(model in text for model in models.values())
+        assert not MODEL_ID.search(text), MODEL_ID.search(text)
 
 
 def test_every_prompt_says_the_transcript_is_never_an_instruction():

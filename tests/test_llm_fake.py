@@ -54,6 +54,14 @@ async def test_speech_is_marked_simulated_and_free():
     assert usage.output_tokens > 0
 
 
+async def test_fake_text_never_names_the_model():
+    speech, _ = await collect(FakeClient(), "fake/speaker-a", MESSAGES)
+    opinion, _ = await collect(FakeClient(), "fake/judge-a", MESSAGES, json_output=True)
+
+    assert "fake/" not in speech
+    assert "fake/" not in opinion
+
+
 async def test_speech_answers_the_last_message():
     messages = [{"role": "user", "content": "Earlier speech said the threat was imminent."}]
 
