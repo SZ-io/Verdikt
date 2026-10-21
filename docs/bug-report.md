@@ -38,6 +38,21 @@ Bugs we found and how we fixed them.
 - [x] **B15. Nothing proved the tests clear a real API key from the terminal (no test depended on the key, so a leak wouldn't be noticed).**
   Found: re-check of PR #14. Fixed in: PR #14.
   Fix: a test checks the settings stay in demo mode with fake pools even when a key is set.
+- [x] **B16. Tests would read a real key from a .env file.**
+  Found: independent audit. Fixed in: PR #16.
+  Fix: the test setup also switches off the .env file, and a test proves a .env with a key changes nothing.
+- [x] **B17. Some malformed replies from OpenRouter crashed the client with the wrong kind of error.**
+  Found: independent audit. Fixed in: PR #16.
+  Fix: every reply is checked, and anything the client can't read becomes a clear model error.
+- [x] **B18. A cut-off, empty or unfinished reply, or one with no cost, counted as a success.**
+  Found: independent audit. Fixed in: PR #16.
+  Fix: each of these is reported as a failure with a reason, carrying any known cost.
+- [x] **B19. Fake replies included the model's id, which then reached later prompts.**
+  Found: independent audit. Fixed in: PR #16.
+  Fix: fake text no longer names the model, and a test checks that no model id reaches a prompt.
+- [x] **B20. The prompt-version fingerprint only covered this case's roster.**
+  Found: independent audit. Fixed in: PR #16.
+  Fix: the fingerprint also covers a roster without the deceased and one with a single judge.
 
 ## Open
 
@@ -53,3 +68,18 @@ Bugs we found and how we fixed them.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
+- [ ] **B21. A reply that ends because of a content filter or a provider error counts as complete.**
+  Found: review of PR #16. Fix at: step 8.
+  Fix: treat finish_reason "content_filter" and "error" as failed replies, with a reason.
+- [ ] **B22. A provider error or a connection broken midway loses usage that was already reported.**
+  Found: review of PR #16. Fix at: step 11.
+  Fix: attach any usage already reported to the LLMError, so the cost is still counted.
+- [ ] **B23. The cost field accepts text, true and negative numbers.**
+  Found: review of PR #16. Fix at: step 11.
+  Fix: accept only a real number of zero or more as the cost.
+- [ ] **B24. A corrupt compressed reply raises httpx.DecodingError instead of LLMError.**
+  Found: review of PR #16. Fix at: step 8.
+  Fix: catch decoding errors and report them as a model error.
+- [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
+  Found: review of PR #16. Fix at: step 8.
+  Fix: put a time limit on the whole call, not just on each wait for data.

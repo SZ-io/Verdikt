@@ -42,12 +42,28 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    the end. Later this lets the website show a speech appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
    The time is counted from the first try, so it includes any waiting between retries (see the
-   next point).
+   next point). If OpenRouter does not report the tokens and the cost, the call counts as
+   failed: the spending limits (built later) need a cost for every call.
 5. If the service is busy or briefly broken, it waits and tries again (a **retry**), up to three
    times in total. Each wait is longer than the last, plus a small random extra so that many
    waiting callers do not all try again at the same moment. If the service says how long to
    wait, the client follows that. Once part of an answer has already arrived, it does not retry,
    because text already shown cannot be taken back; it reports the failure instead.
+6. It checks every piece of the reply against the format OpenRouter promises. If a piece cannot
+   be read (it is not proper JSON, or has the wrong shape), the call is reported as failed, with
+   a short reason, instead of crashing the program. The "still working" notes OpenRouter sends
+   while a model is thinking are skipped, as they should be.
+7. A reply can also arrive without any error and still be unusable. Each of these counts as a
+   failed call, with a reason:
+   - it stops before OpenRouter's "finished" signal;
+   - it was cut off because it reached its length limit;
+   - it is empty, or only spaces;
+   - it does not say how many tokens it used and what it cost.
+
+   The client does not retry these itself, because part of the text may already have been
+   passed on. The hearing (a later step) decides whether to try again or switch to a spare
+   model, and throws away any text that arrived. If the failed call was still paid for, its
+   cost travels with the failure, so the spending limits can count it.
 
 ### The fake client
 
@@ -61,14 +77,17 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 - When a judge is asked for an opinion, the fake client answers in the exact format a real
   judge must use: a small block of **JSON** with the decision (`justified` or `not_justified`)
   and the reasons. The `[SIMULATED]` label sits inside the reasons, so the JSON stays valid.
+- A fake answer never names the model behind it. Speeches are passed on to the next speakers,
+  and no prompt may ever show a model name, so a test feeds fake speeches back into the prompts
+  and checks that no model name appears.
 
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
 
 The tests never use the internet: they talk only to the fake client, or to a pretend
 connection that stands in for OpenRouter. On top of that, before each test the settings for the
-key and the model names are cleared, so a key or real model names set on the computer running
-the tests are ignored. The automatic checks on GitHub set junk values for these settings on
+key and the model names are cleared, and the local settings file (`.env`) is switched off, so a
+key or real model names set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
 purpose, to prove that clearing them works.
 
 ### Demo mode
@@ -76,7 +95,7 @@ purpose, to prove that clearing them works.
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
 real models. Nothing is spent, and every answer is marked as simulated.
 
-Right now the live site has no key, so it is in demo mode. A key will only be added after the
+Right now the live site doesn't call any models yet. A key will only be added after the
 spending limits are built.
 
 ### Try it yourself
@@ -98,10 +117,10 @@ It works offline and costs nothing. It prints three things:
 After each answer comes a receipt line, for example:
 
 ```
-  -> 10 tokens in, 69 out, $0.0000, 0.1 ms, simulated=True
+  -> 10 tokens in, 67 out, $0.0000, 0.1 ms, simulated=True
 ```
 
-That reads: the question was about 10 tokens long, the answer about 69, it cost nothing, it took
+That reads: the question was about 10 tokens long, the answer about 67, it cost nothing, it took
 a tenth of a millisecond, and it was simulated. (The fake client counts words as a stand-in for
 tokens.) The model names, such as `fake/speaker-a`, are made up on purpose so they can never be
 mistaken for real models.
@@ -169,8 +188,9 @@ changes from one hearing to the next.
 A model's name starts with its **family**, usually the company that made it: in
 `vendor/model-name`, the family is `vendor`. There is a setting that requires all seven models
 to come from seven different families, so the hearing really hears from seven different makers.
-A spare must follow the same rule. If the pools cannot meet it, the program stops with a clear
-message instead of drawing a lineup that breaks the rule.
+If the pools cannot meet it, the program stops with a clear message instead of drawing a lineup
+that breaks the rule. With this setting on, a spare can only replace a model if no other speaker
+already uses a model from the spare's company.
 
 This setting is off for now, because all the made-up models share the family `fake`. It will be
 turned on once real models are in the pools.
@@ -321,8 +341,11 @@ them differently.
 
 The prompts have a version name, currently `v2`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
-every prompt. If someone changes a prompt without changing the version, the test fails and
-explains what to do.
+every prompt, for a short sample hearing. It does this for three versions of the cast: this
+case as it is, the same case without the person who died among the speakers, and the case with
+a single judge. The last two exist because some lines of the prompts read differently for
+them. If someone changes a prompt without changing the version, the test fails and explains
+what to do. Lines that only appear for other casts would not be noticed.
 
 Version `v2` changed only the line about the person who died (see above). For this case the
 prompts read exactly as in `v1`, because the person who died is one of the speakers.

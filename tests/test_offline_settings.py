@@ -1,4 +1,4 @@
-"""Proof that tests/conftest.py clears model settings set in the terminal, the key included."""
+"""Proof that tests/conftest.py ignores model settings from the terminal or a .env file."""
 
 import os
 
@@ -40,3 +40,15 @@ def test_terminal_settings_never_reach_the_tests(terminal_settings):
     assert not settings.require_distinct_families
     assert not settings.check_catalog
     assert not any(name.upper() in TERMINAL_VALUES for name in os.environ)
+
+
+def test_a_dot_env_file_never_reaches_the_tests(tmp_path, monkeypatch):
+    env_lines = [f"{name}={value}" for name, value in TERMINAL_VALUES.items()]
+    (tmp_path / ".env").write_text("\n".join(env_lines) + "\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)  # Settings looks for .env in the current folder
+
+    settings = Settings()
+
+    assert settings.demo_mode
+    assert settings.judge_models == Settings.model_fields["judge_models"].default
+    assert not settings.check_catalog

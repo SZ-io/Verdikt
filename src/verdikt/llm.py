@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+from pydantic import BaseModel, ValidationError
 
 from verdikt.config import Settings
 
@@ -40,13 +41,21 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float | None  # None when the provider did not report a cost
+    cost_usd: float  # a reply that reports no cost is treated as a failed call
     latency_s: float  # from the first attempt to the last piece, including any retry waits
     simulated: bool  # True when the reply came from FakeClient, not a real model
 
 
 class LLMError(Exception):
-    """A model call failed for good (after any retries). The message never contains the key."""
+    """A model call failed for good (after any retries). The message never contains the key.
+
+    `usage` holds the failed call's tokens and cost when the provider reported them (a reply cut
+    off at max_tokens is still paid for), so money spent on failed calls can be counted.
+    """
+
+    def __init__(self, message: str, *, usage: Usage | None = None):
+        super().__init__(message)
+        self.usage = usage
 
 
 class LLMClient(Protocol):
@@ -129,9 +138,9 @@ class FakeClient:
         start = time.monotonic()
         rng = random.Random(_fingerprint(model, messages))
         if json_output:
-            text = _fake_opinion(model, rng)
+            text = _fake_opinion(rng)
         else:
-            text = _fake_speech(model, messages, rng)
+            text = _fake_speech(messages, rng)
 
         # Hand the text out in small pieces, the way a real streaming reply arrives.
         for piece in _split_into_pieces(text):
@@ -156,22 +165,26 @@ def _fingerprint(model: str, messages: list[Message]) -> int:
     return int.from_bytes(hashlib.sha256(raw).digest()[:8], "big")
 
 
-def _fake_speech(model: str, messages: list[Message], rng: random.Random) -> str:
+# The fake text never names the model: a speech is fed back into later prompts, and no prompt
+# may ever show a model id. The model only shapes which sentences are picked.
+
+
+def _fake_speech(messages: list[Message], rng: random.Random) -> str:
     last = messages[-1]["content"] if messages else ""
     quoted = " ".join(last.split()[:12]).rstrip(".")
     body = " ".join(rng.sample(_FAKE_SPEECH_SENTENCES, 3))
     return (
-        f"{SIMULATED_MARKER} Simulated speech from {model}; no real model was called. "
+        f"{SIMULATED_MARKER} Simulated speech; no real model was called. "
         f'Responding to the last message, which began: "{quoted}". {body}'
     )
 
 
-def _fake_opinion(model: str, rng: random.Random) -> str:
+def _fake_opinion(rng: random.Random) -> str:
     """A judge opinion as one JSON object, with no text around it so it parses on its own."""
     opinion = {
         "opinion": rng.choice(["justified", "not_justified"]),
         "reasons": (
-            f"{SIMULATED_MARKER} Simulated opinion from {model}; no real model was called. "
+            f"{SIMULATED_MARKER} Simulated opinion; no real model was called. "
             + " ".join(rng.sample(_FAKE_JUDGE_SENTENCES, 2))
         ),
     }
@@ -194,6 +207,64 @@ class _Retryable(Exception):
         super().__init__(reason)
         self.reason = reason
         self.retry_after = retry_after
+
+
+# The shape of one streamed piece from OpenRouter. Only the fields we use are listed; others
+# are ignored. A piece that does not fit (wrong types, a list, plain text) fails validation.
+
+
+class _Delta(BaseModel):
+    content: str | None = None
+
+
+class _Choice(BaseModel):
+    delta: _Delta | None = None
+    finish_reason: str | None = None
+
+
+class _Chunk(BaseModel):
+    choices: list[_Choice] = []
+    usage: dict | None = None
+    error: dict | str | None = None
+
+
+class _ReportedUsage(BaseModel):
+    """What OpenRouter reports at the end of a reply when asked to include usage."""
+
+    prompt_tokens: int
+    completion_tokens: int
+    cost: float
+
+
+def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None:
+    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost."""
+    try:
+        counts = _ReportedUsage.model_validate(reported)
+    except ValidationError:
+        return None
+    return Usage(
+        model=model,
+        input_tokens=counts.prompt_tokens,
+        output_tokens=counts.completion_tokens,
+        cost_usd=counts.cost,
+        latency_s=time.monotonic() - start,
+        simulated=False,
+    )
+
+
+def _why_incomplete(
+    finished: bool, finish_reason: str | None, has_text: bool, usage: Usage | None
+) -> str | None:
+    """Why a reply that arrived without errors still cannot count as a success, if it can't."""
+    if not finished:
+        return "the reply ended without [DONE]"
+    if finish_reason == "length":
+        return "the reply was cut off at max_tokens"
+    if not has_text:
+        return "the reply was empty"
+    if usage is None:
+        return "the reply did not report its token counts and cost"
+    return None
 
 
 class OpenRouterClient:
@@ -277,25 +348,45 @@ class OpenRouterClient:
                 detail = (await resp.aread()).decode(errors="replace")[:300]
                 raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
 
-            usage: dict = {}
-            async for data in _sse_data(resp):
-                if "error" in data:
-                    message = str(data["error"].get("message", data["error"]))
+            reported: dict | None = None
+            finished = has_text = False
+            finish_reason = None
+            async for payload in _sse_data(resp):
+                if payload == "[DONE]":
+                    finished = True
+                    break
+                chunk = self._read_chunk(model, payload)
+                if chunk.error is not None:
+                    error = chunk.error
+                    message = error.get("message", error) if isinstance(error, dict) else error
                     raise LLMError(self._scrub(f"{model}: provider error: {message}"))
-                for choice in data.get("choices", []):
-                    piece = (choice.get("delta") or {}).get("content")
+                for choice in chunk.choices:
+                    piece = choice.delta.content if choice.delta else None
                     if piece:
+                        has_text = has_text or bool(piece.strip())
                         yield piece
-                usage = data.get("usage") or usage
+                    finish_reason = choice.finish_reason or finish_reason
+                reported = chunk.usage or reported
 
-        yield Usage(
-            model=model,
-            input_tokens=usage.get("prompt_tokens", 0),
-            output_tokens=usage.get("completion_tokens", 0),
-            cost_usd=usage.get("cost"),
-            latency_s=time.monotonic() - start,
-            simulated=False,
-        )
+        usage = _usage_from(model, reported, start)
+        problem = _why_incomplete(finished, finish_reason, has_text, usage)
+        if problem:
+            # Not retried here: text may already have been handed out. The caller decides
+            # whether to retry or use a spare, and must discard any text it received.
+            raise LLMError(f"{model}: {problem}", usage=usage)
+        yield usage
+
+    def _read_chunk(self, model: str, payload: str) -> _Chunk:
+        """One piece of the stream, checked against the shape above.
+
+        Anything else (not JSON, a list, wrong types, ...) becomes an LLMError, so a strange
+        reply can never crash the caller with some other kind of error.
+        """
+        try:
+            return _Chunk.model_validate_json(payload)
+        except ValidationError as exc:
+            kind = "not JSON" if exc.errors()[0]["type"] == "json_invalid" else "unexpected shape"
+            raise LLMError(f"{model}: unreadable reply ({kind})") from None
 
     def _delay(self, attempt: int, retry_after: float | None) -> float:
         """Seconds to wait before the next attempt.
@@ -347,22 +438,16 @@ def _parse_retry_after(resp: httpx.Response) -> float | None:
         return None
 
 
-async def _sse_data(resp: httpx.Response) -> AsyncIterator[dict]:
-    """Read a Server-Sent Events stream and yield each event's JSON data.
+async def _sse_data(resp: httpx.Response) -> AsyncIterator[str]:
+    """Read a Server-Sent Events stream and yield the data of each event, as text.
 
-    SSE is a plain-text format: each event is a line starting with "data: ". Lines starting
-    with ":" are comments (OpenRouter sends them as keep-alives), and "data: [DONE]" ends it.
+    SSE is a plain-text format: each event is a line starting with "data: ". Blank lines
+    separate events, and lines starting with ":" are comments (OpenRouter sends them as
+    keep-alives); both are skipped. The last event is "[DONE]".
     """
     async for line in resp.aiter_lines():
-        if not line.startswith("data:"):
-            continue
-        payload = line.removeprefix("data:").strip()
-        if payload == "[DONE]":
-            return
-        try:
-            yield json.loads(payload)
-        except json.JSONDecodeError:
-            log.warning("Skipping a malformed stream line")
+        if line.startswith("data:"):
+            yield line.removeprefix("data:").strip()
 
 
 # --- Model catalog -------------------------------------------------------------------------

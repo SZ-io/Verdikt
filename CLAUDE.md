@@ -67,10 +67,10 @@ src/verdikt/
   prompts.py     all prompts, version controlled
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
   lineup.py      choose seven distinct models per hearing
-  hearing.py     the hearing engine (async event stream)
-  opinions.py    parse and validate judge opinions (Pydantic)
-  budget.py      cost ceilings and rate limits
-  db.py, models.py   persistence
+  hearing.py     the hearing engine (async event stream) (planned)
+  opinions.py    parse and validate judge opinions (Pydantic) (planned)
+  budget.py      cost ceilings and rate limits (planned)
+  db.py, models.py   persistence (planned)
   main.py        FastAPI app and routes
   fake_demo.py, lineup_demo.py, prompts_demo.py   offline demo scripts (python -m verdikt.<name>)
   static/, templates/
