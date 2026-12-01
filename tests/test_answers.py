@@ -375,6 +375,10 @@ def test_lenient_sentence_check(position):
         "Was Jon justified? He was.",
         "Jon was justified! Nothing else could stop her.",
         "Jon was justified. “Nothing else could stop her,” Tyrion said.",
+        # B35: "no." and "st." are ordinary words here, not the abbreviations "No." and "St.".
+        "Jon was justified, since the answer to any other way was no. "
+        "She would have burned more cities.",
+        "Jon met her where the road turns into the main st. She would have burned more cities.",
     ],
 )
 def test_clear_second_sentence(position):

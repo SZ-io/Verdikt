@@ -80,7 +80,9 @@ def word_count(text: str) -> int:
 
 
 # Full stops that never end a sentence: common abbreviations and single-letter initials.
-_ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|Mr|Mrs|Ms|Dr|St|No)\.", re.IGNORECASE)
+# Case-sensitive on purpose: "No." and "St." are abbreviations, but "no." and "st." at the end of
+# a sentence are ordinary words (B35).
+_ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|Mr|Mrs|Ms|Dr|St|No)\.")
 _INITIAL = re.compile(r"\b([A-Z])\.")
 # A clear sentence end: . ! or ? (perhaps closing a quote or bracket), a space, then a capital
 # letter, perhaps after an opening quote or bracket.
