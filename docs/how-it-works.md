@@ -462,8 +462,10 @@ OpenSpec. Each plan, called a "change", goes through three stages:
 3. **Archive**: once it is merged, file the plan away and update the description of how the
    app behaves, so it always matches what was actually built.
 
-Each change still has its own issue, branch and pull request, as before. Small bug fixes do not
-need a plan: they stay in the bug report, unless they change how the app is supposed to behave.
+A plan is needed when the work changes how the app behaves. Each one still has its own issue,
+branch and pull request, as before. Work that only touches the documentation or the tooling
+(such as the automatic checks) needs no plan, and neither does a bug fix that does not change
+how the app is supposed to behave: bug fixes stay in the bug report.
 
 The plans live in the `openspec/` folder of the project, next to the code, so anyone can read
 why each part was built the way it was.
