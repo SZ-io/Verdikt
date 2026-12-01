@@ -1,40 +1,35 @@
 # CLAUDE.md
 
 ## What this project is
-A university course project: a web app that runs an AI courtroom hearing, case T-001 "The Realm v. Jon Snow".
-Jon Snow is accused of intentionally killing Daenerys Targaryen. The court decides one question:
-was the killing justified as the necessary defense of others and of the realm?
+A university course project: a web app that runs an AI hearing of one fictional case, TRB-JS-001 "The killing of Daenerys Targaryen".
+Jon Snow killed Daenerys Targaryen on purpose. The court decides one question: was Jon Snow justified in killing her,
+judged by what he knew at that moment and what he could sensibly expect to happen next? Moral and political judgment, not criminal law.
 
-The full canonical text (charge sheet, agreed factual record, question, the four character profiles, the three judge profiles) is in
-`docs/case-dossier.md`. That file is the source of truth. `src/verdikt/case.py` holds the case data in code, built from the dossier. If it exists, edit it and do not recreate it. If it doesn’t exist yet, create it by copying the facts and profiles faithfully from the dossier, not paraphrasing them. If the code and the dossier ever disagree, the dossier wins.
+The official course material is `docs/case-pack.md` (the Jon Snow Case Asset Pack): charge sheet, agreed facts, open questions,
+evidence rules, the four advocate profiles and the three judge profiles. That file is the source of truth. `src/verdikt/case.py`
+holds the case data in code, copied word for word from the pack (a test checks this). Edit it; do not recreate it, and do not paraphrase.
+If the code and the pack ever disagree, the pack wins.
 
 Seven entities, each backed by a DIFFERENT language model:
-- Representatives (characters, NOT lawyers): Daenerys Targaryen and Grey Worm (prosecution seat), Jon Snow and Tyrion Lannister (defense seat).
-- Judges: three judge profiles adapted from the judicial methods of Aharon Barak, Menachem Elon and Meir Shamgar. They adapt method only; never impersonate the real people or claim what they would decide.
+- Four advocates, who are the characters themselves speaking in character: Jon Snow and Tyrion Lannister (defense), Daenerys Targaryen and Grey Worm (prosecution).
+- Three judges: Judge A — Duty and Right (based on Kant), Judge B — Harm and Liberty (based on Mill), Judge C — Power and Responsibility (based on Arendt).
 
-If the project requirements change, update this file and `docs/case-dossier.md` first.
+If the project requirements change, update this file and `docs/case-pack.md` first.
 
 ## The three judges (background so the prompts are good)
-These are real, retired justices of Israel's Supreme Court (verify the details below against reliable sources before quoting them in the README). The dossier turns each one's judicial METHOD into a profile
-for a model to follow. The judge prompts must use the dossier profile text, and must say clearly: you follow this method;
-you are not that person; do not predict what he would have decided.
+Each judge profile turns ideas from three books by one thinker into working rules. The judge prompts use the pack's profile text
+(main focus, the three books, the questions the judge must ask, what matters most, limits, ruling) and must say clearly:
+you follow this profile; you are not that thinker; do not predict what they would have decided.
 
-- Aharon Barak (Supreme Court justice from 1978, President of the Court 1995-2006). Systematic and rights-centered. Purposive interpretation: reads a rule
-  by its purpose and the values of a democratic state, not just its words. Accepts an active role for courts in limiting public power.
-  Writes in a clear ladder: define terms, state a principle, split it into tests (lawful authority, proper purpose, rational fit, least harmful
-  means, proportionality), apply each in order. Risk: a big conceptual system can make contested choices look inevitable.
-  Questions this method naturally raises here: was there a lawful power, and were safer alternatives tried?
-- Menachem Elon (Supreme Court justice from 1977, later Deputy President). A scholar of Jewish law who treats it as a living legal source. Values human dignity,
-  community responsibility and continuity, but insists courts have limited authority and should not turn "fairness" into a license to
-  supervise every choice. Writes long, learned opinions that move through sources, history and consequences before the holding.
-  Risk: historical discussion can bury the controlling point. Questions this method raises here: the moral and institutional context, and who is entitled to judge a ruler.
-- Meir Shamgar (Supreme Court justice from 1968, President of the Court 1983-1995). Sober, institutional, exact about who holds which power.
-  Identifies offices, powers and duties before moral intuition. Public ends need legal means. Formal, controlled, fact-heavy
-  opinions: reconstruct the chronology, isolate the governing rule, decide no more than necessary. Risk: measured language can
-  make a deep value choice look merely technical. Questions this method raises here: Jon's lack of formal authority and the exact sequence of events.
+- Judge A (Kant: Groundwork of the Metaphysics of Morals, The Metaphysics of Morals, Perpetual Peace): the general rule behind Jon's act,
+  equal respect for every person, and lawful public authority. A good result alone cannot make a forbidden rule right.
+- Judge B (Mill: Utilitarianism, On Liberty, Considerations on Representative Government): the likely results for everyone, counted fairly,
+  as things looked at that moment, including effects on institutions. Beware head-counting that excuses tyranny.
+- Judge C (Arendt: The Human Condition, On Violence, Eichmann in Jerusalem): power versus violence, a shared political life with many voices,
+  and each person's own responsibility. A promise of a good future cannot excuse a violent method.
 
-Why three different methods: the same transcript should be able to produce different opinions, because the judges weigh
-different things. That disagreement is the point, not a bug. Judges must not see each other's opinions.
+Why three different profiles: the same arguments should be able to produce different rulings, because the judges weigh
+different things. That disagreement is the point, not a bug. Judges must not see each other's rulings.
 
 ## Definition of done
 A visitor opens the live site and runs a hearing with no setup and no API key. The project is done when:
@@ -42,11 +37,11 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 2. The repo shows real engineering: readable history, issues, PRs, passing CI, tests.
 3. The README lets a newcomer understand and run the project in minutes.
 
-## Hard rules from the dossier
+## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
-- A seat fixes only a procedural role, not an opinion. Representatives may concede points or change position.
-- Agents argue only from the case file and the transcript, never from memory of the TV show.
-- Judges are never told who should win. They see the full transcript only.
+- Each advocate argues the side the pack assigns (their Task), honestly: they state the strongest point against them fairly and answer it, admit what their profile says to admit, and name a real doubt.
+- Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
+- Judges are never told who should win. They see the case file and the advocates' arguments only.
 - Each judge writes their own opinion: `justified` / `not_justified` plus reasons. No sentence.
 - Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
 
@@ -79,11 +74,13 @@ docs/            short intent, spec, architecture notes
 ```
 
 ## Hearing flow
-Plan (seed, seven distinct models, speaking order) -> opening statements -> 2 or 3 exchange rounds -> closing statements -> three judges write opinions independently (in parallel) as JSON.
-Alternating sides within each round; who speaks first varies per run.
+The case pack's sequence (planned, issue #23): plan (seed, seven distinct models) -> each of the four advocates argues separately,
+from the same charge sheet -> each judge reads the charge sheet and all four arguments and writes a ruling separately (in parallel),
+never seeing another judge's ruling. Both use the pack's output formats.
+Until #23 is merged, the prompts still support the earlier turns (opening, exchange replies with a round number, closing).
 
 ## Memory rules
-- Models have no memory. In every turn, send the transcript so far, so each speaker can answer what was actually said.
+- Models have no memory. Every call carries everything that speaker may see: the case file, plus the arguments or transcript the flow allows.
 - Never carry memory between hearings. Every hearing is independent.
 - Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
@@ -103,8 +100,9 @@ Alternating sides within each round; who speaks first varies per run.
 - Show tokens, cost and latency per call and in total in the UI.
 
 ## Approach and scope
-- Build only from the case dossier (docs/case-dossier.md) and this file. No external code from other projects.
-- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring); a real multi-round debate where speakers respond to each other; live streaming; and a batch mode that runs many hearings and reports how outcomes vary by model and role.
+- Build only from the case pack (docs/case-pack.md) and this file. No external code from other projects.
+- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring); live streaming; and a batch mode that runs many hearings and reports how outcomes vary by model and role.
+- A debate where advocates answer each other is an optional extra, not in scope.
 - Code must be small and readable over clever. Every non-obvious decision is explained in short docs.
 
 ## Workflow
