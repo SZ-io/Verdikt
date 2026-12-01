@@ -1,0 +1,467 @@
+import re
+from dataclasses import replace
+
+import pytest
+from pydantic import ValidationError
+
+from verdikt.answers import (
+    COUNT_LABEL,
+    ERROR_CODES,
+    WARNING_CODES,
+    ParseResult,
+    count_verdicts,
+    parse,
+    sentence_count,
+    word_count,
+)
+from verdikt.llm import FakeClient
+from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
+
+ARGUMENT = """\
+Position: Jon was justified, because killing Daenerys was the only way left to stop more killing.
+Argument:
+1. The bells had rung and the city had surrendered, yet she kept burning it.
+2. Her speech promised to free other lands in the same way.
+3. She held Drogon and two armies, so no one could restrain her.
+Strongest point against you: She was unarmed and had no trial. But no court could hold her.
+Doubt: Whether she would really have attacked again is a guess.
+Closing: I did not want this. I ask the court to judge me by what I saw.
+"""
+
+RULING = """\
+Verdict: NOT JUSTIFIED
+Main principle: No private person may execute another on his own authority.
+Reasons:
+1. Jon acted alone, with no public process.
+2. The danger was grave but not shown to be immediate.
+3. Other options, such as withdrawing support, were not tried.
+Strongest objection: The institutions had collapsed. That does not give one man the right to kill.
+Doubt: If an attack had been minutes away, this would be defence.
+"""
+
+
+def problems(result, code):
+    return [p for p in result.errors + result.warnings if p.code == code]
+
+
+def with_section(text, label, body):
+    """Replace one section's body (up to the next label line) in an answer."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"{label}:"))
+    end = next(
+        (i for i in range(start + 1, len(lines)) if re.match(r"^[A-Z][a-z ]+:", lines[i])),
+        len(lines),
+    )
+    return "\n".join([*lines[:start], f"{label}: {body}", *lines[end:]]) + "\n"
+
+
+# --- Valid answers -------------------------------------------------------------------------
+
+
+def test_valid_argument():
+    result = parse(ADVOCATE_FORMAT, ARGUMENT)
+
+    assert result.ok and result.errors == () and result.warnings == ()
+    assert list(result.data) == [
+        "position",
+        "argument",
+        "strongest_point_against",
+        "doubt",
+        "closing",
+    ]
+    assert len(result.data["argument"]) == 3
+    assert result.data["argument"][0].startswith("The bells had rung")
+
+
+def test_valid_ruling():
+    result = parse(JUDGE_FORMAT, RULING)
+
+    assert result.ok and result.errors == ()
+    assert result.data["verdict"] == "NOT JUSTIFIED"
+    assert len(result.data["reasons"]) == 3
+
+
+def test_shape_follows_the_format_definition():
+    renamed = tuple(
+        replace(s, key="points", min_count=2, max_count=2) if s.key == "argument" else s
+        for s in ADVOCATE_FORMAT.sections
+    )
+    changed = replace(ADVOCATE_FORMAT, sections=renamed)
+
+    assert "points" in parse(changed, with_section(ARGUMENT, "Argument", "\n1. a\n2. b")).data
+    assert problems(parse(changed, ARGUMENT), "wrong_count")
+
+
+def test_checked_data_cannot_be_changed():
+    result = parse(ADVOCATE_FORMAT, ARGUMENT)
+
+    with pytest.raises(ValidationError):
+        result.answer.position = "Changed."
+    assert isinstance(result.answer.argument, tuple)
+    with pytest.raises(ValidationError):
+        result.warnings = ()
+
+
+# --- Formatting noise ----------------------------------------------------------------------
+
+NOISE = {
+    "bold labels, colon inside": lambda t: re.sub(r"^([A-Z][^:\n]*):", r"**\1:**", t, flags=re.M),
+    "bold labels, colon outside": lambda t: re.sub(r"^([A-Z][^:\n]*):", r"**\1**:", t, flags=re.M),
+    "heading labels": lambda t: re.sub(r"^([A-Z][^:\n]*):\s*", r"## \1\n", t, flags=re.M),
+    "lower-case labels": lambda t: re.sub(
+        r"^([A-Z][^:\n]*):", lambda m: m[1].lower() + ":", t, flags=re.M
+    ),
+    "numbered sections": lambda t: "\n".join(
+        f"{n}. {line}" if re.match(r"^[A-Z][^:\n]*:", line) else line
+        for n, line in enumerate(t.splitlines(), start=1)
+    ),
+    "1) markers": lambda t: re.sub(r"^(\d)\. ", r"\1) ", t, flags=re.M),
+    "(1) markers": lambda t: re.sub(r"^(\d)\. ", r"(\1) ", t, flags=re.M),
+    "- markers": lambda t: re.sub(r"^\d\. ", "- ", t, flags=re.M),
+    "• markers": lambda t: re.sub(r"^\d\. ", "• ", t, flags=re.M),
+    "bold numbers": lambda t: re.sub(r"^(\d)\. ", r"**\1.** ", t, flags=re.M),
+    "wrapped items": lambda t: re.sub(r"^(\d\. \S+ \S+) ", r"\1\n   ", t, flags=re.M),
+    "extra blank lines": lambda t: t.replace("\n", "\n\n").replace(":\n\n1", ":\n\n\n1"),
+    "trailing spaces": lambda t: t.replace("\n", "   \n"),
+}
+
+
+@pytest.mark.parametrize("noise", NOISE, ids=list(NOISE))
+@pytest.mark.parametrize(
+    ("fmt", "text"),
+    [(ADVOCATE_FORMAT, ARGUMENT), (JUDGE_FORMAT, RULING)],
+    ids=["argument", "ruling"],
+)
+def test_noisy_answer_reads_the_same_as_a_clean_one(noise, fmt, text):
+    noisy = NOISE[noise](text)
+    result = parse(fmt, noisy)
+
+    assert result.errors == (), (noisy, result.errors)
+    assert result.data == parse(fmt, text).data
+
+
+def test_text_before_the_first_label_is_only_a_warning():
+    result = parse(ADVOCATE_FORMAT, "Here is my argument.\n\n" + ARGUMENT)
+
+    assert result.ok
+    assert result.data == parse(ADVOCATE_FORMAT, ARGUMENT).data
+    assert [p.code for p in result.warnings] == ["text_before_first_label"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Verdict: **not justified.**",
+        "Verdict: not justified",
+        "Verdict: Not Justified.",
+        "**Verdict:** NOT JUSTIFIED",
+        "Verdict:   NOT   JUSTIFIED  ",
+    ],
+)
+def test_verdict_written_loosely(line):
+    result = parse(JUDGE_FORMAT, RULING.replace("Verdict: NOT JUSTIFIED", line))
+
+    assert result.ok, result.errors
+    assert result.data["verdict"] == "NOT JUSTIFIED"
+
+
+def test_a_sentence_that_starts_with_a_label_word_is_not_a_label():
+    text = with_section(
+        ARGUMENT, "Strongest point against you", "She had no trial.\nDoubt remains about it."
+    )
+
+    result = parse(ADVOCATE_FORMAT, text)
+
+    assert result.ok, result.errors
+    assert result.data["strongest_point_against"] == "She had no trial. Doubt remains about it."
+    assert result.data["doubt"].startswith("Whether she would")
+
+
+# --- The pack's rules are errors -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "section"),
+    [
+        (
+            lambda t: with_section(t, "Doubt", "").replace("Doubt: \n", ""),
+            "missing_section",
+            "doubt",
+        ),
+        (lambda t: t + "Doubt: Another doubt.\n", "duplicate_section", "doubt"),
+        (
+            lambda t: (
+                t.replace("Doubt:", "@@").replace("Closing:", "Doubt:").replace("@@", "Closing:")
+            ),
+            "out_of_order",
+            "doubt",
+        ),
+        (lambda t: with_section(t, "Doubt", ""), "empty_section", "doubt"),
+        (
+            lambda t: with_section(t, "Argument", "\nThree points, unnumbered."),
+            "no_items",
+            "argument",
+        ),
+    ],
+    ids=["missing", "duplicate", "out of order", "empty", "no items"],
+)
+def test_structure_errors(change, code, section):
+    result = parse(ADVOCATE_FORMAT, change(ARGUMENT))
+
+    assert not result.ok and result.data is None
+    assert [(p.code, p.section) for p in result.errors if p.code == code] == [(code, section)]
+
+
+CLOSING_121 = " ".join(["word"] * 120) + " more."
+
+
+@pytest.mark.parametrize(
+    ("change", "section", "code"),
+    [
+        (lambda t: with_section(t, "Argument", "\n1. a\n2. b"), "argument", "wrong_count"),
+        (
+            lambda t: with_section(t, "Argument", "\n1. a\n2. b\n3. c\n4. d"),
+            "argument",
+            "wrong_count",
+        ),
+        (lambda t: with_section(t, "Closing", CLOSING_121), "closing", "too_many_words"),
+        (
+            lambda t: with_section(t, "Position", "Jon was justified. He had no choice."),
+            "position",
+            "not_one_sentence",
+        ),
+    ],
+    ids=["two points", "four points", "121-word closing", "two-sentence position"],
+)
+def test_advocate_pack_limits(change, section, code):
+    result = parse(ADVOCATE_FORMAT, change(ARGUMENT))
+
+    assert not result.ok
+    assert [(p.section, p.code) for p in result.errors] == [(section, code)]
+
+
+@pytest.mark.parametrize(
+    ("change", "section", "code"),
+    [
+        (lambda t: with_section(t, "Reasons", "\n1. Only one reason."), "reasons", "wrong_count"),
+        (
+            lambda t: t.replace("NOT JUSTIFIED", "JUSTIFIED, with reservations"),
+            "verdict",
+            "invalid_verdict",
+        ),
+        (lambda t: t.replace("NOT JUSTIFIED", "MAYBE"), "verdict", "invalid_verdict"),
+        (
+            lambda t: t.replace("NOT JUSTIFIED", "JUSTIFIED NOT JUSTIFIED"),
+            "verdict",
+            "invalid_verdict",
+        ),
+    ],
+    ids=["one reason", "extra words", "not a verdict", "both verdicts"],
+)
+def test_judge_pack_limits(change, section, code):
+    result = parse(JUDGE_FORMAT, change(RULING))
+
+    assert not result.ok
+    assert [(p.section, p.code) for p in result.errors] == [(section, code)]
+
+
+# --- Our limits only warn ------------------------------------------------------------------
+
+
+def test_five_reasons_only_warn():
+    five = "\n" + "\n".join(f"{n}. Reason {n}." for n in range(1, 6))
+    result = parse(JUDGE_FORMAT, with_section(RULING, "Reasons", five))
+
+    assert result.ok and result.errors == ()
+    assert [p.code for p in result.warnings] == ["over_count_guide"]
+
+
+def test_a_long_doubt_only_warns():
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Doubt", " ".join(["word"] * 61)))
+
+    assert result.ok and result.errors == ()
+    assert [(p.section, p.code) for p in result.warnings] == [("doubt", "over_word_guide")]
+
+
+def test_list_numbers_out_of_order_only_warn():
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", "\n1. a\n3. b\n2. c"))
+
+    assert result.ok
+    assert [p.code for p in result.warnings] == ["numbering"]
+
+
+def test_text_before_the_first_item_only_warns():
+    result = parse(
+        ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", "My points:\n1. a\n2. b\n3. c")
+    )
+
+    assert result.ok and result.data["argument"] == ("a", "b", "c")
+    assert [p.code for p in result.warnings] == ["text_before_first_item"]
+
+
+# --- Counting sentences and words ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        "Jon was justified, e.g. because nothing else could stop her",
+        "Jon was justified, as Mr. Lannister argued.",
+        "The writers D. B. Weiss and David Benioff show a city that surrendered.",
+        "Jon was not justified, because the question “Who decides?” was never answered.",
+        "The risk was 3.5 times higher than any other option.",
+        "Jon was justified; she had promised more war.",
+        "Jon was justified: she had promised more war.",
+        "Jon was justified because she had promised more war",
+        "Jon was justified because she had promised more war.",
+    ],
+    ids=[
+        "e.g.",
+        "Mr.",
+        "initials",
+        "quoted question",
+        "decimal",
+        "semicolon",
+        "colon",
+        "no full stop",
+        "full stop",
+    ],
+)
+def test_lenient_sentence_check(position):
+    assert sentence_count(position) == 1
+    assert parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Position", position)).ok
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        "Jon was justified. He had no other choice.",
+        "Was Jon justified? He was.",
+        "Jon was justified! Nothing else could stop her.",
+        "Jon was justified. “Nothing else could stop her,” Tyrion said.",
+    ],
+)
+def test_clear_second_sentence(position):
+    assert sentence_count(position) == 2
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Position", position))
+    assert [p.code for p in result.errors] == ["not_one_sentence"]
+
+
+def test_words_are_counted_by_spaces():
+    exactly = " ".join(["word"] * 120)
+
+    assert word_count("King’s  Landing —  burned") == 4
+    assert parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Closing", exactly)).ok
+    assert not parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Closing", exactly + " more")).ok
+
+
+# --- Problems ------------------------------------------------------------------------------
+
+
+def test_problem_details():
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", "\n1. a\n2. b"))
+
+    [problem] = result.errors
+    assert (problem.section, problem.code) == ("argument", "wrong_count")
+    assert "Argument" in problem.message and "2" in problem.message and "3" in problem.message
+
+
+def test_every_problem_code_is_from_the_fixed_list():
+    texts = [
+        (ADVOCATE_FORMAT, "Intro.\nPosition: A. B.\nDoubt: x\nArgument:\n3. a\n1. b\nDoubt: y"),
+        (ADVOCATE_FORMAT, with_section(ARGUMENT, "Closing", CLOSING_121)),
+        (JUDGE_FORMAT, RULING.replace("NOT JUSTIFIED", "MAYBE")),
+        (
+            JUDGE_FORMAT,
+            with_section(RULING, "Reasons", "Lead.\n" + "\n".join(f"{n}. r" for n in range(1, 7))),
+        ),
+    ]
+    codes = {
+        p.code for fmt, text in texts for p in parse(fmt, text).errors + parse(fmt, text).warnings
+    }
+
+    assert codes and codes <= set(ERROR_CODES) | set(WARNING_CODES)
+    assert not set(ERROR_CODES) & set(WARNING_CODES)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        parse(ADVOCATE_FORMAT, "Intro.\n" + ARGUMENT),
+        parse(JUDGE_FORMAT, RULING),
+        parse(JUDGE_FORMAT, RULING.replace("NOT JUSTIFIED", "MAYBE")),
+        parse(ADVOCATE_FORMAT, "nothing here"),
+    ],
+    ids=["argument with a warning", "ruling", "invalid verdict", "no labels"],
+)
+def test_results_round_trip_for_storage(result):
+    assert ParseResult.model_validate(result.model_dump()) == result
+    assert ParseResult.model_validate_json(result.model_dump_json()) == result
+
+
+def test_parse_never_raises_on_bad_text():
+    for text in ["", "   ", "Verdict:", "**", "1.", "Verdict: JUSTIFIED\nVerdict: JUSTIFIED"]:
+        assert not parse(JUDGE_FORMAT, text).ok
+
+
+# --- Counting verdicts ---------------------------------------------------------------------
+
+
+def ruling(verdict):
+    return parse(JUDGE_FORMAT, RULING.replace("NOT JUSTIFIED", verdict))
+
+
+def test_plain_count():
+    count = count_verdicts([ruling("JUSTIFIED"), ruling("JUSTIFIED"), ruling("NOT JUSTIFIED")])
+
+    assert count.counts == {"JUSTIFIED": 2, "NOT JUSTIFIED": 1}
+    assert count.not_given == 0
+    assert str(count) == "2 justified, 1 not justified, 0 not given"
+
+
+def test_failed_and_missing_rulings_are_not_dropped():
+    count = count_verdicts([ruling("JUSTIFIED"), ruling("MAYBE"), None])
+
+    assert count.counts == {"JUSTIFIED": 1, "NOT JUSTIFIED": 0}
+    assert count.not_given == 2
+    assert sum(count.counts.values()) + count.not_given == 3
+
+
+def test_the_count_is_never_a_merged_verdict():
+    count = count_verdicts([ruling("JUSTIFIED")])
+
+    assert count.label == COUNT_LABEL == "Count of rulings (not the court's verdict)"
+    assert not {"winner", "majority", "verdict"} & set(type(count).model_fields)
+    assert not re.search(r"winner|majority", str(count) + count.label, re.IGNORECASE)
+
+
+def test_only_rulings_can_be_counted():
+    with pytest.raises(ValueError):
+        count_verdicts([parse(ADVOCATE_FORMAT, ARGUMENT)])
+
+
+# --- The fake client's answers always read back --------------------------------------------
+
+
+async def fake_answer(model, fmt):
+    pieces = [
+        item
+        async for item in FakeClient().stream(
+            model,
+            [{"role": "user", "content": "Write your answer."}],
+            max_tokens=2000,
+            max_reasoning_tokens=0,
+            output_format=fmt,
+        )
+    ]
+    return "".join(piece for piece in pieces if isinstance(piece, str))
+
+
+@pytest.mark.parametrize("fmt", [ADVOCATE_FORMAT, JUDGE_FORMAT], ids=["argument", "ruling"])
+async def test_fake_answers_always_read_back_cleanly(fmt):
+    results = [parse(fmt, await fake_answer(f"fake/model-{i}", fmt)) for i in range(200)]
+
+    for result in results:
+        assert result.ok and result.errors == () and result.warnings == (), result
+    if fmt is JUDGE_FORMAT:
+        assert {result.data["verdict"] for result in results} == {"JUSTIFIED", "NOT JUSTIFIED"}
