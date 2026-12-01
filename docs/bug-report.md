@@ -32,6 +32,10 @@ Bugs we found and how we fixed them.
 - [x] **B9. Tests fail if model settings are set in the terminal.**
   Found: health check. Fixed in: PR #14.
   Fix: tests clear those settings, so they always run offline with fake models.
+- [x] **B10. The judge's answer format is defined in more than one place.**
+  Found: health check. Fixed in: PR #41.
+  Fix: one definition that the prompt, the fake client and the checker all follow.
+  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker (`src/verdikt/answers.py`) builds its models from the same sections with `create_model`. Confirmed by the review of PR #41: no other hand-written definition of either format exists in `src/`.
 - [x] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
   Found: review of PR #14. Fixed in: PR #14.
   Fix: a test checks the request asks for usage, so cost tracking can't silently break.
@@ -80,10 +84,6 @@ Bugs we found and how we fixed them.
 
 ## Open
 
-- [ ] **B10. The judge's answer format is defined in more than one place.**
-  Found: health check. Fix at: step 7. Fixed in: PR #41 (awaiting review).
-  Fix: one definition that the prompt, the fake client and the checker all follow.
-  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker (`src/verdikt/answers.py`) builds its models from the same sections.
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
   Found: health check. Fix at: step 8.
   Fix: create the cache once when the app starts.
@@ -108,3 +108,19 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
+- [ ] **B34. Sub-bullets under a numbered point are read as separate points.**
+  Found: review of PR #41. Fix at: step 7 (PR #41).
+  Problem: `_items` in `src/verdikt/answers.py` (line 279) treats every line that starts with "-", "*" or "•" as a new item, even an indented one under "2.". An argument with three numbered points where point 2 has two sub-bullets reads as 5 items and is rejected with `wrong_count` (a pack-rule error, so a repair call, and a failed advocate if the model does it again). In Reasons the same layout passes but silently splits one reason into three ("First reason, with facts:", "fact one", "fact two").
+  Fix: once a list section has numbered items, treat bullet lines (at least indented ones) as part of the current numbered item; add tests for both formats.
+- [ ] **B35. A two-sentence Position passes when the first sentence ends in "no." or "st.".**
+  Found: review of PR #41. Fix at: step 7 (PR #41).
+  Problem: `_ABBREVIATIONS` in `src/verdikt/answers.py` (line 83) uses `re.IGNORECASE`, so the abbreviations "No." and "St." also match the ordinary words "no." and "st." at a sentence end. "Jon was justified, since the answer to any other way was no. She would have burned more cities." counts as one sentence, breaking the pack's one-sentence rule unnoticed.
+  Fix: match "No." and "St." case-sensitively (and "No." only before a digit); add the example to the sentence tests.
+- [ ] **B36. The design note describes a different ParseResult from the code.**
+  Found: review of PR #41. Fix at: before the archive commit of PR #41.
+  Problem: `openspec/changes/output-validation/design.md` D8 (around line 82) says `ParseResult` stores a plain `data` dict and rebuilds `answer` on demand. The code (`src/verdikt/answers.py`, `ParseResult`) stores the typed `answer` model and makes `data` a property, rebuilt on load by a validator. The design also says only an unknown format raises, but loading stored data with an unknown `format_name` raises a bare `KeyError`.
+  Fix: update D8 to match the code before archiving (and optionally turn the unknown name into a validation error).
+- [ ] **B37. The roadmap says a broken answer already gets a repair request.**
+  Found: review of PR #41. Fix at: step 7 (PR #41).
+  Problem: the step 7 row in `docs/roadmap.md` (line 34) says "a broken answer gets one repair request", but step 7 only builds the request; running it is step 8 (#26), as how-it-works says.
+  Fix: say "a broken answer can be given one repair request (run from step 8)".
