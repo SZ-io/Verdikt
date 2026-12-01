@@ -38,21 +38,21 @@ jobs:
     # Scans every commit in the history for keys and passwords, not only the latest files:
     # a key that was committed and later deleted is still in the history.
     runs-on: ubuntu-latest
+    # The official gitleaks image, pinned, rather than gitleaks-action: on push and pull_request
+    # the action scans only the new commits, while "gitleaks git" always scans all of them.
     permissions:
       contents: read
-      pull-requests: read # the action lists a pull request's commits to scan them
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the full history, not just the last commit
 
-      - name: Scan for secrets
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A finding fails this job and shows in its log; no bot comments on the PR.
-          GITLEAKS_ENABLE_COMMENTS: "false"
-          # No GITLEAKS_LICENSE: it is only needed for repositories owned by an organization.
+      - name: Scan the whole history for secrets
+        # Same user id as the checkout, so git inside the container trusts the folder.
+        # --redact keeps any secret it finds out of the log.
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner
 
   docker:
     runs-on: ubuntu-latest
