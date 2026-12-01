@@ -249,7 +249,16 @@ the same character sheet ("who you are") and a fresh note ("this scene, say this
 this long"), plus the script of everything the others have said so far.
 
 All prompts live in one file, [`src/verdikt/prompts.py`](../src/verdikt/prompts.py). They are
-built from the case file, so the names, facts and profiles always match the dossier.
+built from the case file, so the names, facts and profiles always match the case pack.
+
+### Where the case comes from
+
+The case comes from the course's official **case pack** ([`docs/case-pack.md`](case-pack.md)):
+case TRB-JS-001, "The killing of Daenerys Targaryen". It holds the charge sheet, eight agreed
+facts, six open questions, the rules for using evidence, four advocate profiles and three judge
+profiles. Our code keeps a copy of all of it in one file,
+[`src/verdikt/case.py`](../src/verdikt/case.py), copied word for word. A test checks every
+sentence of that copy against the case pack, so a typo or a paraphrase fails at once.
 
 ### Two parts: who you are, and what to do now
 
@@ -263,15 +272,18 @@ The task comes last on purpose, so the last thing the model reads is what it has
 
 ### What a character is told
 
-- That this is a fictional, simulated hearing, which seat they hold, and who else is speaking.
-- Their profile from the dossier, copied word for word.
-- The dossier's rule that a seat fixes a role, not an opinion. A character may concede points or
-  change their mind.
-- The charge, the background, the agreed facts and the question, all word for word and in the
-  dossier's order.
-- How to speak: only from the case file and the transcript, never from memories of books or
-  television; no invented facts; in the first person, to the judges; recognisably themselves but
-  measured; spoken words only, with no stage directions.
+- That this is a fictional, simulated hearing, which side they are on, and who else is speaking.
+- Their profile from the case pack, part by part: their task (the side they argue), background,
+  values, the evidence to stress, how to argue, what they must admit, their blind spots, their
+  tone, and what they must not do.
+- The side rule: argue the side your task gives you, but honestly. State the strongest point
+  against you fairly and answer it, admit everything your profile says you must admit, and name
+  a real doubt that could change the outcome.
+- The case file: the charge, the agreed facts, the question, the open questions and the rules
+  for using evidence, all word for word.
+- How to speak: use only the evidence the case file allows (see below); no invented facts; in
+  the first person, to the judges; recognisably themselves but measured; spoken words only,
+  with no stage directions.
 - One line for a special case: some speakers are people the case concerns, including the
   person who died. They speak as their profile describes, without commenting on how that is
   possible, and argue the question. The case file records which speaker is the person who
@@ -282,18 +294,30 @@ On each turn they are told whether it is the opening statement, a reply in an ex
 
 ### What a judge is told
 
-- That they follow a judicial method adapted from the published opinions of a real judge, but
-  that they are not that judge, and must not predict or claim what that judge would have
-  decided.
-- The method itself, from the dossier, word for word.
-- The same charge, background, facts and question as the characters.
+- That they follow a profile built from ideas in three books by one thinker (Kant, Mill or
+  Arendt), but that they are not that thinker, and must not predict or claim what that thinker
+  would have decided.
+- The profile itself, from the case pack, word for word: its main focus, the three books and
+  what the judge takes from each, the questions the judge must ask, what matters most, its
+  limits and how to give the ruling.
+- The same case file as the characters, plus the case pack's note to the judges: decide only
+  whether Jon was justified at that moment, not whether Daenerys was a good or evil person.
 - The task: decide whether the killing was justified or not justified, give reasons, set no
   sentence, and do not try to speak for the other judges.
 - The answer format: a small block of JSON with the decision and the reasons.
 
 Judges are never told which answer is right. The judges' prompts are identical except for the
-method, and a test checks this. Judges also never see each other's opinions: there is simply
+profile, and a test checks this. Judges also never see each other's opinions: there is simply
 no way to pass one in.
+
+### What counts as evidence
+
+Everyone, characters and judges alike, gets the case pack's evidence rule. The only evidence is
+the agreed facts and what happens in the HBO series, up to and including the final episode
+(Season 8, Episode 6). Jon's decision is judged by what he could know at the time, not by what
+viewers learned later. Every guess, and every "what if Jon had done something else", must be
+labelled as a guess. Events only in the novels, interviews with the actors or writers, fan
+theories and modern criminal law do not count.
 
 ### Guarding against tricks in the transcript
 
@@ -339,7 +363,7 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v2`. Each hearing will record which version it
+The prompts have a version name, currently `v3`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt, for a short sample hearing. It does this for three versions of the cast: this
 case as it is, the same case without the person who died among the speakers, and the case with
@@ -349,6 +373,11 @@ what to do. Lines that only appear for other casts would not be noticed.
 
 Version `v2` changed only the line about the person who died (see above). For this case the
 prompts read exactly as in `v1`, because the person who died is one of the speakers.
+
+Version `v3` moved to the official case pack: the new case file, the profiles split into parts,
+the side rule, the evidence rule and the judges based on three thinkers. The order of turns did
+not change. The next version will follow the case pack's order instead: each advocate argues
+once, on their own, and then each judge reads all four arguments.
 
 ### Nobody sees a model name
 
@@ -420,6 +449,8 @@ why each part was built the way it was.
 - **Seed**: a number that drives a random draw. The same seed always gives the same result.
 - **Family**: the first part of a model's name, before the "/", usually the company that made it.
 - **Catalog**: OpenRouter's public list of the models it currently offers.
+- **Case pack**: the course's official description of the case: the facts, the rules and the
+  profiles of every advocate and judge.
 - **Prompt**: the written instructions a model receives before it answers.
 - **System message**: the part of a prompt that sets who the model is; it stays the same all
   hearing.
