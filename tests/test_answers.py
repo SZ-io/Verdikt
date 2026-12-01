@@ -439,6 +439,14 @@ def test_results_round_trip_for_storage(result):
     assert ParseResult.model_validate_json(result.model_dump_json()) == result
 
 
+def test_loading_an_unknown_format_is_a_clear_error():
+    stored = parse(ADVOCATE_FORMAT, ARGUMENT).model_dump()
+    stored["format_name"] = "speech"
+
+    with pytest.raises(ValidationError, match="Unknown answer format 'speech'"):
+        ParseResult.model_validate(stored)
+
+
 def test_parse_never_raises_on_bad_text():
     for text in ["", "   ", "Verdict:", "**", "1.", "Verdict: JUSTIFIED\nVerdict: JUSTIFIED"]:
         assert not parse(JUDGE_FORMAT, text).ok

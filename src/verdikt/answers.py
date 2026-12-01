@@ -205,7 +205,12 @@ class ParseResult(BaseModel):
     def _rebuild_answer(cls, values: Any) -> Any:
         """Stored plain data: turn the answer back into its format's model."""
         if isinstance(values, dict) and isinstance(values.get("answer"), dict):
-            model = model_for(FORMATS[values["format_name"]])
+            name = values.get("format_name")
+            if name not in FORMATS:
+                raise ValueError(
+                    f"Unknown answer format {name!r}; expected one of: {', '.join(FORMATS)}."
+                )
+            model = model_for(FORMATS[name])
             values = {**values, "answer": model.model_validate(values["answer"])}
         return values
 

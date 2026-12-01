@@ -66,20 +66,24 @@ Before validation: drop `*` and `_`, collapse whitespace, strip one trailing `.`
 
 ### D8. Results and problems
 ```python
-class Problem(BaseModel, frozen=True):
+class Problem(BaseModel):  # frozen
     section: str | None
-    code: ProblemCode   # Literal of the fixed list below
-    message: str        # one plain sentence a model can act on
+    code: ErrorCode | WarningCode  # Literals of the fixed lists below
+    message: str  # one plain sentence a model can act on
 
-class ParseResult(BaseModel, frozen=True):
-    format_name: str            # "argument" | "ruling"
-    data: dict[str, str | tuple[str, ...]] | None
+
+class ParseResult(BaseModel):  # frozen
+    format_name: str  # "argument" | "ruling"
+    answer: SerializeAsAny[BaseModel] | None  # the typed, frozen model, or None
     errors: tuple[Problem, ...]
     warnings: tuple[Problem, ...]
-    ok: bool (property: data is not None)
-    answer: the typed model, rebuilt from data on demand
+    # properties: ok (answer is not None), data (answer.model_dump(), or None)
 ```
-Error codes: `missing_section`, `duplicate_section`, `out_of_order`, `empty_section`, `no_items`, `wrong_count`, `too_many_words`, `not_one_sentence`, `invalid_verdict`. Warning codes: `text_before_first_label`, `text_before_first_item`, `numbering`, `over_word_guide`, `over_count_guide`. `ParseResult` stores the validated data as a plain dict (from `model_dump()`), so `model_dump()` / `model_validate()` round-trip without needing the dynamic model's type; `answer` rebuilds it from the format name. `parse` never raises on bad model text; it raises only for a programming error (an unknown format).
+Error codes: `missing_section`, `duplicate_section`, `out_of_order`, `empty_section`, `no_items`, `wrong_count`, `too_many_words`, `not_one_sentence`, `invalid_verdict`. Warning codes: `text_before_first_label`, `text_before_first_item`, `numbering`, `over_word_guide`, `over_count_guide`.
+
+`ParseResult` stores the typed `answer` model itself; `data` is a property that dumps it. `SerializeAsAny` makes `model_dump()` write the answer's own fields, not just a bare `BaseModel`. On load, a `mode="before"` validator sees the answer as a plain dict and rebuilds it with the model of its `format_name` (looked up among the known formats), so `model_dump()` / `model_validate()` and the JSON forms round-trip. Stored data that names an unknown format is refused with a validation error naming it (B36).
+
+`parse` never raises on bad model text. It raises only for a programming error: a Pydantic error type that the mapping to problems does not know.
 
 ### D9. The verdict count
 ```python
