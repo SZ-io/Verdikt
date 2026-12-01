@@ -37,6 +37,15 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 2. The repo shows real engineering: readable history, issues, PRs, passing CI, tests.
 3. The README lets a newcomer understand and run the project in minutes.
 
+### Definition of done for each PR
+- CI green (test, docker, secrets).
+- Tests added or updated for new behaviour.
+- docs/how-it-works.md and docs/roadmap.md updated.
+- PROMPT_VERSION bumped if prompt text changed.
+- Bugs found are logged in docs/bug-report.md.
+- Independent fresh-session review passed.
+- OpenSpec change archived as the last commit (if the PR has one).
+
 ## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
 - Each advocate argues the side the pack assigns (their Task), honestly: they state the strongest point against them fairly and answer it, admit what their profile says to admit, and name a real doubt.
@@ -83,7 +92,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 ## Memory rules
 - Models have no memory. Every call carries everything that speaker may see: advocates get the case file only; judges get the case file and every advocate's argument.
 - Never carry memory between hearings. Every hearing is independent.
-- Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
+- Every finished hearing is persisted (plan, models, arguments, rulings, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
 ## Models
 - Every entity must use a different model. Reshuffle model-to-role assignment each run with a recorded seed.
