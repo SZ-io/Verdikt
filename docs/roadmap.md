@@ -31,7 +31,7 @@ Green = done, blue = in progress, grey = planned.
 | — | Planning with OpenSpec | A short written plan for each piece of work, kept next to the code. | ✅ Done | [#32](https://github.com/SZ-io/Verdikt/pull/32) |
 | — | Case pack | The official case pack adopted word for word: case data, prompts and answer formats, with tests that check every text sits in its place. | ✅ Done | [#33](https://github.com/SZ-io/Verdikt/pull/33), [#36](https://github.com/SZ-io/Verdikt/pull/36), [#37](https://github.com/SZ-io/Verdikt/pull/37) |
 | — | Security and repo hygiene | A license, a security policy, templates for issues and pull requests, and an automatic check that no secret is ever saved in the project. | ✅ Done | [#40](https://github.com/SZ-io/Verdikt/pull/40) |
-| 7 | Output formats and validation | Every argument and ruling is read back and checked against the case pack's format; a broken answer gets one repair request; the verdicts are counted, never merged. | ✅ Done | [#41](https://github.com/SZ-io/Verdikt/pull/41) |
+| 7 | Output formats and validation | Every argument and ruling is read back and checked against the case pack's format; step 7 builds the repair request for a broken answer, and step 8 runs it; the verdicts are counted, never merged. | ✅ Done | [#41](https://github.com/SZ-io/Verdikt/pull/41) |
 | 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the opinions. | ⬜ Planned | |
