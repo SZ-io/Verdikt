@@ -13,11 +13,11 @@
 
 ## 3. Prompts v4 (`prompts` spec)
 
-- [ ] 3.1 In `src/verdikt/prompts.py`, replace `Turn`, `TASKS`, `_turn_label`, `Speech` and the transcript block with `Turn.ARGUMENT` / `Turn.RULING`, `Argument`, the general `arguments_block` and `ARGUMENTS_WARNING` (design D5); derive `LIMITS` from `outputs.py` and drop `min_words` / `length_text` from `TurnLimits` (design D3)
-- [ ] 3.2 Add `format_instructions` (design D2) and build `advocate_messages(rep, case)` per design D4 (no transcript, no "The other speakers are", the new HOW TO SPEAK lines, the advocate format)
-- [ ] 3.3 Rebuild `judge_messages(judge, arguments, case)` per design D5 and D6 (roster check raising `ValueError`, the order note, the judge format, no JSON)
-- [ ] 3.4 Set `PROMPT_VERSION = "v4"`
-- [ ] 3.5 Update `tests/test_prompts.py` per the `prompts` spec scenarios: argument and ruling turns build, no earlier turns, advocate isolation (no blocks, no other-speakers line, builder parameters), judge blocks (own block with name and side, order note, two orders differ only in block order, missing/duplicate/unknown speaker errors, injection and forged tags stay inside, no advocate profiles), both formats in the prompts, no JSON, limits derived from `outputs.py`, fake arguments fed into judge prompts show no model id, smaller rosters, v4 fingerprints (design D8); verify `uv run pytest tests/test_prompts.py` passes
+- [x] 3.1 In `src/verdikt/prompts.py`, replace `Turn`, `TASKS`, `_turn_label`, `Speech` and the transcript block with `Turn.ARGUMENT` / `Turn.RULING`, `Argument`, the general `arguments_block` and `ARGUMENTS_WARNING` (design D5); derive `LIMITS` from `outputs.py` and drop `min_words` / `length_text` from `TurnLimits` (design D3)
+- [x] 3.2 Add `format_instructions` (design D2) and build `advocate_messages(rep, case)` per design D4 (no transcript, no "The other speakers are", the new HOW TO SPEAK lines, the advocate format)
+- [x] 3.3 Rebuild `judge_messages(judge, arguments, case)` per design D5 and D6 (roster check raising `ValueError`, the order note, the judge format, no JSON)
+- [x] 3.4 Set `PROMPT_VERSION = "v4"`
+- [x] 3.5 Update `tests/test_prompts.py` per the `prompts` spec scenarios: argument and ruling turns build, no earlier turns, advocate isolation (no blocks, no other-speakers line, builder parameters), judge blocks (own block with name and side, order note, two orders differ only in block order, missing/duplicate/unknown speaker errors, injection and forged tags stay inside, no advocate profiles), both formats in the prompts, no JSON, limits derived from `outputs.py`, fake arguments fed into judge prompts show no model id, smaller rosters, v4 fingerprints (design D8); verify `uv run pytest tests/test_prompts.py` passes
 
 ## 4. Demos and docs
 
