@@ -120,11 +120,11 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B34. Sub-bullets under a numbered point are read as separate points.**
-  Found: review of PR #41. Fix at: step 7 (PR #41).
+  Found: review of PR #41. Fix at: step 7 (PR #41). Fixed in: PR #41 (awaiting review).
   Problem: `_items` in `src/verdikt/answers.py` (line 279) treats every line that starts with "-", "*" or "•" as a new item, even an indented one under "2.". An argument with three numbered points where point 2 has two sub-bullets reads as 5 items and is rejected with `wrong_count` (a pack-rule error, so a repair call, and a failed advocate if the model does it again). In Reasons the same layout passes but silently splits one reason into three ("First reason, with facts:", "fact one", "fact two").
   Fix: once a list section has numbered items, treat bullet lines (at least indented ones) as part of the current numbered item; add tests for both formats.
   Re-review of PR #41: not fixed yet. The reported layout now reads correctly, but the new rule ("only a marker at the first item's indentation starts an item") rejects two layouts that passed before, both with `wrong_count`: (a) the first item on the label line ("Argument: 1. ...") with the next items indented ("  2. ...", "  3. ..."), because label-line content has indentation 0; (b) a first item indented ("  1. ...") with later items at the margin ("2. ..."). Better rule: a marker starts a new item when its indentation is at most the first item's, and an item on the label line does not set the indentation (the first marker on its own line does). Add tests for (a) and (b).
 - [ ] **B38. Stored data with an unknown format loads without error when the answer failed.**
-  Found: re-review of PR #41. Fix at: step 7 (PR #41) or step 9.
+  Found: re-review of PR #41. Fix at: step 7 (PR #41) or step 9. Fixed in: PR #41 (awaiting review).
   Problem: the load check in `ParseResult._rebuild_answer` (`src/verdikt/answers.py`) only runs when `answer` is a dict. A failed result (`answer` None) with `format_name: "speech"` loads quietly, but the answers spec scenario "Unknown format on load" says any stored result naming an unknown format is refused.
   Fix: check `format_name` against the known formats on every load (a field validator), and test it with a failed result too.
