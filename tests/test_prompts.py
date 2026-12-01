@@ -14,9 +14,9 @@ from verdikt.config import Settings
 from verdikt.lineup import draw_lineup
 from verdikt.llm import FakeClient
 from verdikt.prompts import (
+    EVIDENCE_RULE,
     LIMITS,
     NEUTRAL_LT,
-    EVIDENCE_RULE,
     PROFILE_LABELS,
     PROMPT_VERSION,
     SAFETY_MARGIN,
@@ -66,6 +66,7 @@ def judge_profile_texts(judge) -> list[str]:
         judge.limits,
         judge.ruling,
     ]
+
 
 # A short sample transcript built from the case roster, with one hostile speech in it.
 FIRST, SECOND = CASE.representatives[0], CASE.representatives[1]
