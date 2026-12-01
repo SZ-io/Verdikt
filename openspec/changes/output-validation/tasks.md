@@ -22,8 +22,8 @@
 
 ## 4. Repair request and v5 (`prompts` spec)
 
-- [ ] 4.1 In `src/verdikt/prompts.py`, add `repair_messages(messages, bad_reply, result, fmt)` (design D11) and set `PROMPT_VERSION = "v5"`
-- [ ] 4.2 Update `tests/test_prompts.py`: the five repair scenarios; extend `prompts_fingerprint` with the two sample repair requests and record the v5 fingerprints, keeping v1–v4 (design D12); verify `uv run pytest tests/test_prompts.py` passes
+- [x] 4.1 In `src/verdikt/prompts.py`, add `repair_messages(messages, bad_reply, result, fmt)` (design D11) and set `PROMPT_VERSION = "v5"`
+- [x] 4.2 Update `tests/test_prompts.py`: the five repair scenarios; extend `prompts_fingerprint` with the two sample repair requests and record the v5 fingerprints, keeping v1–v4 (design D12); verify `uv run pytest tests/test_prompts.py` passes
 
 ## 5. Demo and docs
 

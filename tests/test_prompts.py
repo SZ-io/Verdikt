@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from verdikt.answers import parse
 from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.lineup import draw_lineup
@@ -32,6 +33,7 @@ from verdikt.prompts import (
     format_instructions,
     judge_messages,
     judge_system_prompt,
+    repair_messages,
 )
 
 SRC = Path(__file__).parents[1] / "src" / "verdikt"
@@ -97,8 +99,8 @@ def text_of(messages) -> str:
 # --- Version, turns and limits -------------------------------------------------------------
 
 
-def test_version_is_v4():
-    assert PROMPT_VERSION == "v4"
+def test_version_is_v5():
+    assert PROMPT_VERSION == "v5"
 
 
 def test_every_turn_has_a_format_and_limits():
@@ -660,6 +662,98 @@ def test_judge_prompts_differ_only_in_the_profile():
     assert len(generic) == 1
 
 
+# --- Repair request ------------------------------------------------------------------------
+
+# Sample broken answers: a two-sentence Position and two points; a verdict that is not allowed.
+BROKEN_ARGUMENT = """\
+Position: Jon was justified. He had no other choice.
+Argument:
+1. She burned a city that had surrendered.
+2. She promised more of the same.
+Strongest point against you: She was unarmed. But no one else could stop her.
+Doubt: Whether she would have attacked again.
+Closing: I ask the court to judge the act by what Jon knew.
+"""
+BROKEN_RULING = """\
+Verdict: MAYBE
+Main principle: No one may kill on his own authority.
+Reasons:
+1. There was no public process.
+2. The danger was not shown to be immediate.
+Strongest objection: The institutions had collapsed. That does not give one man the right.
+Doubt: If an attack had been minutes away.
+"""
+
+
+def test_repair_request_content():
+    messages = advocate_messages(CASE.representatives[0])
+    result = parse(ADVOCATE_FORMAT, BROKEN_ARGUMENT)
+    assert {p.code for p in result.errors} == {"wrong_count", "not_one_sentence"}
+
+    repair = repair_messages(messages, BROKEN_ARGUMENT, result, ADVOCATE_FORMAT)
+
+    assert repair[:2] == messages
+    assert repair[2] == {"role": "assistant", "content": BROKEN_ARGUMENT}
+    assert repair[3]["role"] == "user" and len(repair) == 4
+    request = repair[3]["content"]
+    for problem in result.errors:
+        assert problem.message in request
+    positions = [request.index(f"{s.label}: {s.instruction}") for s in ADVOCATE_FORMAT.sections]
+    assert positions == sorted(positions)
+
+
+def test_repair_leaves_the_original_messages_untouched():
+    messages = advocate_messages(CASE.representatives[0])
+    before = [dict(message) for message in messages]
+
+    repair = repair_messages(
+        messages, BROKEN_ARGUMENT, parse(ADVOCATE_FORMAT, BROKEN_ARGUMENT), ADVOCATE_FORMAT
+    )
+
+    assert messages == before and repair[: len(messages)] == before
+    assert repair is not messages
+
+
+def test_repair_lists_errors_only():
+    reply = "Here is my ruling.\n" + BROKEN_RULING
+    result = parse(JUDGE_FORMAT, reply)
+    [error] = result.errors
+    [warning] = result.warnings
+
+    request = repair_messages([], reply, result, JUDGE_FORMAT)[-1]["content"]
+
+    assert error.message in request
+    assert warning.message not in request
+
+
+def test_nothing_to_repair_raises():
+    good = BROKEN_RULING.replace("MAYBE", "JUSTIFIED")
+
+    with pytest.raises(ValueError):
+        repair_messages([], good, parse(JUDGE_FORMAT, good), JUDGE_FORMAT)
+
+
+@pytest.mark.parametrize("fmt", [ADVOCATE_FORMAT, JUDGE_FORMAT], ids=["argument", "ruling"])
+async def test_repair_requests_name_no_model_and_ask_for_no_json(fmt):
+    model = "fake/judge-model-1"
+    messages = [{"role": "user", "content": "Write your answer."}]
+    pieces = [
+        piece
+        async for piece in FakeClient().stream(
+            model, messages, max_tokens=2000, max_reasoning_tokens=0, output_format=fmt
+        )
+    ]
+    reply = "".join(piece for piece in pieces if isinstance(piece, str))
+    broken = "\n".join(reply.splitlines()[1:])  # drop the first section's line
+    result = parse(fmt, broken)
+    assert not result.ok
+
+    text = text_of(repair_messages(messages, broken, result, fmt))
+
+    assert model not in text and not MODEL_ID.search(text)
+    assert "JSON" not in text
+
+
 # --- Version guard -------------------------------------------------------------------------
 
 # Rosters whose prompts are fingerprinted: this case, and the ones that take the other
@@ -677,7 +771,8 @@ ROSTERS = {
 
 # The fingerprint of every prompt per prompt version and roster. Up to v3 they were taken over a
 # sample transcript; from v4 over the advocates' prompts and the judges' prompts with the
-# sample arguments above. v1 was recorded for this case only.
+# sample arguments above, and from v5 also over the sample repair requests. v1 was recorded for
+# this case only.
 FINGERPRINTS = {
     "v1": {
         "this case": "3e54e7c3d6c74fe5a678533b338b30e589d7daedc9dae13eab375807b70d0976",
@@ -700,12 +795,33 @@ FINGERPRINTS = {
         "without the deceased": "95a9ecf602644d44bb77c6b3c88aaf27b68e4fddf136a2a6de2ca1048ca66785",
         "one judge": "733f2c49a9e8db6262c853b51b3a94ddb99e9f998b1cdfaf56a35746cf00e55d",
     },
+    # v5: the same argument and ruling prompts, plus a sample repair request for each format.
+    "v5": {
+        "this case": "cf94637199723faafd74a99d72acfc4f6ae670b5b4d8ece7fdbcbfee9bef6d0f",
+        "without the deceased": "6760feabc0b63ccb6997a88987262dea1eed4da77f61625a6822ee89c8a7a198",
+        "one judge": "aabc3c4dd0198b25892250a86fb66c24159dc32c29e96051caa1c7dceb806dc6",
+    },
 }
+
+
+def sample_repairs(case=CASE) -> list[list[dict]]:
+    """A repair request for the first advocate's and the first judge's sample broken answers."""
+    rep, messages = next(all_advocate_messages(case))
+    judge, judge_msgs = next(all_judge_messages(case))
+    return [
+        repair_messages(
+            messages, BROKEN_ARGUMENT, parse(ADVOCATE_FORMAT, BROKEN_ARGUMENT), ADVOCATE_FORMAT
+        ),
+        repair_messages(
+            judge_msgs, BROKEN_RULING, parse(JUDGE_FORMAT, BROKEN_RULING), JUDGE_FORMAT
+        ),
+    ]
 
 
 def prompts_fingerprint(case=CASE) -> str:
     rendered = [messages for _, messages in all_advocate_messages(case)]
     rendered += [messages for _, messages in all_judge_messages(case)]
+    rendered += sample_repairs(case)
     return hashlib.sha256(json.dumps(rendered, sort_keys=True).encode()).hexdigest()
 
 
