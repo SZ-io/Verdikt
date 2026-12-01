@@ -81,9 +81,9 @@ Bugs we found and how we fixed them.
 ## Open
 
 - [ ] **B10. The judge's answer format is defined in more than one place.**
-  Found: health check. Fix at: step 7.
+  Found: health check. Fix at: step 7. Fixed in: PR #41 (awaiting review).
   Fix: one definition that the prompt, the fake client and the checker all follow.
-  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker follows in step 7.
+  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker (`src/verdikt/answers.py`) builds its models from the same sections.
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
   Found: health check. Fix at: step 8.
   Fix: create the cache once when the app starts.
