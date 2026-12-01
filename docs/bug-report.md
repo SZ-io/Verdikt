@@ -87,7 +87,7 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B27. The judge prompt does not say the profile draws on three books, as the prompts spec requires.**
-  Found: review of PR #33. Fix at: PR #33, before the archive.
+  Found: review of PR #33. Fix at: PR #33, before the archive. Fixed in: PR #33 (awaiting review).
   The spec (adopt-case-pack-data, prompts, "Judges follow a profile drawn from a thinker's books") says the prompt SHALL say "three books", and design D4 quotes "It turns principles from three books by {thinker}". `src/verdikt/prompts.py:357` says "from books by {thinker}", and `tests/test_prompts.py:561` locks in that wording.
   Fix: render the count from `len(judge.books)` (or write "three") and re-record the v3 fingerprints, or change the spec and design to match the code.
 - [ ] **B28. The fidelity tests would not catch case texts that are reordered or put in the wrong field.**
