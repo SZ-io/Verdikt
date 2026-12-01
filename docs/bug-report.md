@@ -97,6 +97,6 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B28. The fidelity tests would not catch case texts that are reordered or put in the wrong field.**
-  Found: review of PR #33. Fix at: issue #35.
+  Found: review of PR #33. Fix at: issue #35. Fixed in: PR #37 (awaiting review).
   `tests/test_case.py:53` only checks that each text appears somewhere in the pack, and `tests/test_case.py:91` checks only the first and last fact. Swapping two middle facts, or two parts of an advocate's profile (for example `tone` and `values`), would still pass, even though the case spec says facts are never reordered. The data is correct today: the reviewer checked every field against its own section of the pack.
   Fix: add a test that matches each fact, open question, evidence rule and profile part to its own place in the pack, in order.
