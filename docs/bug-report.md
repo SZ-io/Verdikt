@@ -53,6 +53,12 @@ Bugs we found and how we fixed them.
 - [x] **B20. The prompt-version fingerprint only covered this case's roster.**
   Found: independent audit. Fixed in: PR #16.
   Fix: the fingerprint also covers a roster without the deceased and one with a single judge.
+- [x] **B26. CLAUDE.md and openspec/config.yaml describe different hearing flows.**
+  Found: review of PR #32. Fixed in: PR #33.
+  Fix: update CLAUDE.md to the case pack flow.
+- [x] **B27. The judge prompt does not say the profile draws on three books, as the prompts spec requires.**
+  Found: review of PR #33. Fixed in: PR #33.
+  Fix: the judge prompt says "three books", the test checks it, and the v3 fingerprints are re-recorded.
 
 ## Open
 
@@ -83,6 +89,7 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
-- [ ] **B26. CLAUDE.md and openspec/config.yaml describe different hearing flows.**
-  Found: review of PR #32. Fix at: issue #22 (case pack: case data).
-  Fix: update CLAUDE.md to the case pack flow.
+- [ ] **B28. The fidelity tests would not catch case texts that are reordered or put in the wrong field.**
+  Found: review of PR #33. Fix at: issue #23.
+  `tests/test_case.py:53` only checks that each text appears somewhere in the pack, and `tests/test_case.py:91` checks only the first and last fact. Swapping two middle facts, or two parts of an advocate's profile (for example `tone` and `values`), would still pass, even though the case spec says facts are never reordered. The data is correct today: the reviewer checked every field against its own section of the pack.
+  Fix: add a test that matches each fact, open question, evidence rule and profile part to its own place in the pack, in order.

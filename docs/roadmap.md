@@ -30,7 +30,7 @@ Green = done, blue = in progress, grey = planned.
 | — | Independent audit | An outside review of the code, and fixes for what it found. | ✅ Done | [#16](https://github.com/SZ-io/Verdikt/pull/16) |
 | — | Planning with OpenSpec | A short written plan for each piece of work, kept next to the code. | ✅ Done | [#32](https://github.com/SZ-io/Verdikt/pull/32) |
 | 7 | Opinions | Each judge's written opinion (justified or not justified, with reasons), checked for the right format. | ⏭️ Next | |
-| 8 | Hearing engine | A full hearing run in order: openings, exchange rounds, closings, then the judges. | ⬜ Planned | |
+| 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⬜ Planned | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the opinions. | ⬜ Planned | |
 | 11 | Limits | A cost ceiling for each hearing, a limit per visitor and a daily cap. | ⬜ Planned | |

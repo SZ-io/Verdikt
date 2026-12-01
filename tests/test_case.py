@@ -7,7 +7,21 @@ import pytest
 
 from verdikt.case import CASE, Seat
 
-DOSSIER = (Path(__file__).parents[1] / "docs" / "case-dossier.md").read_text(encoding="utf-8")
+DOCS = Path(__file__).parents[1] / "docs"
+PACK = (DOCS / "case-pack.md").read_text(encoding="utf-8")
+
+PROFILE_PARTS = (
+    "role_line",
+    "task",
+    "background",
+    "values",
+    "key_evidence",
+    "how_to_argue",
+    "must_admit",
+    "blind_spots",
+    "tone",
+    "must_not",
+)
 
 
 def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, str]]:
@@ -28,55 +42,104 @@ def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, st
 TEXTS = list(canonical_texts(CASE))
 
 
+# --- The pack is the only source -----------------------------------------------------------
+
+
 def test_the_case_has_texts_to_check():
-    assert len(TEXTS) > 30
+    assert len(TEXTS) > 100
 
 
 @pytest.mark.parametrize(("path", "text"), TEXTS, ids=[path for path, _ in TEXTS])
-def test_text_appears_word_for_word_in_the_dossier(path, text):
+def test_text_appears_word_for_word_in_the_pack(path, text):
     assert text, f"{path} is empty"
-    assert text in DOSSIER, f"{path} does not match the dossier"
+    assert text in PACK, f"{path} does not match the case pack"
 
 
-def test_roster_has_four_representatives_two_per_seat():
-    assert len(CASE.representatives) == 4
+def test_the_draft_dossier_is_gone():
+    assert not (DOCS / "case-dossier.md").exists()
+
+
+@pytest.mark.parametrize(
+    "reserved",
+    [
+        "Tribunal",
+        "Run each of the four advocates separately",
+        "Required advocate output",
+        "Required judge output",
+    ],
+)
+def test_texts_reserved_for_later_changes_are_not_stored(reserved):
+    assert not any(reserved in text for _, text in TEXTS)
+
+
+# --- Charge sheet, facts and rules ---------------------------------------------------------
+
+
+def test_charge_sheet_values():
+    sheet = CASE.charge_sheet
+
+    assert sheet.case_id == "TRB-JS-001"
+    assert sheet.title == "The killing of Daenerys Targaryen"
+    assert sheet.defendant == "Jon Snow (Aegon Targaryen)"
+    assert sheet.deceased == "Daenerys Targaryen"
+
+
+def test_exactly_two_allowed_verdicts():
+    assert CASE.charge_sheet.allowed_verdicts == ("JUSTIFIED", "NOT JUSTIFIED")
+
+
+def test_eight_agreed_facts_in_the_pack_order():
+    facts = CASE.agreed_facts
+
+    assert len(facts) == 8
+    assert facts[0].startswith("Daenerys had claimed the Iron Throne")
+    assert facts[-1].startswith("Earlier, Daenerys had freed enslaved people")
+
+
+def test_six_open_questions_and_five_evidence_rules():
+    assert len(CASE.open_questions) == 6
+    assert len(CASE.evidence_rules) == 5
+
+
+def test_evidence_texts_are_present():
+    for text in (CASE.note_to_judges, CASE.not_allowed_as_evidence, CASE.evidence_basis):
+        assert text and text in PACK
+
+
+def test_about_the_judges_replaces_the_disclaimer():
+    assert CASE.about_the_judges.startswith(
+        "Each judge profile turns ideas from specific books into working rules"
+    )
+    assert not hasattr(CASE, "disclaimer")
+
+
+# --- Advocates -----------------------------------------------------------------------------
+
+
+def test_roster_has_four_advocates_two_per_seat_in_the_pack_order():
+    assert [rep.name for rep in CASE.representatives] == [
+        "Jon Snow",
+        "Tyrion Lannister",
+        "Daenerys Targaryen",
+        "Grey Worm",
+    ]
     assert set(CASE.seats) == {Seat.PROSECUTION, Seat.DEFENSE}
     for seat in CASE.seats:
         assert len(CASE.representatives_for(seat)) == 2
 
 
-def test_roster_has_three_judges():
-    assert len(CASE.judges) == 3
+@pytest.mark.parametrize("rep", CASE.representatives, ids=lambda rep: rep.key)
+def test_every_advocate_profile_part_is_filled(rep):
+    for part in PROFILE_PARTS:
+        assert getattr(rep, part).strip(), f"{rep.key}.{part} is empty"
 
 
-def test_there_are_five_agreed_facts():
-    assert len(CASE.agreed_facts) == 5
-
-
-def test_keys_are_unique():
-    keys = [rep.key for rep in CASE.representatives] + [judge.key for judge in CASE.judges]
-    assert len(keys) == len(set(keys))
-
-
-def test_case_data_is_immutable():
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        CASE.issue = "changed"  # type: ignore[misc]
-    assert isinstance(CASE.agreed_facts, tuple)
-
-
-def test_judge_name_is_spelled_as_we_author_it():
-    """The dossier's heading says "Aaron"; the name we use everywhere else is "Aharon"."""
-    names = [judge.name for judge in CASE.judges]
-    assert "Aharon Barak" in names
-    assert not any("Aaron" in name for name in names)
-
-
-def test_the_deceased_is_recorded_by_key_and_matches_the_dossier():
+def test_the_deceased_is_recorded_by_key_and_matches_the_charge_sheet():
     deceased = CASE.deceased_representative
 
     assert deceased is not None
     assert deceased.key == CASE.charge_sheet.deceased_key
-    assert deceased.name == CASE.charge_sheet.deceased  # the charge sheet copies the dossier
+    assert deceased.name == CASE.charge_sheet.deceased
 
 
 def test_no_deceased_representative_when_they_are_not_on_the_roster():
@@ -86,3 +149,39 @@ def test_no_deceased_representative_when_they_are_not_on_the_roster():
     )
 
     assert without.deceased_representative is None
+
+
+# --- Judges --------------------------------------------------------------------------------
+
+
+def test_three_judges_with_their_labels_and_thinkers_in_order():
+    assert [(judge.label, judge.thinker) for judge in CASE.judges] == [
+        ("Judge A — Duty and Right", "Kant"),
+        ("Judge B — Harm and Liberty", "Mill"),
+        ("Judge C — Power and Responsibility", "Arendt"),
+    ]
+
+
+@pytest.mark.parametrize("judge", CASE.judges, ids=lambda judge: judge.key)
+def test_each_judge_has_three_books_and_five_questions(judge):
+    assert len(judge.books) == 3
+    for book in judge.books:
+        assert book.title.strip() and book.takeaway.strip()
+    assert len(judge.questions) == 5
+
+
+# --- Shape ---------------------------------------------------------------------------------
+
+
+def test_keys_are_unique():
+    keys = [rep.key for rep in CASE.representatives] + [judge.key for judge in CASE.judges]
+    assert len(keys) == len(set(keys))
+
+
+def test_case_data_is_immutable():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        CASE.agreed_facts = ()  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        CASE.charge_sheet.question = "changed"  # type: ignore[misc]
+    for value in (CASE.agreed_facts, CASE.open_questions, CASE.evidence_rules, CASE.judges):
+        assert isinstance(value, tuple)

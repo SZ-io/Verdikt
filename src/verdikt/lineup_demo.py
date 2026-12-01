@@ -10,7 +10,7 @@ from verdikt.config import Settings
 from verdikt.lineup import Lineup, Pool, draw_lineup
 
 LABELS = {rep.key: f"{rep.name} ({rep.seat.value})" for rep in CASE.representatives} | {
-    judge.key: f"Judge, method of {judge.name}" for judge in CASE.judges
+    judge.key: judge.label for judge in CASE.judges
 }
 
 

@@ -65,7 +65,7 @@ def main(only: str | None = None) -> None:
     for judge in CASE.judges:
         if only and judge.key != only:
             continue
-        title = f"Judge, method of {judge.name} · opinion"
+        title = f"{judge.label} · opinion"
         show(title, Turn.OPINION, judge_messages(judge, SAMPLE_TRANSCRIPT))
 
 

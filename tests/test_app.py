@@ -19,13 +19,15 @@ def test_index_shows_the_charge_sheet():
     sheet = CASE.charge_sheet
 
     assert response.status_code == 200
-    for text in (sheet.case_number, sheet.title, sheet.accused, sheet.deceased, sheet.act_alleged):
+    texts = (sheet.case_id, sheet.title, sheet.defendant, sheet.deceased, sheet.what_happened)
+    for text in (*texts, CASE.about_the_judges):
         assert escape(text) in response.text
 
 
 def test_index_shows_every_agreed_fact():
     response = client.get("/")
 
+    assert len(CASE.agreed_facts) == 8
     for fact in CASE.agreed_facts:
         assert escape(fact) in response.text
 
@@ -33,7 +35,7 @@ def test_index_shows_every_agreed_fact():
 def test_index_shows_the_question_and_status():
     response = client.get("/")
 
-    assert escape(CASE.issue) in response.text
+    assert escape(CASE.charge_sheet.question) in response.text
     assert "Hearings are not available yet." in response.text
 
 

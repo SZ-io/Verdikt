@@ -1,7 +1,7 @@
 [project]
 name = "verdikt"
 version = "0.1.0"
-description = "An AI courtroom hearing: seven language models argue and judge case T-001, The Realm v. Jon Snow."
+description = "An AI courtroom hearing: seven language models argue and judge case TRB-JS-001, the killing of Daenerys Targaryen."
 readme = "README.md"
 authors = [
     { name = "SZ-IO", email = "elgrissi2000@gmail.com" }

@@ -64,7 +64,7 @@ async def main() -> None:
         [{"role": "user", "content": f"The transcript so far:\n{opening}\n\nGive your reply."}],
     )
 
-    print(f"== Judge opinion: method of {judge.name} on fake/judge-a (JSON mode) ==")
+    print(f"== Judge opinion: {judge.label} on fake/judge-a (JSON mode) ==")
     raw = await _ask(
         client,
         "fake/judge-a",

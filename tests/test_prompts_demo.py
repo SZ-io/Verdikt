@@ -9,7 +9,7 @@ def test_demo_prints_every_speaker_offline(capsys):
     for rep in CASE.representatives:
         assert f"{rep.name} · opening" in printed
     for judge in CASE.judges:
-        assert f"method of {judge.name} · opinion" in printed
+        assert f"{judge.label} · opinion" in printed
     assert all(len(line) <= prompts_demo.WIDTH for line in printed.splitlines())
 
 

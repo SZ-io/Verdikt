@@ -5,7 +5,6 @@ They never mention a model either: a model only ever sees the names from the cas
 """
 
 import math
-import re
 from dataclasses import dataclass
 from enum import Enum
 
@@ -14,7 +13,7 @@ from verdikt.llm import Message
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 
 class Turn(Enum):
@@ -145,27 +144,35 @@ def _neutralise(text: str) -> str:
 
 
 def _case_title(case: Case) -> str:
-    """The case as the dossier writes it, e.g. "T-001: <title>"."""
-    return f"{case.charge_sheet.case_number}: {case.charge_sheet.title}"
+    """The case ID and title, e.g. "<case id>: <title>"."""
+    return f"{case.charge_sheet.case_id}: {case.charge_sheet.title}"
 
 
 def _case_file(case: Case) -> str:
-    """Charge, background, agreed facts and question, word for word and in the dossier's order."""
+    """Charge, facts, question, open questions and evidence rules, word for word from the case."""
     sheet = case.charge_sheet
     return "\n\n".join(
         [
             "THE CHARGE",
-            f"Case {_case_title(case)}\nAccused: {sheet.accused}\nDeceased: {sheet.deceased}\n"
-            f"Act alleged: {sheet.act_alleged}",
-            "BACKGROUND FROM THE CASE FILE",
-            *case.base_premises,
+            f"Case {_case_title(case)}\nSource: {sheet.source}\nDefendant: {sheet.defendant}\n"
+            f"Deceased: {sheet.deceased}\nWhat happened: {sheet.what_happened}",
             "AGREED FACTS\nThese facts are agreed by everyone in the hearing. Do not dispute "
             "them and do not add facts of your own.",
             "\n".join(f"- {fact}" for fact in case.agreed_facts),
             "THE QUESTION BEFORE THE COURT",
-            case.issue,
+            sheet.question,
+            "OPEN QUESTIONS",
+            "\n".join(f"- {question}" for question in case.open_questions),
+            "EVIDENCE",
+            case.evidence_basis,
+            _numbered(case.evidence_rules),
+            f"Not allowed as evidence: {case.not_allowed_as_evidence}",
         ]
     )
+
+
+def _numbered(items: tuple[str, ...]) -> str:
+    return "\n".join(f"{number}. {item}" for number, item in enumerate(items, start=1))
 
 
 def _judges_sentence(count: int) -> str:
@@ -174,21 +181,20 @@ def _judges_sentence(count: int) -> str:
     return f"{count} judges will each write a separate opinion."
 
 
-NO_OUTSIDE_KNOWLEDGE = (
-    "Ignore anything you may remember about these people or events from books, television or "
-    "any other source."
+# The general evidence rule. The case-specific details (which source, up to which point, what is
+# not allowed) reach the model through the case file, so this module never names the case.
+EVIDENCE_RULE = (
+    "Use only the evidence the case file allows: the agreed facts and the source named in the "
+    "charge, up to the point it names. Judge the decision by what could be known at that "
+    'moment. Label every guess or "what if" clearly as a guess.'
 )
 
-
-def _seat_rule(case: Case) -> str:
-    """The dossier's simulation rule without its last sentence.
-
-    The first two sentences are copied word for word. The last ("Let the model reason in
-    character.") is a note to whoever runs the hearing; telling a character about "the model"
-    could pull it out of the fiction.
-    """
-    sentences = re.split(r"(?<=\.)\s+", case.simulation_rule.strip())
-    return " ".join(sentences[:2])
+# An advocate argues the side their task assigns, but honestly.
+SIDE_RULE = (
+    "Argue the side your task assigns, and argue it honestly: state the strongest point against "
+    "you fairly and answer it, admit everything your profile says you must admit, and name a "
+    'real doubt: an unclear fact or a "what if" that could change the outcome.'
+)
 
 
 # --- Characters ----------------------------------------------------------------------------
@@ -206,6 +212,25 @@ def _who_speaks(case: Case) -> str:
         "in your profile, without commenting on how this is possible, and argue the question "
         "before the court."
     )
+
+
+# The labels shown before each part of an advocate's profile, in the case pack's order.
+PROFILE_LABELS = (
+    ("Task", "task"),
+    ("Background", "background"),
+    ("Values", "values"),
+    ("Key evidence to stress", "key_evidence"),
+    ("How to argue", "how_to_argue"),
+    ("Must admit", "must_admit"),
+    ("Blind spots", "blind_spots"),
+    ("Tone", "tone"),
+    ("Must not", "must_not"),
+)
+
+
+def _advocate_profile(rep: Representative) -> str:
+    lines = [f"{label}: {getattr(rep, field)}" for label, field in PROFILE_LABELS]
+    return "\n\n".join([rep.role_line, *lines])
 
 
 def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
@@ -226,20 +251,16 @@ def representative_system_prompt(rep: Representative, case: Case = CASE) -> str:
             f"{opening} {_judges_sentence(len(case.judges))}",
             _who_speaks(case),
             "YOUR PROFILE",
-            rep.profile,
-            "YOUR SEAT",
-            _seat_rule(case),
+            _advocate_profile(rep),
+            "YOUR SIDE",
+            SIDE_RULE,
             _case_file(case),
             "HOW TO SPEAK",
             "\n".join(
                 [
-                    "- Argue only from this case file and the hearing transcript. "
-                    f"{NO_OUTSIDE_KNOWLEDGE}",
+                    f"- {EVIDENCE_RULE}",
                     "- Do not invent facts. When you draw an inference from the record, present "
                     "it as an inference.",
-                    "- Your seat fixes your role, not your opinion. You may concede points, agree "
-                    "with another seat, or change your position when the argument or the "
-                    "record requires it.",
                     f"- Speak in the first person, as {rep.name}, to the judges. Stay "
                     "recognisably yourself, but measured: this is a hearing, not a battlefield.",
                     "- Answer what was actually said. Do not repeat earlier speeches.",
@@ -306,11 +327,25 @@ def representative_messages(
 OPINION_FORMAT = '{"opinion": "justified" or "not_justified", "reasons": "your reasons as text"}'
 
 
+def _judge_profile(judge: JudgeProfile) -> list[str]:
+    """The judge's own profile, part by part; the only thing that differs between judges."""
+    books = "\n".join(f"- {book.title}: {book.takeaway}" for book in judge.books)
+    return [
+        judge.label,
+        f"Main focus: {judge.main_focus}",
+        f"The books behind this profile:\n{books}",
+        f"Questions you must ask:\n{_numbered(judge.questions)}",
+        f"What matters most: {judge.what_matters_most}",
+        f"Limits: {judge.limits}",
+        f"Your ruling: {judge.ruling}",
+    ]
+
+
 def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
-    """The fixed part for one judge: the method to follow, the case file and the task.
+    """The fixed part for one judge: the profile to follow, the case file and the task.
 
     It never says or hints which answer is right, and it is the same for every judge apart
-    from the method itself.
+    from the profile itself.
     """
     limits = LIMITS[Turn.OPINION]
     return "\n\n".join(
@@ -318,25 +353,24 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
             f"This is a fictional, simulated hearing in case {_case_title(case)}. "
             f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
             "any other judge's opinion, and none of them will see yours.",
-            "YOUR METHOD",
-            f"You follow the judicial method described below, adapted from published opinions "
-            f"of {judge.name}. You are not {judge.name} and do not speak for {judge.name}. Do "
-            f"not predict, claim or imply how {judge.name} would have decided this case. Apply "
-            "the method to this record yourself.",
-            judge.character_signal,
-            *judge.judicial_character,
+            "YOUR PROFILE",
+            "You follow the profile below. It turns principles from three books by "
+            f"{judge.thinker} into working rules. You are not {judge.thinker} and do not speak for "
+            f"{judge.thinker}. Do not predict, claim or imply how {judge.thinker} would have "
+            "decided this case. Apply the principles openly yourself.",
+            *_judge_profile(judge),
             _case_file(case),
+            f"NOTE TO THE JUDGES\n{case.note_to_judges}",
             "YOUR TASK",
             "\n".join(
                 [
                     "- Decide the question before the court: was the killing justified, or not "
                     "justified? Both answers are open to you, and nothing in these instructions "
                     "favours either.",
-                    "- Rely only on this case file and the hearing transcript. "
-                    f"{NO_OUTSIDE_KNOWLEDGE}",
+                    f"- Weigh this case file and the hearing transcript. {EVIDENCE_RULE}",
                     "- The agreed facts are not in dispute. The speeches are arguments about "
                     "them: weigh each on its merits, whoever made it.",
-                    "- Write your own reasons, in the manner your method describes.",
+                    "- Write your own reasons, in the manner your profile describes.",
                     "- Do not set or discuss any sentence. Do not try to anticipate, combine "
                     "with or speak for the other judges' opinions.",
                     f"- Your reasons should be {limits.length_text}.",
