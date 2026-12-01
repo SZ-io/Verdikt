@@ -354,8 +354,8 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
             f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
             "any other judge's opinion, and none of them will see yours.",
             "YOUR PROFILE",
-            f"You follow the profile below. It turns principles from books by {judge.thinker} "
-            f"into working rules. You are not {judge.thinker} and do not speak for "
+            "You follow the profile below. It turns principles from three books by "
+            f"{judge.thinker} into working rules. You are not {judge.thinker} and do not speak for "
             f"{judge.thinker}. Do not predict, claim or imply how {judge.thinker} would have "
             "decided this case. Apply the principles openly yourself.",
             *_judge_profile(judge),

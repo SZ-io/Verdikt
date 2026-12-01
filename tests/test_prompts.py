@@ -558,7 +558,9 @@ def test_judge_follows_a_profile_and_is_not_the_thinker():
     for judge, messages in all_judge_messages():
         system = messages[0]["content"]
 
-        assert f"It turns principles from books by {judge.thinker} into working rules." in system
+        assert (
+            f"It turns principles from three books by {judge.thinker} into working rules." in system
+        )
         assert f"You are not {judge.thinker}" in system
         assert f"Do not predict, claim or imply how {judge.thinker} would have decided" in system
         assert "Weigh this case file and the hearing transcript." in system
@@ -653,9 +655,9 @@ FINGERPRINTS = {
     },
     # v3: the official case pack (new case data, seat rule, evidence rule and judge profiles).
     "v3": {
-        "this case": "ccb427cf953d2883f292cf50a6a8278d6a32657eb52defa8277a6d1b9417eceb",
-        "without the deceased": "ac8a21b3cdbed879095e4c3022b36dfe977ff43f4541873ccfebeaf3cc3a7c63",
-        "one judge": "1fea99e6f82fe9f42c47c22d3025fdd567bf0c38287892bad31efeb4f175f59d",
+        "this case": "89b643152badef105cb0bfbcece32c4c59183475e246a5223219dbe29c674b69",
+        "without the deceased": "023ca0010f1d47279912ba726554bcc8bc8d73b023448c2f1cf9f68178d4b74b",
+        "one judge": "1ddbefba09b1cca58754cf371e96d98384da15c0c7ec5a4413cbffe7119f74e2",
     },
 }
 
