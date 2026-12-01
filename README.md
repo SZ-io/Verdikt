@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml/badge.svg)](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml)
 
-An AI courtroom hearing for case T-001, *The Realm v. Jon Snow*.
-Four characters argue the case and three judges, each following a different judicial method, write separate opinions.
+An AI courtroom hearing for case TRB-JS-001, *The killing of Daenerys Targaryen*: was Jon Snow justified?
+Four advocates argue the case and three judges, each with a profile based on a different thinker, write separate rulings.
 Every one of the seven speakers is backed by a different language model.
 
 > Work in progress: the deployment skeleton is live. The hearing, screenshot and architecture diagram follow.
@@ -38,5 +38,5 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
-The case text comes from [`docs/case-dossier.md`](docs/case-dossier.md).
+The case text comes from the official case pack, [`docs/case-pack.md`](docs/case-pack.md).
 For a plain-language tour of how the project works, see [`docs/how-it-works.md`](docs/how-it-works.md).
