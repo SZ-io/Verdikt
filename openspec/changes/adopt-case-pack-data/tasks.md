@@ -13,12 +13,12 @@
 
 ## 3. Prompts v3 (`prompts` spec)
 
-- [ ] 3.1 In `src/verdikt/prompts.py`, render the new case file per design D4 (title, charge lines, facts, question, open questions, evidence section; background removed); note to the judges in judge prompts only
-- [ ] 3.2 Replace YOUR SEAT and `_seat_rule` with the labeled profile and the YOUR SIDE rule; remove the change-of-position bullet (design D4)
-- [ ] 3.3 Replace `NO_OUTSIDE_KNOWLEDGE` with `EVIDENCE_RULE` (design D5) in the advocate and judge prompts
-- [ ] 3.4 Rewrite the judge framing and profile rendering around `thinker` and the profile parts (design D4); no "judicial method" or "published opinions"
-- [ ] 3.5 Set `PROMPT_VERSION = "v3"` and update the prompts module's comments and docstrings that mention the dossier
-- [ ] 3.6 Update `tests/test_prompts.py` per the `prompts` spec scenarios: case file and note, own labeled profile only, honest-advocate rule, no change-of-position text, evidence rule and no "Ignore anything you may remember", the not-the-thinker wording, whole judge profile, no other judge's label/thinker/main focus, prompts differing only in the profile, the flow still building; name check per design D6 (with its own test that "Aegon" and "Targaryen" are in and "Judge"/"A"/"Duty"/"and" are out); add the v3 fingerprints (design D7); verify `uv run pytest tests/test_prompts.py` passes
+- [x] 3.1 In `src/verdikt/prompts.py`, render the new case file per design D4 (title, charge lines, facts, question, open questions, evidence section; background removed); note to the judges in judge prompts only
+- [x] 3.2 Replace YOUR SEAT and `_seat_rule` with the labeled profile and the YOUR SIDE rule; remove the change-of-position bullet (design D4)
+- [x] 3.3 Replace `NO_OUTSIDE_KNOWLEDGE` with `EVIDENCE_RULE` (design D5) in the advocate and judge prompts
+- [x] 3.4 Rewrite the judge framing and profile rendering around `thinker` and the profile parts (design D4); no "judicial method" or "published opinions"
+- [x] 3.5 Set `PROMPT_VERSION = "v3"` and update the prompts module's comments and docstrings that mention the dossier
+- [x] 3.6 Update `tests/test_prompts.py` per the `prompts` spec scenarios: case file and note, own labeled profile only, honest-advocate rule, no change-of-position text, evidence rule and no "Ignore anything you may remember", the not-the-thinker wording, whole judge profile, no other judge's label/thinker/main focus, prompts differing only in the profile, the flow still building; name check per design D6 (with its own test that "Aegon" and "Targaryen" are in and "Judge"/"A"/"Duty"/"and" are out); add the v3 fingerprints (design D7); verify `uv run pytest tests/test_prompts.py` passes
 - [ ] 3.7 Switch the demo labels from `judge.name` to `judge.label` in `prompts_demo.py`, `fake_demo.py` and `lineup_demo.py`; verify each `uv run python -m verdikt.<demo>` runs and `uv run pytest tests/test_prompts_demo.py tests/test_fake_demo.py tests/test_lineup_demo.py` passes
 
 ## 4. Home page and docs
