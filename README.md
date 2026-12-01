@@ -40,3 +40,8 @@ uv run ruff check . && uv run ruff format --check .
 
 The case text comes from the official case pack, [`docs/case-pack.md`](docs/case-pack.md).
 For a plain-language tour of how the project works, see [`docs/how-it-works.md`](docs/how-it-works.md).
+
+## License and security
+
+MIT, see [`LICENSE`](LICENSE). To report a security problem privately, and to see how the app
+protects its API key and its budget, read [`SECURITY.md`](SECURITY.md).

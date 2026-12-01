@@ -3,6 +3,7 @@ name = "verdikt"
 version = "0.1.0"
 description = "An AI courtroom hearing: seven language models argue and judge case TRB-JS-001, the killing of Daenerys Targaryen."
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "SZ-IO", email = "elgrissi2000@gmail.com" }
 ]

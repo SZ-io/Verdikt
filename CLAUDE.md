@@ -117,8 +117,8 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - When a step is merged, update docs/roadmap.md in the same PR or right after.
 
 ## Spec workflow (OpenSpec)
-- Each piece of work is an OpenSpec change (propose, apply, archive), with one issue, one branch and one PR.
-- Bug fixes stay in docs/bug-report.md as normal bug issues, unless they change agreed behavior.
+- An OpenSpec change (propose, apply, archive) is needed when a change alters how the app behaves. Each one has one issue, one branch and one PR.
+- Docs-only work, tooling and bug fixes that don't change agreed behavior need no OpenSpec change. Bug fixes stay in docs/bug-report.md as normal bug issues.
 - Prompt changes still need a PROMPT_VERSION bump.
 - Setup on a new machine: `brew install openspec`, then `openspec init --tools claude` (skills install to ~/.agents/skills, outside the repo).
 

@@ -454,19 +454,47 @@ see where it ends up: inside that argument's block.
 
 ## How work is planned (OpenSpec)
 
-Before a piece of work is built, it is written down as a short plan, using a free tool called
-OpenSpec. Each plan, called a "change", goes through three stages:
+Before a change to how the app behaves is built, it is written down as a short plan, using a
+free tool called OpenSpec. Each plan, called a "change", goes through three stages:
 
 1. **Propose**: describe what will change and why, how it will work, and the list of tasks.
 2. **Apply**: build it, ticking off the tasks one by one.
 3. **Archive**: once it is merged, file the plan away and update the description of how the
    app behaves, so it always matches what was actually built.
 
-Each change still has its own issue, branch and pull request, as before. Small bug fixes do not
-need a plan: they stay in the bug report, unless they change how the app is supposed to behave.
+A plan is needed when the work changes how the app behaves. Each one still has its own issue,
+branch and pull request, as before. Work that only touches the documentation or the tooling
+(such as the automatic checks) needs no plan, and neither does a bug fix that does not change
+how the app is supposed to behave: bug fixes stay in the bug report.
 
 The plans live in the `openspec/` folder of the project, next to the code, so anyone can read
 why each part was built the way it was.
+
+## Keeping secrets out of the code (secret scanning)
+
+A **secret** is anything that gives access to something: here, mainly the key that pays for the
+AI models. It must never be saved in the project, because the project is public: anyone could
+copy the key and spend the money behind it.
+
+Deleting a secret later is not enough. Git keeps every version of every file, so a key that was
+saved once and removed the next day is still in the **git history**, where anyone can find it.
+
+So on every pull request and every push to main, the automatic checks run a free tool called
+gitleaks. It reads every version of every file in the whole history and looks for
+anything shaped like a key or a password. If it finds one, the check fails and shows where,
+so the problem is caught before the work is merged. The report hides the secret itself, so the
+check never repeats it.
+
+The main branch is protected: work can only reach it through a pull request, and only after the
+tests, the Docker build and the secret scan have all passed. Its history cannot be rewritten or
+deleted.
+
+The tests use one made-up key, to check that a key never ends up in an error message. gitleaks
+is told to skip exactly that value in exactly that file, with the reason written next to it.
+Nothing else is skipped.
+
+The real key lives only on the server, in a setting outside the project. How to report a
+security problem, and the other ways the app protects itself, are in `SECURITY.md`.
 
 ## Glossary
 
@@ -504,11 +532,16 @@ why each part was built the way it was.
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
 - **Answer format**: the fixed, labelled sections an advocate or a judge must write, taken from
   the case pack.
-- **OpenSpec**: a free tool for writing a short plan for each piece of work before it is built.
-  The plans are kept in the project next to the code.
+- **OpenSpec**: a free tool for writing a short plan for each change to how the app behaves,
+  before it is built. The plans are kept in the project next to the code.
 - **Change**: in OpenSpec, one planned piece of work: what will change and why, how, and the
   list of tasks.
 - **Propose**: the first stage of a change: write the plan down.
 - **Apply**: the second stage of a change: build it, ticking off the tasks.
 - **Archive**: the last stage of a change: once it is merged, file the plan away and update the
   description of how the app behaves.
+- **Secret**: anything that gives access, such as a password or the key that pays for the AI
+  models.
+- **Git history**: every saved version of every file in the project, kept forever by git.
+- **Secret scanning**: an automatic check that searches the code and its whole history for
+  secrets.

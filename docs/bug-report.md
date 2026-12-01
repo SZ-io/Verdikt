@@ -68,6 +68,15 @@ Bugs we found and how we fixed them.
 - [x] **B30. A spec scenario asks for something that neither the code nor the tests do: a word limit on the Verdict line.**
   Found: review of PR #36. Fixed in: PR #36.
   Fix: the "Judge format in the prompt" scenario exempts the Verdict line, which states its allowed values instead.
+- [x] **B31. The docs issue template adds an OpenSpec exemption that the workflow does not have.**
+  Found: review of PR #40. Fixed in: PR #40.
+  Fix: CLAUDE.md and the OpenSpec part of how-it-works now say a change is needed only when the app's behavior changes; docs-only work, tooling and bug fixes that keep agreed behavior need none, matching the docs issue template.
+- [x] **B32. SECURITY.md and how-it-works say every push is scanned for secrets, but CI scans only pushes to main and pull requests.**
+  Found: review of PR #40. Fixed in: PR #40.
+  Fix: both now say "every pull request and every push to main", which matches the CI triggers.
+- [x] **B33. SECURITY.md says step 13 adds the OpenRouter credit limit, but the roadmap row for step 13 does not mention it.**
+  Found: review of PR #40. Fixed in: PR #40.
+  Fix: the step 13 roadmap row lists the hard credit limit on the OpenRouter key.
 
 ## Open
 
