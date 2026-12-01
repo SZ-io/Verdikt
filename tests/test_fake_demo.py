@@ -4,7 +4,7 @@ from verdikt.llm import FakeClient
 
 async def test_demo_prints_short_lines_and_every_word(capsys):
     # Long lines get wrapped by the terminal, which can drop the space at the wrap point.
-    long_message = "Give your opening statement on the question before the court. " * 5
+    long_message = "Write your argument on the question before the court. " * 5
     messages = [{"role": "user", "content": long_message}]
 
     text = await fake_demo._ask(FakeClient(), "fake/speaker-a", messages)
@@ -19,5 +19,8 @@ async def test_demo_runs_offline(capsys):
     printed = capsys.readouterr().out
 
     assert "simulated=True" in printed
-    assert "Parsed as JSON" in printed
+    assert (
+        "Sections found: Position, Argument, Strongest point against you, Doubt, Closing" in printed
+    )
+    assert "Sections found: Verdict, Main principle, Reasons, Strongest objection, Doubt" in printed
     assert all(len(line) <= fake_demo.WIDTH for line in printed.splitlines())

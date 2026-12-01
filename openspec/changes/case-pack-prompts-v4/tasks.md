@@ -21,7 +21,7 @@
 
 ## 4. Demos and docs
 
-- [ ] 4.1 Update `prompts_demo.py` and `fake_demo.py` per design D8, and their tests; verify `uv run python -m verdikt.prompts_demo`, `uv run python -m verdikt.prompts_demo jon_snow` and `uv run python -m verdikt.fake_demo` run, and `uv run pytest tests/test_prompts_demo.py tests/test_fake_demo.py` passes
+- [x] 4.1 Update `prompts_demo.py` and `fake_demo.py` per design D8, and their tests; verify `uv run python -m verdikt.prompts_demo`, `uv run python -m verdikt.prompts_demo jon_snow` and `uv run python -m verdikt.fake_demo` run, and `uv run pytest tests/test_prompts_demo.py tests/test_fake_demo.py` passes
 - [ ] 4.2 Update `CLAUDE.md`: verdicts are JUSTIFIED / NOT JUSTIFIED in the pack's ruling format (hard rules), the hearing flow is the pack's (remove "planned" and "until #23"), the memory rule (advocates get no transcript; judges get the arguments), and `outputs.py` in the layout; verify `grep -nE "not_justified|until #23|exchange replies" CLAUDE.md` returns nothing
 - [ ] 4.3 Update `docs/how-it-works.md` in plain language: the LLM client section (the fake client answers in sections, no JSON mode), the prompts section (two turns, separate advocates, the arguments block and its protection, both formats, the limits table, v4, demos, "not built yet"), and the glossary (JSON entry only if still used, add "answer format"); verify `grep -niE "json|exchange round|opening statement" docs/how-it-works.md` shows only lines about reading OpenRouter's replies
 - [ ] 4.4 In `docs/bug-report.md`, add to B10 "Single definition created in #23 (`src/verdikt/outputs.py`); the checker follows in step 7" (stays open), and set B28's "Fix at" to issue #35; verify by reading both entries
