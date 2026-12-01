@@ -11,4 +11,5 @@ Closes #
 - [ ] `docs/how-it-works.md` updated (plain language)
 - [ ] `docs/roadmap.md` updated, if a step or milestone is done
 - [ ] `PROMPT_VERSION` bumped and fingerprints re-recorded, if prompt text changed
+- [ ] OpenSpec change archived as the last commit (if this PR has one)
 - [ ] Independent review done (fresh session), findings fixed or logged in `docs/bug-report.md`
