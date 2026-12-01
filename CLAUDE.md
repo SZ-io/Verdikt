@@ -43,7 +43,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
 - Judges are never told who should win. They see the case file and the advocates' arguments only.
 - Each judge writes their own ruling in the pack's format: Verdict (exactly `JUSTIFIED` or `NOT JUSTIFIED`), Main principle, Reasons (at least two), Strongest objection, Doubt. No sentence.
-- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
+- Opinions are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -64,7 +64,7 @@ src/verdikt/
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
   lineup.py      choose seven distinct models per hearing
   hearing.py     the hearing engine (async event stream) (planned)
-  opinions.py    parse and validate answers against outputs.py (Pydantic) (planned, step 7)
+  answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app and routes
