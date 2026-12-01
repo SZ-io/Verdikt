@@ -2,8 +2,8 @@
 
 ## 1. Answer formats (`outputs` spec)
 
-- [ ] 1.1 Create `src/verdikt/outputs.py` with `Section`, `OutputFormat`, `ADVOCATE_FORMAT` and `JUDGE_FORMAT` per design D1 (pack wording, limits, counts, verdict choices from `CASE.charge_sheet.allowed_verdicts`); verify `uv run python -c "from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT; print(ADVOCATE_FORMAT.max_words, JUDGE_FORMAT.max_words)"` prints `560 662`
-- [ ] 1.2 Add `tests/test_outputs.py`: section labels and order for both formats, Argument count 3, Reasons 2–4, Closing limit 120, verdict choices equal the allowed verdicts, `"{label}: {instruction}"` verbatim in `docs/case-pack.md`, `max_words` totals and that changing a section limit changes the total; verify `uv run pytest tests/test_outputs.py` passes and the name check in `tests/test_prompts.py` still passes for `outputs.py`
+- [x] 1.1 Create `src/verdikt/outputs.py` with `Section`, `OutputFormat`, `ADVOCATE_FORMAT` and `JUDGE_FORMAT` per design D1 (pack wording, limits, counts, verdict choices from `CASE.charge_sheet.allowed_verdicts`); verify `uv run python -c "from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT; print(ADVOCATE_FORMAT.max_words, JUDGE_FORMAT.max_words)"` prints `560 662`
+- [x] 1.2 Add `tests/test_outputs.py`: section labels and order for both formats, Argument count 3, Reasons 2–4, Closing limit 120, verdict choices equal the allowed verdicts, `"{label}: {instruction}"` verbatim in `docs/case-pack.md`, `max_words` totals and that changing a section limit changes the total; verify `uv run pytest tests/test_outputs.py` passes and the name check in `tests/test_prompts.py` still passes for `outputs.py`
 
 ## 2. Model client (`outputs` spec: fake client)
 
