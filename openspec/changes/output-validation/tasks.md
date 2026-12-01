@@ -34,8 +34,8 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass
-- [ ] 6.2 Run `openspec validate output-validation --strict`; it passes
+- [x] 6.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass
+- [x] 6.2 Run `openspec validate output-validation --strict`; it passes
 
 ## Workflow follow-up
 
