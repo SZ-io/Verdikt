@@ -3,13 +3,13 @@
 ## 1. Source document
 
 - [x] 1.1 In `docs/case-pack.md`, change the heading "Charge sheet: the killing of Daenerys Targaryen" to "Charge sheet: The killing of Daenerys Targaryen", and nothing else; verify `git diff docs/case-pack.md` shows exactly one changed line
-- [ ] 1.2 Delete `docs/case-dossier.md`; verify `grep -rn "case-dossier" --exclude-dir=.git --exclude-dir=.venv --exclude-dir=openspec .` returns only lines that tasks 4.x will update
+- [x] 1.2 Delete `docs/case-dossier.md`; verify `grep -rn "case-dossier" --exclude-dir=.git --exclude-dir=.venv --exclude-dir=openspec .` returns only lines that tasks 4.x will update
 
 ## 2. Case data (`case` spec)
 
-- [ ] 2.1 Rewrite the types in `src/verdikt/case.py` per design D1 (ChargeSheet, Representative, Book, JudgeProfile, Case), keeping `Seat`, the helpers and `frozen=True`; update the module docstring to point to `docs/case-pack.md`
-- [ ] 2.2 Fill `CASE` from the pack word for word (design D2, D3): charge sheet, 8 facts, 6 open questions, note to judges, 5 evidence rules, not-allowed text, evidence basis, about-the-judges text, 4 advocate profiles, 3 judge profiles (keys `judge_a`/`judge_b`/`judge_c`)
-- [ ] 2.3 Update `tests/test_case.py`: read `docs/case-pack.md`; keep the verbatim-substring test (now also walks `Book`); add tests for the charge-sheet values, the allowed verdicts, the 8 facts and their first/last openings, 6 open questions, 5 evidence rules, the about-the-judges opening, the absent texts (Tribunal, Sequence, output lists), all advocate parts filled, thinkers in order, 3 books and 5 questions per judge, unique keys, immutability; remove the Aharon/Aaron test; verify `uv run pytest tests/test_case.py` passes
+- [x] 2.1 Rewrite the types in `src/verdikt/case.py` per design D1 (ChargeSheet, Representative, Book, JudgeProfile, Case), keeping `Seat`, the helpers and `frozen=True`; update the module docstring to point to `docs/case-pack.md`
+- [x] 2.2 Fill `CASE` from the pack word for word (design D2, D3): charge sheet, 8 facts, 6 open questions, note to judges, 5 evidence rules, not-allowed text, evidence basis, about-the-judges text, 4 advocate profiles, 3 judge profiles (keys `judge_a`/`judge_b`/`judge_c`)
+- [x] 2.3 Update `tests/test_case.py`: read `docs/case-pack.md`; keep the verbatim-substring test (now also walks `Book`); add tests for the charge-sheet values, the allowed verdicts, the 8 facts and their first/last openings, 6 open questions, 5 evidence rules, the about-the-judges opening, the absent texts (Tribunal, Sequence, output lists), all advocate parts filled, thinkers in order, 3 books and 5 questions per judge, unique keys, immutability; remove the Aharon/Aaron test; verify `uv run pytest tests/test_case.py` passes
 
 ## 3. Prompts v3 (`prompts` spec)
 
