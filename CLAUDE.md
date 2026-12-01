@@ -117,6 +117,12 @@ Alternating sides within each round; who speaks first varies per run.
 - Bugs are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
 - When a step is merged, update docs/roadmap.md in the same PR or right after.
 
+## Spec workflow (OpenSpec)
+- Each piece of work is an OpenSpec change (propose, apply, archive), with one issue, one branch and one PR.
+- Bug fixes stay in docs/bug-report.md as normal bug issues, unless they change agreed behavior.
+- Prompt changes still need a PROMPT_VERSION bump.
+- Setup on a new machine: `brew install openspec`, then `openspec init --tools claude` (skills install to ~/.agents/skills, outside the repo).
+
 ## Commands
 - `uv sync`: install everything from the lockfile
 - `uv run uvicorn verdikt.main:app --reload`: run the server

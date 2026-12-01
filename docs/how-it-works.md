@@ -380,6 +380,22 @@ can see where it ends up: inside the transcript.
 - Reading and checking the judges' JSON answers.
 - Trying the prompts with real models. That happens just before the first real hearing.
 
+## How work is planned (OpenSpec)
+
+Before a piece of work is built, it is written down as a short plan, using a free tool called
+OpenSpec. Each plan, called a "change", goes through three stages:
+
+1. **Propose**: describe what will change and why, how it will work, and the list of tasks.
+2. **Apply**: build it, ticking off the tasks one by one.
+3. **Archive**: once it is merged, file the plan away and update the description of how the
+   app behaves, so it always matches what was actually built.
+
+Each change still has its own issue, branch and pull request, as before. Small bug fixes do not
+need a plan: they stay in the bug report, unless they change how the app is supposed to behave.
+
+The plans live in the `openspec/` folder of the project, next to the code, so anyone can read
+why each part was built the way it was.
+
 ## Glossary
 
 - **Model**: an AI program that reads text and writes a reply. Different companies make
@@ -410,3 +426,11 @@ can see where it ends up: inside the transcript.
 - **User message**: the part of a prompt for this turn: the transcript so far and the task.
 - **Prompt injection**: text that tries to trick a model into following it as an instruction.
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
+- **OpenSpec**: a free tool for writing a short plan for each piece of work before it is built.
+  The plans are kept in the project next to the code.
+- **Change**: in OpenSpec, one planned piece of work: what will change and why, how, and the
+  list of tasks.
+- **Propose**: the first stage of a change: write the plan down.
+- **Apply**: the second stage of a change: build it, ticking off the tasks.
+- **Archive**: the last stage of a change: once it is merged, file the plan away and update the
+  description of how the app behaves.
