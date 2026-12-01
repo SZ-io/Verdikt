@@ -99,7 +99,7 @@ def get_client(settings: Settings) -> LLMClient:
 
 # Simulated sentences. They are deliberately generic: the fake client does not read the case
 # file, it only has to produce text that looks and flows like a turn in a hearing.
-# Speech sentences never refer to an earlier speaker, because an opening statement has none.
+# Speech sentences never refer to an earlier speaker, because each advocate argues on their own.
 _FAKE_SPEECH_SENTENCES = (
     "The agreed facts have to be read together, not one at a time.",
     "The question is not whether the harm was terrible, but whether this act was necessary.",
@@ -126,8 +126,8 @@ class FakeClient:
     """A stand-in for a real model: offline, free, deterministic and clearly marked simulated.
 
     The same model name and messages always give the same reply, which makes tests repeatable.
-    A speech quotes the start of the last message it was given, so it is easy to see that each
-    speaker really receives the transcript so far.
+    Given an answer format, it answers in that format's sections. Without one, it gives a plain
+    speech that quotes the start of the last message, so it is easy to see what it was sent.
     """
 
     async def stream(

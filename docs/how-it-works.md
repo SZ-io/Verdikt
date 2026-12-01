@@ -498,7 +498,8 @@ why each part was built the way it was.
 - **Prompt**: the written instructions a model receives before it answers.
 - **System message**: the part of a prompt that sets who the model is; it stays the same all
   hearing.
-- **User message**: the part of a prompt for this turn: the transcript so far and the task.
+- **User message**: the part of a prompt for this turn: the task and the answer format; for a
+  judge, also the advocates' arguments.
 - **Prompt injection**: text that tries to trick a model into following it as an instruction.
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
 - **Answer format**: the fixed, labelled sections an advocate or a judge must write, taken from
