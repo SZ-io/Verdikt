@@ -75,11 +75,11 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 - The same question always gets the same answer, so tests give the same result every time.
 - When it is told which **answer format** is wanted, the fake client answers in exactly that
   format: every section, in order, each on its own line with its label (for example
-  "Verdict: NOT JUSTIFIED"), with the right number of numbered points and within each word
-  limit. Fake judges do not all give the same verdict.
+  "Verdict: NOT JUSTIFIED"), with the right number of numbered points, a one-sentence Position,
+  and within each word limit. So every fake answer passes the check described in "Reading the
+  answers back" below, with nothing to warn about. Fake judges do not all give the same verdict.
 - The real client is told the format too, but cannot force a model to follow it, so it ignores
-  it. The prompt itself asks for the format; checking that an answer follows it comes in a later
-  step.
+  it. The prompt itself asks for the format, and every answer is checked when it comes back.
 - A fake answer never names the model behind it. Arguments are passed on to the judges, and no
   prompt may ever show a model name, so a test feeds fake arguments into the judges' prompts and
   checks that no model name appears.
@@ -109,12 +109,15 @@ From the project folder, run:
 uv run python -m verdikt.fake_demo
 ```
 
-It works offline and costs nothing. It prints two things:
+It works offline and costs nothing. It prints:
 
 1. A fake argument from a prosecution-side advocate, in the advocate's answer format.
-2. A fake ruling from a judge, in the judge's answer format.
+2. A fake ruling from each of the three judges, in the judge's answer format.
+3. The count of the rulings, for example
+   "Count of rulings (not the court's verdict): 1 justified, 2 not justified, 0 not given".
 
-After each, it lists the section labels it found, in order.
+After each answer it says whether the answer could be read back (see "Reading the answers
+back" below).
 
 After each answer comes a receipt line, for example:
 
@@ -131,7 +134,6 @@ mistaken for real models.
 
 - The hearing itself: running the advocates, then the judges. (The prompts are described
   further down.)
-- Reading and checking the answers against their format.
 - Spending limits, rate limits and the daily cap.
 - Showing any of this on the website.
 
@@ -351,8 +353,10 @@ A judge writes:
 Both formats are written down in one place,
 [`src/verdikt/outputs.py`](../src/verdikt/outputs.py): each section's label, the case pack's
 instruction word for word, its word limit and how many points it holds. The prompts, the fake
-client and the token ceilings all read from it, and the step that checks answers will read from
-it too, so they can never disagree.
+client, the token ceilings and the check on each answer all read from it, so they can never
+disagree. It also records which limits are the case pack's own (one sentence, 120 words, three
+points, at least two reasons) and which are ours (the other word limits, and at most four
+reasons): the difference matters when an answer is checked.
 
 ### Guarding against tricks in the arguments
 
@@ -402,10 +406,10 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v4`. Each hearing will record which version it
+The prompts have a version name, currently `v5`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
-every prompt: every advocate's prompt, and every judge's prompt with a set of sample
-arguments. It does this for three versions of the cast: this
+every prompt: every advocate's prompt, every judge's prompt with a set of sample
+arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
 case as it is, the same case without the person who died among the speakers, and the case with
 a single judge. The last two exist because some lines of the prompts read differently for
 them. If someone changes a prompt without changing the version, the test fails and explains
@@ -420,6 +424,9 @@ not change.
 
 Version `v4` follows the case pack's order: each advocate argues once, on their own, and then
 each judge reads all four arguments. Both answer in the case pack's labelled sections.
+
+Version `v5` adds the repair request (see "Reading the answers back"). The argument and ruling
+prompts read exactly as in `v4`.
 
 ### Nobody sees a model name
 
@@ -449,8 +456,93 @@ see where it ends up: inside that argument's block.
 
 - Running the hearing: the advocates' arguments, then the judges, each judge with its own
   order of arguments.
-- Reading each answer back and checking it against its format.
 - Trying the prompts with real models. That happens just before the first real hearing.
+
+## Reading the answers back (checking the format)
+
+### What it is
+
+Every advocate and every judge must answer in the case pack's labelled sections. When an
+answer comes back, the code reads it section by section and turns it into checked data: the
+Position, the three points, the Verdict and so on, each in its own place. Only checked data is
+used afterwards. The check follows the same single description of each format as the prompts
+(`src/verdikt/outputs.py`), so the two can never disagree. The code is in
+[`src/verdikt/answers.py`](../src/verdikt/answers.py).
+
+### What is forgiven
+
+Models lay out text in many small ways. None of these matter:
+
+- a label in bold (`**Position:**`), as a heading (`## Position`), in lower case, or with a
+  number in front (`1. Position:`), as the case pack's own list has;
+- points numbered `1.`, `1)` or `(1)`, or marked with `-`, `*` or `•`, and points that run over
+  two lines;
+- blank lines and extra spaces;
+- a sentence before the first label, such as "Here is my ruling." It is ignored, with a note;
+- a verdict written as "not justified", "**Not Justified.**" and so on. It is stored as
+  `NOT JUSTIFIED`.
+
+A line that only starts with a label's word, such as "Doubt remains about…", is not a label:
+a label needs a colon, or to stand alone as a heading.
+
+### What is not forgiven
+
+The case pack's own rules are strict. The answer is rejected when:
+
+- a section is missing, appears twice, comes in the wrong order or is empty;
+- the Position is more than one sentence;
+- the Argument does not have exactly three points, or the Reasons fewer than two;
+- the Closing is longer than 120 words;
+- the Verdict is not exactly `JUSTIFIED` or `NOT JUSTIFIED`. "Justified, with reservations"
+  is rejected: extra words are never forgiven.
+
+Our own limits only give a warning, never a rejection: the other word limits, more than four
+reasons, and small layout slips such as points numbered 1, 3, 2. Warnings are kept with the
+answer so they can be looked at later.
+
+Words are counted by the spaces between them. Sentences are counted carefully, so that only a
+clear second sentence counts: a full stop, question mark or exclamation mark, then a space and
+a new sentence starting with a capital letter. Abbreviations such as "e.g." or "Mr.", initials
+such as "D. B. Weiss", decimals, colons and semicolons never end a sentence.
+
+### What a rejection looks like
+
+A rejected answer comes with a list of problems. Each one names the section, has a short fixed
+code (for example `wrong_count`) and a plain sentence such as "Argument has 2 items; it needs
+exactly 3." The codes make it easy to count later which mistakes each model makes. The
+sentences are written so a model can act on them.
+
+### The repair request
+
+A rejected answer gets one more chance. The model is shown the same instructions again, its
+own answer, the list of problems and the answer format, and asked to write the whole answer
+again, changing only what is needed. Only real problems are listed, never warnings. The
+repair request is part of the prompts, so it has a version like every other prompt (`v5`).
+Running it, and deciding what happens if the second answer is rejected too, belongs to the
+hearing engine, which is the next step.
+
+### The count of the rulings
+
+The three judges' verdicts are never merged into one. The case pack keeps them apart, and so
+does the code: there is no winner and no majority. What can be shown is a plain count, worked
+out by the code and labelled "Count of rulings (not the court's verdict)", for example
+"2 justified, 1 not justified, 0 not given". A ruling that was rejected, or never came, is
+counted as "not given", so it is never quietly left out.
+
+### Try it yourself
+
+```sh
+uv run python -m verdikt.fake_demo
+```
+
+It reads each simulated answer back, prints "Read back: OK" for each, and ends with the count
+of the rulings.
+
+### Not built yet
+
+- Running the repair request: the hearing engine (next step).
+- Storing each answer, its problems and warnings with the hearing.
+- Showing the checked answers and the count on the website.
 
 ## How work is planned (OpenSpec)
 
@@ -532,6 +624,13 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
 - **Answer format**: the fixed, labelled sections an advocate or a judge must write, taken from
   the case pack.
+- **Checked data**: an answer after it has been read back and passed the check, with every
+  section in its own place.
+- **Warning**: a note about an answer that breaks one of our own limits; it never rejects the
+  answer.
+- **Repair request**: one more turn for a model whose answer was rejected, listing what was
+  wrong.
+- **Count of rulings**: how many judges gave each verdict; a count, never the court's verdict.
 - **OpenSpec**: a free tool for writing a short plan for each change to how the app behaves,
   before it is built. The plans are kept in the project next to the code.
 - **Change**: in OpenSpec, one planned piece of work: what will change and why, how, and the
