@@ -42,6 +42,41 @@ def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, st
 TEXTS = list(canonical_texts(CASE))
 
 
+def pack_section(heading_end: str) -> str:
+    """The pack text under the one heading that ends with `heading_end`, up to the next
+    heading of the same or a higher level."""
+    lines = PACK.splitlines()
+    starts = [
+        i for i, line in enumerate(lines) if line.startswith("#") and line.endswith(heading_end)
+    ]
+    assert len(starts) == 1, f"expected one heading ending with {heading_end!r}"
+    start = starts[0]
+    level = len(lines[start]) - len(lines[start].lstrip("#"))
+    end = next(
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if lines[i].startswith("#") and len(lines[i]) - len(lines[i].lstrip("#")) <= level
+        ),
+        len(lines),
+    )
+    return "\n".join(lines[start + 1 : end])
+
+
+def assert_in_order(section: str, needles: list[str], where: str) -> None:
+    """Each needle is found in the section, each one after the one before it."""
+    position = -1
+    for needle in needles:
+        found = section.find(needle, position + 1)
+        assert found != -1, f"{where}: not found after the previous item: {needle[:60]!r}"
+        position = found
+
+
+def numbered(items: tuple[str, ...]) -> list[str]:
+    """The items as the pack writes them in a numbered list: '1. text', '2. text', ..."""
+    return [f"{number}. {item}" for number, item in enumerate(items, start=1)]
+
+
 # --- The pack is the only source -----------------------------------------------------------
 
 
@@ -96,6 +131,19 @@ def test_eight_agreed_facts_in_the_pack_order():
     assert facts[-1].startswith("Earlier, Daenerys had freed enslaved people")
 
 
+@pytest.mark.parametrize(
+    ("heading", "items"),
+    [
+        ("Agreed factual record", CASE.agreed_facts),
+        ("Open questions", CASE.open_questions),
+        ("Rules for using evidence", CASE.evidence_rules),
+    ],
+    ids=["agreed_facts", "open_questions", "evidence_rules"],
+)
+def test_numbered_lists_match_their_own_pack_section_in_order(heading, items):
+    assert_in_order(pack_section(heading), numbered(items), heading)
+
+
 def test_six_open_questions_and_five_evidence_rules():
     assert len(CASE.open_questions) == 6
     assert len(CASE.evidence_rules) == 5
@@ -134,6 +182,28 @@ def test_every_advocate_profile_part_is_filled(rep):
         assert getattr(rep, part).strip(), f"{rep.key}.{part} is empty"
 
 
+ADVOCATE_LABELS = {
+    "task": "Task",
+    "background": "Background",
+    "values": "Values",
+    "key_evidence": "Key evidence to stress",
+    "how_to_argue": "How to argue",
+    "must_admit": "Must admit",
+    "blind_spots": "Blind spots",
+    "tone": "Tone",
+    "must_not": "Must not",
+}
+
+
+@pytest.mark.parametrize("rep", CASE.representatives, ids=lambda rep: rep.key)
+def test_every_advocate_part_follows_its_own_label_in_its_own_asset_section(rep):
+    section = pack_section(f"Advocate profile: {rep.name}")
+
+    assert f"*{rep.role_line}*" in section, f"{rep.key}.role_line"
+    labelled = [f"**{label}** {getattr(rep, part)}" for part, label in ADVOCATE_LABELS.items()]
+    assert_in_order(section, labelled, rep.key)
+
+
 def test_the_deceased_is_recorded_by_key_and_matches_the_charge_sheet():
     deceased = CASE.deceased_representative
 
@@ -168,6 +238,32 @@ def test_each_judge_has_three_books_and_five_questions(judge):
     for book in judge.books:
         assert book.title.strip() and book.takeaway.strip()
     assert len(judge.questions) == 5
+
+
+@pytest.mark.parametrize("judge", CASE.judges, ids=lambda judge: judge.key)
+def test_every_judge_part_sits_in_its_own_asset_section_in_order(judge):
+    section = pack_section(f"Judge profile: {judge.label}")
+
+    rows = [
+        line
+        for line in section.splitlines()
+        if line.startswith("| **") and not line.startswith("| **BOOK**")
+    ]
+    assert [[cell.strip() for cell in row.strip("|").split("|")] for row in rows] == [
+        [f"**{book.title}**", book.takeaway] for book in judge.books
+    ], f"{judge.key}.books"
+
+    assert_in_order(section, numbered(judge.questions), f"{judge.key}.questions")
+    assert_in_order(
+        section,
+        [
+            f"**Main focus** {judge.main_focus}",
+            f"**What matters most** {judge.what_matters_most}",
+            f"**Limits** {judge.limits}",
+            f"**Your ruling** {judge.ruling}",
+        ],
+        judge.key,
+    )
 
 
 # --- Shape ---------------------------------------------------------------------------------
