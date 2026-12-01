@@ -454,8 +454,8 @@ see where it ends up: inside that argument's block.
 
 ## How work is planned (OpenSpec)
 
-Before a piece of work is built, it is written down as a short plan, using a free tool called
-OpenSpec. Each plan, called a "change", goes through three stages:
+Before a change to how the app behaves is built, it is written down as a short plan, using a
+free tool called OpenSpec. Each plan, called a "change", goes through three stages:
 
 1. **Propose**: describe what will change and why, how it will work, and the list of tasks.
 2. **Apply**: build it, ticking off the tasks one by one.
@@ -532,8 +532,8 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
 - **Answer format**: the fixed, labelled sections an advocate or a judge must write, taken from
   the case pack.
-- **OpenSpec**: a free tool for writing a short plan for each piece of work before it is built.
-  The plans are kept in the project next to the code.
+- **OpenSpec**: a free tool for writing a short plan for each change to how the app behaves,
+  before it is built. The plans are kept in the project next to the code.
 - **Change**: in OpenSpec, one planned piece of work: what will change and why, how, and the
   list of tasks.
 - **Propose**: the first stage of a change: write the plan down.
