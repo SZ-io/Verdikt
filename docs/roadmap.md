@@ -28,6 +28,7 @@ Green = done, blue = in progress, grey = planned.
 | 6 | Prompts | The exact instructions each character and judge receives, kept under version control. | ✅ Done | [#12](https://github.com/SZ-io/Verdikt/pull/12) |
 | — | Code health check | A review of everything built so far, and fixes for what it found. | ✅ Done | [#14](https://github.com/SZ-io/Verdikt/pull/14) |
 | — | Independent audit | An outside review of the code, and fixes for what it found. | ✅ Done | [#16](https://github.com/SZ-io/Verdikt/pull/16) |
+| — | Planning with OpenSpec | A short written plan for each piece of work, kept next to the code. | ✅ Done | |
 | 7 | Opinions | Each judge's written opinion (justified or not justified, with reasons), checked for the right format. | ⏭️ Next | |
 | 8 | Hearing engine | A full hearing run in order: openings, exchange rounds, closings, then the judges. | ⬜ Planned | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
