@@ -32,6 +32,10 @@ Bugs we found and how we fixed them.
 - [x] **B9. Tests fail if model settings are set in the terminal.**
   Found: health check. Fixed in: PR #14.
   Fix: tests clear those settings, so they always run offline with fake models.
+- [x] **B10. The judge's answer format is defined in more than one place.**
+  Found: health check. Fixed in: PR #41.
+  Fix: one definition that the prompt, the fake client and the checker all follow.
+  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker (`src/verdikt/answers.py`) builds its models from the same sections with `create_model`. Confirmed by the review of PR #41: no other hand-written definition of either format exists in `src/`.
 - [x] **B14. Nothing checked that requests ask OpenRouter to report usage and cost.**
   Found: review of PR #14. Fixed in: PR #14.
   Fix: a test checks the request asks for usage, so cost tracking can't silently break.
@@ -77,13 +81,30 @@ Bugs we found and how we fixed them.
 - [x] **B33. SECURITY.md says step 13 adds the OpenRouter credit limit, but the roadmap row for step 13 does not mention it.**
   Found: review of PR #40. Fixed in: PR #40.
   Fix: the step 13 roadmap row lists the hard credit limit on the OpenRouter key.
+- [x] **B35. A two-sentence Position passes when the first sentence ends in "no." or "st.".**
+  Found: review of PR #41. Fixed in: PR #41.
+  Fix: the abbreviations are matched case-sensitively, so "no." and "st." at a sentence end still end it; both examples are in the sentence tests.
+  Note: confirmed by the re-review of PR #41. "No." is not limited to "before a digit", so a capitalised "...the answer was No. She..." still counts as one sentence; rare, and left as is.
+- [x] **B36. The design note describes a different ParseResult from the code.**
+  Found: review of PR #41. Fixed in: PR #41.
+  Fix: design D8 now describes the stored typed `answer`, the `data` property and the load validator; stored data with an unknown `format_name` and an answer is refused with a validation error naming it, with a test.
+  Note: confirmed by the re-review of PR #41. A related gap is logged as B38.
+- [x] **B37. The roadmap says a broken answer already gets a repair request.**
+  Found: review of PR #41. Fixed in: PR #41.
+  Fix: the step 7 row says step 7 builds the repair request and step 8 runs it.
+- [x] **B34. Sub-bullets under a numbered point are read as separate points.**
+  Found: review of PR #41. Fixed in: PR #41.
+  Problem: `_items` in `src/verdikt/answers.py` treated every line that starts with "-", "*" or "•" as a new item, even an indented one under "2.", so three points with two sub-bullets read as 5 items (`wrong_count`), and in Reasons one reason was silently split into three.
+  Fix: the reference indentation is the smallest indentation among markers that start their own line; the first marker always starts an item (even on the label line); markers at that indentation or less start new items, deeper ones stay inside the current item. Answers spec and design D3 describe the rule; tests cover sub-bullets, (a) label-line "1." with indented "2."/"3.", (b) indented "1." with "2."/"3." at the margin, label-line "1." then a sub-bullet, and top-level "-" items.
+  Note: confirmed by the second re-review of PR #41 (all five layouts read as 3 points; tabs, bold numbers, "1)" with "*" sub-bullets and lead text also pass). One layout that passed before the first B34 fix is now refused with `wrong_count`: a staircase where each number is indented further than the last ("1." at 0, "2." at 2, "3." at 4), which the rule reads as one point with two sub-items. It cannot be told apart from a numbered sub-list by indentation, nothing is lost, and the repair request covers it; left as is.
+- [x] **B38. Stored data with an unknown format loads without error when the answer failed.**
+  Found: re-review of PR #41. Fixed in: PR #41.
+  Problem: the load check in `ParseResult._rebuild_answer` only ran when `answer` was a dict, so a failed result naming an unknown format loaded quietly.
+  Fix: a `format_name` field validator refuses an unknown name on every load and construction, with or without an answer; tested with a failed result.
+  Note: confirmed by the second re-review of PR #41 (refused from both a dict and JSON; a failed result with a known name still loads).
 
 ## Open
 
-- [ ] **B10. The judge's answer format is defined in more than one place.**
-  Found: health check. Fix at: step 7.
-  Fix: one definition that the prompt, the fake client and the checker all follow.
-  Note: the single definition was created in #23 (`src/verdikt/outputs.py`); the prompts and the fake client follow it. The checker follows in step 7.
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
   Found: health check. Fix at: step 8.
   Fix: create the cache once when the app starts.

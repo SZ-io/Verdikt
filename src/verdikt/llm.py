@@ -186,9 +186,11 @@ def _fake_speech(messages: list[Message], rng: random.Random) -> str:
 def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
     """An answer in the given format: every section in order, each on its own line.
 
-    It follows the format's counts, word limits and allowed values, so it looks like what the
-    checker in step 7 will expect. A format with a fixed-choice section (the verdict) is a
-    ruling, so it uses the neutral judge sentences; otherwise the speech sentences.
+    It follows the format's counts, word limits, sentence limits and allowed values, so it reads
+    back with no errors and no warnings (answers.py). The simulated marker has no full stop and
+    is counted within the word limit, so it breaks no limit. A format with a fixed-choice section
+    (the verdict) is a ruling, so it uses the neutral judge sentences; otherwise the speech
+    sentences.
     """
     is_ruling = any(section.choices for section in output_format.sections)
     pool = _FAKE_JUDGE_SENTENCES if is_ruling else _FAKE_SPEECH_SENTENCES
@@ -203,8 +205,9 @@ def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
         for _ in range(count):
             prefix = "" if marked else f"{SIMULATED_MARKER} "
             marked = True
+            words_left = section.max_words - len(prefix.split())
             items.append(
-                prefix + _fake_sentences(pool, section.max_words - len(prefix.split()), rng)
+                prefix + _fake_sentences(pool, words_left, rng, section.max_sentences or 2)
             )
         if section.is_list:
             numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(items, 1))
@@ -214,11 +217,13 @@ def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
     return "\n".join(lines)
 
 
-def _fake_sentences(pool: tuple[str, ...], max_words: int, rng: random.Random) -> str:
-    """One or two sentences from the pool that fit within max_words together."""
+def _fake_sentences(
+    pool: tuple[str, ...], max_words: int, rng: random.Random, max_sentences: int = 2
+) -> str:
+    """Up to max_sentences sentences from the pool that fit within max_words together."""
     chosen: list[str] = []
     for sentence in rng.sample(pool, len(pool)):
-        if len(chosen) == 2:
+        if len(chosen) == max_sentences:
             break
         if sum(len(s.split()) for s in chosen) + len(sentence.split()) <= max_words:
             chosen.append(sentence)

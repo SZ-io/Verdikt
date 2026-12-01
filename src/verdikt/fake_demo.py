@@ -4,13 +4,14 @@ Run with: uv run python -m verdikt.fake_demo
 
 It always uses FakeClient, even if an API key is set, so it never calls a real model.
 The prompts here are placeholders (see prompts_demo for the real ones); the answers follow the
-real answer formats from outputs.py.
+real answer formats from outputs.py, and each is read back with answers.parse. It ends with the
+plain count of the rulings, which is a count and never the court's verdict.
 """
 
 import asyncio
-import re
 import textwrap
 
+from verdikt.answers import ParseResult, count_verdicts, parse
 from verdikt.case import CASE, Seat
 from verdikt.llm import FakeClient, LLMClient, Message, Usage
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
@@ -42,16 +43,20 @@ async def _ask(client: LLMClient, model: str, messages: list[Message], **kwargs)
     return text
 
 
-def _labels_found(text: str, fmt: OutputFormat) -> list[str]:
-    """The format's labels that start a line of the answer, in the order they appear."""
-    pattern = "|".join(re.escape(section.label) for section in fmt.sections)
-    return re.findall(rf"^({pattern}):", text, flags=re.MULTILINE)
+def _read_back(text: str, fmt: OutputFormat) -> ParseResult:
+    """Read an answer back against its format and print the outcome in one line."""
+    result = parse(fmt, text)
+    if result.ok:
+        outcome = f"OK, {len(fmt.sections)} sections, {len(result.warnings)} warnings"
+    else:
+        outcome = "FAILED: " + " ".join(problem.message for problem in result.errors)
+    print(textwrap.fill(f"Read back: {outcome}", WIDTH))
+    return result
 
 
 async def main() -> None:
     client = FakeClient()
     advocate = CASE.representatives_for(Seat.PROSECUTION)[0]
-    judge = CASE.judges[0]
 
     print(f"== Argument: {advocate.name} ({advocate.seat.value}) on fake/speaker-a ==")
     argument = await _ask(
@@ -60,21 +65,23 @@ async def main() -> None:
         [{"role": "user", "content": "Write your argument in the advocate format."}],
         output_format=ADVOCATE_FORMAT,
     )
-    print(
-        textwrap.fill(
-            f"Sections found: {', '.join(_labels_found(argument, ADVOCATE_FORMAT))}", WIDTH
-        )
-    )
+    _read_back(argument, ADVOCATE_FORMAT)
     print()
 
-    print(f"== Ruling: {judge.label} on fake/judge-a ==")
-    ruling = await _ask(
-        client,
-        "fake/judge-a",
-        [{"role": "user", "content": "Write your ruling in the judge format."}],
-        output_format=JUDGE_FORMAT,
-    )
-    print(textwrap.fill(f"Sections found: {', '.join(_labels_found(ruling, JUDGE_FORMAT))}", WIDTH))
+    rulings = []
+    for letter, judge in zip("abc", CASE.judges, strict=False):
+        print(f"== Ruling: {judge.label} on fake/judge-{letter} ==")
+        ruling = await _ask(
+            client,
+            f"fake/judge-{letter}",
+            [{"role": "user", "content": "Write your ruling in the judge format."}],
+            output_format=JUDGE_FORMAT,
+        )
+        rulings.append(_read_back(ruling, JUDGE_FORMAT))
+        print()
+
+    count = count_verdicts(rulings)
+    print(f"{count.label}: {count}")
     await client.aclose()
 
 

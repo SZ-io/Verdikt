@@ -1,4 +1,6 @@
 from verdikt import fake_demo
+from verdikt.answers import COUNT_LABEL
+from verdikt.case import CASE
 from verdikt.llm import FakeClient
 
 
@@ -19,8 +21,8 @@ async def test_demo_runs_offline(capsys):
     printed = capsys.readouterr().out
 
     assert "simulated=True" in printed
-    assert (
-        "Sections found: Position, Argument, Strongest point against you, Doubt, Closing" in printed
-    )
-    assert "Sections found: Verdict, Main principle, Reasons, Strongest objection, Doubt" in printed
+    assert printed.count("Read back: OK, 5 sections, 0 warnings") == 1 + len(CASE.judges)
+    assert "FAILED" not in printed
+    count_line = next(line for line in printed.splitlines() if line.startswith(COUNT_LABEL))
+    assert count_line.endswith("not given")
     assert all(len(line) <= fake_demo.WIDTH for line in printed.splitlines())

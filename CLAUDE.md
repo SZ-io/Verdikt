@@ -37,13 +37,22 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 2. The repo shows real engineering: readable history, issues, PRs, passing CI, tests.
 3. The README lets a newcomer understand and run the project in minutes.
 
+### Definition of done for each PR
+- CI green (test, docker, secrets).
+- Tests added or updated for new behaviour.
+- docs/how-it-works.md and docs/roadmap.md updated.
+- PROMPT_VERSION bumped if prompt text changed.
+- Bugs found are logged in docs/bug-report.md.
+- Independent fresh-session review passed.
+- OpenSpec change archived as the last commit (if the PR has one).
+
 ## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
 - Each advocate argues the side the pack assigns (their Task), honestly: they state the strongest point against them fairly and answer it, admit what their profile says to admit, and name a real doubt.
 - Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
 - Judges are never told who should win. They see the case file and the advocates' arguments only.
 - Each judge writes their own ruling in the pack's format: Verdict (exactly `JUSTIFIED` or `NOT JUSTIFIED`), Main principle, Reasons (at least two), Strongest objection, Doubt. No sentence.
-- Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
+- Opinions are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -64,7 +73,7 @@ src/verdikt/
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
   lineup.py      choose seven distinct models per hearing
   hearing.py     the hearing engine (async event stream) (planned)
-  opinions.py    parse and validate answers against outputs.py (Pydantic) (planned, step 7)
+  answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app and routes
@@ -83,7 +92,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 ## Memory rules
 - Models have no memory. Every call carries everything that speaker may see: advocates get the case file only; judges get the case file and every advocate's argument.
 - Never carry memory between hearings. Every hearing is independent.
-- Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
+- Every finished hearing is persisted (plan, models, arguments, rulings, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
 ## Models
 - Every entity must use a different model. Reshuffle model-to-role assignment each run with a recorded seed.

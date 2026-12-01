@@ -10,7 +10,7 @@ def test_demo_prints_every_speaker_offline(capsys):
         assert f"{rep.name} · argument" in printed
     for judge in CASE.judges:
         assert f"{judge.label} · ruling" in printed
-    assert "Prompt version v4" in printed
+    assert "Prompt version v5" in printed
     assert all(len(line) <= prompts_demo.WIDTH for line in printed.splitlines())
 
 

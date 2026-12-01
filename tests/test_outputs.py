@@ -77,3 +77,27 @@ def test_changing_a_section_limit_changes_the_total():
 def test_impossible_limits_are_refused(max_words, min_count, max_count):
     with pytest.raises(ValueError):
         Section("x", "X", "x.", max_words, min_count, max_count)
+
+
+def test_the_pack_limits_are_marked():
+    assert section(ADVOCATE_FORMAT, "position").max_sentences == 1
+    assert section(ADVOCATE_FORMAT, "closing").hard_max_words == 120
+    assert [s.key for s in SECTIONS if s.max_sentences is not None] == ["position"]
+    assert [s.key for s in SECTIONS if s.hard_max_words is not None] == ["closing"]
+    assert not section(ADVOCATE_FORMAT, "argument").max_count_is_ours
+    assert section(JUDGE_FORMAT, "reasons").max_count_is_ours
+    assert [s.key for s in SECTIONS if s.max_count_is_ours] == ["reasons"]
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {"max_sentences": 0},
+        {"hard_max_words": 0},
+        {"hard_max_words": 11},
+    ],
+    ids=["no sentences", "no words", "hard limit above the guide"],
+)
+def test_impossible_pack_limits_are_refused(limits):
+    with pytest.raises(ValueError):
+        Section("x", "X", "x.", max_words=10, **limits)

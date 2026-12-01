@@ -2,7 +2,7 @@
 
 The flow follows the case pack: each advocate writes one argument on their own, with no
 transcript; then each judge reads every argument and writes one ruling. The answer formats come
-from outputs.py.
+from outputs.py. An answer that cannot be read back (answers.py) gets one repair request.
 
 Prompts are built by looping over the case, so this module never names a character or judge.
 They never mention a model either: a model only ever sees the names from the case.
@@ -12,13 +12,14 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from verdikt.answers import ParseResult
 from verdikt.case import CASE, Case, JudgeProfile, Representative
 from verdikt.llm import Message
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v5"
 
 
 class Turn(Enum):
@@ -370,5 +371,35 @@ def judge_messages(
     )
     return [
         {"role": "system", "content": judge_system_prompt(judge, case)},
+        {"role": "user", "content": request},
+    ]
+
+
+# --- Repair --------------------------------------------------------------------------------
+
+
+def repair_messages(
+    messages: list[Message], bad_reply: str, result: ParseResult, fmt: OutputFormat
+) -> list[Message]:
+    """The repair request for an answer that could not be read back: one more turn.
+
+    The model sees the same messages, its own broken reply, then the problems (errors only:
+    warnings never need a repair) and the answer format again. A new list is returned; the
+    original messages are not changed. Running the repair is the hearing engine's job (step 8).
+    """
+    if not result.errors:
+        raise ValueError("Only an answer with errors needs a repair request.")
+    request = "\n\n".join(
+        [
+            "Your answer could not be read, for these reasons:\n"
+            + "\n".join(f"- {problem.message}" for problem in result.errors),
+            "Write the whole answer again, in the answer format below. Change only what is "
+            "needed to fix these problems.",
+            format_instructions(fmt),
+        ]
+    )
+    return [
+        *messages,
+        {"role": "assistant", "content": bad_reply},
         {"role": "user", "content": request},
     ]
