@@ -59,6 +59,12 @@ Bugs we found and how we fixed them.
 - [x] **B27. The judge prompt does not say the profile draws on three books, as the prompts spec requires.**
   Found: review of PR #33. Fixed in: PR #33.
   Fix: the judge prompt says "three books", the test checks it, and the v3 fingerprints are re-recorded.
+- [x] **B29. Some text still describes the old flow (opening statements, a transcript).**
+  Found: review of PR #36. Fixed in: PR #36.
+  Fix: the llm.py comment and FakeClient docstring describe the argument and ruling flow, and the glossary defines the user message as the task and answer format, plus the arguments for a judge.
+- [x] **B30. A spec scenario asks for something that neither the code nor the tests do: a word limit on the Verdict line.**
+  Found: review of PR #36. Fixed in: PR #36.
+  Fix: the "Judge format in the prompt" scenario exempts the Verdict line, which states its allowed values instead.
 
 ## Open
 
@@ -94,11 +100,3 @@ Bugs we found and how we fixed them.
   Found: review of PR #33. Fix at: issue #35.
   `tests/test_case.py:53` only checks that each text appears somewhere in the pack, and `tests/test_case.py:91` checks only the first and last fact. Swapping two middle facts, or two parts of an advocate's profile (for example `tone` and `values`), would still pass, even though the case spec says facts are never reordered. The data is correct today: the reviewer checked every field against its own section of the pack.
   Fix: add a test that matches each fact, open question, evidence rule and profile part to its own place in the pack, in order.
-- [ ] **B29. Some text still describes the old flow (opening statements, a transcript).**
-  Found: review of PR #36. Fixed in: PR #36 (awaiting review).
-  `src/verdikt/llm.py:102` says speech sentences never refer to an earlier speaker "because an opening statement has none". The `FakeClient` docstring at `src/verdikt/llm.py:128-130` says a speech quotes the last message "so it is easy to see that each speaker really receives the transcript so far". The glossary in `docs/how-it-works.md:501` still defines the user message as "the transcript so far and the task", which contradicts the prompts section of the same file (lines 272-273). Task 4.3 is ticked, but the glossary was not updated.
-  Fix: reword the two comments for the argument and ruling flow, and define the user message as "the task and the answer format; for a judge, also the arguments".
-- [ ] **B30. A spec scenario asks for something that neither the code nor the tests do: a word limit on the Verdict line.**
-  Found: review of PR #36. Fixed in: PR #36 (awaiting review).
-  `openspec/changes/case-pack-prompts-v4/specs/prompts/spec.md`, scenario "Judge format in the prompt", says the judge prompt contains "the word limit of each section". `format_instructions` (`src/verdikt/prompts.py:173-174`) gives the Verdict line its allowed values instead of a word limit, as design D2 intends, and `tests/test_prompts.py:302-305` skips the limit check for that section. The behaviour is right, but archiving would put the wrong wording into `openspec/specs/prompts`.
-  Fix: change the scenario to "the word limit of each section, or its allowed values when it has them".
