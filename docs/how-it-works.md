@@ -483,6 +483,10 @@ anything shaped like a key or a password. If it finds one, the check fails and s
 so the problem is caught before the work is merged. The report hides the secret itself, so the
 check never repeats it.
 
+The tests use one made-up key, to check that a key never ends up in an error message. gitleaks
+is told to skip exactly that value in exactly that file, with the reason written next to it.
+Nothing else is skipped.
+
 The real key lives only on the server, in a setting outside the project. How to report a
 security problem, and the other ways the app protects itself, are in `SECURITY.md`.
 
