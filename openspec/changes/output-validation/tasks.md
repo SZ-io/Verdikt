@@ -8,8 +8,8 @@
 
 ## 2. Fake client (`outputs` spec)
 
-- [ ] 2.1 In `src/verdikt/llm.py`, make `_fake_answer` respect `max_sentences` and place `[SIMULATED]` where it breaks no limit (design D10)
-- [ ] 2.2 Update `tests/test_llm_fake.py`: the fake advocate answer has a one-sentence Position; every pool sentence fits the smallest word guide it can be used in; verify `uv run pytest tests/test_llm_fake.py` passes
+- [x] 2.1 In `src/verdikt/llm.py`, make `_fake_answer` respect `max_sentences` and place `[SIMULATED]` where it breaks no limit (design D10)
+- [x] 2.2 Update `tests/test_llm_fake.py`: the fake advocate answer has a one-sentence Position; every pool sentence fits the smallest word guide it can be used in; verify `uv run pytest tests/test_llm_fake.py` passes
 
 ## 3. Reading answers back (`answers` spec)
 

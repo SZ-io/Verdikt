@@ -113,6 +113,18 @@ def test_judge_sentences_take_no_side():
         assert "side" not in sentence.lower()
 
 
+def test_every_pool_sentence_fits_every_section_it_can_be_used_in():
+    # A sentence longer than a section's word guide (less one word for the simulated marker)
+    # could never be chosen there, and a section with no fitting sentence says only "Simulated.".
+    for fmt, pool in (
+        (ADVOCATE_FORMAT, _FAKE_SPEECH_SENTENCES),
+        (JUDGE_FORMAT, _FAKE_JUDGE_SENTENCES),
+    ):
+        smallest = min(s.max_words for s in fmt.sections if not s.choices)
+        for sentence in pool:
+            assert len(sentence.split()) <= smallest - 1, sentence
+
+
 def sections_of(text, fmt):
     """Split a formatted answer into {label: body}, checking the labels start lines in order."""
     labels = [section.label for section in fmt.sections]
@@ -136,6 +148,7 @@ async def test_fake_advocate_answer_follows_the_advocate_format():
         )
         sections = sections_of(text, ADVOCATE_FORMAT)
 
+        assert len(re.findall(r"[.!?](?:\s|$)", sections["Position"])) == 1, "one sentence"
         assert len(numbered_items(sections["Argument"])) == 3
         assert len(sections["Closing"].split()) <= 120
         for section in ADVOCATE_FORMAT.sections:
