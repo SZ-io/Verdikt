@@ -233,6 +233,23 @@ def test_first_item_indented_then_items_at_the_margin():
     assert result.data["argument"] == parse(ADVOCATE_FORMAT, ARGUMENT).data["argument"]
 
 
+def test_first_item_on_the_label_line_then_a_sub_bullet():
+    text = ARGUMENT.replace(
+        "Argument:\n1. The bells had rung and the city had surrendered, yet she kept burning it.",
+        "Argument: 1. The bells had rung and the city had surrendered, yet she kept burning it."
+        "\n   - the bells were the signal to stop",
+    )
+    assert "Argument: 1." in text and "\n   - the bells" in text and "\n2. " in text
+
+    result = parse(ADVOCATE_FORMAT, text)
+
+    assert result.ok, result.errors
+    points = result.data["argument"]
+    assert len(points) == 3
+    assert points[0].startswith("The bells had rung") and "the bells were the signal" in points[0]
+    assert points[1].startswith("Her speech promised")
+
+
 def test_top_level_bullets_are_still_items():
     points = "\n- The city had surrendered.\n- She promised more wars.\n- No one could stop her."
     result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
