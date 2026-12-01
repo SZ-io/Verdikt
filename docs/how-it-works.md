@@ -468,6 +468,24 @@ need a plan: they stay in the bug report, unless they change how the app is supp
 The plans live in the `openspec/` folder of the project, next to the code, so anyone can read
 why each part was built the way it was.
 
+## Keeping secrets out of the code (secret scanning)
+
+A **secret** is anything that gives access to something: here, mainly the key that pays for the
+AI models. It must never be saved in the project, because the project is public: anyone could
+copy the key and spend the money behind it.
+
+Deleting a secret later is not enough. Git keeps every version of every file, so a key that was
+saved once and removed the next day is still in the **git history**, where anyone can find it.
+
+So every time work is pushed or a pull request is opened, the automatic checks run a free tool
+called gitleaks. It reads every version of every file in the whole history and looks for
+anything shaped like a key or a password. If it finds one, the check fails and shows where,
+so the problem is caught before the work is merged. The report hides the secret itself, so the
+check never repeats it.
+
+The real key lives only on the server, in a setting outside the project. How to report a
+security problem, and the other ways the app protects itself, are in `SECURITY.md`.
+
 ## Glossary
 
 - **Model**: an AI program that reads text and writes a reply. Different companies make
@@ -512,3 +530,8 @@ why each part was built the way it was.
 - **Apply**: the second stage of a change: build it, ticking off the tasks.
 - **Archive**: the last stage of a change: once it is merged, file the plan away and update the
   description of how the app behaves.
+- **Secret**: anything that gives access, such as a password or the key that pays for the AI
+  models.
+- **Git history**: every saved version of every file in the project, kept forever by git.
+- **Secret scanning**: an automatic check that searches the code and its whole history for
+  secrets.
