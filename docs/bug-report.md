@@ -56,6 +56,9 @@ Bugs we found and how we fixed them.
 - [x] **B26. CLAUDE.md and openspec/config.yaml describe different hearing flows.**
   Found: review of PR #32. Fixed in: PR #33.
   Fix: update CLAUDE.md to the case pack flow.
+- [x] **B27. The judge prompt does not say the profile draws on three books, as the prompts spec requires.**
+  Found: review of PR #33. Fixed in: PR #33.
+  Fix: the judge prompt says "three books", the test checks it, and the v3 fingerprints are re-recorded.
 
 ## Open
 
@@ -86,10 +89,6 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
-- [ ] **B27. The judge prompt does not say the profile draws on three books, as the prompts spec requires.**
-  Found: review of PR #33. Fix at: PR #33, before the archive. Fixed in: PR #33 (awaiting review).
-  The spec (adopt-case-pack-data, prompts, "Judges follow a profile drawn from a thinker's books") says the prompt SHALL say "three books", and design D4 quotes "It turns principles from three books by {thinker}". `src/verdikt/prompts.py:357` says "from books by {thinker}", and `tests/test_prompts.py:561` locks in that wording.
-  Fix: render the count from `len(judge.books)` (or write "three") and re-record the v3 fingerprints, or change the spec and design to match the code.
 - [ ] **B28. The fidelity tests would not catch case texts that are reordered or put in the wrong field.**
   Found: review of PR #33. Fix at: issue #23.
   `tests/test_case.py:53` only checks that each text appears somewhere in the pack, and `tests/test_case.py:91` checks only the first and last fact. Swapping two middle facts, or two parts of an advocate's profile (for example `tone` and `values`), would still pass, even though the case spec says facts are never reordered. The data is correct today: the reviewer checked every field against its own section of the pack.
