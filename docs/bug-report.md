@@ -99,3 +99,12 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
+- [ ] **B31. The docs issue template adds an OpenSpec exemption that the workflow does not have.**
+  Found: review of PR #40. Fix at: PR #40.
+  Fix: CLAUDE.md and the OpenSpec part of how-it-works exempt only bug fixes. Either write down that docs and tooling work needs no OpenSpec change (CLAUDE.md first, then how-it-works), or drop that line from `.github/ISSUE_TEMPLATE/docs.md`.
+- [ ] **B32. SECURITY.md and how-it-works say every push is scanned for secrets, but CI scans only pushes to main and pull requests.**
+  Found: review of PR #40. Fix at: PR #40.
+  Fix: say "every pull request and every change to main", or run the scan on pushes to every branch.
+- [ ] **B33. SECURITY.md says step 13 adds the OpenRouter credit limit, but the roadmap row for step 13 does not mention it.**
+  Found: review of PR #40. Fix at: PR #40.
+  Fix: add the credit limit to the step 13 row (or issue #31), so the planned item points to a step that lists it.
