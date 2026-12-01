@@ -41,7 +41,7 @@ Reading SHALL accept a label in any case, wrapped in bold, written as a Markdown
 - **THEN** it is read as part of the current section, not as the start of the Doubt section
 
 ### Requirement: Sub-bullets stay inside their item
-In a list section, only a marker at the same indentation as the section's first item SHALL start a new item. A marked line at any other indentation, such as an indented sub-bullet under a numbered point, SHALL join the current item, so its text is kept and the item count is unchanged.
+In a list section, a marker SHALL start a new item when it is indented at most as far as the first item that starts its own line; an item on the label's line SHALL NOT set that indentation. A marker indented deeper, such as a sub-bullet under a numbered point, SHALL join the current item, so its text is kept and the item count is unchanged.
 
 #### Scenario: Sub-bullets under an argument point
 - **WHEN** an argument's three numbered points have two indented "-" sub-bullets under point 2
@@ -50,6 +50,14 @@ In a list section, only a marker at the same indentation as the section's first 
 #### Scenario: Sub-bullets under reasons
 - **WHEN** a ruling's numbered reasons each have indented sub-bullets
 - **THEN** each reason is one item that contains its sub-bullets' text, and the number of reasons equals the number of numbered lines
+
+#### Scenario: First item on the label line
+- **WHEN** an argument has "Argument: 1. ..." on the label line, then "  2. ..." and "  3. ..." indented
+- **THEN** it reads as 3 points
+
+#### Scenario: First item indented, the rest at the margin
+- **WHEN** an argument has "  1. ..." indented, then "2. ..." and "3. ..." at the margin
+- **THEN** it reads as 3 points
 
 #### Scenario: Top-level bullets are still items
 - **WHEN** an argument's points are three "-" lines at the same indentation

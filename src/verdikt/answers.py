@@ -280,19 +280,23 @@ _ITEM = re.compile(
 def _items(section: Section, lines: list[str]) -> tuple[list[str], list[Problem], list[Problem]]:
     """The numbered or bulleted items of a list section, plus errors and warnings.
 
-    Only a marker at the same indentation as the first item starts a new item. A marked line
-    at any other indentation (a sub-bullet under "2.") joins the current item, marker and all.
+    lines[0] is what followed the label on its own line. A marker starts a new item when it is
+    indented at most as far as the first item that starts its own line; an item on the label
+    line does not set that indentation. A marker indented deeper (a sub-bullet under "2.")
+    joins the current item, marker and all, so no text is lost and the count is not inflated.
     """
     errors: list[Problem] = []
     warnings: list[Problem] = []
     lead: list[str] = []
     items: list[list[str]] = []
     numbers: list[int] = []
-    item_indent: int | None = None
-    for line in lines:
+    item_indent: int | None = None  # set by the first item that starts its own line
+    for index, line in enumerate(lines):
         match = _ITEM.match(line.expandtabs(4))
-        if match and item_indent in (None, len(match["indent"])):
-            item_indent = len(match["indent"])
+        indent = len(match["indent"]) if match else 0
+        if match and (item_indent is None or indent <= item_indent):
+            if index > 0 and item_indent is None:
+                item_indent = indent
             items.append([match["text"]])
             if number := match["num"] or match["pnum"]:
                 numbers.append(int(number))

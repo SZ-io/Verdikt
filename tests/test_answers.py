@@ -206,6 +206,33 @@ def test_sub_bullets_under_reasons_keep_each_reason_whole():
     assert "fact three" in result.data["reasons"][1]
 
 
+def test_first_item_on_the_label_line_then_indented_items():
+    text = (
+        ARGUMENT.replace(
+            "Argument:\n1. The bells had rung",
+            "Argument: 1. The bells had rung",
+        )
+        .replace("\n2. Her speech", "\n  2. Her speech")
+        .replace("\n3. She held", "\n  3. She held")
+    )
+    assert "Argument: 1." in text and "\n  3. " in text
+
+    result = parse(ADVOCATE_FORMAT, text)
+
+    assert result.ok, result.errors
+    assert result.data["argument"] == parse(ADVOCATE_FORMAT, ARGUMENT).data["argument"]
+
+
+def test_first_item_indented_then_items_at_the_margin():
+    text = ARGUMENT.replace("\n1. The bells had rung", "\n  1. The bells had rung")
+    assert "\n  1. " in text and "\n2. " in text
+
+    result = parse(ADVOCATE_FORMAT, text)
+
+    assert result.ok, result.errors
+    assert result.data["argument"] == parse(ADVOCATE_FORMAT, ARGUMENT).data["argument"]
+
+
 def test_top_level_bullets_are_still_items():
     points = "\n- The city had surrendered.\n- She promised more wars.\n- No one could stop her."
     result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
