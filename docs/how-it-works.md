@@ -479,8 +479,8 @@ copy the key and spend the money behind it.
 Deleting a secret later is not enough. Git keeps every version of every file, so a key that was
 saved once and removed the next day is still in the **git history**, where anyone can find it.
 
-So every time work is pushed or a pull request is opened, the automatic checks run a free tool
-called gitleaks. It reads every version of every file in the whole history and looks for
+So on every pull request and every push to main, the automatic checks run a free tool called
+gitleaks. It reads every version of every file in the whole history and looks for
 anything shaped like a key or a password. If it finds one, the check fails and shows where,
 so the problem is caught before the work is merged. The report hides the secret itself, so the
 check never repeats it.

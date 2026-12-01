@@ -48,7 +48,8 @@ something that looks like an instruction. So:
 
 ### The repository
 
-- Every push and pull request is scanned for secrets with gitleaks, over the full git history.
+- Every pull request and every push to main is scanned for secrets with gitleaks, over the
+  full git history.
 - The main branch is protected: changes reach it only through a pull request whose tests,
   Docker build and secret scan have passed, and its history cannot be force-pushed over or
   deleted.
