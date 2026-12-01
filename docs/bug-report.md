@@ -84,5 +84,5 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B26. CLAUDE.md and openspec/config.yaml describe different hearing flows.**
-  Found: review of PR #32. Fix at: issue #22 (case pack: case data).
+  Found: review of PR #32. Fix at: issue #22 (case pack: case data). Fixed in: PR #33 (awaiting review).
   Fix: update CLAUDE.md to the case pack flow.
