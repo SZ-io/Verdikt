@@ -43,7 +43,7 @@
 
 5. Doubt: name the assumption that would most likely flip your verdict if it were wrong.
 
-## Asset 01 · Charge sheet: the killing of Daenerys Targaryen
+## Asset 01 · Charge sheet: The killing of Daenerys Targaryen
 
 *Defendant: Jon Snow · Exact question: was it justified?*
 

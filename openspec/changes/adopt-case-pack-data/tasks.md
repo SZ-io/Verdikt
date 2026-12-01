@@ -2,7 +2,7 @@
 
 ## 1. Source document
 
-- [ ] 1.1 In `docs/case-pack.md`, change the heading "Charge sheet: the killing of Daenerys Targaryen" to "Charge sheet: The killing of Daenerys Targaryen", and nothing else; verify `git diff docs/case-pack.md` shows exactly one changed line
+- [x] 1.1 In `docs/case-pack.md`, change the heading "Charge sheet: the killing of Daenerys Targaryen" to "Charge sheet: The killing of Daenerys Targaryen", and nothing else; verify `git diff docs/case-pack.md` shows exactly one changed line
 - [ ] 1.2 Delete `docs/case-dossier.md`; verify `grep -rn "case-dossier" --exclude-dir=.git --exclude-dir=.venv --exclude-dir=openspec .` returns only lines that tasks 4.x will update
 
 ## 2. Case data (`case` spec)
