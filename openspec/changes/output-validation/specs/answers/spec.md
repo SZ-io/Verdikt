@@ -26,7 +26,7 @@ The system SHALL read an answer against a given answer format and return, when i
 - **THEN** it raises an error
 
 ### Requirement: Formatting noise is tolerated
-Reading SHALL accept a label in any case, wrapped in bold, written as a Markdown heading or preceded by a section number; content on the label's line or on the next lines; list items marked "1.", "1)", "(1)", "-", "*" or "•", with unmarked lines joining the item before; extra blank lines and spaces; and text before the first label. A verdict SHALL be accepted in any case, in bold or with a trailing period, and stored in capitals.
+Reading SHALL accept a label in any case, wrapped in bold, written as a Markdown heading or preceded by a section number; content on the label's line or on the next lines; list items marked "1.", "1)", "(1)", "-", "*" or "•", with other lines joining the item before (see the next requirement for indentation); extra blank lines and spaces; and text before the first label. A verdict SHALL be accepted in any case, in bold or with a trailing period, and stored in capitals.
 
 #### Scenario: Noisy answer reads the same as a clean one
 - **WHEN** a valid answer is rewritten with bold labels, "##" heading labels, lower-case labels, "1. Position:" style section numbers, "1)" or "-" list markers, items wrapped over two lines and extra blank lines
@@ -39,6 +39,21 @@ Reading SHALL accept a label in any case, wrapped in bold, written as a Markdown
 #### Scenario: A sentence that starts with a label word is not a label
 - **WHEN** a line inside a section begins "Doubt remains about" with no colon and no heading or bold marks
 - **THEN** it is read as part of the current section, not as the start of the Doubt section
+
+### Requirement: Sub-bullets stay inside their item
+In a list section, only a marker at the same indentation as the section's first item SHALL start a new item. A marked line at any other indentation, such as an indented sub-bullet under a numbered point, SHALL join the current item, so its text is kept and the item count is unchanged.
+
+#### Scenario: Sub-bullets under an argument point
+- **WHEN** an argument's three numbered points have two indented "-" sub-bullets under point 2
+- **THEN** it reads as exactly 3 points, and point 2 contains the text of both sub-bullets
+
+#### Scenario: Sub-bullets under reasons
+- **WHEN** a ruling's numbered reasons each have indented sub-bullets
+- **THEN** each reason is one item that contains its sub-bullets' text, and the number of reasons equals the number of numbered lines
+
+#### Scenario: Top-level bullets are still items
+- **WHEN** an argument's points are three "-" lines at the same indentation
+- **THEN** it reads as 3 points
 
 ### Requirement: The pack's rules are errors and our own limits are warnings
 A missing, repeated, out-of-order or empty section, a list with no items, a broken pack limit (one sentence, a pack word limit, a pack count) and a verdict that is not exactly one allowed value SHALL be errors, and an answer with any error SHALL have no checked data. Exceeding one of our own limits, text before the first label and list numbers not running 1, 2, 3 SHALL be warnings only.
@@ -81,6 +96,10 @@ Each error and warning SHALL carry the section key it concerns (or none), a stab
 #### Scenario: Stable codes
 - **WHEN** errors and warnings of every kind are produced
 - **THEN** every code is one of a fixed, documented list
+
+#### Scenario: Unknown format on load
+- **WHEN** stored result data names an answer format that does not exist
+- **THEN** loading it raises a validation error that names the unknown format
 
 #### Scenario: Round trip for storage
 - **WHEN** a result with checked data and warnings, and a result with errors, are converted to plain data and back

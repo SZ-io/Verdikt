@@ -265,19 +265,27 @@ def _paragraphs(lines: list[str]) -> str:
 
 
 _ITEM = re.compile(
-    rf"^\s*{_BOLD}?(?:(?P<num>\d+)[.)]|\((?P<pnum>\d+)\)|[-*•]){_BOLD}?\s+(?P<text>.*)$"
+    rf"^(?P<indent>\s*){_BOLD}?(?:(?P<num>\d+)[.)]|\((?P<pnum>\d+)\)|[-*•]){_BOLD}?\s+"
+    r"(?P<text>.*)$"
 )
 
 
 def _items(section: Section, lines: list[str]) -> tuple[list[str], list[Problem], list[Problem]]:
-    """The numbered or bulleted items of a list section, plus errors and warnings."""
+    """The numbered or bulleted items of a list section, plus errors and warnings.
+
+    Only a marker at the same indentation as the first item starts a new item. A marked line
+    at any other indentation (a sub-bullet under "2.") joins the current item, marker and all.
+    """
     errors: list[Problem] = []
     warnings: list[Problem] = []
     lead: list[str] = []
     items: list[list[str]] = []
     numbers: list[int] = []
+    item_indent: int | None = None
     for line in lines:
-        if match := _ITEM.match(line):
+        match = _ITEM.match(line.expandtabs(4))
+        if match and item_indent in (None, len(match["indent"])):
+            item_indent = len(match["indent"])
             items.append([match["text"]])
             if number := match["num"] or match["pnum"]:
                 numbers.append(int(number))

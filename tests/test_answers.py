@@ -177,6 +177,42 @@ def test_a_sentence_that_starts_with_a_label_word_is_not_a_label():
     assert result.data["doubt"].startswith("Whether she would")
 
 
+# --- Sub-bullets (B34) --------------------------------------------------------------------
+
+
+def test_sub_bullets_under_an_argument_point_stay_in_that_point():
+    points = (
+        "\n1. The city had surrendered.\n2. Her plans were clear:\n   - she promised more wars"
+        "\n   - she named other lands\n3. No one could restrain her."
+    )
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
+
+    assert result.ok, result.errors
+    assert len(result.data["argument"]) == 3
+    assert "she promised more wars" in result.data["argument"][1]
+    assert "she named other lands" in result.data["argument"][1]
+
+
+def test_sub_bullets_under_reasons_keep_each_reason_whole():
+    reasons = (
+        "\n1. First reason, with facts:\n\t- fact one\n\t- fact two"
+        "\n2. Second reason:\n    * fact three\n3. Third reason."
+    )
+    result = parse(JUDGE_FORMAT, with_section(RULING, "Reasons", reasons))
+
+    assert result.ok, result.errors
+    assert len(result.data["reasons"]) == 3
+    assert "fact one" in result.data["reasons"][0] and "fact two" in result.data["reasons"][0]
+    assert "fact three" in result.data["reasons"][1]
+
+
+def test_top_level_bullets_are_still_items():
+    points = "\n- The city had surrendered.\n- She promised more wars.\n- No one could stop her."
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
+
+    assert result.ok and len(result.data["argument"]) == 3
+
+
 # --- The pack's rules are errors -----------------------------------------------------------
 
 
