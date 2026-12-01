@@ -483,6 +483,10 @@ anything shaped like a key or a password. If it finds one, the check fails and s
 so the problem is caught before the work is merged. The report hides the secret itself, so the
 check never repeats it.
 
+The main branch is protected: work can only reach it through a pull request, and only after the
+tests, the Docker build and the secret scan have all passed. Its history cannot be rewritten or
+deleted.
+
 The tests use one made-up key, to check that a key never ends up in an error message. gitleaks
 is told to skip exactly that value in exactly that file, with the reason written next to it.
 Nothing else is skipped.
