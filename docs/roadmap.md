@@ -37,7 +37,7 @@ Green = done, blue = in progress, grey = planned.
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the opinions. | ⬜ Planned | |
 | 11 | Limits | A cost ceiling for each hearing, a limit per visitor and a daily cap. | ⬜ Planned | |
 | 12 | Batch mode (optional) | Many hearings in a row, with a report on how the outcomes vary by model and role. | ⬜ Planned | |
-| 13 | First real hearing | The first hearing with real AI models, and a complete README. | ⬜ Planned | |
+| 13 | First real hearing | The first hearing with real AI models, a hard credit limit on the OpenRouter key, and a complete README. | ⬜ Planned | |
 
 ## Try it yourself
 
