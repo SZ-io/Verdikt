@@ -9,6 +9,7 @@ from pydantic import SecretStr
 
 from verdikt.config import Settings
 from verdikt.llm import LLMError, OpenRouterClient, Usage, get_client
+from verdikt.outputs import JUDGE_FORMAT
 
 KEY = "sk-or-test-SECRET-1234567890"
 MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
@@ -90,16 +91,16 @@ async def test_streams_text_then_usage():
     assert requests[0].headers["authorization"] == f"Bearer {KEY}"
 
 
-async def test_json_output_asks_for_json_mode():
+async def test_an_answer_format_is_not_sent_to_the_provider():
     requests = []
 
     def handler(request):
         requests.append(request)
         return ok_reply()
 
-    await collect(make_client(handler), json_output=True)
+    await collect(make_client(handler), output_format=JUDGE_FORMAT)
 
-    assert json.loads(requests[0].content)["response_format"] == {"type": "json_object"}
+    assert "response_format" not in json.loads(requests[0].content)
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503])

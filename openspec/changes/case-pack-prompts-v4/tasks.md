@@ -7,9 +7,9 @@
 
 ## 2. Model client (`outputs` spec: fake client)
 
-- [ ] 2.1 In `src/verdikt/llm.py`, replace `json_output` with `output_format: OutputFormat | None` in `LLMClient.stream`, `FakeClient.stream` and `OpenRouterClient.stream`; remove `response_format` from `_request_body` (design D7)
-- [ ] 2.2 Make the fake client answer in the given format (labels on their own lines in order, numbered items within the counts, a seeded allowed verdict, generic sentences within the word limits, simulated marker, no model id), and keep the plain speech when no format is given (design D7)
-- [ ] 2.3 Update `tests/test_llm_fake.py` (the JSON test becomes advocate- and judge-format tests per the spec scenarios; the disagreement and take-no-side tests stay; drop or adapt the quoting tests) and `tests/test_llm_openrouter.py` (no `response_format` even with a format given); verify `uv run pytest tests/test_llm_fake.py tests/test_llm_openrouter.py` passes
+- [x] 2.1 In `src/verdikt/llm.py`, replace `json_output` with `output_format: OutputFormat | None` in `LLMClient.stream`, `FakeClient.stream` and `OpenRouterClient.stream`; remove `response_format` from `_request_body` (design D7)
+- [x] 2.2 Make the fake client answer in the given format (labels on their own lines in order, numbered items within the counts, a seeded allowed verdict, generic sentences within the word limits, simulated marker, no model id), and keep the plain speech when no format is given (design D7)
+- [x] 2.3 Update `tests/test_llm_fake.py` (the JSON test becomes advocate- and judge-format tests per the spec scenarios; the disagreement and take-no-side tests stay; drop or adapt the quoting tests) and `tests/test_llm_openrouter.py` (no `response_format` even with a format given); verify `uv run pytest tests/test_llm_fake.py tests/test_llm_openrouter.py` passes
 
 ## 3. Prompts v4 (`prompts` spec)
 
