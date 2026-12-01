@@ -31,6 +31,7 @@ from pydantic import (
     SerializeAsAny,
     ValidationError,
     create_model,
+    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -206,13 +207,20 @@ class ParseResult(BaseModel):
         """Stored plain data: turn the answer back into its format's model."""
         if isinstance(values, dict) and isinstance(values.get("answer"), dict):
             name = values.get("format_name")
-            if name not in FORMATS:
-                raise ValueError(
-                    f"Unknown answer format {name!r}; expected one of: {', '.join(FORMATS)}."
-                )
-            model = model_for(FORMATS[name])
-            values = {**values, "answer": model.model_validate(values["answer"])}
+            if name in FORMATS:  # an unknown name is refused by _known_format below
+                model = model_for(FORMATS[name])
+                values = {**values, "answer": model.model_validate(values["answer"])}
         return values
+
+    @field_validator("format_name")
+    @classmethod
+    def _known_format(cls, name: str) -> str:
+        """Every result, with or without an answer, must name a known format (B38)."""
+        if name not in FORMATS:
+            raise ValueError(
+                f"Unknown answer format {name!r}; expected one of: {', '.join(FORMATS)}."
+            )
+        return name
 
     @property
     def ok(self) -> bool:

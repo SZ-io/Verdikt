@@ -81,7 +81,7 @@ class ParseResult(BaseModel):  # frozen
 ```
 Error codes: `missing_section`, `duplicate_section`, `out_of_order`, `empty_section`, `no_items`, `wrong_count`, `too_many_words`, `not_one_sentence`, `invalid_verdict`. Warning codes: `text_before_first_label`, `text_before_first_item`, `numbering`, `over_word_guide`, `over_count_guide`.
 
-`ParseResult` stores the typed `answer` model itself; `data` is a property that dumps it. `SerializeAsAny` makes `model_dump()` write the answer's own fields, not just a bare `BaseModel`. On load, a `mode="before"` validator sees the answer as a plain dict and rebuilds it with the model of its `format_name` (looked up among the known formats), so `model_dump()` / `model_validate()` and the JSON forms round-trip. Stored data that names an unknown format is refused with a validation error naming it (B36).
+`ParseResult` stores the typed `answer` model itself; `data` is a property that dumps it. `SerializeAsAny` makes `model_dump()` write the answer's own fields, not just a bare `BaseModel`. On load, a `mode="before"` validator sees the answer as a plain dict and rebuilds it with the model of its `format_name` (looked up among the known formats), so `model_dump()` / `model_validate()` and the JSON forms round-trip. A field validator refuses any result that names an unknown format, with or without an answer, with a validation error naming it (B36, B38); so `parse` accepts only the known formats' names.
 
 `parse` never raises on bad model text. It raises only for a programming error: a Pydantic error type that the mapping to problems does not know.
 

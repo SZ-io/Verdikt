@@ -466,8 +466,13 @@ def test_results_round_trip_for_storage(result):
     assert ParseResult.model_validate_json(result.model_dump_json()) == result
 
 
-def test_loading_an_unknown_format_is_a_clear_error():
-    stored = parse(ADVOCATE_FORMAT, ARGUMENT).model_dump()
+@pytest.mark.parametrize(
+    "result",
+    [parse(ADVOCATE_FORMAT, ARGUMENT), parse(JUDGE_FORMAT, "Verdict: MAYBE")],
+    ids=["with an answer", "failed, no answer"],
+)
+def test_loading_an_unknown_format_is_a_clear_error(result):
+    stored = result.model_dump()
     stored["format_name"] = "speech"
 
     with pytest.raises(ValidationError, match="Unknown answer format 'speech'"):
