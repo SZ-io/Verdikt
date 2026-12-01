@@ -42,7 +42,7 @@ Line by line. A line starts a section when it matches one of the format's labels
 A line that starts with a label word but has no colon and no heading or bold marks ("Doubt remains about...") is ordinary content. Text before the first label gives a warning and is otherwise ignored. Each label must appear once, in the format's order; the splitter reports `missing_section`, `duplicate_section`, `out_of_order` and `empty_section` itself, before any model is built.
 
 ### D3. Reading list items
-In a list section, an item starts at a line beginning with `1.`, `1)`, `(1)`, `-`, `*`, `•` or a bold number (`**1.**`). Any other non-blank line joins the item before it with a space. Text before the first marker joins a first item only if there are no markers at all; otherwise it gives a `text_before_first_item` warning. Numbers that do not run 1, 2, 3 give a `numbering` warning. A list section with content but no markers is an error (`no_items`).
+In a list section, an item starts at a line beginning with `1.`, `1)`, `(1)`, `-`, `*`, `•` or a bold number (`**1.**`). Any other non-blank line joins the item before it with a space. Text before the first marker gives a `text_before_first_item` warning and is otherwise ignored. Numbers that do not run 1, 2, 3 give a `numbering` warning. A list section with content but no markers is an error (`no_items`).
 
 ### D4. Models built from the format
 `model_for(fmt)` calls `pydantic.create_model` once per format at import, with `ConfigDict(frozen=True, extra="forbid")` and one field per section, named by its key:

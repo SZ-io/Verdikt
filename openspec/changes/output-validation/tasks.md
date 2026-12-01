@@ -13,10 +13,10 @@
 
 ## 3. Reading answers back (`answers` spec)
 
-- [ ] 3.1 Create `src/verdikt/answers.py` with `Problem`, the problem codes, `ParseResult` and the section splitter (design D2, D8), and the list reader (design D3)
-- [ ] 3.2 Add the word count and the lenient sentence check (design D5, D6), and the verdict clean-up (design D7)
-- [ ] 3.3 Add `model_for(fmt)` with `create_model`, `ARGUMENT_MODEL`, `RULING_MODEL`, the mapping from Pydantic errors to problems, and `parse(fmt, text)` (design D4)
-- [ ] 3.4 Add `COUNT_LABEL`, `VerdictCount` and `count_verdicts(results)` (design D9)
+- [x] 3.1 Create `src/verdikt/answers.py` with `Problem`, the problem codes, `ParseResult` and the section splitter (design D2, D8), and the list reader (design D3)
+- [x] 3.2 Add the word count and the lenient sentence check (design D5, D6), and the verdict clean-up (design D7)
+- [x] 3.3 Add `model_for(fmt)` with `create_model`, `ARGUMENT_MODEL`, `RULING_MODEL`, the mapping from Pydantic errors to problems, and `parse(fmt, text)` (design D4)
+- [x] 3.4 Add `COUNT_LABEL`, `VerdictCount` and `count_verdicts(results)` (design D9)
 - [ ] 3.5 Add `tests/test_answers.py` for every `answers` scenario: valid argument and ruling, shape follows a changed format, immutable data, each noise rewrite reads the same, loose verdict, label word without a colon, each structure error, advocate and judge pack limits, warnings only for our limits, each tricky one-sentence case and a clear second sentence, 120 vs 121 words, problem details and stable codes, storage round trip, the count (plain, failed rulings, no merged verdict); verify `uv run pytest tests/test_answers.py` passes
 - [ ] 3.6 Add the round-trip test: the fake client's answers for 200 model names in both formats read back with data, no errors and no warnings, and the rulings include both verdicts; verify it passes
 
