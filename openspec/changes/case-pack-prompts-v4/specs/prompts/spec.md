@@ -45,7 +45,7 @@ An advocate's prompt SHALL state every section of the advocate format, and a jud
 
 #### Scenario: Judge format in the prompt
 - **WHEN** any judge's prompt is built
-- **THEN** it contains each judge section's "{label}: {instruction}" in order, the word limit of each section, and the allowed verdicts "JUSTIFIED" and "NOT JUSTIFIED"
+- **THEN** it contains each judge section's "{label}: {instruction}" in order, the word limit of each section except the Verdict line, which states the allowed values instead, and the allowed verdicts "JUSTIFIED" and "NOT JUSTIFIED"
 
 #### Scenario: No JSON
 - **WHEN** any advocate or judge prompt is built
