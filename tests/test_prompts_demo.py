@@ -7,18 +7,24 @@ def test_demo_prints_every_speaker_offline(capsys):
     printed = capsys.readouterr().out
 
     for rep in CASE.representatives:
-        assert f"{rep.name} · opening" in printed
+        assert f"{rep.name} · argument" in printed
     for judge in CASE.judges:
-        assert f"{judge.label} · opinion" in printed
+        assert f"{judge.label} · ruling" in printed
+    assert "Prompt version v4" in printed
     assert all(len(line) <= prompts_demo.WIDTH for line in printed.splitlines())
 
 
-def test_demo_can_show_one_speaker_with_all_turns(capsys):
+def test_demo_can_show_one_speaker(capsys):
     rep = CASE.representatives[0]
     prompts_demo.main(rep.key)
     printed = capsys.readouterr().out
 
-    assert f"{rep.name} · reply, round 2 of 3" in printed
-    assert f"{rep.name} · closing" in printed
-    assert CASE.representatives[1].name + " · opening" not in printed
-    assert "method of" not in printed
+    assert f"{rep.name} · argument" in printed
+    assert CASE.representatives[1].name + " · argument" not in printed
+    assert " · ruling" not in printed
+
+
+def test_the_sample_arguments_fit_the_roster():
+    assert [a.speaker_key for a in prompts_demo.SAMPLE_ARGUMENTS] == [
+        rep.key for rep in CASE.representatives
+    ]

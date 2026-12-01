@@ -1,4 +1,3 @@
-import json
 import re
 
 from pydantic import SecretStr
@@ -12,6 +11,7 @@ from verdikt.llm import (
     Usage,
     get_client,
 )
+from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
 MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
 
@@ -56,10 +56,13 @@ async def test_speech_is_marked_simulated_and_free():
 
 async def test_fake_text_never_names_the_model():
     speech, _ = await collect(FakeClient(), "fake/speaker-a", MESSAGES)
-    opinion, _ = await collect(FakeClient(), "fake/judge-a", MESSAGES, json_output=True)
+    argument, _ = await collect(
+        FakeClient(), "fake/speaker-a", MESSAGES, output_format=ADVOCATE_FORMAT
+    )
+    ruling, _ = await collect(FakeClient(), "fake/judge-a", MESSAGES, output_format=JUDGE_FORMAT)
 
-    assert "fake/" not in speech
-    assert "fake/" not in opinion
+    for text in (speech, argument, ruling):
+        assert "fake/" not in text
 
 
 async def test_speech_answers_the_last_message():
@@ -89,10 +92,13 @@ def assert_no_glued_words(text):
 async def test_sentences_are_joined_with_single_spaces():
     for i in range(20):
         speech, _ = await collect(FakeClient(), f"fake/speaker-{i}", MESSAGES)
-        opinion, _ = await collect(FakeClient(), f"fake/judge-{i}", MESSAGES, json_output=True)
+        ruling, _ = await collect(
+            FakeClient(), f"fake/judge-{i}", MESSAGES, output_format=JUDGE_FORMAT
+        )
 
         assert_no_glued_words(speech)
-        assert_no_glued_words(json.loads(opinion)["reasons"])
+        for line in ruling.splitlines():
+            assert_no_glued_words(line)
 
 
 def test_speech_sentences_do_not_refer_to_an_earlier_speaker():
@@ -107,23 +113,61 @@ def test_judge_sentences_take_no_side():
         assert "side" not in sentence.lower()
 
 
-async def test_judge_output_is_valid_json_on_its_own():
-    text, usage = await collect(FakeClient(), "fake/judge-a", MESSAGES, json_output=True)
+def sections_of(text, fmt):
+    """Split a formatted answer into {label: body}, checking the labels start lines in order."""
+    labels = [section.label for section in fmt.sections]
+    pattern = "|".join(re.escape(label) for label in labels)
+    found = re.findall(rf"^({pattern}):", text, flags=re.MULTILINE)
+    assert found == labels, found
+    parts = re.split(rf"^(?:{pattern}):", text, flags=re.MULTILINE)[1:]
+    return dict(zip(labels, (part.strip() for part in parts), strict=True))
 
-    opinion = json.loads(text)
-    assert opinion["opinion"] in {"justified", "not_justified"}
-    assert opinion["reasons"].startswith(SIMULATED_MARKER)
-    assert usage.simulated is True
+
+def numbered_items(body):
+    items = re.findall(r"^(\d+)\. (.+)$", body, flags=re.MULTILINE)
+    assert [int(n) for n, _ in items] == list(range(1, len(items) + 1))
+    return [item for _, item in items]
+
+
+async def test_fake_advocate_answer_follows_the_advocate_format():
+    for i in range(10):
+        text, usage = await collect(
+            FakeClient(), f"fake/speaker-{i}", MESSAGES, output_format=ADVOCATE_FORMAT
+        )
+        sections = sections_of(text, ADVOCATE_FORMAT)
+
+        assert len(numbered_items(sections["Argument"])) == 3
+        assert len(sections["Closing"].split()) <= 120
+        for section in ADVOCATE_FORMAT.sections:
+            if not section.is_list:
+                assert len(sections[section.label].split()) <= section.max_words
+        assert SIMULATED_MARKER in text
+        assert usage.simulated is True
+
+
+async def test_fake_judge_answer_follows_the_judge_format():
+    verdict = next(s for s in JUDGE_FORMAT.sections if s.key == "verdict")
+    for i in range(10):
+        text, _ = await collect(
+            FakeClient(), f"fake/judge-{i}", MESSAGES, output_format=JUDGE_FORMAT
+        )
+        sections = sections_of(text, JUDGE_FORMAT)
+
+        assert text.splitlines()[0] in {f"Verdict: {choice}" for choice in verdict.choices}
+        assert 2 <= len(numbered_items(sections["Reasons"])) <= 4
+        assert SIMULATED_MARKER in text
 
 
 async def test_fake_judges_do_not_all_agree():
     # A fixed set of judge names, so the result is the same on every run.
     outcomes = set()
     for i in range(10):
-        text, _ = await collect(FakeClient(), f"fake/judge-{i}", MESSAGES, json_output=True)
-        outcomes.add(json.loads(text)["opinion"])
+        text, _ = await collect(
+            FakeClient(), f"fake/judge-{i}", MESSAGES, output_format=JUDGE_FORMAT
+        )
+        outcomes.add(text.splitlines()[0].removeprefix("Verdict: "))
 
-    assert outcomes == {"justified", "not_justified"}
+    assert outcomes == {"JUSTIFIED", "NOT JUSTIFIED"}
 
 
 def test_no_key_means_demo_mode_and_fake_client():

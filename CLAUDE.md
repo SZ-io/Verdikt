@@ -42,7 +42,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Each advocate argues the side the pack assigns (their Task), honestly: they state the strongest point against them fairly and answer it, admit what their profile says to admit, and name a real doubt.
 - Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
 - Judges are never told who should win. They see the case file and the advocates' arguments only.
-- Each judge writes their own opinion: `justified` / `not_justified` plus reasons. No sentence.
+- Each judge writes their own ruling in the pack's format: Verdict (exactly `JUSTIFIED` or `NOT JUSTIFIED`), Main principle, Reasons (at least two), Strongest objection, Doubt. No sentence.
 - Opinions are never merged into one verdict by a model. A plain descriptive count ("2 justified, 1 not") may be shown, computed in code, labeled as a count and not as the court's verdict. Open decision: whether a majority verdict is required. Build nothing beyond the count until this is decided.
 
 ## Stack
@@ -60,10 +60,11 @@ src/verdikt/
   config.py      settings from environment variables (pydantic-settings)
   case.py        canonical case file, character and judge profiles
   prompts.py     all prompts, version controlled
+  outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
   lineup.py      choose seven distinct models per hearing
   hearing.py     the hearing engine (async event stream) (planned)
-  opinions.py    parse and validate judge opinions (Pydantic) (planned)
+  opinions.py    parse and validate answers against outputs.py (Pydantic) (planned, step 7)
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app and routes
@@ -74,13 +75,13 @@ docs/            short intent, spec, architecture notes
 ```
 
 ## Hearing flow
-The case pack's sequence (planned, issue #23): plan (seed, seven distinct models) -> each of the four advocates argues separately,
-from the same charge sheet -> each judge reads the charge sheet and all four arguments and writes a ruling separately (in parallel),
-never seeing another judge's ruling. Both use the pack's output formats.
-Until #23 is merged, the prompts still support the earlier turns (opening, exchange replies with a round number, closing).
+The case pack's sequence: plan (seed, seven distinct models) -> each of the four advocates writes one argument separately,
+from the same charge sheet, with no transcript -> each judge reads the charge sheet and all four arguments (in an order the
+hearing picks per judge) and writes one ruling separately (in parallel), never seeing another judge's ruling.
+Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttal round (an optional extra, not in scope).
 
 ## Memory rules
-- Models have no memory. Every call carries everything that speaker may see: the case file, plus the arguments or transcript the flow allows.
+- Models have no memory. Every call carries everything that speaker may see: advocates get the case file only; judges get the case file and every advocate's argument.
 - Never carry memory between hearings. Every hearing is independent.
 - Every finished hearing is persisted (plan, models, transcript, opinions, tokens, cost, latency, errors) and can be reopened without re-running anything.
 

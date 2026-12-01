@@ -18,12 +18,15 @@ import random
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
 from verdikt.config import Settings
+
+if TYPE_CHECKING:  # for type hints only: at runtime this module imports neither outputs nor case
+    from verdikt.outputs import OutputFormat
 
 log = logging.getLogger(__name__)
 
@@ -68,14 +71,15 @@ class LLMClient(Protocol):
         *,
         max_tokens: int,
         max_reasoning_tokens: int,
-        json_output: bool = False,
+        output_format: "OutputFormat | None" = None,
     ) -> AsyncIterator[str | Usage]:
         """Yield the reply as text pieces, then exactly one Usage record.
 
         max_tokens is the overall ceiling for the call. Some models count their hidden
         "thinking" inside it, so prompts.py sets it to the room for the answer plus the thinking
-        cap. max_reasoning_tokens caps that thinking, which is also billed. json_output asks for
-        a reply that is a single JSON object (used for judge opinions).
+        cap. max_reasoning_tokens caps that thinking, which is also billed. output_format is the
+        answer format the prompt asks for (outputs.py). The real client cannot enforce it and
+        ignores it; the fake client answers in it.
         """
         ...
 
@@ -95,7 +99,7 @@ def get_client(settings: Settings) -> LLMClient:
 
 # Simulated sentences. They are deliberately generic: the fake client does not read the case
 # file, it only has to produce text that looks and flows like a turn in a hearing.
-# Speech sentences never refer to an earlier speaker, because an opening statement has none.
+# Speech sentences never refer to an earlier speaker, because each advocate argues on their own.
 _FAKE_SPEECH_SENTENCES = (
     "The agreed facts have to be read together, not one at a time.",
     "The question is not whether the harm was terrible, but whether this act was necessary.",
@@ -122,8 +126,8 @@ class FakeClient:
     """A stand-in for a real model: offline, free, deterministic and clearly marked simulated.
 
     The same model name and messages always give the same reply, which makes tests repeatable.
-    A speech quotes the start of the last message it was given, so it is easy to see that each
-    speaker really receives the transcript so far.
+    Given an answer format, it answers in that format's sections. Without one, it gives a plain
+    speech that quotes the start of the last message, so it is easy to see what it was sent.
     """
 
     async def stream(
@@ -133,12 +137,12 @@ class FakeClient:
         *,
         max_tokens: int,
         max_reasoning_tokens: int,
-        json_output: bool = False,
+        output_format: "OutputFormat | None" = None,
     ) -> AsyncIterator[str | Usage]:
         start = time.monotonic()
         rng = random.Random(_fingerprint(model, messages))
-        if json_output:
-            text = _fake_opinion(rng)
+        if output_format is not None:
+            text = _fake_answer(output_format, rng)
         else:
             text = _fake_speech(messages, rng)
 
@@ -179,16 +183,46 @@ def _fake_speech(messages: list[Message], rng: random.Random) -> str:
     )
 
 
-def _fake_opinion(rng: random.Random) -> str:
-    """A judge opinion as one JSON object, with no text around it so it parses on its own."""
-    opinion = {
-        "opinion": rng.choice(["justified", "not_justified"]),
-        "reasons": (
-            f"{SIMULATED_MARKER} Simulated opinion; no real model was called. "
-            + " ".join(rng.sample(_FAKE_JUDGE_SENTENCES, 2))
-        ),
-    }
-    return json.dumps(opinion)
+def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
+    """An answer in the given format: every section in order, each on its own line.
+
+    It follows the format's counts, word limits and allowed values, so it looks like what the
+    checker in step 7 will expect. A format with a fixed-choice section (the verdict) is a
+    ruling, so it uses the neutral judge sentences; otherwise the speech sentences.
+    """
+    is_ruling = any(section.choices for section in output_format.sections)
+    pool = _FAKE_JUDGE_SENTENCES if is_ruling else _FAKE_SPEECH_SENTENCES
+    marked = False  # the simulated marker goes once, at the start of the first free text
+    lines = []
+    for section in output_format.sections:
+        if section.choices:
+            lines.append(f"{section.label}: {rng.choice(section.choices)}")
+            continue
+        count = rng.randint(section.min_count, section.max_count)
+        items = []
+        for _ in range(count):
+            prefix = "" if marked else f"{SIMULATED_MARKER} "
+            marked = True
+            items.append(
+                prefix + _fake_sentences(pool, section.max_words - len(prefix.split()), rng)
+            )
+        if section.is_list:
+            numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(items, 1))
+            lines.append(f"{section.label}:\n{numbered}")
+        else:
+            lines.append(f"{section.label}: {items[0]}")
+    return "\n".join(lines)
+
+
+def _fake_sentences(pool: tuple[str, ...], max_words: int, rng: random.Random) -> str:
+    """One or two sentences from the pool that fit within max_words together."""
+    chosen: list[str] = []
+    for sentence in rng.sample(pool, len(pool)):
+        if len(chosen) == 2:
+            break
+        if sum(len(s.split()) for s in chosen) + len(sentence.split()) <= max_words:
+            chosen.append(sentence)
+    return " ".join(chosen) or "Simulated."
 
 
 def _split_into_pieces(text: str, size: int = 16) -> list[str]:
@@ -305,9 +339,9 @@ class OpenRouterClient:
         *,
         max_tokens: int,
         max_reasoning_tokens: int,
-        json_output: bool = False,
+        output_format: "OutputFormat | None" = None,
     ) -> AsyncIterator[str | Usage]:
-        body = _request_body(model, messages, max_tokens, max_reasoning_tokens, json_output)
+        body = _request_body(model, messages, max_tokens, max_reasoning_tokens)
         start = time.monotonic()
         text_sent = False
         for attempt in range(1, self._max_attempts + 1):
@@ -414,7 +448,6 @@ def _request_body(
     messages: list[Message],
     max_tokens: int,
     max_reasoning_tokens: int,
-    json_output: bool,
 ) -> dict:
     """The JSON body OpenRouter expects for one streamed chat request."""
     body = {
@@ -425,8 +458,6 @@ def _request_body(
         "stream": True,
         "usage": {"include": True},  # ask OpenRouter to report tokens and cost at the end
     }
-    if json_output:
-        body["response_format"] = {"type": "json_object"}
     return body
 
 
