@@ -27,20 +27,22 @@ See proposal.md (Why). Current state (v3):
 ```python
 @dataclass(frozen=True)
 class Section:
-    key: str              # "position", "argument", ...
-    label: str            # "Position" (pack wording)
-    instruction: str      # "one sentence that says whether the killing was justified, and why."
-    max_words: int        # per item when the section has a count
-    min_count: int = 1    # items; 1 for plain sections
+    key: str  # "position", "argument", ...
+    label: str  # "Position" (pack wording)
+    instruction: str  # "one sentence that says whether the killing was justified, and why."
+    max_words: int  # per item when the section has a count
+    min_count: int = 1  # items; 1 for plain sections
     max_count: int = 1
     choices: tuple[str, ...] = ()  # allowed values (verdict only)
 
+
 @dataclass(frozen=True)
 class OutputFormat:
-    name: str             # "argument" / "ruling"
+    name: str  # "argument" / "ruling"
     sections: tuple[Section, ...]
+
     @property
-    def max_words(self) -> int: ...   # sum of max_words * max_count
+    def max_words(self) -> int: ...  # sum of max_words * max_count
 ```
 - `ADVOCATE_FORMAT`: Position 40; Argument 3×80; Strongest point against you 100; Doubt 60; Closing 120. Total 560.
 - `JUDGE_FORMAT`: Verdict (choices = `CASE.charge_sheet.allowed_verdicts`, `max_words` 2); Main principle 60; Reasons 2–4×100; Strongest objection 120; Doubt 80. Total 662.

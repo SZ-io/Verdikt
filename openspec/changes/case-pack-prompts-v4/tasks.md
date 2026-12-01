@@ -28,8 +28,8 @@
 
 ## 5. Integration check
 
-- [ ] 5.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass
-- [ ] 5.2 Run `openspec validate case-pack-prompts-v4 --strict`; it passes
+- [x] 5.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass
+- [x] 5.2 Run `openspec validate case-pack-prompts-v4 --strict`; it passes
 
 ## Workflow follow-up
 
