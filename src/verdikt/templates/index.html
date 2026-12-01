@@ -9,19 +9,19 @@
 <body>
   {% set sheet = case.charge_sheet %}
   <main>
-    <p class="case-number">Case {{ sheet.case_number }}</p>
+    <p class="case-number">Case {{ sheet.case_id }}</p>
     <h1>{{ sheet.title }}</h1>
-    <p class="note">{{ case.disclaimer }}</p>
+    <p class="note">{{ case.about_the_judges }}</p>
 
     <section>
       <h2>Charge sheet</h2>
       <dl class="charge-sheet">
-        <dt>Accused</dt>
-        <dd>{{ sheet.accused }}</dd>
+        <dt>Defendant</dt>
+        <dd>{{ sheet.defendant }}</dd>
         <dt>Deceased</dt>
         <dd>{{ sheet.deceased }}</dd>
-        <dt>Act alleged</dt>
-        <dd>{{ sheet.act_alleged }}</dd>
+        <dt>What happened</dt>
+        <dd>{{ sheet.what_happened }}</dd>
       </dl>
     </section>
 
@@ -35,8 +35,8 @@
     </section>
 
     <section>
-      <h2>Question for judgment</h2>
-      <p class="question">{{ case.issue }}</p>
+      <h2>Question</h2>
+      <p class="question">{{ sheet.question }}</p>
     </section>
 
     <p class="status">Hearings are not available yet.</p>

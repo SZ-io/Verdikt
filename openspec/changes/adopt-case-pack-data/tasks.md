@@ -23,7 +23,7 @@
 
 ## 4. Home page and docs
 
-- [ ] 4.1 Update `src/verdikt/templates/index.html` per design D8 and `tests/test_app.py` per the home-page scenario; verify `uv run pytest tests/test_app.py` passes and `uv run uvicorn verdikt.main:app` shows the new charge sheet at `/`
+- [x] 4.1 Update `src/verdikt/templates/index.html` per design D8 and `tests/test_app.py` per the home-page scenario; verify `uv run pytest tests/test_app.py` passes and `uv run uvicorn verdikt.main:app` shows the new charge sheet at `/`
 - [ ] 4.2 Update `CLAUDE.md` to the case pack: what the project is (TRB-JS-001), the judges section (Kant/Mill/Arendt profiles, not the thinkers), hard rules (seat and evidence rules, `docs/case-pack.md` as source of truth), the hearing flow (current flow until #23, pack sequence planned), and "Approach and scope" (a multi-round debate is an optional extra, not in scope); verify `grep -nE "T-001|dossier|Barak|Elon|Shamgar|memory of the TV show|multi-round" CLAUDE.md` returns nothing
 - [ ] 4.3 Update the `README.md` case line and source link, and the `pyproject.toml` description; verify `grep -nE "T-001|Realm v|case-dossier" README.md pyproject.toml` returns nothing
 - [ ] 4.4 Update `docs/how-it-works.md` (prompts section: profile, side rule, evidence rule, judges based on books, v3; any dossier mention) in plain language, and the step 8 wording in `docs/roadmap.md`; verify `grep -niE "dossier|Barak|Elon|Shamgar" docs/how-it-works.md docs/roadmap.md` returns nothing
