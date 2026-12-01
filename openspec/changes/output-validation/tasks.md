@@ -2,7 +2,7 @@
 
 ## 1. Pack limits in the format (`outputs` spec)
 
-- [ ] 1.1 Add `pydantic>=2` to `pyproject.toml` dependencies and run `uv lock`; verify `uv sync --locked` succeeds and `git diff uv.lock` touches only the project's own metadata
+- [x] 1.1 Add `pydantic>=2` to `pyproject.toml` dependencies and run `uv lock`; verify `uv sync --locked` succeeds and `git diff uv.lock` touches only the project's own metadata
 - [ ] 1.2 In `src/verdikt/outputs.py`, add `max_sentences`, `hard_max_words` and `max_count_is_ours` to `Section` with the `__post_init__` checks (design D1); set Position `max_sentences=1`, Closing `hard_max_words=120`, Reasons `max_count_is_ours=True`; update the module docstring
 - [ ] 1.3 Update `tests/test_outputs.py`: the "pack's limits are marked" and "impossible pack limits are refused" scenarios; verify `uv run pytest tests/test_outputs.py` passes and the advocate total is still 560
 

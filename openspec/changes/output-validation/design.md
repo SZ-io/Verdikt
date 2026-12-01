@@ -27,9 +27,9 @@ See proposal.md (Why). Current state (v4):
 
 ### D1. Pack limits in `Section`
 ```python
-max_sentences: int | None = None   # pack: Position = 1
+max_sentences: int | None = None  # pack: Position = 1
 hard_max_words: int | None = None  # pack: Closing = 120
-max_count_is_ours: bool = False    # True for Reasons (pack: "at least two"; 4 is ours)
+max_count_is_ours: bool = False  # True for Reasons (pack: "at least two"; 4 is ours)
 ```
 `max_words` stays our word guide for every section (it drives the token ceilings, so nothing about `LIMITS` changes). `min_count` is always the pack's. `__post_init__` also refuses `max_sentences < 1` and a `hard_max_words` outside `1..max_words`.
 *Alternative:* a single `source="pack"|"ours"` per section. Rejected: one section mixes both (Reasons: the pack's minimum, our maximum).
@@ -85,11 +85,14 @@ Error codes: `missing_section`, `duplicate_section`, `out_of_order`, `empty_sect
 ```python
 COUNT_LABEL = "Count of rulings (not the court's verdict)"
 
+
 class VerdictCount(BaseModel, frozen=True):
     counts: dict[str, int]  # every allowed verdict, in the case's order, zeros included
     not_given: int
     label: str = COUNT_LABEL
-    def __str__(self): "2 justified, 1 not justified, 0 not given"
+
+    def __str__(self):
+        "2 justified, 1 not justified, 0 not given"
 ```
 `count_verdicts(results)` takes ruling results; a result with no data counts as not given. A non-ruling result raises `ValueError`. There is no winner, majority or verdict field.
 
