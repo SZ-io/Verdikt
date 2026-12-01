@@ -27,7 +27,7 @@
 
 ## 5. Demo and docs
 
-- [ ] 5.1 Update `src/verdikt/fake_demo.py` to show, after each simulated answer, whether it read back cleanly, and the verdict count with its label; update `tests/test_fake_demo.py`; verify `uv run python -m verdikt.fake_demo` shows the count line labeled "Count of rulings (not the court's verdict)"
+- [x] 5.1 Update `src/verdikt/fake_demo.py` to show, after each simulated answer, whether it read back cleanly, and the verdict count with its label; update `tests/test_fake_demo.py`; verify `uv run python -m verdikt.fake_demo` shows the count line labeled "Count of rulings (not the court's verdict)"
 - [ ] 5.2 Update `CLAUDE.md`: the layout lists `answers.py` (parse answers against `outputs.py`, the verdict count) and drops `opinions.py`; the hard rule about merging keeps the count rule and drops the open majority-verdict decision; verify `grep -nE "opinions\.py|Open decision" CLAUDE.md` returns nothing
 - [ ] 5.3 Update `docs/how-it-works.md` in plain language: a new section on reading answers back (what is checked, what is forgiven, errors vs warnings, the repair request, the count and why it is not a verdict, a "Try it yourself" with the demo), the fake client paragraph, the prompts' "Not built yet" and version (v5), and glossary entries; verify the section exists and `grep -n "v4" docs/how-it-works.md` shows only history
 - [ ] 5.4 Update `docs/roadmap.md` step 7 row ("Output formats and validation", what it delivers); in `docs/bug-report.md`, set B10 to "Fixed in: PR #<n> (awaiting review)"; verify by reading both
