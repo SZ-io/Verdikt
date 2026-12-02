@@ -95,7 +95,10 @@ status table. The fake client can follow a script per model and record its calls
 ### Review
 - The review of PR #55 found B67 (a deadline during the retry pause escaped as a bare
   `TimeoutError`), B68 (too little slack in the no-fresh-deadline test) and B69 (giving up before
-  a pause dropped the HTTP status and usage). All three fixed in PR #55; re-check pending.
+  a pause dropped the HTTP status and usage). All three were fixed in PR #55 (commits `8f2c520`
+  and `1d7649a`).
+- The fresh-session re-check confirmed B67, B68 and B69, and the fixes for B21, B22, B24, B25 and
+  the scripted fake client (B48), with no new findings: ready to merge.
 
 ### Open items carried forward
 - B45 (the engine's plan for each kind): the kinds and the stop rule are built here; acting on
