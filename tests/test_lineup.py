@@ -1,7 +1,8 @@
 import pytest
+from pydantic import ValidationError
 
 from verdikt.case import CASE
-from verdikt.config import Settings
+from verdikt.config import HearingMode, Settings
 from verdikt.lineup import MIN_SPARES, Lineup, LineupError, Pool, draw_lineup, family
 
 # The default (fake) pools. Read from the class, not from Settings(), because module-level code
@@ -29,6 +30,43 @@ def test_pools_can_be_set_from_the_environment(monkeypatch):
 
     assert settings.judge_models == ["a/x", "b/y", "c/z", "d/w"]
     assert settings.require_distinct_families
+
+
+def test_hearing_mode_is_multi_by_default():
+    assert Settings(_env_file=None).hearing_mode is HearingMode.MULTI
+
+
+def test_hearing_mode_can_be_set_from_the_environment(monkeypatch):
+    monkeypatch.setenv("HEARING_MODE", "single")
+
+    assert Settings(_env_file=None).hearing_mode is HearingMode.SINGLE
+
+
+def test_an_unknown_hearing_mode_is_refused(monkeypatch):
+    monkeypatch.setenv("HEARING_MODE", "both")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_an_empty_single_model_list_is_refused_by_settings(monkeypatch):
+    monkeypatch.setenv("SINGLE_MODELS", "[]")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_single_models_can_be_set_from_the_environment(monkeypatch):
+    monkeypatch.setenv("SINGLE_MODELS", '["a/x", "b/y"]')
+
+    assert Settings(_env_file=None).single_models == ["a/x", "b/y"]
+
+
+def test_default_single_models_are_fake_and_at_least_two():
+    defaults = Settings.model_fields["single_models"].default
+
+    assert len(defaults) >= 2
+    assert all(model.startswith("fake/") for model in defaults)
 
 
 def test_every_entity_gets_a_different_model():
