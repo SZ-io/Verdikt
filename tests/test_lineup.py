@@ -132,6 +132,13 @@ def test_different_seeds_give_different_lineups():
     assert models(first) != models(second)
 
 
+def test_a_multi_mode_lineup_records_its_mode_and_seed():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=7)
+
+    assert lineup.mode is HearingMode.MULTI
+    assert lineup.seed == 7
+
+
 def test_seed_is_made_and_recorded_when_not_given():
     lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES)
 
@@ -166,6 +173,17 @@ def test_a_spare_from_the_same_pool_replaces_a_failed_model():
         assert lineup.model_for(entity) == spares[0]
         assert substitution in lineup.substitutions
         assert len(set(models(lineup))) == 7
+
+
+def test_a_substitution_records_the_reason():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+    judge = CASE.judges[0].key
+
+    substitution = lineup.substitute(judge, "timed out")
+
+    assert substitution.entity_key == judge
+    assert substitution.reason == "timed out"
+    assert lineup.substitutions == [substitution]
 
 
 def test_a_failed_model_is_never_used_again():

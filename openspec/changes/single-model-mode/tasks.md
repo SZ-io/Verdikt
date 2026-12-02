@@ -6,8 +6,8 @@
 
 ## 2. Multi mode recorded, unchanged
 
-- [ ] 2.1 Before changing `lineup.py`, check that the existing tests in `tests/test_lineup.py` and `tests/test_catalog.py` cover every scenario of "Multi-model mode gives every speaker a different model" (seven different models from their own pools with a spare each, same seed same lineup, a spare from the same pool recorded with old model, new model and reason); add any that is missing and verify they pass on the current code
-- [ ] 2.2 Add `mode` (default `multi`) to `Lineup`, set by `draw_lineup` (design D4); verify a multi-mode lineup records mode `multi` and its seed, and that every existing lineup and catalog test passes unchanged
+- [x] 2.1 Before changing `lineup.py`, check that the existing tests in `tests/test_lineup.py` and `tests/test_catalog.py` cover every scenario of "Multi-model mode gives every speaker a different model" (seven different models from their own pools with a spare each, same seed same lineup, a spare from the same pool recorded with old model, new model and reason); add any that is missing and verify they pass on the current code
+- [x] 2.2 Add `mode` (default `multi`) to `Lineup`, set by `draw_lineup` (design D4); verify a multi-mode lineup records mode `multi` and its seed, and that every existing lineup and catalog test passes unchanged
 
 ## 3. Single-mode draw
 

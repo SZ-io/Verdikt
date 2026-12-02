@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from verdikt.case import Case
-from verdikt.config import Settings
+from verdikt.config import HearingMode, Settings
 from verdikt.llm import LLMError, fetch_model_ids
 
 log = logging.getLogger(__name__)
@@ -69,6 +69,7 @@ class Lineup:
     assignments: list[Assignment]
     spares: dict[Pool, tuple[str, ...]]  # in draw order; never part of the starting lineup
     substitutions: list[Substitution] = field(default_factory=list)
+    mode: HearingMode = HearingMode.MULTI
 
     def model_for(self, entity_key: str) -> str:
         return self._assignment(entity_key).model
@@ -167,6 +168,7 @@ def draw_lineup(
             Pool.JUDGE: tuple(m for m in judge_order if m not in chosen),
             Pool.REPRESENTATIVE: tuple(m for m in representative_order if m not in chosen),
         },
+        mode=HearingMode.MULTI,
     )
 
 
