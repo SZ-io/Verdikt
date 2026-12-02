@@ -165,7 +165,7 @@ These run in the terminal, use simulated answers and cost nothing:
 | Tests and demos run offline with the fake client, so they never spend credits | Built |
 | No API key on the hosting service: the live site makes no model calls | Built |
 | A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
-| A hard credit limit on the OpenRouter key, as the last line of defence | Planned (step 13) |
+| A hard credit limit on the OpenRouter key, as the last line of defense | Planned (step 13) |
 
 How the key is kept on the server, and how to report a security problem:
 [`SECURITY.md`](SECURITY.md).
@@ -192,7 +192,7 @@ uv run ruff check . && uv run ruff format --check .
 
 ```mermaid
 flowchart LR
-  I[Issue] --> O["OpenSpec change<br/>(behaviour changes only)"] --> B[Branch] --> PR[Pull request] --> CI[CI green] --> R["Independent review<br/>(fresh session)"] --> A[Archive the change] --> M[Merge]
+  I[Issue] --> O["OpenSpec change<br/>(behavior changes only)"] --> B[Branch] --> PR[Pull request] --> CI[CI green] --> R["Independent review<br/>(fresh session)"] --> A[Archive the change] --> M[Merge]
 ```
 
 - One issue, one branch and one pull request per piece of work, in small commits.

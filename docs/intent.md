@@ -36,7 +36,7 @@ A finished Verdikt:
 - Lets a visitor start a hearing on the live site with no setup and no key, and watch the
   arguments appear live.
 - Shows the three rulings side by side, each in the pack's format, with a plain count that is
-  labelled as not the court's verdict.
+  labeled as not the court's verdict.
 - Shows the tokens, cost and time of every call and in total.
 - Runs in multi-model mode (a different model per speaker) or single-model mode (one model for
   all seven), chosen by the visitor on the hearing page.
@@ -51,7 +51,7 @@ A finished Verdikt:
   building the prompts, checking each answer against the format, counting the verdicts, saving
   and showing the hearing.
 - **Rulings are never merged.** No model and no code produces a winner or a majority verdict.
-  Only a plain count is shown, computed in code and labelled "Count of rulings (not the court's
+  Only a plain count is shown, computed in code and labeled "Count of rulings (not the court's
   verdict)".
 - **A failure shows as a failure.** A model that fails after retries is replaced (by a spare, or
   by the next model in single-model mode) and the swap is recorded; an answer that cannot be read
@@ -69,7 +69,7 @@ A finished Verdikt:
 | Advocates argue separately from the same charge sheet; judges rule separately and never see another ruling | Case pack, "Sequence" | Prompts (`prompts.py`, step 6, PR #12; case pack flow, PR #36); running the flow: hearing engine (step 8, issue #26) | Prompts built; engine planned |
 | The advocate and judge output formats | Case pack, "Required advocate output" and "Required judge output" | `outputs.py` (case pack PR #36) and `answers.py` (step 7, PR #41); the repair turn runs in step 8 | Built; repair run planned |
 | Separate rulings, never merged; only a count | Case pack, "Purpose"; CLAUDE.md | `count_verdicts` in `answers.py` (step 7, PR #41); shown on the hearing page (step 10, issue #28) | Count built; page planned |
-| The evidence rules (agreed facts and the HBO series only; guesses labelled; judged by what Jon could know) | Case pack, "What counts as evidence" and "Rules for using evidence" | Stated in every advocate and judge prompt (`prompts.py`; case pack PRs #33, #36) | Built |
+| The evidence rules (agreed facts and the HBO series only; guesses labeled; judged by what Jon could know) | Case pack, "What counts as evidence" and "Rules for using evidence" | Stated in every advocate and judge prompt (`prompts.py`; case pack PRs #33, #36) | Built |
 | Judges follow a profile and do not pretend to be the thinker | Case pack, "About the judges" | Judge prompts (`prompts.py`; case pack PR #33) | Built |
 | Multi-model mode: a different model per speaker, drawn with a recorded seed | CLAUDE.md, Models | `lineup.py` (step 5, PR #9); used by the engine in step 8 | Draw built |
 | Single-model mode: all seven on one model | Lecturer requirement; CLAUDE.md and [#34](https://github.com/SZ-io/Verdikt/issues/34) | Step 8 | Planned |

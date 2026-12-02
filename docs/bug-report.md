@@ -137,11 +137,11 @@ Bugs we found and how we fixed them.
   Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
   Fix: treat "No." as an abbreviation only when a digit follows ("No. 5").
   Note: confirmed by the review of PR #47 ("No. Jon murdered his queen. ..." now counts as two sentences and "No. 5 on the list ..." as one; the new test fails on main and passes here). This also closes the gap noted under B35.
-- [x] **B51. Five behaviours the specs promise have no test.**
+- [x] **B51. Five behaviors the specs promise have no test.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: untested: a list item over its word guide (a warning), an empty list item (an error), the "between X and Y" count message, pools with too few different models, and Lineup.model_for with an unknown entity.
   Fix: one test for each.
-  Note: confirmed by the review of PR #47 (one test each for a long list item, an empty list item, the "between 3 and 4" message, pools with too few different models and model_for with an unknown entity; they pass on main too, as tests of existing behaviour should).
+  Note: confirmed by the review of PR #47 (one test each for a long list item, an empty list item, the "between 3 and 4" message, pools with too few different models and model_for with an unknown entity; they pass on main too, as tests of existing behavior should).
 - [x] **B52. Old-flow words remain: "opinion" in the judge prompt, and "transcript", "opening statement" and "round" elsewhere.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: the judge prompt says the other judges write "opinions", while the case pack and the formats say "ruling". case.py, tests and docs (how-it-works, roadmap, CLAUDE.md) still use words from the old flow.
