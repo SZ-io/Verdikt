@@ -363,6 +363,16 @@ def test_a_long_doubt_only_warns():
     assert [(p.section, p.code) for p in result.warnings] == [("doubt", "over_word_guide")]
 
 
+def test_a_long_list_item_only_warns():
+    long_item = " ".join(["word"] * 81)
+    argument = with_section(ARGUMENT, "Argument", f"\n1. a\n2. {long_item}\n3. c")
+    result = parse(ADVOCATE_FORMAT, argument)
+
+    assert result.ok and result.errors == ()
+    assert [(p.section, p.code) for p in result.warnings] == [("argument", "over_word_guide")]
+    assert "item 2 has 81 words; the guide is 80" in result.warnings[0].message
+
+
 def test_list_numbers_out_of_order_only_warn():
     result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", "\n1. a\n3. b\n2. c"))
 
@@ -566,3 +576,27 @@ async def test_fake_answers_always_read_back_cleanly(fmt):
         assert result.ok and result.errors == () and result.warnings == (), result
     if fmt is JUDGE_FORMAT:
         assert {result.data["verdict"] for result in results} == {"JUSTIFIED", "NOT JUSTIFIED"}
+
+
+# --- List rules that no pack format reaches today ------------------------------------------
+
+
+def test_an_empty_list_item_is_an_error():
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", "\n1. a\n2. \n3. c"))
+
+    assert not result.ok
+    assert [(p.section, p.code) for p in result.errors] == [("argument", "empty_section")]
+    assert result.errors[0].message == "Argument item 2 is empty."
+
+
+def test_a_count_range_names_both_ends():
+    # No pack section has a range set by the pack itself, so make one: 3 to 4 points.
+    sections = tuple(
+        replace(s, max_count=4) if s.key == "argument" else s for s in ADVOCATE_FORMAT.sections
+    )
+    fmt = replace(ADVOCATE_FORMAT, sections=sections)
+    five = "\n" + "\n".join(f"{n}. Point {n}." for n in range(1, 6))
+    result = parse(fmt, with_section(ARGUMENT, "Argument", five))
+
+    assert [(p.section, p.code) for p in result.errors] == [("argument", "wrong_count")]
+    assert result.errors[0].message == "Argument has 5 items; it needs between 3 and 4."
