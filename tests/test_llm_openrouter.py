@@ -1,14 +1,16 @@
 """The real client against a fake network (httpx.MockTransport). Nothing leaves the machine."""
 
+import asyncio
 import json
 import logging
+import time
 
 import httpx
 import pytest
 from pydantic import SecretStr
 
 from verdikt.config import Settings
-from verdikt.llm import LLMError, OpenRouterClient, Usage, get_client
+from verdikt.llm import FailureKind, LLMError, OpenRouterClient, Usage, get_client
 from verdikt.outputs import JUDGE_FORMAT
 
 KEY = "sk-or-test-SECRET-1234567890"
@@ -348,3 +350,379 @@ def test_key_is_hidden_when_settings_are_printed():
     assert KEY not in repr(settings)
     assert KEY not in str(settings)
     assert isinstance(get_client(settings), OpenRouterClient)
+
+
+# --- Failure kinds (model-failures) ---------------------------------------------------------
+
+
+def test_only_auth_and_credit_stop_a_hearing():
+    stops = {kind for kind in FailureKind if kind.stops_hearing}
+
+    assert stops == {FailureKind.AUTH, FailureKind.CREDIT}
+    assert {kind for kind in FailureKind if not kind.stops_hearing} == {
+        FailureKind.BAD_REQUEST,
+        FailureKind.INCOMPLETE,
+        FailureKind.TRANSIENT,
+        FailureKind.PROVIDER,
+    }
+
+
+async def test_a_refused_key_has_kind_auth_and_status_401():
+    def handler(request):
+        return httpx.Response(401, json={"error": {"message": f"invalid key {KEY}"}})
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.AUTH
+    assert failure.value.status == 401
+    assert "vendor/some-model" in str(failure.value)
+    assert KEY not in str(failure.value)
+
+
+async def test_no_status_when_the_response_was_200():
+    def handler(request):
+        cut_off = {"choices": [{"delta": {"content": "Hel"}, "finish_reason": "length"}]}
+        return httpx.Response(200, content=sse(cut_off, {"usage": USAGE}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+    assert failure.value.status is None
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (401, FailureKind.AUTH),
+        (402, FailureKind.CREDIT),
+        (400, FailureKind.BAD_REQUEST),
+        (413, FailureKind.BAD_REQUEST),
+        (422, FailureKind.BAD_REQUEST),
+        (403, FailureKind.PROVIDER),
+        (404, FailureKind.PROVIDER),
+        (418, FailureKind.PROVIDER),
+    ],
+)
+async def test_statuses_that_are_not_retried_and_their_kinds(status, kind):
+    calls = []
+    sleeps = Sleeps()
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status, json={"error": {"message": "no"}})
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler, sleeps))
+
+    assert failure.value.kind is kind
+    assert failure.value.status == status
+    assert len(calls) == 1
+    assert sleeps.calls == []
+
+
+@pytest.mark.parametrize("status", [408, 429, 503])
+async def test_transient_statuses_are_retried_then_reported(status):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status)
+
+    with pytest.raises(LLMError, match="failed after 3 attempts") as failure:
+        await collect(make_client(handler))
+
+    assert len(calls) == 3
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == status
+
+
+async def test_a_408_is_retried_and_can_succeed():
+    responses = [httpx.Response(408), ok_reply()]
+
+    text, _ = await collect(make_client(lambda request: responses.pop(0)))
+
+    assert text == "Hello court."
+
+
+def ending(finish_reason):
+    return httpx.Response(
+        200,
+        content=sse(
+            {"choices": [{"delta": {"content": "Hello court."}}]},
+            {"choices": [{"delta": {}, "finish_reason": finish_reason}], "usage": USAGE},
+        ),
+    )
+
+
+async def test_a_content_filter_ending_is_incomplete():
+    with pytest.raises(LLMError, match="content filter") as failure:
+        await collect(make_client(lambda request: ending("content_filter")))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+async def test_an_error_finish_reason_is_a_provider_failure():
+    with pytest.raises(LLMError, match="ended the reply with an error") as failure:
+        await collect(make_client(lambda request: ending("error")))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+
+
+@pytest.mark.parametrize(
+    ("events", "done"),
+    [
+        ([{"choices": [{"delta": {"content": "Hello"}}], "usage": USAGE}], False),
+        ([{"choices": [{"delta": {"content": "Hi"}, "finish_reason": "length"}]}], True),
+        ([{"choices": [{"delta": {}, "finish_reason": "stop"}]}], True),
+    ],
+    ids=["no [DONE]", "cut off", "empty"],
+)
+async def test_other_bad_endings_are_incomplete(events, done):
+    def handler(request):
+        return httpx.Response(200, content=sse(*events, {"usage": USAGE}, done=done))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+async def test_no_cost_is_incomplete():
+    def handler(request):
+        return httpx.Response(200, content=sse({"choices": [{"delta": {"content": "Hi"}}]}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ['{"error": {"message": "model overloaded"}}', "not json {"],
+    ids=["error chunk", "unreadable piece"],
+)
+async def test_an_error_chunk_or_unreadable_piece_is_a_provider_failure(payload):
+    def handler(request):
+        return httpx.Response(200, content=f"data: {payload}\n\ndata: [DONE]\n\n".encode())
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.status is None
+
+
+# --- Usage kept on failure (B22), network and decoding errors (B24) -------------------------
+
+
+async def test_usage_reported_before_an_error_chunk_is_kept():
+    def handler(request):
+        return httpx.Response(
+            200,
+            content=sse(
+                {"choices": [{"delta": {"content": "Hello "}}], "usage": USAGE},
+                {"error": {"message": "model overloaded"}},
+            ),
+        )
+
+    with pytest.raises(LLMError, match="model overloaded") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.usage is not None
+    assert failure.value.usage.cost_usd == 0.00042
+    assert failure.value.usage.output_tokens == 3
+
+
+async def test_usage_reported_before_the_connection_drops_is_kept():
+    async def broken_stream():
+        first = {"choices": [{"delta": {"content": "Hello "}}], "usage": USAGE}
+        yield sse(first).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    with pytest.raises(LLMError, match="broke off midway") as failure:
+        await collect(make_client(lambda request: httpx.Response(200, content=broken_stream())))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.usage is not None
+    assert failure.value.usage.cost_usd == 0.00042
+
+
+async def test_usage_reported_before_an_unreadable_piece_is_kept():
+    def handler(request):
+        first = sse({"choices": [{"delta": {"content": "Hi"}}], "usage": USAGE}, done=False)
+        return httpx.Response(200, content=first + b"data: not json {\n\n")
+
+    with pytest.raises(LLMError, match="unreadable reply") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.usage is not None
+
+
+async def test_no_usage_reported_means_no_usage_on_the_error():
+    def handler(request):
+        return httpx.Response(200, content=sse({"error": {"message": "model overloaded"}}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.usage is None
+
+
+async def test_a_corrupt_compressed_reply_is_a_provider_failure():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, headers={"content-encoding": "gzip"}, content=b"not gzip")
+
+    with pytest.raises(LLMError, match="could not be decoded") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert not isinstance(failure.value, httpx.DecodingError)
+    assert len(calls) == 1
+
+
+async def test_a_drop_after_text_is_transient_and_not_retried():
+    calls = []
+
+    async def broken_stream():
+        yield sse({"choices": [{"delta": {"content": "Hello "}}]}).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=broken_stream())
+
+    with pytest.raises(LLMError, match="broke off midway") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.usage is None
+    assert len(calls) == 1
+
+
+# --- One deadline per call (B25) -------------------------------------------------------------
+# Timing asserts use safe margins only, so a slow CI runner cannot fail them.
+
+KEEP_ALIVE = b": OPENROUTER PROCESSING\n\n"
+
+
+async def keep_alives_forever():
+    while True:
+        yield KEEP_ALIVE
+        await asyncio.sleep(0.01)
+
+
+def timed_client(handler, sleeps=None, **kwargs) -> OpenRouterClient:
+    return OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        sleep=sleeps or Sleeps(),
+        timeout=httpx.Timeout(30.0),  # the wait-for-data limit, far longer than the deadline
+        call_timeout_s=0.1,
+        **kwargs,
+    )
+
+
+async def test_keep_alives_cannot_hold_a_call_open():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=keep_alives_forever())
+
+    began = time.monotonic()
+    with pytest.raises(LLMError, match="no complete reply within 0.1 s") as failure:
+        await collect(timed_client(handler))
+
+    assert time.monotonic() - began < 1.0
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status is None
+    assert len(calls) == 1
+
+
+async def test_a_retry_does_not_get_a_fresh_deadline():
+    calls = []
+
+    async def keep_alives_then_drop():
+        end = time.monotonic() + 0.5
+        while time.monotonic() < end:
+            yield KEEP_ALIVE
+            await asyncio.sleep(0.01)
+        raise httpx.ReadError("connection lost")
+
+    def handler(request):
+        calls.append(request)
+        body = keep_alives_then_drop() if len(calls) == 1 else keep_alives_forever()
+        return httpx.Response(200, content=body)
+
+    # Wide margins (B68): a 1 s deadline and a first drop at about 0.5 s, so a stall on a slow
+    # runner can neither end the first attempt early nor push the end past 1.25 s. No backoff,
+    # so the pause fits before the deadline and a second attempt really starts.
+    client = OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        sleep=Sleeps(),
+        timeout=httpx.Timeout(30.0),
+        call_timeout_s=1.0,
+        base_delay_s=0,
+    )
+    began = time.monotonic()
+    with pytest.raises(LLMError, match="no complete reply") as failure:
+        await collect(client)
+    elapsed = time.monotonic() - began
+
+    assert len(calls) == 2
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert elapsed >= 1.0  # a call never ends before its deadline
+    assert elapsed < 1.25  # a fresh deadline for the retry would end at about 1.5 s
+
+
+async def test_no_pause_runs_past_the_deadline():
+    calls = []
+    sleeps = Sleeps()
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"Retry-After": "7"})
+
+    with pytest.raises(LLMError, match="no complete reply within 0.1 s") as failure:
+        await collect(timed_client(handler, sleeps))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == 429  # the last failure's status is kept (B69)
+    assert sleeps.calls == []
+    assert len(calls) == 1
+
+
+async def test_a_deadline_during_the_pause_is_an_llm_error():
+    # B67: the pause fits before the deadline when it starts, but a busy event loop makes the
+    # pause's timer and the deadline due in the same pass, so the deadline cancels the pause.
+    def handler(request):
+        return httpx.Response(429, headers={"Retry-After": "0.05"})
+
+    async def block_the_loop():
+        await asyncio.sleep(0.01)  # let the call reach its pause first
+        time.sleep(0.2)  # blocking on purpose, to stall the event loop
+
+    client = OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        base_delay_s=0,
+        call_timeout_s=0.1,  # the real asyncio.sleep, so the pause really waits
+    )
+    blocker = asyncio.create_task(block_the_loop())
+    try:
+        with pytest.raises(LLMError) as failure:
+            await collect(client)
+    finally:
+        await blocker
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == 429

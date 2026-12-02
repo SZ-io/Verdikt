@@ -57,6 +57,22 @@ Bugs we found and how we fixed them.
 - [x] **B20. The prompt-version fingerprint only covered this case's roster.**
   Found: independent audit. Fixed in: PR #16.
   Fix: the fingerprint also covers a roster without the deceased and one with a single judge.
+- [x] **B21. A reply that ends because of a content filter or a provider error counts as complete.**
+  Found: review of PR #16. Fixed in: PR #55.
+  Fix: treat finish_reason "content_filter" and "error" as failed replies, with a reason.
+  Note: confirmed by the re-check of PR #55 (`_bad_ending` fails `finish_reason` "content_filter" as `incomplete` and "error" as `provider`, with a reason; tests for both endings pass).
+- [x] **B22. A provider error or a connection broken midway loses usage that was already reported.**
+  Found: review of PR #16. Fixed in: PR #55.
+  Fix: attach any usage already reported to the LLMError, so the cost is still counted.
+  Note: confirmed by the re-check of PR #55 (every LLMError raised after a usage report carries it, including a dropped connection, an error inside the stream and the deadline; tests for an in-stream error and a drop after usage pass).
+- [x] **B24. A corrupt compressed reply raises httpx.DecodingError instead of LLMError.**
+  Found: review of PR #16. Fixed in: PR #55.
+  Fix: catch decoding errors and report them as a model error.
+  Note: confirmed by the re-check of PR #55 (`httpx.DecodingError` becomes an LLMError of kind `provider`, not retried; the bad-gzip test passes).
+- [x] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
+  Found: review of PR #16. Fixed in: PR #55.
+  Fix: put a time limit on the whole call, not just on each wait for data.
+  Note: confirmed by the re-check of PR #55 (one deadline per call, set before the first attempt and applied to every await, the pause included; keep-alives cannot hold a call open; with B67 and B68 fixed, the deadline tests pass 16 of 16 runs, 8 of them under full CPU load).
 - [x] **B26. CLAUDE.md and openspec/config.yaml describe different hearing flows.**
   Found: review of PR #32. Fixed in: PR #33.
   Fix: update CLAUDE.md to the case pack flow.
@@ -132,6 +148,12 @@ Bugs we found and how we fixed them.
   Problem: CLAUDE.md says the seven entities are each backed by a different model, and its Models section has no single-model mode. Issue #34 plans one (all seven on one model from SINGLE_MODELS).
   Fix: describe both modes in CLAUDE.md: multi-model (one model per speaker, one per family when REQUIRE_DISTINCT_FAMILIES is on) and single-model (planned, #34).
   Note: confirmed by the review of PR #47 (CLAUDE.md describes multi-model, built and the default, and single-model, planned in #34, with SINGLE_MODELS, the fallback to the next model and the recorded substitution; the spares rule is limited to multi-model mode).
+- [x] **B48. The fake client can never fail, and tests could reach the internet.**
+  Found: pre-step-8 audit. Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client fixed in: PR #55.
+  Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
+  Fix: make any test that opens a network connection fail (PR #47); give the fake client scripted failures for the engine's tests (step 8).
+  Note: the network block is confirmed by the review of PR #47 (DNS lookups, TCP over IPv4 and IPv6, httpx, urllib, asyncio and socket.create_connection all fail with NetworkBlocked; asyncio still runs). Plain UDP sendto is not blocked; nothing in the project uses it. Stays open for the scripted fake client (step 8).
+  Note: the scripted fake client is confirmed by the re-check of PR #55 (scripted answers, exact replies, failures with kind, status, usage and text before them, holds, per-model scripts and a call record; an unscripted client is unchanged and records nothing; `tests/test_llm_fake.py` passes).
 - [x] **B49. "No." at the start of a Position gets around the one-sentence rule.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
@@ -217,6 +239,21 @@ Bugs we found and how we fixed them.
   Problem: the requirement "Prompt text changes need a new prompt version" says the version SHALL be "v6", and its scenario checks for "v6". Every PROMPT_VERSION bump then needs a spec edit, which B52 had to make outside an OpenSpec change.
   Fix: say the prompt version is the version recorded in `PROMPT_VERSION` in prompts.py; the recorded fingerprints still pin the text of each version.
   Note: confirmed by the review of PR #54 (the requirement and its "Current version" scenario both say "the version recorded in `PROMPT_VERSION` in prompts.py"; no version number left in `openspec/specs/`; only these two spec lines and the outputs Purpose changed there; 468 tests pass).
+- [x] **B67. A pause before a retry can end the call with a bare TimeoutError instead of an LLMError.**
+  Found: review of PR #55. Fixed in: PR #55.
+  Problem: in `OpenRouterClient.stream` (`src/verdikt/llm.py:539-540`) the pause `async with asyncio.timeout_at(deadline): await self._sleep(delay)` runs inside the `except (_Retryable, httpx.TransportError)` handler. The sibling `except TimeoutError` (line 496) cannot catch an error raised inside another handler of the same `try`, so if the deadline fires during the pause, Python's own `TimeoutError` leaves the stream instead of an `LLMError` with kind `transient`. The check at line 534 only compares the planned delay with the deadline. If the event loop is busy (seven calls in one hearing, plus the web server), the sleep's timer and the deadline's timer can both be due in the same loop pass, and the deadline cancels the sleep. Reproduced: a 429 with `Retry-After: 0.05`, `call_timeout_s=0.1`, `base_delay_s=0`, and another task that blocks the loop for 0.2 s raises `TimeoutError()`, not `LLMError`. The engine (PR 3) catches `LLMError`, so this would crash the speaker's task. No test covers it.
+  Fix: turn a `TimeoutError` from the pause into `LLMError(out_of_time, kind=TRANSIENT)`, for example by wrapping the sleep in its own `try`, and add a test with a sleep that runs past the deadline.
+  Note: confirmed by the re-check of PR #55 (the pause now runs after the `except` handlers in its own `try`, so a deadline during it raises `LLMError` kind `transient`; the reproduction raised a bare `TimeoutError` on the code before 8f2c520 three times out of three and `LLMError(transient, status 429)` after it three out of three; `test_a_deadline_during_the_pause_is_an_llm_error` fails on the old `llm.py` and passes on the new one, and the call reaches its pause without yielding to the event loop, so the blocking task cannot run first).
+- [x] **B68. The "no fresh deadline on retry" test has only 20 to 50 ms of slack and could fail on a slow CI runner.**
+  Found: review of PR #55. Fixed in: PR #55.
+  Problem: `test_a_retry_does_not_get_a_fresh_deadline` (`tests/test_llm_openrouter.py:654-675`) uses a 0.1 s deadline, a first attempt that drops at 0.07 s, and `elapsed < 0.15`. A stall of about 30 ms before the drop lets the deadline end the first attempt, so `len(calls) == 2` (line 672) fails. A stall of about 50 ms at the deadline breaks `elapsed < 0.15` (line 675). The test can only tell the right answer from a fresh deadline by 20 ms (0.15 s against about 0.17 s). Task 4.2 says timing asserts use "safe margins only ... so a slow CI runner cannot fail them". It passed 15 out of 15 runs on a loaded 16-core Mac, but a shared 2-vCPU GitHub runner pauses for that long now and then.
+  Fix: scale the numbers up, for example `call_timeout_s=0.5`, a first drop at 0.3 s, and assert `0.5 <= elapsed < 0.65`, where a fresh deadline would end at about 0.8 s. The suite stays under a second.
+  Note: confirmed by the re-check of PR #55 (`call_timeout_s=1.0`, first drop at about 0.5 s, `1.0 <= elapsed < 1.25` against about 1.5 s for a fresh deadline: 0.5 s of slack before the first attempt could time out and 0.25 s at the end; 16 of 16 runs pass, 8 under full CPU load; tasks.md 4.2 matches the test).
+- [x] **B69. A retry pause that would pass the deadline drops the HTTP status (and any usage) from the error.**
+  Found: review of PR #55. Fixed in: PR #55.
+  Problem: when a 429, 408 or 5xx asks for a pause longer than the time left, `src/verdikt/llm.py:534-538` raises `LLMError(..., kind=TRANSIENT)` with no `status` and no `usage`. The spec's first requirement says the error SHALL carry the HTTP status when the failure came from a response other than 200. The path for the last attempt (lines 516-523) keeps both. So a rate limit with a long `Retry-After` is stored with status None, and nothing in the record shows it was a 429. `test_no_pause_runs_past_the_deadline` does not check the status.
+  Fix: pass `status=exc.status if isinstance(exc, _Retryable) else None` and `usage=state.usage(model, start)` on that path, and assert `status == 429` in the test.
+  Note: confirmed by the re-check of PR #55 (giving up before or during the pause keeps the last status and usage, `test_no_pause_runs_past_the_deadline` and the B67 test assert `status == 429`; the spec's first requirement and design.md D7 agree with the code).
 
 ## Open
 
@@ -229,23 +266,11 @@ Bugs we found and how we fixed them.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B21. A reply that ends because of a content filter or a provider error counts as complete.**
-  Found: review of PR #16. Fix at: step 8.
-  Fix: treat finish_reason "content_filter" and "error" as failed replies, with a reason.
-- [ ] **B22. A provider error or a connection broken midway loses usage that was already reported.**
-  Found: review of PR #16. Fix at: step 8.
-  Fix: attach any usage already reported to the LLMError, so the cost is still counted.
 - [ ] **B23. The cost field accepts text, true and negative numbers.**
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
-- [ ] **B24. A corrupt compressed reply raises httpx.DecodingError instead of LLMError.**
-  Found: review of PR #16. Fix at: step 8.
-  Fix: catch decoding errors and report them as a model error.
-- [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
-  Found: review of PR #16. Fix at: step 8.
-  Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
-  Found: pre-step-8 audit. Fix at: step 8.
+  Found: pre-step-8 audit. Failure kinds and the stop rule fixed in: PR #55 (awaiting review). Engine's plan for each kind: Fix at: step 8, PR 3 (#26).
   Problem: LLMError carries only a message. The engine cannot tell a rate limit from a refused key or a cut reply, so it cannot choose between retrying, switching to a spare or stopping.
   Fix: give LLMError a failure kind, and write the engine's plan for each kind.
 - [ ] **B46. An abandoned model stream keeps running, and the app has no startup or shutdown setup.**
@@ -256,11 +281,6 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
-- [ ] **B48. The fake client can never fail, and tests could reach the internet.**
-  Found: pre-step-8 audit. Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client: Fix at: step 8.
-  Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
-  Fix: make any test that opens a network connection fail (PR #47); give the fake client scripted failures for the engine's tests (step 8).
-  Note: the network block is confirmed by the review of PR #47 (DNS lookups, TCP over IPv4 and IPv6, httpx, urllib, asyncio and socket.create_connection all fail with NetworkBlocked; asyncio still runs). Plain UDP sendto is not blocked; nothing in the project uses it. Stays open for the scripted fake client (step 8).
 - [ ] **B50. A ParseResult can hold contradictory states.**
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.

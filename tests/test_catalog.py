@@ -10,7 +10,7 @@ import pytest
 from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.lineup import ModelCatalog, lineup_from_settings
-from verdikt.llm import OPENROUTER_MODELS_URL, LLMError, fetch_model_ids
+from verdikt.llm import OPENROUTER_MODELS_URL, FailureKind, LLMError, fetch_model_ids
 
 SAMPLE = json.loads((Path(__file__).parent / "data" / "openrouter_models_sample.json").read_text())
 SAMPLE_IDS = {model["id"] for model in SAMPLE["data"]}
@@ -145,3 +145,34 @@ async def test_catalog_is_not_used_when_the_check_is_off():
 
     assert fetches.calls == 0
     assert len({a.model for a in lineup.assignments}) == 7
+
+
+def _network_error(request):
+    raise httpx.ConnectError("no internet", request=request)
+
+
+@pytest.mark.parametrize(
+    ("handler", "kind", "status"),
+    [
+        (lambda request: httpx.Response(401), FailureKind.AUTH, 401),
+        (lambda request: httpx.Response(402), FailureKind.CREDIT, 402),
+        (lambda request: httpx.Response(503), FailureKind.TRANSIENT, 503),
+        (_network_error, FailureKind.TRANSIENT, None),
+        (lambda request: httpx.Response(200, text="not json"), FailureKind.PROVIDER, None),
+        (lambda request: httpx.Response(200, json={"data": [{}]}), FailureKind.PROVIDER, None),
+    ],
+    ids=["401", "402", "503", "network error", "not JSON", "entry with no id"],
+)
+async def test_the_catalog_fetch_uses_the_same_status_table(handler, kind, status):
+    calls = []
+
+    def counting(request):
+        calls.append(request)
+        return handler(request)
+
+    with pytest.raises(LLMError) as failure:
+        await fetch_model_ids(transport=httpx.MockTransport(counting))
+
+    assert failure.value.kind is kind
+    assert failure.value.status == status
+    assert len(calls) == 1  # one try: the catalog falls back to the last good list instead
