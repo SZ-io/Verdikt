@@ -8,7 +8,7 @@ The rest of the code reads the roster from CASE and loops over it, so a differen
 judges or a different number of speakers only needs changes here, in the pack and in the tests.
 
 Not stored on purpose: the pack's Purpose and Sequence texts and its required output lists.
-They arrive with the hearing flow and the opinion format (issue #23 and step 7).
+They arrive with the hearing flow and the ruling format (issue #23 and step 7).
 """
 
 from dataclasses import dataclass

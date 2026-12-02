@@ -1,8 +1,9 @@
 """Everything each speaker is told: the prompts, their token ceilings and their version.
 
-The flow follows the case pack: each advocate writes one argument on their own, with no
-transcript; then each judge reads every argument and writes one ruling. The answer formats come
-from outputs.py. An answer that cannot be read back (answers.py) gets one repair request.
+The flow follows the case pack: each advocate writes one argument on their own, without seeing
+any other argument; then each judge reads every argument and writes one ruling. The answer
+formats come from outputs.py. An answer that cannot be read back (answers.py) gets one repair
+request.
 
 Prompts are built by looping over the case, so this module never names a character or judge.
 They never mention a model either: a model only ever sees the names from the case.
@@ -19,7 +20,7 @@ from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v5"
+PROMPT_VERSION = "v6"
 
 
 class Turn(Enum):
@@ -190,8 +191,8 @@ def format_instructions(fmt: OutputFormat) -> str:
 
 def _judges_sentence(count: int) -> str:
     if count == 1:
-        return "One judge will write an opinion."
-    return f"{count} judges will each write a separate opinion."
+        return "One judge will write a ruling."
+    return f"{count} judges will each write a separate ruling."
 
 
 # The general evidence rule. The case-specific details (which source, up to which point, what is
@@ -280,7 +281,7 @@ def advocate_system_prompt(rep: Representative, case: Case = CASE) -> str:
 def advocate_messages(rep: Representative, case: Case = CASE) -> list[Message]:
     """The messages for one advocate's argument: the fixed part, then the task and the format.
 
-    There is no transcript: each advocate argues on their own, from the case file only.
+    Each advocate argues on their own, from the case file only, and sees no other argument.
     """
     request = "\n\n".join(
         [
@@ -322,7 +323,7 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
         [
             f"This is a fictional, simulated hearing in case {_case_title(case)}. "
             f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
-            "any other judge's opinion, and none of them will see yours.",
+            "any other judge's ruling, and none of them will see yours.",
             "YOUR PROFILE",
             "You follow the profile below. It turns principles from three books by "
             f"{judge.thinker} into working rules. You are not {judge.thinker} and do not speak for "
@@ -342,7 +343,7 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
                     "about them: weigh each on its merits, whoever made it.",
                     "- Write your own reasons, in the manner your profile describes.",
                     "- Do not set or discuss any sentence. Do not try to anticipate, combine "
-                    "with or speak for the other judges' opinions.",
+                    "with or speak for the other judges' rulings.",
                 ]
             ),
             format_instructions(FORMATS[Turn.RULING]),

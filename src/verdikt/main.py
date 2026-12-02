@@ -23,5 +23,5 @@ def index(request: Request) -> HTMLResponse:
 
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
-    """Liveness check used by Docker and the hosting platform."""
+    """Liveness check. CI calls it after starting the container; the image has no HEALTHCHECK."""
     return {"status": "ok"}

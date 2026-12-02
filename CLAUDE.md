@@ -10,7 +10,8 @@ evidence rules, the four advocate profiles and the three judge profiles. That fi
 holds the case data in code, copied word for word from the pack (a test checks this). Edit it; do not recreate it, and do not paraphrase.
 If the code and the pack ever disagree, the pack wins.
 
-Seven entities, each backed by a DIFFERENT language model:
+Seven entities. A hearing runs in one of two modes (a lecturer requirement): multi-model, where each entity is backed by a
+DIFFERENT language model, or single-model, where all seven use one model (planned, #34):
 - Four advocates, who are the characters themselves speaking in character: Jon Snow and Tyrion Lannister (defense), Daenerys Targaryen and Grey Worm (prosecution).
 - Three judges: Judge A — Duty and Right (based on Kant), Judge B — Harm and Liberty (based on Mill), Judge C — Power and Responsibility (based on Arendt).
 
@@ -52,7 +53,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
 - Judges are never told who should win. They see the case file and the advocates' arguments only.
 - Each judge writes their own ruling in the pack's format: Verdict (exactly `JUSTIFIED` or `NOT JUSTIFIED`), Main principle, Reasons (at least two), Strongest objection, Doubt. No sentence.
-- Opinions are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
+- Rulings are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -85,9 +86,9 @@ docs/            short intent, spec, architecture notes
 
 ## Hearing flow
 The case pack's sequence: plan (seed, seven distinct models) -> each of the four advocates writes one argument separately,
-from the same charge sheet, with no transcript -> each judge reads the charge sheet and all four arguments (in an order the
+from the same charge sheet, without seeing any other argument -> each judge reads the charge sheet and all four arguments (in an order the
 hearing picks per judge) and writes one ruling separately (in parallel), never seeing another judge's ruling.
-Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttal round (an optional extra, not in scope).
+Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttals: advocates answering each other is an optional extra, not in scope.
 
 ## Memory rules
 - Models have no memory. Every call carries everything that speaker may see: advocates get the case file only; judges get the case file and every advocate's argument.
@@ -95,11 +96,16 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - Every finished hearing is persisted (plan, models, arguments, rulings, tokens, cost, latency, errors) and can be reopened without re-running anything.
 
 ## Models
-- Every entity must use a different model. Reshuffle model-to-role assignment each run with a recorded seed.
-- Two candidate pools in settings: a judge pool (stronger models) and a representative pool. Never hardcode model ids in code.
-- One model per family (different provider for each entity), enforced by the require_distinct_families setting once real ids are used.
+- Two modes. Every hearing records which one it ran in, and the prompts are the same in both.
+  - Multi-model (built, the default): every entity uses a different model. Reshuffle model-to-role assignment each run with
+    a recorded seed. One model per family (different provider for each entity) when the REQUIRE_DISTINCT_FAMILIES setting is
+    on, which it must be once real ids are used.
+  - Single-model (planned, #34): all seven entities use one model, chosen from a short SINGLE_MODELS list in settings; the
+    first entry is the default. One model per family does not apply. If the model fails after retries, that entity moves
+    to the next model in the list, and the substitution is recorded.
+- Two candidate pools in settings for multi-model mode: a judge pool (stronger models) and a representative pool. Never hardcode model ids in code.
 - OpenRouter's live catalog is only used to drop configured models that no longer exist. It never adds models.
-- If a model fails after retries, move that entity to an unused spare from the same pool and record the substitution. Never silently invent output.
+- In multi-model mode, if a model fails after retries, move that entity to an unused spare from the same pool and record the substitution. Never silently invent output.
 - Cap reasoning/thinking tokens and set `max_tokens` per speech to control cost.
 
 ## Cost and abuse protection

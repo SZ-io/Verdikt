@@ -12,7 +12,7 @@ from verdikt.llm import LLMError, OpenRouterClient, Usage, get_client
 from verdikt.outputs import JUDGE_FORMAT
 
 KEY = "sk-or-test-SECRET-1234567890"
-MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
+MESSAGES = [{"role": "user", "content": "Write your argument."}]
 
 
 USAGE = {"prompt_tokens": 12, "completion_tokens": 3, "cost": 0.00042}

@@ -71,6 +71,14 @@ def test_overlapping_pools_without_room_for_spares_give_a_clear_error():
         draw_lineup(CASE, shared[:4], shared, seed=1)
 
 
+def test_pools_with_too_few_different_models_give_a_clear_error():
+    # Each pool is big enough alone, but together they hold only five different models.
+    judges = [f"x/model-{i}" for i in range(1, 5)]
+
+    with pytest.raises(LineupError, match="too few different models"):
+        draw_lineup(CASE, judges, [*judges, "x/model-5"], seed=1)
+
+
 def test_same_seed_gives_same_lineup():
     first = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1234)
     second = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1234)
@@ -245,3 +253,10 @@ def test_a_spare_must_keep_the_families_distinct():
         substitution = lineup.substitute(judge_models["a"], "error")
         assert family(substitution.new_model) == "a"
         assert len({family(m) for m in models(lineup)}) == 7
+
+
+def test_model_for_an_unknown_entity_raises():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+
+    with pytest.raises(KeyError, match="nobody"):
+        lineup.model_for("nobody")

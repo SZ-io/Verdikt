@@ -9,9 +9,10 @@ glossary at the bottom.
 ### What it is
 
 Verdikt runs a hearing where seven AI **models** speak: in this case, four characters argue and
-three judges write opinions. Each of them is a different model, run by a different company. We
-reach all of them through one service, OpenRouter, which passes our questions on to the right
-model.
+three judges write rulings. Each of them is a different model (a mode where all seven share one
+model is planned, #34). Once real model ids are used, the seven also come from different
+companies (see "One model per company" below). We reach all of them through one service,
+OpenRouter, which passes our questions on to the right model.
 
 The **LLM client** is the part of our code that makes those calls. ("LLM" means large language
 model, the kind of AI that writes text.)
@@ -93,6 +94,11 @@ key and the model names are cleared, and the local settings file (`.env`) is swi
 key or real model names set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
 purpose, to prove that clearing them works.
 
+As a last guard, the tests are cut off from the network. If any test tries to look up a web
+address or open a connection to one, it fails at once with a clear message, so a mistake can
+never reach a real service or spend money. Only the computer's own internal connections are
+allowed, because the tools that run the tests need them.
+
 ### Demo mode
 
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
@@ -158,7 +164,7 @@ The code lives in [`src/verdikt/lineup.py`](../src/verdikt/lineup.py).
 The list of models to choose from is kept in the settings, not in the code, so it can be
 changed without touching the program. There are two lists, called **pools**:
 
-- The **judge pool**. Judges must read the whole hearing and write a careful opinion, so this
+- The **judge pool**. Judges must read the whole hearing and write a careful ruling, so this
   pool is meant for stronger models. Three are drawn from it.
 - The **representative pool**, for the four characters. Four are drawn from it.
 
@@ -316,7 +322,7 @@ Then they are asked for their argument, in the advocate's answer format (see bel
 - The answer format for a ruling (see below).
 
 Judges are never told which answer is right. The judges' prompts are identical except for the
-profile, and a test checks this. Judges also never see each other's opinions: there is simply
+profile, and a test checks this. Judges also never see each other's rulings: there is simply
 no way to pass one in.
 
 ### What counts as evidence
@@ -406,7 +412,7 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v5`. Each hearing will record which version it
+The prompts have a version name, currently `v6`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt: every advocate's prompt, every judge's prompt with a set of sample
 arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
@@ -427,6 +433,9 @@ each judge reads all four arguments. Both answer in the case pack's labelled sec
 
 Version `v5` adds the repair request (see "Reading the answers back"). The argument and ruling
 prompts read exactly as in `v4`.
+
+Version `v6` changes one word: the prompts now say the judges write a "ruling", the case pack's
+word, instead of an "opinion". Nothing else changed.
 
 ### Nobody sees a model name
 
@@ -503,7 +512,9 @@ answer so they can be looked at later.
 Words are counted by the spaces between them. Sentences are counted carefully, so that only a
 clear second sentence counts: a full stop, question mark or exclamation mark, then a space and
 a new sentence starting with a capital letter. Abbreviations such as "e.g." or "Mr.", initials
-such as "D. B. Weiss", decimals, colons and semicolons never end a sentence.
+such as "D. B. Weiss", decimals, colons and semicolons never end a sentence. "No." counts as
+an abbreviation (for "number") only when a number follows, as in "No. 5"; on its own, as in
+"No. Jon murdered his queen", it is a full sentence.
 
 ### What a rejection looks like
 
@@ -517,7 +528,7 @@ sentences are written so a model can act on them.
 A rejected answer gets one more chance. The model is shown the same instructions again, its
 own answer, the list of problems and the answer format, and asked to write the whole answer
 again, changing only what is needed. Only real problems are listed, never warnings. The
-repair request is part of the prompts, so it has a version like every other prompt (`v5`).
+repair request is part of the prompts, so it has a version like every other prompt (`v6`).
 Running it, and deciding what happens if the second answer is rejected too, belongs to the
 hearing engine, which is the next step.
 

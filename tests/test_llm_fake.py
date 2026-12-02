@@ -13,7 +13,7 @@ from verdikt.llm import (
 )
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
-MESSAGES = [{"role": "user", "content": "Give your opening statement."}]
+MESSAGES = [{"role": "user", "content": "Write your argument."}]
 
 
 async def collect(client, model, messages, **kwargs):
@@ -74,8 +74,8 @@ async def test_speech_answers_the_last_message():
 
 
 async def test_quoted_snippet_keeps_the_spaces_between_words():
-    # Newlines and runs of spaces in the transcript become single spaces, never nothing.
-    content = "The transcript so far:\nFirst  speech   ended\n\nhere. Now reply to it please now"
+    # Newlines and runs of spaces in the messages become single spaces, never nothing.
+    content = "The arguments so far:\nFirst  speech   ended\n\nhere. Now reply to it please now"
     messages = [{"role": "user", "content": content}]
 
     text, _ = await collect(FakeClient(), "fake/speaker-a", messages)
@@ -102,7 +102,7 @@ async def test_sentences_are_joined_with_single_spaces():
 
 
 def test_speech_sentences_do_not_refer_to_an_earlier_speaker():
-    # An opening statement has no earlier speaker to refer to.
+    # An argument is written alone: there is no earlier speaker to refer to.
     for sentence in _FAKE_SPEECH_SENTENCES:
         assert "other side" not in sentence.lower()
         assert "that point" not in sentence.lower()
