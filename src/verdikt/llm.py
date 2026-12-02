@@ -11,6 +11,7 @@ Model names always come in as arguments. This module never picks a model.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -368,6 +369,10 @@ class OpenRouterClient:
     Retries happen only before any text has been handed to the caller. Once text has been
     shown, it cannot be taken back, so a failure after that point is reported as an LLMError.
 
+    Each call has one deadline (call_timeout_s), set when it starts. It covers connecting, the
+    response headers, every wait for data and every retry and pause, so keep-alive messages
+    cannot hold a call open (B25). When it passes, the call fails as transient, with no retry.
+
     The API key is only ever placed in the request header. It is never logged, and it is
     removed from any error text before that text is raised.
     """
@@ -380,6 +385,7 @@ class OpenRouterClient:
         base_delay_s: float = 1.0,
         max_delay_s: float = 30.0,
         timeout: httpx.Timeout = httpx.Timeout(60.0, connect=10.0),  # noqa: B008
+        call_timeout_s: float = 120.0,  # the whole call, retries and pauses included
         transport: httpx.AsyncBaseTransport | None = None,  # tests pass a fake network here
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,  # tests skip the waiting
     ):
@@ -388,6 +394,7 @@ class OpenRouterClient:
         self._base_delay_s = base_delay_s
         self._max_delay_s = max_delay_s
         self._sleep = sleep
+        self._call_timeout_s = call_timeout_s
         self._http = httpx.AsyncClient(timeout=timeout, transport=transport)
 
     def __repr__(self) -> str:
@@ -404,14 +411,22 @@ class OpenRouterClient:
     ) -> AsyncIterator[str | Usage]:
         body = _request_body(model, messages, max_tokens, max_reasoning_tokens)
         start = time.monotonic()
+        loop = asyncio.get_running_loop()
+        # One deadline for the whole call: a retry never gets a fresh one (design D7).
+        deadline = loop.time() + self._call_timeout_s
+        out_of_time = f"{model}: no complete reply within {self._call_timeout_s:g} s"
         for attempt in range(1, self._max_attempts + 1):
             state = _AttemptState()  # a retried attempt starts its reply from scratch
             try:
-                async for item in self._one_attempt(model, body, start, state):
+                async for item in self._one_attempt(model, body, start, state, deadline):
                     if isinstance(item, str):
                         state.text_sent = True
                     yield item
                 return
+            except TimeoutError:
+                raise LLMError(
+                    out_of_time, kind=FailureKind.TRANSIENT, usage=state.usage(model, start)
+                ) from None
             except httpx.DecodingError:
                 # A corrupt (for example badly compressed) body: the provider's fault, not
                 # retried here; the hearing can move the speaker to a spare (B24).
@@ -446,28 +461,64 @@ class OpenRouterClient:
                     self._max_attempts,
                     delay,
                 )
-                await self._sleep(delay)
+                if loop.time() + delay >= deadline:
+                    # The pause would end past the deadline, so give up now instead of waiting.
+                    raise LLMError(
+                        f"{out_of_time} (last: {reason})", kind=FailureKind.TRANSIENT
+                    ) from None
+                async with asyncio.timeout_at(deadline):
+                    await self._sleep(delay)
 
     async def _one_attempt(
-        self, model: str, body: dict, start: float, state: _AttemptState
+        self, model: str, body: dict, start: float, state: _AttemptState, deadline: float
     ) -> AsyncIterator[str | Usage]:
+        """One attempt. Every wait runs against the call's deadline, never across a yield.
+
+        A timeout block left open across a yield would cancel the caller's code instead of this
+        generator, so each await gets its own block, all ending at the same deadline.
+        """
         headers = {"Authorization": f"Bearer {self._api_key}"}
-        async with self._http.stream("POST", OPENROUTER_URL, json=body, headers=headers) as resp:
-            if resp.status_code != 200 and _kind_for(resp.status_code) is FailureKind.TRANSIENT:
+        request = self._http.build_request("POST", OPENROUTER_URL, json=body, headers=headers)
+        async with asyncio.timeout_at(deadline):
+            resp = await self._http.send(request, stream=True)
+        try:
+            async for item in self._read_reply(model, resp, start, state, deadline):
+                yield item
+        finally:
+            await resp.aclose()
+
+    async def _read_reply(
+        self,
+        model: str,
+        resp: httpx.Response,
+        start: float,
+        state: _AttemptState,
+        deadline: float,
+    ) -> AsyncIterator[str | Usage]:
+        """Check the status, then hand out the reply's text, then its usage."""
+        if resp.status_code != 200:
+            kind = _kind_for(resp.status_code)
+            if kind is FailureKind.TRANSIENT:
                 raise _Retryable(
                     f"HTTP {resp.status_code}", _parse_retry_after(resp), resp.status_code
                 )
-            if resp.status_code != 200:
-                detail = (await resp.aread()).decode(errors="replace")[:300]
-                raise LLMError(
-                    self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"),
-                    kind=_kind_for(resp.status_code),
-                    status=resp.status_code,
-                )
+            async with asyncio.timeout_at(deadline):
+                raw = await resp.aread()
+            detail = raw.decode(errors="replace")[:300]
+            raise LLMError(
+                self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"),
+                kind=kind,
+                status=resp.status_code,
+            )
 
-            finished = has_text = False
-            finish_reason = None
-            async for payload in _sse_data(resp):
+        finished = has_text = False
+        finish_reason = None
+        async with contextlib.aclosing(_sse_data(resp)) as events:
+            while True:
+                async with asyncio.timeout_at(deadline):
+                    payload = await anext(events, None)
+                if payload is None:
+                    break
                 if payload == "[DONE]":
                     finished = True
                     break

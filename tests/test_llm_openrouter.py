@@ -1,7 +1,9 @@
 """The real client against a fake network (httpx.MockTransport). Nothing leaves the machine."""
 
+import asyncio
 import json
 import logging
+import time
 
 import httpx
 import pytest
@@ -602,4 +604,88 @@ async def test_a_drop_after_text_is_transient_and_not_retried():
 
     assert failure.value.kind is FailureKind.TRANSIENT
     assert failure.value.usage is None
+    assert len(calls) == 1
+
+
+# --- One deadline per call (B25) -------------------------------------------------------------
+# Timing asserts use safe margins only, so a slow CI runner cannot fail them.
+
+KEEP_ALIVE = b": OPENROUTER PROCESSING\n\n"
+
+
+async def keep_alives_forever():
+    while True:
+        yield KEEP_ALIVE
+        await asyncio.sleep(0.01)
+
+
+def timed_client(handler, sleeps=None, **kwargs) -> OpenRouterClient:
+    return OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        sleep=sleeps or Sleeps(),
+        timeout=httpx.Timeout(30.0),  # the wait-for-data limit, far longer than the deadline
+        call_timeout_s=0.1,
+        **kwargs,
+    )
+
+
+async def test_keep_alives_cannot_hold_a_call_open():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=keep_alives_forever())
+
+    began = time.monotonic()
+    with pytest.raises(LLMError, match="no complete reply within 0.1 s") as failure:
+        await collect(timed_client(handler))
+
+    assert time.monotonic() - began < 1.0
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status is None
+    assert len(calls) == 1
+
+
+async def test_a_retry_does_not_get_a_fresh_deadline():
+    calls = []
+
+    async def keep_alives_then_drop():
+        end = time.monotonic() + 0.07
+        while time.monotonic() < end:
+            yield KEEP_ALIVE
+            await asyncio.sleep(0.01)
+        raise httpx.ReadError("connection lost")
+
+    def handler(request):
+        calls.append(request)
+        body = keep_alives_then_drop() if len(calls) == 1 else keep_alives_forever()
+        return httpx.Response(200, content=body)
+
+    # No backoff, so the pause fits before the deadline and a second attempt really starts.
+    client = timed_client(handler, base_delay_s=0)
+    began = time.monotonic()
+    with pytest.raises(LLMError, match="no complete reply") as failure:
+        await collect(client)
+    elapsed = time.monotonic() - began
+
+    assert len(calls) == 2
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert elapsed >= 0.1  # a call never ends before its deadline
+    assert elapsed < 0.15  # a fresh deadline for the retry would end at about 0.17 s
+
+
+async def test_no_pause_runs_past_the_deadline():
+    calls = []
+    sleeps = Sleeps()
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, headers={"Retry-After": "7"})
+
+    with pytest.raises(LLMError, match="no complete reply within 0.1 s") as failure:
+        await collect(timed_client(handler, sleeps))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert sleeps.calls == []
     assert len(calls) == 1
