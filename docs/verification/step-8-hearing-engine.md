@@ -59,7 +59,7 @@ status table. The fake client can follow a script per model and record its calls
 - Merge: see PR #55.
 
 ### Checks
-- Tests: 468 before, 518 after (50 new test cases; no existing test removed or weakened). ruff
+- Tests: 468 before, 519 after (51 new test cases; no existing test removed or weakened). ruff
   check, ruff format --check and `openspec validate --all --strict` pass.
 - New tests, by requirement:
   - Kind, status and the stop rule (`tests/test_llm_openrouter.py`):
@@ -79,8 +79,8 @@ status table. The fake client can follow a script per model and record its calls
   - Network and decoding (B24): `test_a_corrupt_compressed_reply_is_a_provider_failure`,
     `test_a_drop_after_text_is_transient_and_not_retried`.
   - Deadline (B25): `test_keep_alives_cannot_hold_a_call_open`,
-    `test_a_retry_does_not_get_a_fresh_deadline`, `test_no_pause_runs_past_the_deadline`. Timing
-    asserts use safe margins only.
+    `test_a_retry_does_not_get_a_fresh_deadline`, `test_no_pause_runs_past_the_deadline`,
+    `test_a_deadline_during_the_pause_is_an_llm_error` (B67). Timing asserts use safe margins only.
   - Scripted fake client (B48, `tests/test_llm_fake.py`):
     `test_steps_are_used_in_order_then_the_normal_answer`, `test_answer_step_is_the_normal_answer`,
     `test_a_failure_after_some_text`, `test_a_hold_waits_for_its_event`,
@@ -93,7 +93,9 @@ status table. The fake client can follow a script per model and record its calls
 - CI at merge: see PR #55.
 
 ### Review
-- Pending: the independent review of PR #55.
+- The review of PR #55 found B67 (a deadline during the retry pause escaped as a bare
+  `TimeoutError`), B68 (too little slack in the no-fresh-deadline test) and B69 (giving up before
+  a pause dropped the HTTP status and usage). All three fixed in PR #55; re-check pending.
 
 ### Open items carried forward
 - B45 (the engine's plan for each kind): the kinds and the stop rule are built here; acting on
