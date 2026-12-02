@@ -3,7 +3,17 @@ from pydantic import ValidationError
 
 from verdikt.case import CASE
 from verdikt.config import HearingMode, Settings
-from verdikt.lineup import MIN_SPARES, Lineup, LineupError, Pool, draw_lineup, family
+from verdikt.lineup import (
+    MIN_SINGLE_MODELS,
+    MIN_SPARES,
+    Lineup,
+    LineupError,
+    Pool,
+    draw_lineup,
+    draw_single_lineup,
+    family,
+    lineup_from_settings,
+)
 
 # The default (fake) pools. Read from the class, not from Settings(), because module-level code
 # runs before the conftest fixture clears the terminal's settings.
@@ -316,3 +326,120 @@ def test_model_for_an_unknown_entity_raises():
 
     with pytest.raises(KeyError, match="nobody"):
         lineup.model_for("nobody")
+
+
+# --- Single-model mode ---------------------------------------------------------------------
+
+SINGLE = Settings.model_fields["single_models"].default
+ABC = ["x/a", "x/b", "x/c"]
+
+
+def test_single_mode_with_no_model_gives_everyone_the_first_entry():
+    lineup = draw_single_lineup(CASE, ABC, seed=1)
+
+    assert lineup.mode is HearingMode.SINGLE
+    assert models(lineup) == ["x/a"] * (len(CASE.judges) + len(CASE.representatives))
+    assert [a.entity_key for a in lineup.assignments] == [j.key for j in CASE.judges] + [
+        r.key for r in CASE.representatives
+    ]
+    for assignment in lineup.assignments:
+        is_judge = assignment.entity_key in {j.key for j in CASE.judges}
+        assert assignment.pool is (Pool.JUDGE if is_judge else Pool.REPRESENTATIVE)
+
+
+def test_single_mode_with_a_model_gives_everyone_that_model():
+    lineup = draw_single_lineup(CASE, ABC, model="x/b", seed=1)
+
+    assert set(models(lineup)) == {"x/b"}
+    assert len(models(lineup)) == 7
+
+
+def test_single_mode_spares_are_the_rest_of_the_list_in_order():
+    lineup = draw_single_lineup(CASE, ABC, model="x/b", seed=1)
+
+    assert lineup.spares[Pool.JUDGE] == ("x/a", "x/c")
+    assert lineup.spares[Pool.REPRESENTATIVE] == ("x/a", "x/c")
+
+
+def test_single_mode_refuses_a_model_not_in_the_list():
+    with pytest.raises(LineupError, match=r"other/x is not in SINGLE_MODELS"):
+        draw_single_lineup(CASE, ["x/a", "x/b"], model="other/x", seed=1)
+
+
+def test_single_mode_needs_two_different_models():
+    assert MIN_SINGLE_MODELS == 2
+    with pytest.raises(LineupError, match=r"SINGLE_MODELS has 1 model; it needs at least 2"):
+        draw_single_lineup(CASE, ["x/a", "x/a"], seed=1)
+    with pytest.raises(LineupError, match=r"SINGLE_MODELS has 1 model; it needs at least 2"):
+        draw_single_lineup(CASE, ["x/a"], seed=1)
+
+
+def test_single_mode_makes_and_records_a_seed():
+    assert isinstance(draw_single_lineup(CASE, ABC).seed, int)
+    assert draw_single_lineup(CASE, ABC, seed=7).seed == 7
+
+
+def test_single_mode_draws_from_the_demo_defaults():
+    lineup = draw_single_lineup(CASE, SINGLE, seed=1)
+
+    assert set(models(lineup)) == {SINGLE[0]}
+
+
+async def test_single_mode_ignores_the_family_rule():
+    settings = Settings(
+        _env_file=None,
+        hearing_mode=HearingMode.SINGLE,
+        single_models=["vendor/a", "vendor/b"],
+        require_distinct_families=True,
+    )
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1)
+
+    assert set(models(lineup)) == {"vendor/a"}
+    assert not lineup.require_distinct_families
+
+
+async def test_lineup_from_settings_is_multi_by_default():
+    lineup = await lineup_from_settings(CASE, Settings(_env_file=None), seed=1)
+
+    assert lineup.mode is HearingMode.MULTI
+    assert lineup == draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+
+
+async def test_the_setting_chooses_single_mode():
+    settings = Settings(_env_file=None, hearing_mode=HearingMode.SINGLE)
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1)
+
+    assert lineup.mode is HearingMode.SINGLE
+    assert set(models(lineup)) == {SINGLE[0]}
+
+
+async def test_the_mode_argument_wins_over_the_setting():
+    settings = Settings(_env_file=None, hearing_mode=HearingMode.SINGLE)
+
+    lineup = await lineup_from_settings(CASE, settings, mode=HearingMode.MULTI, seed=1)
+
+    assert lineup.mode is HearingMode.MULTI
+
+
+async def test_a_model_from_settings_in_single_mode():
+    settings = Settings(_env_file=None, single_models=ABC)
+
+    lineup = await lineup_from_settings(CASE, settings, mode=HearingMode.SINGLE, model="x/c")
+
+    assert set(models(lineup)) == {"x/c"}
+
+
+async def test_a_model_in_multi_mode_is_refused():
+    with pytest.raises(LineupError, match="can only be chosen in single-model mode"):
+        await lineup_from_settings(CASE, Settings(_env_file=None), model=JUDGES[0], seed=1)
+
+
+async def test_the_single_list_is_not_needed_in_multi_mode():
+    settings = Settings(_env_file=None, single_models=["x/only"])
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1)
+
+    assert lineup.mode is HearingMode.MULTI
+    assert len(set(models(lineup))) == 7

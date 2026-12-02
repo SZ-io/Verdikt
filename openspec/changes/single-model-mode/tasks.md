@@ -11,8 +11,8 @@
 
 ## 3. Single-mode draw
 
-- [ ] 3.1 Add `draw_single_lineup(case, single_models, *, model=None, seed=None)` (design D2): repeated ids dropped, fewer than 2 raises `LineupError` saying how many it has and needs, the passed model or else the first entry for all seven speakers with their role tags, a passed model not in the list raises `LineupError` naming it, a seed made when none is given, spares under both pool keys (design D4); verify with tests for "No model given", "A model given", "A model not in the list", "One different model is not enough", "A seed in single mode" and "Distinct families on, single mode" (the draw part)
-- [ ] 3.2 Extend `lineup_from_settings` with `mode` and `model` (design D2, D3): the mode from the argument or else `settings.hearing_mode`; a model in multi mode raises `LineupError` saying a model can only be chosen in single mode; verify with tests for "Multi by default", "The setting chooses single", "A model in multi mode" and "The list is not needed in multi mode"
+- [x] 3.1 Add `draw_single_lineup(case, single_models, *, model=None, seed=None)` (design D2): repeated ids dropped, fewer than 2 raises `LineupError` saying how many it has and needs, the passed model or else the first entry for all seven speakers with their role tags, a passed model not in the list raises `LineupError` naming it, a seed made when none is given, spares under both pool keys (design D4); verify with tests for "No model given", "A model given", "A model not in the list", "One different model is not enough", "A seed in single mode" and "Distinct families on, single mode" (the draw part)
+- [x] 3.2 Extend `lineup_from_settings` with `mode` and `model` (design D2, D3): the mode from the argument or else `settings.hearing_mode`; a model in multi mode raises `LineupError` saying a model can only be chosen in single mode; verify with tests for "Multi by default", "The setting chooses single", "A model in multi mode" and "The list is not needed in multi mode"
 
 ## 4. Single-mode switch
 

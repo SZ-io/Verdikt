@@ -1,13 +1,20 @@
 """Choose which model speaks for which entity in one hearing (the "lineup").
 
-Every entity in the case (each representative and each judge) gets its own model, and no model
-is used twice. Judges are drawn from the judge pool, representatives from the representative
-pool. Models left over in each pool are spares: if a model fails during a hearing, a spare
-from the same pool takes over, and the swap is recorded.
+A hearing runs in one of two modes.
 
-The draw is a shuffle driven by a seed (a number). The same seed and pools always give the
-same lineup, so a hearing can be reproduced. This module never names a model or an entity:
-model ids come from settings and entities come from the case.
+Multi-model: every entity in the case (each representative and each judge) gets its own model,
+and no model is used twice. Judges are drawn from the judge pool, representatives from the
+representative pool. Models left over in each pool are spares: if a model fails during a
+hearing, a spare from the same pool takes over, and the swap is recorded. The draw is a shuffle
+driven by a seed (a number). The same seed and pools always give the same lineup, so a hearing
+can be reproduced.
+
+Single-model: every entity gets the same model, chosen from the SINGLE_MODELS list. The rest of
+the list, in order, are the spares: if the model fails for one entity, that entity alone moves
+to the next model in the list, and the swap is recorded. A seed is still made and recorded.
+
+This module never names a model or an entity: model ids come from settings and entities come
+from the case.
 
 Optionally, the pools are first checked against OpenRouter's live list of models, so a model
 that has been retired is not drawn. If the list cannot be read, the pools are used as they are.
@@ -29,6 +36,9 @@ log = logging.getLogger(__name__)
 
 # How many unused models each pool must keep, so a failed model can always be replaced.
 MIN_SPARES = 1
+
+# Single-model mode: the chosen model plus at least one spare.
+MIN_SINGLE_MODELS = 1 + MIN_SPARES
 
 
 class Pool(Enum):
@@ -108,6 +118,48 @@ class Lineup:
             if assignment.entity_key == entity_key:
                 return assignment
         raise KeyError(entity_key)
+
+
+def draw_single_lineup(
+    case: Case,
+    single_models: list[str],
+    *,
+    model: str | None = None,
+    seed: int | None = None,
+) -> Lineup:
+    """Give every judge and representative in the case the same model (single-model mode).
+
+    The model is the one passed in, which must be in the list, or else the list's first entry.
+    The spares are the rest of the list, in order. With no seed, a random one is made; it is
+    stored in the lineup either way. Raises LineupError, with the reason, when the list has
+    fewer than MIN_SINGLE_MODELS different models or the model passed in is not in it.
+    """
+    if seed is None:
+        seed = secrets.randbelow(2**32)
+    single_models = list(dict.fromkeys(single_models))  # drop repeated ids, keep the order
+    if len(single_models) < MIN_SINGLE_MODELS:
+        count = f"{len(single_models)} model" + ("" if len(single_models) == 1 else "s")
+        raise LineupError(
+            f"SINGLE_MODELS has {count}; it needs at least {MIN_SINGLE_MODELS}"
+            f" (1 for the hearing + {MIN_SPARES} spare)."
+        )
+    if model is None:
+        model = single_models[0]
+    elif model not in single_models:
+        raise LineupError(f"{model} is not in SINGLE_MODELS, so it cannot be chosen.")
+
+    assignments = [Assignment(judge.key, Pool.JUDGE, model) for judge in case.judges] + [
+        Assignment(rep.key, Pool.REPRESENTATIVE, model) for rep in case.representatives
+    ]
+    spares = tuple(m for m in single_models if m != model)
+    return Lineup(
+        seed=seed,
+        require_distinct_families=False,  # the family rule is for multi-model mode only
+        assignments=assignments,
+        # Every entity draws from the same list; both keys keep the record's shape.
+        spares={Pool.JUDGE: spares, Pool.REPRESENTATIVE: spares},
+        mode=HearingMode.SINGLE,
+    )
 
 
 def draw_lineup(
@@ -266,10 +318,24 @@ async def lineup_from_settings(
     case: Case,
     settings: Settings,
     *,
+    mode: HearingMode | None = None,
+    model: str | None = None,
     seed: int | None = None,
     catalog: ModelCatalog | None = None,
 ) -> Lineup:
-    """Draw a lineup from the pools in settings, checked against the live catalog if enabled."""
+    """Draw a lineup from settings, checked against the live catalog if enabled.
+
+    The mode is the one passed in, or else settings.hearing_mode. A model may be passed only in
+    single-model mode; it must be in SINGLE_MODELS. Raises LineupError, with the reason.
+    """
+    mode = mode or settings.hearing_mode
+    if mode is HearingMode.SINGLE:
+        return draw_single_lineup(case, settings.single_models, model=model, seed=seed)
+    if model is not None:
+        raise LineupError(
+            f"A model ({model}) can only be chosen in single-model mode, not in multi-model mode."
+        )
+
     judge_pool = settings.judge_models
     representative_pool = settings.representative_models
 
