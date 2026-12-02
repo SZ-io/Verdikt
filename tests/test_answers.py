@@ -394,6 +394,7 @@ def test_text_before_the_first_item_only_warns():
         "Jon was justified: she had promised more war.",
         "Jon was justified because she had promised more war",
         "Jon was justified because she had promised more war.",
+        "No. 5 on the list of agreed facts shows that Jon loved her.",
     ],
     ids=[
         "e.g.",
@@ -405,6 +406,7 @@ def test_text_before_the_first_item_only_warns():
         "colon",
         "no full stop",
         "full stop",
+        "No. before a digit",
     ],
 )
 def test_lenient_sentence_check(position):
@@ -423,6 +425,8 @@ def test_lenient_sentence_check(position):
         "Jon was justified, since the answer to any other way was no. "
         "She would have burned more cities.",
         "Jon met her where the road turns into the main st. She would have burned more cities.",
+        # B49: "No." with no digit after it is the answer "No.", not the abbreviation.
+        "No. Jon murdered his queen, who was unarmed and had no trial.",
     ],
 )
 def test_clear_second_sentence(position):
