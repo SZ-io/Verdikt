@@ -651,7 +651,7 @@ async def test_a_retry_does_not_get_a_fresh_deadline():
     calls = []
 
     async def keep_alives_then_drop():
-        end = time.monotonic() + 0.07
+        end = time.monotonic() + 0.5
         while time.monotonic() < end:
             yield KEEP_ALIVE
             await asyncio.sleep(0.01)
@@ -662,8 +662,17 @@ async def test_a_retry_does_not_get_a_fresh_deadline():
         body = keep_alives_then_drop() if len(calls) == 1 else keep_alives_forever()
         return httpx.Response(200, content=body)
 
-    # No backoff, so the pause fits before the deadline and a second attempt really starts.
-    client = timed_client(handler, base_delay_s=0)
+    # Wide margins (B68): a 1 s deadline and a first drop at about 0.5 s, so a stall on a slow
+    # runner can neither end the first attempt early nor push the end past 1.25 s. No backoff,
+    # so the pause fits before the deadline and a second attempt really starts.
+    client = OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        sleep=Sleeps(),
+        timeout=httpx.Timeout(30.0),
+        call_timeout_s=1.0,
+        base_delay_s=0,
+    )
     began = time.monotonic()
     with pytest.raises(LLMError, match="no complete reply") as failure:
         await collect(client)
@@ -671,8 +680,8 @@ async def test_a_retry_does_not_get_a_fresh_deadline():
 
     assert len(calls) == 2
     assert failure.value.kind is FailureKind.TRANSIENT
-    assert elapsed >= 0.1  # a call never ends before its deadline
-    assert elapsed < 0.15  # a fresh deadline for the retry would end at about 0.17 s
+    assert elapsed >= 1.0  # a call never ends before its deadline
+    assert elapsed < 1.25  # a fresh deadline for the retry would end at about 1.5 s
 
 
 async def test_no_pause_runs_past_the_deadline():
