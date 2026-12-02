@@ -122,6 +122,11 @@ Bugs we found and how we fixed them.
   Problem: CLAUDE.md and the case pack say each advocate writes "separately". Only the judges are said to rule in parallel. Running advocates in parallel is a choice for step 8, but the README states it as how the flow works.
   Fix: say "separately", or mark it as the step 8 plan.
   Note: confirmed by the re-review of PR #45 (advocates argue "separately"; timing left to step 8; judges still in parallel).
+- [x] **B43. "Run it locally" says hearings run in the terminal demos, but no demo runs a hearing.**
+  Found: re-review of PR #45. Fixed in: PR #45.
+  Problem: the B40 fix says "Hearings run only in the terminal demos below". `fake_demo` writes one argument and three rulings on placeholder messages, `lineup_demo` draws models, `prompts_demo` prints prompts. Nothing runs four arguments into three rulings until the hearing engine (step 8).
+  Fix: say the demos show simulated answers (one argument, three rulings, the count), and that a full hearing runs from step 8, with the hearing page in step 10.
+  Note: confirmed by the re-review of PR #45 (all three demos run offline with no key; only `fake_demo` shows simulated answers; the sentence no longer claims a hearing runs; steps 8 and 10 match the roadmap).
 
 ## Open
 
@@ -149,7 +154,3 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
-- [ ] **B43. "Run it locally" says hearings run in the terminal demos, but no demo runs a hearing.**
-  Found: re-review of PR #45. Fixed in: PR #45 (awaiting review).
-  Problem: the B40 fix says "Hearings run only in the terminal demos below". `fake_demo` writes one argument and three rulings on placeholder messages, `lineup_demo` draws models, `prompts_demo` prints prompts. Nothing runs four arguments into three rulings until the hearing engine (step 8).
-  Fix: say the demos show simulated answers (one argument, three rulings, the count), and that a full hearing runs from step 8, with the hearing page in step 10.
