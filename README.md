@@ -11,6 +11,8 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 > **In progress.** The live site shows the case file today. You cannot run a hearing there yet:
 > the hearing page is planned for step 10. See [what's built and what's next](#whats-built-and-whats-next).
 
+Screenshot of a hearing: planned (step 10).
+
 ## Contents
 
 - [What Verdikt is](#what-verdikt-is)
@@ -20,6 +22,7 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 - [What's built and what's next](#whats-built-and-whats-next)
 - [Tech stack](#tech-stack)
 - [Run it locally](#run-it-locally)
+- [Cost and safety limits](#cost-and-safety-limits)
 - [Tests and quality](#tests-and-quality)
 - [How the project is built](#how-the-project-is-built)
 - [Documentation map](#documentation-map)
@@ -150,6 +153,20 @@ These run in the terminal, use simulated answers and cost nothing:
 | `uv run python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
 | `uv run python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
 | `uv run python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
+
+## Cost and safety limits
+
+| Limit | Status |
+|---|---|
+| Every model call sets `max_tokens`, so no answer can grow without limit | Built |
+| Hidden reasoning ("thinking") tokens are capped on every call | Built |
+| Tests and demos run offline with the fake client, so they never spend credits | Built |
+| No API key on the hosting service: the live site makes no model calls | Built |
+| A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
+| A hard credit limit on the OpenRouter key, as the last line of defence | Planned (step 13) |
+
+How the key is kept on the server, and how to report a security problem:
+[`SECURITY.md`](SECURITY.md).
 
 ## Tests and quality
 
