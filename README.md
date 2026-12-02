@@ -212,12 +212,11 @@ flowchart LR
 | [`docs/how-it-works.md`](docs/how-it-works.md) | Each part of the app, in plain language | Done, grows each step |
 | [`docs/roadmap.md`](docs/roadmap.md) | Steps, status and pull requests | Done, grows each step |
 | [`docs/bug-report.md`](docs/bug-report.md) | Every bug found and how it was fixed | Done, grows each step |
-| [`docs/decisions.md`](docs/decisions.md) | Early decision notes | To be replaced by decision records ([#38](https://github.com/SZ-io/Verdikt/issues/38)) |
+| [`docs/adr/`](docs/adr/) | One decision record per key decision: context, decision, alternatives, consequences | Done |
 | [`openspec/`](openspec/) | Specs and archived OpenSpec changes | Done |
 | [`SECURITY.md`](SECURITY.md) | Reporting a problem; how the key and budget are protected | Done |
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
 | `docs/verification/` | How each finished step was checked | Planned ([#44](https://github.com/SZ-io/Verdikt/issues/44)) |
-| `docs/adr/` | One decision record per key decision | Planned ([#38](https://github.com/SZ-io/Verdikt/issues/38)) |
 | `docs/architecture.md` | Modules, hearing flow and testing | Planned after step 8 ([#39](https://github.com/SZ-io/Verdikt/issues/39)) |
 
 ## Security, course and license
