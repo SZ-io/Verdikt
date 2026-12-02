@@ -205,11 +205,13 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [ ] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
-  Found: review of PR #48. Fixed in: PR #48 (awaiting review).
+- [x] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
+  Found: review of PR #48. Fixed in: PR #48.
   Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
   Fix: prompts row "step 6, PR #12; case pack PR #36"; facts row "step 3, PR #5; case pack PRs #33, #36, #37".
-- [ ] **B56. The intent doc assumes one repair request always fixes a broken answer.**
-  Found: review of PR #48. Fixed in: PR #48 (awaiting review).
+  Note: confirmed by the re-review of PR #48 (every PR and issue number in the table matches what it changed: #5 case.py, #7 llm.py, #9 lineup.py, #12 prompts.py, #33 case data and evidence rules and judge profiles in the prompts, #36 outputs.py and the flow, #37 order tests, #41 answers.py and count_verdicts, #3 is step 2 in the roadmap; issues #26, #27, #28, #29, #31 and #34 are the steps named).
+- [x] **B56. The intent doc assumes one repair request always fixes a broken answer.**
+  Found: review of PR #48. Fixed in: PR #48.
   Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
   Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
+  Note: confirmed by the re-review of PR #48 (Assumptions now says the repair is expected to fix most broken answers and that the after-repair case is decided in step 8, matching the open question in #26).
