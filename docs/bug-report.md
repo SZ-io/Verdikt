@@ -157,6 +157,56 @@ Bugs we found and how we fixed them.
   Problem: the main ruleset does not require branches to be up to date, so two PRs that pass CI alone can break main together.
   Fix: turn on "Require branches to be up to date before merging" in the main ruleset (owner).
   Note: confirmed by the review of PR #47: the main ruleset has `strict_required_status_checks_policy: true` (checked with `gh api repos/SZ-io/Verdikt/rulesets`).
+- [x] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
+  Found: review of PR #48. Fixed in: PR #48.
+  Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
+  Fix: prompts row "step 6, PR #12; case pack PR #36"; facts row "step 3, PR #5; case pack PRs #33, #36, #37".
+  Note: confirmed by the re-review of PR #48 (every PR and issue number in the table matches what it changed: #5 case.py, #7 llm.py, #9 lineup.py, #12 prompts.py, #33 case data and evidence rules and judge profiles in the prompts, #36 outputs.py and the flow, #37 order tests, #41 answers.py and count_verdicts, #3 is step 2 in the roadmap; issues #26, #27, #28, #29, #31 and #34 are the steps named).
+- [x] **B56. The intent doc assumes one repair request always fixes a broken answer.**
+  Found: review of PR #48. Fixed in: PR #48.
+  Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
+  Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
+  Note: confirmed by the re-review of PR #48 (Assumptions now says the repair is expected to fix most broken answers and that the after-repair case is decided in step 8, matching the open question in #26).
+- [x] **B57. ADR 0008 says the review of PR #47 confirmed B49–B54, but B50 is still open.**
+  Found: review of PR #49. Fixed in: PR #49.
+  Problem: the second Good consequence cites "B44 and B49–B54, confirmed by the review of PR #47". B50 (contradictory ParseResult states) was not fixed in PR #47. It is open, with "Fix at: before step 9".
+  Fix: "B44, B49 and B51–B54".
+  Note: confirmed by the re-review of PR #49 (0008 now cites "B44, B49 and B51–B54"; B50 is still open with "Fix at: before step 9", and the other six are ticked with notes from the review of PR #47).
+- [x] **B58. ADR 0008 credits PR #32 with the whole decision, but most of it came from other PRs.**
+  Found: review of PR #49. Fixed in: PR #49.
+  Problem: PR #32 wrote "Each piece of work is an OpenSpec change". Limiting OpenSpec to changes in behavior, so that docs-only work, tooling and bug fixes skip it, came in PR #40 (commit a64c2c2, B31). The fresh-session review and the archive-as-last-commit rule came in PR #41 (commit 297ffd1, definition of done for each PR). The rule that a bug is ticked only after an independent review came in PR #14 (commit f96bb69, 2026-10-21). The record shows only one source, "2026-12-01 (PR #32)".
+  Fix: in the Date line, name each part's source: OpenSpec, PR #32; scope limited to behavior, PR #40; fresh-session review and archive last, PR #41; bug ticks, PR #14 (2026-10-21).
+  Note: confirmed by the re-review of PR #49 (0008's Date line names each source, and each was checked: commit f96bb69 merged in PR #14 on 2026-10-21; OpenSpec scaffold in PR #32; commit a64c2c2 (B31) in PR #40; commit 297ffd1 in PR #41; all on 2026-12-01 except PR #14). The index row now shows 2026-10-21; 2026-12-01.
+- [x] **B59. ADR 0001 says the skeleton was deployed in PR #2.**
+  Found: review of PR #49. Fixed in: PR #49.
+  Problem: "The skeleton (one page, `/healthz`, Docker, CI) was deployed first, in PR #2." The body of PR #2 says "Render deploy follows in a separate step after this merges". The roadmap gives step 2 (Deploy) as PR #3, and ADR 0002 also dates the hosting to PR #3.
+  Fix: "was built first, in PR #2, and deployed on Render in step 2 (PR #3)".
+  Note: confirmed by the re-review of PR #49 (0001 says built in PR #2 and deployed on Render in step 2, PR #3, which matches the body of PR #2, the body of PR #3 and the roadmap row for step 2).
+- [x] **B60. ADR 0004 attributes a later quote to the first CLAUDE.md.**
+  Found: review of PR #49. Fixed in: PR #49.
+  Problem: the record says the first CLAUDE.md "kept it as an open decision ('Build nothing beyond the count until this is decided')". The first CLAUDE.md (commit 417caba) said "UNRESOLVED: the lecturer may expect a majority verdict." The quoted words came a day later, in commit c5446bf (PR #10, 2026-10-20).
+  Fix: say the open decision and the quote were added in PR #10, or quote the first version's "UNRESOLVED" line.
+  Note: confirmed by the re-review of PR #49 (0004 quotes the first CLAUDE.md's "UNRESOLVED: the lecturer may expect a majority verdict." word for word from commit 417caba, and dates "Build nothing beyond the count until this is decided" to commit c5446bf, merged in PR #10).
+- [x] **B61. The ADR index does not match the records.**
+  Found: review of PR #49. Fixed in: PR #49.
+  Problem: (1) the index row for 0003 shows only 2026-10-19, but the record has two dates on purpose (OpenRouter on 2026-10-19, the two modes on 2026-12-02). (2) The index says every line is based on CLAUDE.md, the issues and PRs, and the archived `design.md` files. The records also cite OpenSpec proposals (0004, 0006), git commits (0003 `c5446bf`), the intent doc (0005) and the old decision note (0001, 0002, 0005).
+  Fix: give 0003 both dates in the index (`2026-10-19; 2026-12-02`), and add the proposals, git history, `docs/intent.md` and the retired decision notes to the list of sources.
+  Note: confirmed by the re-review of PR #49 (the index shows both dates for 0003 and 0008, matching the records; the source list adds the proposals, git history, git commits, docs/intent.md and the retired decision note; every link resolves).
+- [x] **B62. B48 still says its network block is "awaiting review", though the review confirmed it.**
+  Found: writing the verification files (PR #50). Fixed in: PR #50.
+  Problem: B48's Found line says "Network block fixed in: PR #47 (awaiting review)", while its own note says the review of PR #47 confirmed the network block.
+  Fix: "Network block fixed in: PR #47".
+  Note: confirmed by the review of PR #50 (B48's Found line says "Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client: Fix at: step 8."; B48 stays open under "Open" for the scripted fake client; the move of B48's other lines was checked line by line).
+- [x] **B63. Ticked bugs B55–B61 sit under the "Open" heading.**
+  Found: writing the verification files (PR #50). Fixed in: PR #50.
+  Problem: B55–B61 are fixed and confirmed, but they were added after the open entries, so a reader scanning "Open" sees them as open.
+  Fix: move them to the "Fixed" section.
+  Note: confirmed by the review of PR #50 (B55–B61 sit under "Fixed", after B54; every line removed from "Open" reappears unchanged under "Fixed"; "Open" now holds only unticked entries).
+- [x] **B64. A verification file cannot hold its own merge commit, and PR #50 has no entry.**
+  Found: review of PR #50. Fixed in: PR #50.
+  Problem: the definition of done for each PR (CLAUDE.md, the PR template) asks for a `docs/verification/` file in the PR, and the format in `docs/verification/README.md` asks for the merge commit and date, which do not exist until the PR merges. PR #50 adds the rule but is itself in no file: `docs-foundation.md` and the index list only #45, #48 and #49.
+  Fix: a new verification file links its own PR and writes "Merge: see PR #N" (and "CI at merge: see PR #N") instead of a commit hash, since `main` accepts only PRs and the PR records the merge commit and date; backfilled files keep their merge commits. Stated in `docs/verification/README.md` ("When a file is written"), the CLAUDE.md definition of done and the PR template. PR #50 (issue #44) added to `docs-foundation.md` and the index on that basis.
+  Note: confirmed by the re-review of PR #50 (the fix commits since the review touch only those five files; README format, CLAUDE.md and the PR template agree; `docs-foundation.md` lists #50 in every table, with "Merge: see PR #50"; the index row lists #50; CI green).
 
 ## Open
 
@@ -197,46 +247,11 @@ Bugs we found and how we fixed them.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
 - [ ] **B48. The fake client can never fail, and tests could reach the internet.**
-  Found: pre-step-8 audit. Network block fixed in: PR #47 (awaiting review). Scripted fake client: fix at step 8.
+  Found: pre-step-8 audit. Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client: Fix at: step 8.
   Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
-  Fix: make any test that opens a network connection fail (this PR); give the fake client scripted failures for the engine's tests (step 8).
+  Fix: make any test that opens a network connection fail (PR #47); give the fake client scripted failures for the engine's tests (step 8).
   Note: the network block is confirmed by the review of PR #47 (DNS lookups, TCP over IPv4 and IPv6, httpx, urllib, asyncio and socket.create_connection all fail with NetworkBlocked; asyncio still runs). Plain UDP sendto is not blocked; nothing in the project uses it. Stays open for the scripted fake client (step 8).
 - [ ] **B50. A ParseResult can hold contradictory states.**
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [x] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
-  Found: review of PR #48. Fixed in: PR #48.
-  Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
-  Fix: prompts row "step 6, PR #12; case pack PR #36"; facts row "step 3, PR #5; case pack PRs #33, #36, #37".
-  Note: confirmed by the re-review of PR #48 (every PR and issue number in the table matches what it changed: #5 case.py, #7 llm.py, #9 lineup.py, #12 prompts.py, #33 case data and evidence rules and judge profiles in the prompts, #36 outputs.py and the flow, #37 order tests, #41 answers.py and count_verdicts, #3 is step 2 in the roadmap; issues #26, #27, #28, #29, #31 and #34 are the steps named).
-- [x] **B56. The intent doc assumes one repair request always fixes a broken answer.**
-  Found: review of PR #48. Fixed in: PR #48.
-  Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
-  Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
-  Note: confirmed by the re-review of PR #48 (Assumptions now says the repair is expected to fix most broken answers and that the after-repair case is decided in step 8, matching the open question in #26).
-- [x] **B57. ADR 0008 says the review of PR #47 confirmed B49–B54, but B50 is still open.**
-  Found: review of PR #49. Fixed in: PR #49.
-  Problem: the second Good consequence cites "B44 and B49–B54, confirmed by the review of PR #47". B50 (contradictory ParseResult states) was not fixed in PR #47. It is open, with "Fix at: before step 9".
-  Fix: "B44, B49 and B51–B54".
-  Note: confirmed by the re-review of PR #49 (0008 now cites "B44, B49 and B51–B54"; B50 is still open with "Fix at: before step 9", and the other six are ticked with notes from the review of PR #47).
-- [x] **B58. ADR 0008 credits PR #32 with the whole decision, but most of it came from other PRs.**
-  Found: review of PR #49. Fixed in: PR #49.
-  Problem: PR #32 wrote "Each piece of work is an OpenSpec change". Limiting OpenSpec to changes in behavior, so that docs-only work, tooling and bug fixes skip it, came in PR #40 (commit a64c2c2, B31). The fresh-session review and the archive-as-last-commit rule came in PR #41 (commit 297ffd1, definition of done for each PR). The rule that a bug is ticked only after an independent review came in PR #14 (commit f96bb69, 2026-10-21). The record shows only one source, "2026-12-01 (PR #32)".
-  Fix: in the Date line, name each part's source: OpenSpec, PR #32; scope limited to behavior, PR #40; fresh-session review and archive last, PR #41; bug ticks, PR #14 (2026-10-21).
-  Note: confirmed by the re-review of PR #49 (0008's Date line names each source, and each was checked: commit f96bb69 merged in PR #14 on 2026-10-21; OpenSpec scaffold in PR #32; commit a64c2c2 (B31) in PR #40; commit 297ffd1 in PR #41; all on 2026-12-01 except PR #14). The index row now shows 2026-10-21; 2026-12-01.
-- [x] **B59. ADR 0001 says the skeleton was deployed in PR #2.**
-  Found: review of PR #49. Fixed in: PR #49.
-  Problem: "The skeleton (one page, `/healthz`, Docker, CI) was deployed first, in PR #2." The body of PR #2 says "Render deploy follows in a separate step after this merges". The roadmap gives step 2 (Deploy) as PR #3, and ADR 0002 also dates the hosting to PR #3.
-  Fix: "was built first, in PR #2, and deployed on Render in step 2 (PR #3)".
-  Note: confirmed by the re-review of PR #49 (0001 says built in PR #2 and deployed on Render in step 2, PR #3, which matches the body of PR #2, the body of PR #3 and the roadmap row for step 2).
-- [x] **B60. ADR 0004 attributes a later quote to the first CLAUDE.md.**
-  Found: review of PR #49. Fixed in: PR #49.
-  Problem: the record says the first CLAUDE.md "kept it as an open decision ('Build nothing beyond the count until this is decided')". The first CLAUDE.md (commit 417caba) said "UNRESOLVED: the lecturer may expect a majority verdict." The quoted words came a day later, in commit c5446bf (PR #10, 2026-10-20).
-  Fix: say the open decision and the quote were added in PR #10, or quote the first version's "UNRESOLVED" line.
-  Note: confirmed by the re-review of PR #49 (0004 quotes the first CLAUDE.md's "UNRESOLVED: the lecturer may expect a majority verdict." word for word from commit 417caba, and dates "Build nothing beyond the count until this is decided" to commit c5446bf, merged in PR #10).
-- [x] **B61. The ADR index does not match the records.**
-  Found: review of PR #49. Fixed in: PR #49.
-  Problem: (1) the index row for 0003 shows only 2026-10-19, but the record has two dates on purpose (OpenRouter on 2026-10-19, the two modes on 2026-12-02). (2) The index says every line is based on CLAUDE.md, the issues and PRs, and the archived `design.md` files. The records also cite OpenSpec proposals (0004, 0006), git commits (0003 `c5446bf`), the intent doc (0005) and the old decision note (0001, 0002, 0005).
-  Fix: give 0003 both dates in the index (`2026-10-19; 2026-12-02`), and add the proposals, git history, `docs/intent.md` and the retired decision notes to the list of sources.
-  Note: confirmed by the re-review of PR #49 (the index shows both dates for 0003 and 0008, matching the records; the source list adds the proposals, git history, git commits, docs/intent.md and the retired decision note; every link resolves).

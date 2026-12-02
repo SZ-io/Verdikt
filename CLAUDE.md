@@ -46,6 +46,8 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Bugs found are logged in docs/bug-report.md.
 - Independent fresh-session review passed.
 - OpenSpec change archived as the last commit (if the PR has one).
+- A docs/verification/ file for this step, written in the same PR and linking it. It says "Merge: see PR #N"
+  instead of a commit hash: main accepts only PRs, so nothing is filled in after a merge, and the PR records the merge commit and date.
 
 ## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
@@ -129,7 +131,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - Keep the app working at every merge.
 - Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
 - Bugs are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
-- When a step is merged, update docs/roadmap.md in the same PR or right after.
+- Each step updates docs/roadmap.md in the same PR, before merging.
 
 ## Spec workflow (OpenSpec)
 - An OpenSpec change (propose, apply, archive) is needed when a change alters how the app behaves. Each one has one issue, one branch and one PR.

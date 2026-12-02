@@ -216,7 +216,7 @@ flowchart LR
 | [`openspec/`](openspec/) | Specs and archived OpenSpec changes | Done |
 | [`SECURITY.md`](SECURITY.md) | Reporting a problem; how the key and budget are protected | Done |
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
-| `docs/verification/` | How each finished step was checked | Planned ([#44](https://github.com/SZ-io/Verdikt/issues/44)) |
+| [`docs/verification/`](docs/verification/) | How each finished step was planned, checked and reviewed | Done, grows each step |
 | `docs/architecture.md` | Modules, hearing flow and testing | Planned after step 8 ([#39](https://github.com/SZ-io/Verdikt/issues/39)) |
 
 ## Security, course and license
