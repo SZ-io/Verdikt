@@ -347,6 +347,21 @@ def _bad_ending(
     return None
 
 
+@dataclass
+class _AttemptState:
+    """What one attempt has seen so far, so a failure can still report the usage (B22).
+
+    Filled in by _one_attempt as the reply arrives, and read by stream's error handling, which
+    is where errors raised by httpx itself (a dropped connection, a corrupt body) are caught.
+    """
+
+    reported: dict | None = None  # the last usage the stream reported
+    text_sent: bool = False  # True once any text has been handed to the caller
+
+    def usage(self, model: str, start: float) -> Usage | None:
+        return _usage_from(model, self.reported, start)
+
+
 class OpenRouterClient:
     """Streams replies from OpenRouter, retrying short-lived failures.
 
@@ -389,20 +404,29 @@ class OpenRouterClient:
     ) -> AsyncIterator[str | Usage]:
         body = _request_body(model, messages, max_tokens, max_reasoning_tokens)
         start = time.monotonic()
-        text_sent = False
         for attempt in range(1, self._max_attempts + 1):
+            state = _AttemptState()  # a retried attempt starts its reply from scratch
             try:
-                async for item in self._one_attempt(model, body, start):
+                async for item in self._one_attempt(model, body, start, state):
                     if isinstance(item, str):
-                        text_sent = True
+                        state.text_sent = True
                     yield item
                 return
+            except httpx.DecodingError:
+                # A corrupt (for example badly compressed) body: the provider's fault, not
+                # retried here; the hearing can move the speaker to a spare (B24).
+                raise LLMError(
+                    f"{model}: the reply could not be decoded",
+                    kind=FailureKind.PROVIDER,
+                    usage=state.usage(model, start),
+                ) from None
             except (_Retryable, httpx.TransportError) as exc:
                 reason = exc.reason if isinstance(exc, _Retryable) else type(exc).__name__
-                if text_sent:
+                if state.text_sent:
                     raise LLMError(
                         f"{model}: the reply broke off midway ({reason})",
                         kind=FailureKind.TRANSIENT,
+                        usage=state.usage(model, start),
                     ) from None
                 if attempt == self._max_attempts:
                     status = exc.status if isinstance(exc, _Retryable) else None
@@ -410,6 +434,7 @@ class OpenRouterClient:
                         f"{model}: failed after {attempt} attempts (last: {reason})",
                         kind=FailureKind.TRANSIENT,
                         status=status,
+                        usage=state.usage(model, start),
                     ) from None
                 retry_after = exc.retry_after if isinstance(exc, _Retryable) else None
                 delay = self._delay(attempt, retry_after)
@@ -424,7 +449,7 @@ class OpenRouterClient:
                 await self._sleep(delay)
 
     async def _one_attempt(
-        self, model: str, body: dict, start: float
+        self, model: str, body: dict, start: float, state: _AttemptState
     ) -> AsyncIterator[str | Usage]:
         headers = {"Authorization": f"Bearer {self._api_key}"}
         async with self._http.stream("POST", OPENROUTER_URL, json=body, headers=headers) as resp:
@@ -440,20 +465,21 @@ class OpenRouterClient:
                     status=resp.status_code,
                 )
 
-            reported: dict | None = None
             finished = has_text = False
             finish_reason = None
             async for payload in _sse_data(resp):
                 if payload == "[DONE]":
                     finished = True
                     break
-                chunk = self._read_chunk(model, payload)
+                chunk = self._read_chunk(model, payload, state.usage(model, start))
+                state.reported = chunk.usage or state.reported
                 if chunk.error is not None:
                     error = chunk.error
                     message = error.get("message", error) if isinstance(error, dict) else error
                     raise LLMError(
                         self._scrub(f"{model}: provider error: {message}"),
                         kind=FailureKind.PROVIDER,
+                        usage=state.usage(model, start),
                     )
                 for choice in chunk.choices:
                     piece = choice.delta.content if choice.delta else None
@@ -461,9 +487,8 @@ class OpenRouterClient:
                         has_text = has_text or bool(piece.strip())
                         yield piece
                     finish_reason = choice.finish_reason or finish_reason
-                reported = chunk.usage or reported
 
-        usage = _usage_from(model, reported, start)
+        usage = state.usage(model, start)
         problem = _bad_ending(finished, finish_reason, has_text, usage)
         if problem:
             kind, reason = problem
@@ -472,18 +497,19 @@ class OpenRouterClient:
             raise LLMError(f"{model}: {reason}", kind=kind, usage=usage)
         yield usage
 
-    def _read_chunk(self, model: str, payload: str) -> _Chunk:
+    def _read_chunk(self, model: str, payload: str, usage: Usage | None) -> _Chunk:
         """One piece of the stream, checked against the shape above.
 
-        Anything else (not JSON, a list, wrong types, ...) becomes an LLMError, so a strange
-        reply can never crash the caller with some other kind of error.
+        Anything else (not JSON, a list, wrong types, ...) becomes an LLMError, carrying any
+        usage already reported, so a strange reply can never crash the caller with some other
+        kind of error.
         """
         try:
             return _Chunk.model_validate_json(payload)
         except ValidationError as exc:
             kind = "not JSON" if exc.errors()[0]["type"] == "json_invalid" else "unexpected shape"
             raise LLMError(
-                f"{model}: unreadable reply ({kind})", kind=FailureKind.PROVIDER
+                f"{model}: unreadable reply ({kind})", kind=FailureKind.PROVIDER, usage=usage
             ) from None
 
     def _delay(self, attempt: int, retry_after: float | None) -> float:

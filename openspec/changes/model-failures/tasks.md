@@ -15,9 +15,9 @@
 
 ## 3. Usage, network and decoding errors (B22, B24)
 
-- [ ] 3.1 Add `_AttemptState` and attach the last reported usage to every `LLMError` raised after it, in `_one_attempt` and in `stream`'s exception handler (design D5) (B22)
-- [ ] 3.2 Catch `httpx.DecodingError` in `stream` and raise `provider` without a retry; a `TransportError` after text stays `transient` "broke off midway" (design D6) (B24)
-- [ ] 3.3 Add tests: usage before an error chunk (kind `provider`, usage kept); usage before a dropped connection (kind `transient`, usage kept); no usage reported gives no usage; a body with `content-encoding: gzip` that is not gzip raises `provider`, not `httpx.DecodingError`; a drop after the first piece raises `transient` at once with "broke off midway"; verify the tests pass
+- [x] 3.1 Add `_AttemptState` and attach the last reported usage to every `LLMError` raised after it, in `_one_attempt` and in `stream`'s exception handler (design D5) (B22)
+- [x] 3.2 Catch `httpx.DecodingError` in `stream` and raise `provider` without a retry; a `TransportError` after text stays `transient` "broke off midway" (design D6) (B24)
+- [x] 3.3 Add tests: usage before an error chunk (kind `provider`, usage kept); usage before a dropped connection (kind `transient`, usage kept); no usage reported gives no usage; a body with `content-encoding: gzip` that is not gzip raises `provider`, not `httpx.DecodingError`; a drop after the first piece raises `transient` at once with "broke off midway"; verify the tests pass
 
 ## 4. One deadline per call (B25)
 

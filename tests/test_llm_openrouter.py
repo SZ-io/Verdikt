@@ -511,3 +511,95 @@ async def test_an_error_chunk_or_unreadable_piece_is_a_provider_failure(payload)
 
     assert failure.value.kind is FailureKind.PROVIDER
     assert failure.value.status is None
+
+
+# --- Usage kept on failure (B22), network and decoding errors (B24) -------------------------
+
+
+async def test_usage_reported_before_an_error_chunk_is_kept():
+    def handler(request):
+        return httpx.Response(
+            200,
+            content=sse(
+                {"choices": [{"delta": {"content": "Hello "}}], "usage": USAGE},
+                {"error": {"message": "model overloaded"}},
+            ),
+        )
+
+    with pytest.raises(LLMError, match="model overloaded") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.usage is not None
+    assert failure.value.usage.cost_usd == 0.00042
+    assert failure.value.usage.output_tokens == 3
+
+
+async def test_usage_reported_before_the_connection_drops_is_kept():
+    async def broken_stream():
+        first = {"choices": [{"delta": {"content": "Hello "}}], "usage": USAGE}
+        yield sse(first).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    with pytest.raises(LLMError, match="broke off midway") as failure:
+        await collect(make_client(lambda request: httpx.Response(200, content=broken_stream())))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.usage is not None
+    assert failure.value.usage.cost_usd == 0.00042
+
+
+async def test_usage_reported_before_an_unreadable_piece_is_kept():
+    def handler(request):
+        first = sse({"choices": [{"delta": {"content": "Hi"}}], "usage": USAGE}, done=False)
+        return httpx.Response(200, content=first + b"data: not json {\n\n")
+
+    with pytest.raises(LLMError, match="unreadable reply") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.usage is not None
+
+
+async def test_no_usage_reported_means_no_usage_on_the_error():
+    def handler(request):
+        return httpx.Response(200, content=sse({"error": {"message": "model overloaded"}}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.usage is None
+
+
+async def test_a_corrupt_compressed_reply_is_a_provider_failure():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, headers={"content-encoding": "gzip"}, content=b"not gzip")
+
+    with pytest.raises(LLMError, match="could not be decoded") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert not isinstance(failure.value, httpx.DecodingError)
+    assert len(calls) == 1
+
+
+async def test_a_drop_after_text_is_transient_and_not_retried():
+    calls = []
+
+    async def broken_stream():
+        yield sse({"choices": [{"delta": {"content": "Hello "}}]}).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=broken_stream())
+
+    with pytest.raises(LLMError, match="broke off midway") as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.usage is None
+    assert len(calls) == 1
