@@ -1,8 +1,9 @@
 """Everything each speaker is told: the prompts, their token ceilings and their version.
 
-The flow follows the case pack: each advocate writes one argument on their own, with no
-transcript; then each judge reads every argument and writes one ruling. The answer formats come
-from outputs.py. An answer that cannot be read back (answers.py) gets one repair request.
+The flow follows the case pack: each advocate writes one argument on their own, without seeing
+any other argument; then each judge reads every argument and writes one ruling. The answer
+formats come from outputs.py. An answer that cannot be read back (answers.py) gets one repair
+request.
 
 Prompts are built by looping over the case, so this module never names a character or judge.
 They never mention a model either: a model only ever sees the names from the case.
@@ -280,7 +281,7 @@ def advocate_system_prompt(rep: Representative, case: Case = CASE) -> str:
 def advocate_messages(rep: Representative, case: Case = CASE) -> list[Message]:
     """The messages for one advocate's argument: the fixed part, then the task and the format.
 
-    There is no transcript: each advocate argues on their own, from the case file only.
+    Each advocate argues on their own, from the case file only, and sees no other argument.
     """
     request = "\n\n".join(
         [

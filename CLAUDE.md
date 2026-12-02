@@ -53,7 +53,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Evidence: only the agreed facts and the HBO series up to Season 8, Episode 6. Jon is judged by what he could know at the time. Every guess or "what if" is labeled as a guess. Novels, interviews, fan theories and criminal law are not evidence.
 - Judges are never told who should win. They see the case file and the advocates' arguments only.
 - Each judge writes their own ruling in the pack's format: Verdict (exactly `JUSTIFIED` or `NOT JUSTIFIED`), Main principle, Reasons (at least two), Strongest objection, Doubt. No sentence.
-- Opinions are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
+- Rulings are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
 
 ## Stack
 - Python 3.12+, managed with uv. Commit `uv.lock`.
@@ -86,9 +86,9 @@ docs/            short intent, spec, architecture notes
 
 ## Hearing flow
 The case pack's sequence: plan (seed, seven distinct models) -> each of the four advocates writes one argument separately,
-from the same charge sheet, with no transcript -> each judge reads the charge sheet and all four arguments (in an order the
+from the same charge sheet, without seeing any other argument -> each judge reads the charge sheet and all four arguments (in an order the
 hearing picks per judge) and writes one ruling separately (in parallel), never seeing another judge's ruling.
-Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttal round (an optional extra, not in scope).
+Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttals: advocates answering each other is an optional extra, not in scope.
 
 ## Memory rules
 - Models have no memory. Every call carries everything that speaker may see: advocates get the case file only; judges get the case file and every advocate's argument.

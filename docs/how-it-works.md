@@ -9,9 +9,10 @@ glossary at the bottom.
 ### What it is
 
 Verdikt runs a hearing where seven AI **models** speak: in this case, four characters argue and
-three judges write opinions. Each of them is a different model, run by a different company. We
-reach all of them through one service, OpenRouter, which passes our questions on to the right
-model.
+three judges write rulings. Each of them is a different model (a mode where all seven share one
+model is planned, #34). Once real model ids are used, the seven also come from different
+companies (see "One model per company" below). We reach all of them through one service,
+OpenRouter, which passes our questions on to the right model.
 
 The **LLM client** is the part of our code that makes those calls. ("LLM" means large language
 model, the kind of AI that writes text.)
@@ -158,7 +159,7 @@ The code lives in [`src/verdikt/lineup.py`](../src/verdikt/lineup.py).
 The list of models to choose from is kept in the settings, not in the code, so it can be
 changed without touching the program. There are two lists, called **pools**:
 
-- The **judge pool**. Judges must read the whole hearing and write a careful opinion, so this
+- The **judge pool**. Judges must read the whole hearing and write a careful ruling, so this
   pool is meant for stronger models. Three are drawn from it.
 - The **representative pool**, for the four characters. Four are drawn from it.
 
@@ -316,7 +317,7 @@ Then they are asked for their argument, in the advocate's answer format (see bel
 - The answer format for a ruling (see below).
 
 Judges are never told which answer is right. The judges' prompts are identical except for the
-profile, and a test checks this. Judges also never see each other's opinions: there is simply
+profile, and a test checks this. Judges also never see each other's rulings: there is simply
 no way to pass one in.
 
 ### What counts as evidence
@@ -503,7 +504,9 @@ answer so they can be looked at later.
 Words are counted by the spaces between them. Sentences are counted carefully, so that only a
 clear second sentence counts: a full stop, question mark or exclamation mark, then a space and
 a new sentence starting with a capital letter. Abbreviations such as "e.g." or "Mr.", initials
-such as "D. B. Weiss", decimals, colons and semicolons never end a sentence.
+such as "D. B. Weiss", decimals, colons and semicolons never end a sentence. "No." counts as
+an abbreviation (for "number") only when a number follows, as in "No. 5"; on its own, as in
+"No. Jon murdered his queen", it is a full sentence.
 
 ### What a rejection looks like
 

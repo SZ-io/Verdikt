@@ -337,7 +337,7 @@ def test_each_argument_gets_its_own_labelled_block():
 
 
 def test_the_block_helper_accepts_any_set_of_arguments():
-    # General on purpose: a later round could show an advocate only some arguments.
+    # General on purpose: a later step could show an advocate only some arguments.
     assert len(argument_blocks(arguments_block(ARGUMENTS[:2]))) == 2
     assert argument_blocks(arguments_block([])) == []
 
