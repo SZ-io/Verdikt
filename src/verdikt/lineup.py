@@ -81,6 +81,10 @@ class Lineup:
     substitutions: list[Substitution] = field(default_factory=list)
     mode: HearingMode = HearingMode.MULTI
 
+    def __post_init__(self) -> None:
+        # Always hold the enum, even when built with the text "single" (B70).
+        self.mode = HearingMode(self.mode)
+
     def model_for(self, entity_key: str) -> str:
         return self._assignment(entity_key).model
 
@@ -90,7 +94,7 @@ class Lineup:
 
         Worked out from the mode and the swaps, never stored, so it cannot disagree with them.
         """
-        return self.mode is HearingMode.SINGLE and bool(self.substitutions)
+        return self.mode == HearingMode.SINGLE and bool(self.substitutions)
 
     def substitute(self, entity_key: str, reason: str) -> Substitution:
         """Give this entity the next usable spare, and record the swap.
@@ -103,7 +107,7 @@ class Lineup:
         The other entities keep their model, so the same model may be in use many times.
         """
         current = self._assignment(entity_key)
-        if self.mode is HearingMode.SINGLE:
+        if self.mode == HearingMode.SINGLE:
             model = self._next_single_spare(current)
         else:
             model = self._next_multi_spare(current)
@@ -347,20 +351,21 @@ async def lineup_from_settings(
     case: Case,
     settings: Settings,
     *,
-    mode: HearingMode | None = None,
+    mode: HearingMode | str | None = None,
     model: str | None = None,
     seed: int | None = None,
     catalog: ModelCatalog | None = None,
 ) -> Lineup:
     """Draw a lineup from settings, checked against the live catalog if enabled.
 
-    The mode is the one passed in, or else settings.hearing_mode. A model may be passed only in
+    The mode is the one passed in (the enum or its text, such as "single"), or else
+    settings.hearing_mode; unknown text raises LineupError. A model may be passed only in
     single-model mode; it must be in SINGLE_MODELS and, when the catalog is checked, listed
     there. Only the lists the mode uses are checked against the catalog. Raises LineupError,
     with the reason.
     """
-    mode = mode or settings.hearing_mode
-    if mode is HearingMode.SINGLE:
+    mode = _as_mode(mode) if mode is not None else settings.hearing_mode
+    if mode == HearingMode.SINGLE:
         return await _single_lineup_from_settings(case, settings, model, seed, catalog)
     if model is not None:
         raise LineupError(
@@ -411,6 +416,15 @@ async def _single_lineup_from_settings(
 
     # The size of the (checked) list is checked by the draw itself.
     return draw_single_lineup(case, single_models, model=model, seed=seed)
+
+
+def _as_mode(mode: HearingMode | str) -> HearingMode:
+    """The mode as the enum; plain text such as "single" is accepted (B70)."""
+    try:
+        return HearingMode(mode)
+    except ValueError:
+        allowed = ", ".join(m.value for m in HearingMode)
+        raise LineupError(f"Unknown hearing mode {mode!r}; allowed: {allowed}.") from None
 
 
 def _only_listed(name: str, models: list[str], listed: set[str]) -> list[str]:

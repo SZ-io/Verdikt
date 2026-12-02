@@ -535,3 +535,54 @@ def test_multi_mode_never_reports_single_model_with_substitution():
 
     assert lineup.substitutions
     assert not lineup.single_model_with_substitution
+
+
+# --- B70: a mode given as plain text -------------------------------------------------------
+
+
+async def test_the_text_single_gives_a_single_model_lineup():
+    lineup = await lineup_from_settings(CASE, Settings(_env_file=None), mode="single", seed=1)
+
+    assert lineup.mode is HearingMode.SINGLE
+    assert set(models(lineup)) == {SINGLE[0]}
+
+
+async def test_the_text_single_with_a_listed_model():
+    settings = Settings(_env_file=None, single_models=ABC)
+
+    lineup = await lineup_from_settings(CASE, settings, mode="single", model="x/b", seed=1)
+
+    assert lineup.mode is HearingMode.SINGLE
+    assert set(models(lineup)) == {"x/b"}
+
+
+async def test_the_text_multi_gives_a_multi_model_lineup():
+    settings = Settings(_env_file=None, hearing_mode=HearingMode.SINGLE)
+
+    lineup = await lineup_from_settings(CASE, settings, mode="multi", seed=1)
+
+    assert lineup.mode is HearingMode.MULTI
+    assert len(set(models(lineup))) == 7
+
+
+async def test_an_unknown_mode_text_gives_a_clear_error():
+    with pytest.raises(LineupError, match=r"Unknown hearing mode 'both'; allowed: multi, single"):
+        await lineup_from_settings(CASE, Settings(_env_file=None), mode="both", seed=1)
+
+
+def test_a_lineup_built_with_the_text_single_behaves_as_single_mode():
+    drawn = draw_single_lineup(CASE, ABC, seed=1)
+    lineup = Lineup(
+        seed=drawn.seed,
+        require_distinct_families=False,
+        assignments=list(drawn.assignments),
+        spares=drawn.spares,
+        mode="single",
+    )
+    judge = CASE.judges[0].key
+
+    assert lineup.mode is HearingMode.SINGLE
+    lineup.substitute(judge, "error")
+    assert lineup.model_for(judge) == "x/b"
+    assert models(lineup).count("x/a") == 6  # the in-use rule did not apply
+    assert lineup.single_model_with_substitution

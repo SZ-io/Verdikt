@@ -129,7 +129,7 @@ models per speaker is the engine's (PR 3).
 - Merge: see PR #56.
 
 ### Checks
-- Tests: 519 before, 556 after (37 new test cases; no existing test removed or weakened; the
+- Tests: 519 before, 561 after (42 new test cases, 5 of them for B70; no existing test removed or weakened; the
   offline-settings test now also covers `HEARING_MODE` and `SINGLE_MODELS`). ruff check, ruff
   format --check and `openspec validate --all --strict` pass. The prompt fingerprint test passes
   unchanged.
@@ -174,7 +174,11 @@ models per speaker is the engine's (PR 3).
 - CI at merge: see PR #56.
 
 ### Review
-- Independent fresh-session review: pending.
+- The review of PR #56 found B70 (a mode given as plain text, such as "single", quietly gave a
+  multi-model lineup). Fixed in PR #56, with `test_the_text_single_gives_a_single_model_lineup`,
+  `test_the_text_single_with_a_listed_model`, `test_the_text_multi_gives_a_multi_model_lineup`,
+  `test_an_unknown_mode_text_gives_a_clear_error` and
+  `test_a_lineup_built_with_the_text_single_behaves_as_single_mode`; awaiting the re-check.
 
 ### Open items carried forward
 - The cap of two models per speaker, the repair loop and the judges' argument order: PR 3 (#26).
