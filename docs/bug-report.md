@@ -137,11 +137,11 @@ Bugs we found and how we fixed them.
   Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
   Fix: treat "No." as an abbreviation only when a digit follows ("No. 5").
   Note: confirmed by the review of PR #47 ("No. Jon murdered his queen. ..." now counts as two sentences and "No. 5 on the list ..." as one; the new test fails on main and passes here). This also closes the gap noted under B35.
-- [x] **B51. Five behaviours the specs promise have no test.**
+- [x] **B51. Five behaviors the specs promise have no test.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: untested: a list item over its word guide (a warning), an empty list item (an error), the "between X and Y" count message, pools with too few different models, and Lineup.model_for with an unknown entity.
   Fix: one test for each.
-  Note: confirmed by the review of PR #47 (one test each for a long list item, an empty list item, the "between 3 and 4" message, pools with too few different models and model_for with an unknown entity; they pass on main too, as tests of existing behaviour should).
+  Note: confirmed by the review of PR #47 (one test each for a long list item, an empty list item, the "between 3 and 4" message, pools with too few different models and model_for with an unknown entity; they pass on main too, as tests of existing behavior should).
 - [x] **B52. Old-flow words remain: "opinion" in the judge prompt, and "transcript", "opening statement" and "round" elsewhere.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: the judge prompt says the other judges write "opinions", while the case pack and the formats say "ruling". case.py, tests and docs (how-it-works, roadmap, CLAUDE.md) still use words from the old flow.
@@ -205,3 +205,13 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [x] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
+  Found: review of PR #48. Fixed in: PR #48.
+  Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
+  Fix: prompts row "step 6, PR #12; case pack PR #36"; facts row "step 3, PR #5; case pack PRs #33, #36, #37".
+  Note: confirmed by the re-review of PR #48 (every PR and issue number in the table matches what it changed: #5 case.py, #7 llm.py, #9 lineup.py, #12 prompts.py, #33 case data and evidence rules and judge profiles in the prompts, #36 outputs.py and the flow, #37 order tests, #41 answers.py and count_verdicts, #3 is step 2 in the roadmap; issues #26, #27, #28, #29, #31 and #34 are the steps named).
+- [x] **B56. The intent doc assumes one repair request always fixes a broken answer.**
+  Found: review of PR #48. Fixed in: PR #48.
+  Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
+  Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
+  Note: confirmed by the re-review of PR #48 (Assumptions now says the repair is expected to fix most broken answers and that the after-repair case is decided in step 8, matching the open question in #26).
