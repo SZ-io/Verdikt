@@ -8,8 +8,8 @@ import httpx
 import pytest
 
 from verdikt.case import CASE
-from verdikt.config import Settings
-from verdikt.lineup import ModelCatalog, lineup_from_settings
+from verdikt.config import HearingMode, Settings
+from verdikt.lineup import LineupError, ModelCatalog, Pool, lineup_from_settings
 from verdikt.llm import OPENROUTER_MODELS_URL, FailureKind, LLMError, fetch_model_ids
 
 SAMPLE = json.loads((Path(__file__).parent / "data" / "openrouter_models_sample.json").read_text())
@@ -176,3 +176,99 @@ async def test_the_catalog_fetch_uses_the_same_status_table(handler, kind, statu
     assert failure.value.kind is kind
     assert failure.value.status == status
     assert len(calls) == 1  # one try: the catalog falls back to the last good list instead
+
+
+# --- The single-model list -----------------------------------------------------------------
+
+
+def listing(*ids: str) -> ModelCatalog:
+    """A catalog that lists exactly these ids."""
+
+    async def fetch() -> set[str]:
+        return set(ids)
+
+    return ModelCatalog(fetch=fetch)
+
+
+def single_settings(*models: str) -> Settings:
+    return Settings(
+        _env_file=None,
+        hearing_mode=HearingMode.SINGLE,
+        single_models=list(models),
+        check_catalog=True,
+    )
+
+
+async def test_a_retired_default_single_model_is_skipped(caplog):
+    caplog.set_level(logging.WARNING)
+    settings = single_settings("x/a", "x/b", "x/c")
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=listing("x/b", "x/c"))
+
+    assert {a.model for a in lineup.assignments} == {"x/b"}
+    assert lineup.spares[Pool.JUDGE] == ("x/c",)
+    assert "Dropping SINGLE_MODELS models not in the catalog: x/a" in caplog.text
+
+
+async def test_a_retired_chosen_single_model_gives_a_clear_error():
+    settings = single_settings("x/a", "x/b", "x/c")
+
+    with pytest.raises(LineupError, match="x/a cannot be chosen: the model catalog does not list"):
+        await lineup_from_settings(
+            CASE, settings, model="x/a", seed=1, catalog=listing("x/b", "x/c")
+        )
+
+
+async def test_a_chosen_model_not_in_the_list_is_named_before_the_catalog_is_read():
+    fetches = Fetches()
+    settings = single_settings("x/a", "x/b")
+
+    with pytest.raises(LineupError, match="other/x is not in SINGLE_MODELS"):
+        await lineup_from_settings(
+            CASE, settings, model="other/x", seed=1, catalog=ModelCatalog(fetch=fetches)
+        )
+    assert fetches.calls == 0
+
+
+async def test_too_few_listed_single_models_give_a_clear_error():
+    settings = single_settings("x/a", "x/b")
+
+    with pytest.raises(LineupError, match="SINGLE_MODELS has 1 model; it needs at least 2"):
+        await lineup_from_settings(CASE, settings, seed=1, catalog=listing("x/a"))
+
+
+async def test_unreachable_catalog_keeps_the_single_list_as_it_is(caplog):
+    caplog.set_level(logging.WARNING)
+    fetches = Fetches()
+    fetches.fail = True
+    settings = single_settings("x/a", "x/b")
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=ModelCatalog(fetch=fetches))
+
+    assert {a.model for a in lineup.assignments} == {"x/a"}
+    assert lineup.spares[Pool.JUDGE] == ("x/b",)
+    assert "using SINGLE_MODELS as it is" in caplog.text
+
+
+async def test_multi_mode_does_not_check_the_single_list():
+    # Every SINGLE_MODELS entry is unlisted, but a multi-mode hearing does not use them.
+    settings = Settings(
+        _env_file=None,
+        single_models=["retired/a", "retired/b"],
+        check_catalog=True,
+    )
+    catalog = listing(*settings.judge_models, *settings.representative_models)
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=catalog)
+
+    assert lineup.mode is HearingMode.MULTI
+    assert len({a.model for a in lineup.assignments}) == 7
+
+
+async def test_single_mode_does_not_check_the_pools():
+    # The pools are all unlisted, but a single-model hearing does not use them.
+    settings = single_settings("x/a", "x/b")
+
+    lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=listing("x/a", "x/b"))
+
+    assert {a.model for a in lineup.assignments} == {"x/a"}

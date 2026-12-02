@@ -2,12 +2,13 @@
 
 Run with: uv run python -m verdikt.lineup_demo
 
-It uses the default (fake) pools and never reads the live catalog, so it needs no internet.
+It uses the default (fake) pools and single-model list, and never reads the live catalog, so it
+needs no internet. It shows both modes: multi-model and single-model.
 """
 
 from verdikt.case import CASE
 from verdikt.config import Settings
-from verdikt.lineup import Lineup, Pool, draw_lineup
+from verdikt.lineup import Lineup, Pool, draw_lineup, draw_single_lineup
 
 LABELS = {rep.key: f"{rep.name} ({rep.seat.value})" for rep in CASE.representatives} | {
     judge.key: judge.label for judge in CASE.judges
@@ -15,7 +16,7 @@ LABELS = {rep.key: f"{rep.name} ({rep.seat.value})" for rep in CASE.representati
 
 
 def show(lineup: Lineup) -> None:
-    print(f"Seed {lineup.seed}")
+    print(f"Mode {lineup.mode.value}, seed {lineup.seed}")
     for assignment in lineup.assignments:
         print(f"  {LABELS[assignment.entity_key]:<40} {assignment.model}")
     for pool in Pool:
@@ -51,6 +52,18 @@ def main() -> None:
             require_distinct_families=True,
         )
     )
+
+    single_models = settings.single_models
+    print(f"== Single-model mode: every speaker uses the first of {len(single_models)} models ==")
+    single = draw_single_lineup(CASE, single_models, seed=1)
+    show(single)
+
+    print("== Single-model mode: a model fails; that speaker alone moves to the next one ==")
+    first_advocate = CASE.representatives[0].key
+    swap = single.substitute(first_advocate, "no answer after 3 attempts")
+    print(f"  {LABELS[first_advocate]}: {swap.old_model} -> {swap.new_model}")
+    print(f"  The other speakers keep {swap.old_model}.")
+    print(f"  Single-model with substitution: {single.single_model_with_substitution}\n")
 
 
 if __name__ == "__main__":

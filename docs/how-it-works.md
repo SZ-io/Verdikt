@@ -200,10 +200,22 @@ mistaken for real models.
 
 ### What it is
 
-Before a hearing starts, Verdikt decides which AI model will speak for whom. Each of the seven
-speakers (in this case, four characters and three judges) gets a different model. We call this
+Before a hearing starts, Verdikt decides which AI model will speak for whom. We call this
 pairing the **lineup**. The characters and judges stay the same; only the model behind each one
 changes.
+
+A hearing runs in one of two **modes** (a requirement of the course):
+
+- **Multi-model** (the default): each of the seven speakers (in this case, four characters and
+  three judges) gets a different model.
+- **Single-model**: all seven speakers use the same model.
+
+The setting `HEARING_MODE` says which mode a hearing uses when none is chosen for it: `multi` or
+`single`. It is `multi` for now. Choosing the mode for one hearing on the website comes in a
+later step. The prompts are exactly the same in both modes; only the models behind them change.
+The lineup always records its mode, so a hearing can be told apart later.
+
+The sections below, up to "Single-model mode", describe multi-model mode.
 
 Think of a theatre company with two groups of actors. Before each show, names are drawn from a
 hat to decide who plays which part. The stronger actors are kept in their own hat for the
@@ -263,6 +275,12 @@ switched on, any model in our pools that is no longer in the catalog is skipped 
 draw. The list is remembered for an hour, so it is not fetched before every hearing. If the
 list cannot be reached, Verdikt uses the pools as they are and carries on.
 
+In single-model mode the same check applies to `SINGLE_MODELS`, and only to it (the pools are
+only checked in multi-model mode). Retired models are skipped before the choice, so if the first
+model is gone, the next one becomes the default. If the model chosen for the hearing is gone,
+the program refuses with a clear message instead of quietly using another. If fewer than two
+models are left, it stops and says so.
+
 The check is off for now. Our tests use a saved copy of a small, made-up list, so they never
 need the internet.
 
@@ -271,6 +289,42 @@ need the internet.
 Each pool needs enough models for its speakers plus at least one spare: at least 4 in the
 judge pool and at least 5 in the representative pool. If a pool is too small, the program stops
 before the hearing and explains which pool is short and by how much.
+
+### Single-model mode
+
+In single-model mode, the two pools are not used. Instead there is one short list in the
+settings, `SINGLE_MODELS`, chosen by the owner, in order:
+
+- The **first** model in the list is the default: all seven speakers use it, unless a different
+  model from the list is chosen for the hearing. A model that is not in the list can never be
+  chosen; typing in any other name is refused with a clear message.
+- The **rest** of the list, in order, are the spares.
+- The list must hold at least two different models (one for the hearing and one spare). The
+  settings refuse an empty list when the program starts, and a hearing refuses a list with only
+  one model.
+
+For now the list holds two made-up names, `fake/single-model-1` and `fake/single-model-2`, so
+single-model mode also works offline and for free. A real name goes in just before the first
+real hearing.
+
+**When a model fails.** If the model stops answering for one speaker, only that speaker moves to
+the next model in the list (skipping the chosen model). The other six keep the chosen model. The
+swap is written down, as in multi-model mode. A hearing in which this happened is described as
+**"single-model with substitution"**: everyone used one model, except the speakers listed in the
+swaps. Verdikt works this out from the record each time; it is not stored as a third mode.
+
+A model that failed for one speaker can still be tried by another: failures are often passing
+problems, such as a busy server. If a speaker has no model left in the list, the program says
+so clearly.
+
+**Rules that apply only to multi-model mode.** "No model used twice" and "one model per company"
+do not apply here: using one model for everyone is the point of this mode.
+
+**The seed** is still drawn and recorded. Nothing is shuffled in this mode, but the hearing will
+use the seed to decide the order in which each judge reads the arguments.
+
+**How many models one speaker may try** (the first one plus one spare, at most two) is decided by
+the hearing itself, which comes next. The lineup only answers "which model next?".
 
 ### Try it yourself
 
@@ -282,19 +336,25 @@ uv run python -m verdikt.lineup_demo
 
 It works offline and costs nothing. It prints:
 
-1. A lineup for seed 1: each speaker next to the model drawn for them, then the spares.
+1. A lineup for seed 1, in multi-model mode: each speaker next to the model drawn for them,
+   then the spares.
 2. A lineup for seed 2, which is different. Running the demo again prints exactly the same two
    lineups, because the seeds are the same.
 3. A model failing: one judge's model is replaced by a spare from the judge pool, and the reason
    is recorded.
 4. A lineup with the one-model-per-family rule switched on, using short made-up names such as
    `a/x` and `b/y`.
+5. A single-model lineup: all seven speakers on the first model of the list, the rest as spares.
+6. A model failing in single-model mode: one character moves to the next model in the list, the
+   others keep theirs, and the lineup now counts as "single-model with substitution".
 
 ### Not built yet
 
-- Real model names in the pools. They go in just before the first real hearing.
+- Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
+  hearing.
 - The speaking order. It is decided when the hearing itself is built.
-- Using the lineup in an actual hearing.
+- Using the lineup in an actual hearing, including the limit of two models per speaker.
+- Choosing the mode, or the single model, for one hearing on the website.
 
 ## What each speaker is told (the prompts)
 

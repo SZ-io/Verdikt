@@ -45,7 +45,7 @@ end is the hearing engine, **planned for step 8**.
 
 ```mermaid
 flowchart TD
-  P["Plan: a recorded seed draws a different model for each of the seven speakers"]
+  P["Plan: a recorded seed; a different model for each speaker (multi-model)<br/>or one model for all seven (single-model)"]
   P --> A1["Jon Snow<br/>(defense)"]
   P --> A2["Tyrion Lannister<br/>(defense)"]
   P --> A3["Daenerys Targaryen<br/>(prosecution)"]
@@ -84,9 +84,10 @@ case data in `src/verdikt/case.py` is copied from it word for word, and a test c
 | Mode | What it means | Status |
 |---|---|---|
 | Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5) |
-| Single-model | All seven speakers use one model chosen from a short owner-set list, with the next model in the list as fallback. | Planned ([#34](https://github.com/SZ-io/Verdikt/issues/34), step 8) |
+| Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (the lineup, step 8, [#34](https://github.com/SZ-io/Verdikt/issues/34)) |
 
-Model ids live only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`), never in code. With
+The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode. Model ids live
+only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code. With
 no OpenRouter key, the app runs in **demo mode**: a fake client writes simulated answers offline,
 for free. The live site has no key yet, and makes no model calls.
 
@@ -101,7 +102,7 @@ for free. The live site has no key yet, and makes no model calls.
 | 6 | Prompts for every advocate and judge, version controlled | Done |
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
-| 8 | Hearing engine, including single-model mode | Next |
+| 8 | Hearing engine, including single-model mode | In progress |
 | 9 | Saving hearings | Planned |
 | 10 | Hearing page with live streaming | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |

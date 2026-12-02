@@ -1,13 +1,20 @@
 """Choose which model speaks for which entity in one hearing (the "lineup").
 
-Every entity in the case (each representative and each judge) gets its own model, and no model
-is used twice. Judges are drawn from the judge pool, representatives from the representative
-pool. Models left over in each pool are spares: if a model fails during a hearing, a spare
-from the same pool takes over, and the swap is recorded.
+A hearing runs in one of two modes.
 
-The draw is a shuffle driven by a seed (a number). The same seed and pools always give the
-same lineup, so a hearing can be reproduced. This module never names a model or an entity:
-model ids come from settings and entities come from the case.
+Multi-model: every entity in the case (each representative and each judge) gets its own model,
+and no model is used twice. Judges are drawn from the judge pool, representatives from the
+representative pool. Models left over in each pool are spares: if a model fails during a
+hearing, a spare from the same pool takes over, and the swap is recorded. The draw is a shuffle
+driven by a seed (a number). The same seed and pools always give the same lineup, so a hearing
+can be reproduced.
+
+Single-model: every entity gets the same model, chosen from the SINGLE_MODELS list. The rest of
+the list, in order, are the spares: if the model fails for one entity, that entity alone moves
+to the next model in the list, and the swap is recorded. A seed is still made and recorded.
+
+This module never names a model or an entity: model ids come from settings and entities come
+from the case.
 
 Optionally, the pools are first checked against OpenRouter's live list of models, so a model
 that has been retired is not drawn. If the list cannot be read, the pools are used as they are.
@@ -22,13 +29,16 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from verdikt.case import Case
-from verdikt.config import Settings
+from verdikt.config import HearingMode, Settings
 from verdikt.llm import LLMError, fetch_model_ids
 
 log = logging.getLogger(__name__)
 
 # How many unused models each pool must keep, so a failed model can always be replaced.
 MIN_SPARES = 1
+
+# Single-model mode: the chosen model plus at least one spare.
+MIN_SINGLE_MODELS = 1 + MIN_SPARES
 
 
 class Pool(Enum):
@@ -69,17 +79,46 @@ class Lineup:
     assignments: list[Assignment]
     spares: dict[Pool, tuple[str, ...]]  # in draw order; never part of the starting lineup
     substitutions: list[Substitution] = field(default_factory=list)
+    mode: HearingMode = HearingMode.MULTI
+
+    def __post_init__(self) -> None:
+        # Always hold the enum, even when built with the text "single" (B70).
+        self.mode = HearingMode(self.mode)
 
     def model_for(self, entity_key: str) -> str:
         return self._assignment(entity_key).model
 
-    def substitute(self, entity_key: str, reason: str) -> Substitution:
-        """Give this entity the next usable spare from its own pool, and record the swap.
+    @property
+    def single_model_with_substitution(self) -> bool:
+        """True for a single-model lineup in which at least one entity moved to another model.
 
-        A usable spare is not in the lineup, has not failed before, and (when families must be
-        distinct) does not share a family with any of the other entities' models.
+        Worked out from the mode and the swaps, never stored, so it cannot disagree with them.
+        """
+        return self.mode == HearingMode.SINGLE and bool(self.substitutions)
+
+    def substitute(self, entity_key: str, reason: str) -> Substitution:
+        """Give this entity the next usable spare, and record the swap.
+
+        Multi-model mode: the next spare from the entity's own pool that is not in the lineup,
+        has not failed before, and (when families must be distinct) does not share a family
+        with any of the other entities' models.
+
+        Single-model mode: the next model in the list that has not failed for this entity.
+        The other entities keep their model, so the same model may be in use many times.
         """
         current = self._assignment(entity_key)
+        if self.mode == HearingMode.SINGLE:
+            model = self._next_single_spare(current)
+        else:
+            model = self._next_multi_spare(current)
+
+        index = self.assignments.index(current)
+        self.assignments[index] = Assignment(entity_key, current.pool, model)
+        substitution = Substitution(entity_key, current.model, model, reason)
+        self.substitutions.append(substitution)
+        return substitution
+
+    def _next_multi_spare(self, current: Assignment) -> str:
         in_use = {a.model for a in self.assignments}
         failed = {s.old_model for s in self.substitutions} | {current.model}
         other_families = {family(a.model) for a in self.assignments if a is not current}
@@ -89,24 +128,71 @@ class Lineup:
                 continue
             if self.require_distinct_families and family(model) in other_families:
                 continue
-            break
-        else:
-            raise LineupError(
-                f"No usable spare left in the {current.pool.value} pool to replace"
-                f" {current.model} for {entity_key}."
-            )
+            return model
+        raise LineupError(
+            f"No usable spare left in the {current.pool.value} pool to replace"
+            f" {current.model} for {current.entity_key}."
+        )
 
-        index = self.assignments.index(current)
-        self.assignments[index] = Assignment(entity_key, current.pool, model)
-        substitution = Substitution(entity_key, current.model, model, reason)
-        self.substitutions.append(substitution)
-        return substitution
+    def _next_single_spare(self, current: Assignment) -> str:
+        # Only this entity's own failures count: a model that failed for another entity
+        # (often a passing error) may still be tried here.
+        own = [s for s in self.substitutions if s.entity_key == current.entity_key]
+        failed = {s.old_model for s in own} | {current.model}
+        for model in self.spares[current.pool]:
+            if model not in failed:
+                return model
+        raise LineupError(
+            f"No model left in SINGLE_MODELS to replace {current.model} for {current.entity_key}."
+        )
 
     def _assignment(self, entity_key: str) -> Assignment:
         for assignment in self.assignments:
             if assignment.entity_key == entity_key:
                 return assignment
         raise KeyError(entity_key)
+
+
+def draw_single_lineup(
+    case: Case,
+    single_models: list[str],
+    *,
+    model: str | None = None,
+    seed: int | None = None,
+) -> Lineup:
+    """Give every judge and representative in the case the same model (single-model mode).
+
+    The model is the one passed in, which must be in the list, or else the list's first entry.
+    The spares are the rest of the list, in order. With no seed, a random one is made; it is
+    stored in the lineup either way. Raises LineupError, with the reason, when the list has
+    fewer than MIN_SINGLE_MODELS different models or the model passed in is not in it.
+    """
+    if seed is None:
+        seed = secrets.randbelow(2**32)
+    single_models = list(dict.fromkeys(single_models))  # drop repeated ids, keep the order
+    if len(single_models) < MIN_SINGLE_MODELS:
+        count = f"{len(single_models)} model" + ("" if len(single_models) == 1 else "s")
+        raise LineupError(
+            f"SINGLE_MODELS has {count}; it needs at least {MIN_SINGLE_MODELS}"
+            f" (1 for the hearing + {MIN_SPARES} spare)."
+        )
+    if model is None:
+        model = single_models[0]
+    elif model not in single_models:
+        raise LineupError(f"{model} is not in SINGLE_MODELS, so it cannot be chosen.")
+
+    assignments = [Assignment(judge.key, Pool.JUDGE, model) for judge in case.judges] + [
+        Assignment(rep.key, Pool.REPRESENTATIVE, model) for rep in case.representatives
+    ]
+    spares = tuple(m for m in single_models if m != model)
+    return Lineup(
+        seed=seed,
+        require_distinct_families=False,  # the family rule is for multi-model mode only
+        assignments=assignments,
+        # Every entity draws from the same list; both keys keep the record's shape.
+        spares={Pool.JUDGE: spares, Pool.REPRESENTATIVE: spares},
+        mode=HearingMode.SINGLE,
+    )
 
 
 def draw_lineup(
@@ -167,6 +253,7 @@ def draw_lineup(
             Pool.JUDGE: tuple(m for m in judge_order if m not in chosen),
             Pool.REPRESENTATIVE: tuple(m for m in representative_order if m not in chosen),
         },
+        mode=HearingMode.MULTI,
     )
 
 
@@ -264,10 +351,27 @@ async def lineup_from_settings(
     case: Case,
     settings: Settings,
     *,
+    mode: HearingMode | str | None = None,
+    model: str | None = None,
     seed: int | None = None,
     catalog: ModelCatalog | None = None,
 ) -> Lineup:
-    """Draw a lineup from the pools in settings, checked against the live catalog if enabled."""
+    """Draw a lineup from settings, checked against the live catalog if enabled.
+
+    The mode is the one passed in (the enum or its text, such as "single"), or else
+    settings.hearing_mode; unknown text raises LineupError. A model may be passed only in
+    single-model mode; it must be in SINGLE_MODELS and, when the catalog is checked, listed
+    there. Only the lists the mode uses are checked against the catalog. Raises LineupError,
+    with the reason.
+    """
+    mode = _as_mode(mode) if mode is not None else settings.hearing_mode
+    if mode == HearingMode.SINGLE:
+        return await _single_lineup_from_settings(case, settings, model, seed, catalog)
+    if model is not None:
+        raise LineupError(
+            f"A model ({model}) can only be chosen in single-model mode, not in multi-model mode."
+        )
+
     judge_pool = settings.judge_models
     representative_pool = settings.representative_models
 
@@ -276,8 +380,8 @@ async def lineup_from_settings(
         if listed is None:
             log.warning("Model catalog unavailable; using the configured pools as they are")
         else:
-            judge_pool = _only_listed("judge", judge_pool, listed)
-            representative_pool = _only_listed("representative", representative_pool, listed)
+            judge_pool = _only_listed("judge pool", judge_pool, listed)
+            representative_pool = _only_listed("representative pool", representative_pool, listed)
 
     return draw_lineup(
         case,
@@ -288,8 +392,43 @@ async def lineup_from_settings(
     )
 
 
-def _only_listed(name: str, pool: list[str], listed: set[str]) -> list[str]:
-    missing = [model for model in pool if model not in listed]
+async def _single_lineup_from_settings(
+    case: Case,
+    settings: Settings,
+    model: str | None,
+    seed: int | None,
+    catalog: ModelCatalog | None,
+) -> Lineup:
+    single_models = settings.single_models
+    if model is not None and model not in single_models:
+        raise LineupError(f"{model} is not in SINGLE_MODELS, so it cannot be chosen.")
+
+    if settings.check_catalog:
+        listed = await (catalog or _default_catalog).model_ids()
+        if listed is None:
+            log.warning("Model catalog unavailable; using SINGLE_MODELS as it is")
+        else:
+            single_models = _only_listed("SINGLE_MODELS", single_models, listed)
+            if model is not None and model not in single_models:
+                raise LineupError(
+                    f"{model} cannot be chosen: the model catalog does not list it any more."
+                )
+
+    # The size of the (checked) list is checked by the draw itself.
+    return draw_single_lineup(case, single_models, model=model, seed=seed)
+
+
+def _as_mode(mode: HearingMode | str) -> HearingMode:
+    """The mode as the enum; plain text such as "single" is accepted (B70)."""
+    try:
+        return HearingMode(mode)
+    except ValueError:
+        allowed = ", ".join(m.value for m in HearingMode)
+        raise LineupError(f"Unknown hearing mode {mode!r}; allowed: {allowed}.") from None
+
+
+def _only_listed(name: str, models: list[str], listed: set[str]) -> list[str]:
+    missing = [model for model in models if model not in listed]
     if missing:
-        log.warning("Dropping %s pool models not in the catalog: %s", name, ", ".join(missing))
-    return [model for model in pool if model in listed]
+        log.warning("Dropping %s models not in the catalog: %s", name, ", ".join(missing))
+    return [model for model in models if model in listed]

@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from verdikt.config import Settings
+from verdikt.config import HearingMode, Settings
 
 # Values that would mean real models, a real key and other pools if they reached Settings.
 TERMINAL_VALUES = {
@@ -13,6 +13,8 @@ TERMINAL_VALUES = {
     "REPRESENTATIVE_MODELS": '["real/rep"]',
     "REQUIRE_DISTINCT_FAMILIES": "true",
     "CHECK_CATALOG": "true",
+    "HEARING_MODE": "single",
+    "SINGLE_MODELS": '["real/single-1", "real/single-2"]',
 }
 
 
@@ -39,6 +41,8 @@ def test_terminal_settings_never_reach_the_tests(terminal_settings):
     assert settings.representative_models == Settings.model_fields["representative_models"].default
     assert not settings.require_distinct_families
     assert not settings.check_catalog
+    assert settings.hearing_mode is HearingMode.MULTI
+    assert settings.single_models == Settings.model_fields["single_models"].default
     assert not any(name.upper() in TERMINAL_VALUES for name in os.environ)
 
 

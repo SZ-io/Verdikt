@@ -3,8 +3,17 @@
 Every setting has a safe default, so the app starts with no configuration at all.
 """
 
-from pydantic import SecretStr
+from enum import StrEnum
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class HearingMode(StrEnum):
+    """How models are given out in a hearing (a lecturer requirement)."""
+
+    MULTI = "multi"  # every speaker gets a different model
+    SINGLE = "single"  # all seven speakers use one model
 
 
 class Settings(BaseSettings):
@@ -25,6 +34,16 @@ class Settings(BaseSettings):
     # When on, no two models in a lineup may come from the same family (the part of the id
     # before the "/", usually the company). Off for the fake pools, which share one family.
     require_distinct_families: bool = False
+
+    # The mode a hearing runs in when none is chosen for it: "multi" or "single".
+    hearing_mode: HearingMode = HearingMode.MULTI
+
+    # Single-model mode: the models one hearing may use, in order. The first is the default
+    # model; when a speaker's model fails, that speaker moves to the next one in the list.
+    # Set as a JSON list, like the pools. The defaults are made-up names for demo mode.
+    single_models: list[str] = Field(
+        default=["fake/single-model-1", "fake/single-model-2"], min_length=1
+    )
 
     # When on, models that OpenRouter no longer lists are dropped from the pools before each
     # draw. Off by default: it needs the internet, and the fake pools are not listed anyway.

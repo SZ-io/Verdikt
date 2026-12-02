@@ -11,7 +11,7 @@ holds the case data in code, copied word for word from the pack (a test checks t
 If the code and the pack ever disagree, the pack wins.
 
 Seven entities. A hearing runs in one of two modes (a lecturer requirement): multi-model, where each entity is backed by a
-DIFFERENT language model, or single-model, where all seven use one model (planned, #34):
+DIFFERENT language model, or single-model, where all seven use one model:
 - Four advocates, who are the characters themselves speaking in character: Jon Snow and Tyrion Lannister (defense), Daenerys Targaryen and Grey Worm (prosecution).
 - Three judges: Judge A — Duty and Right (based on Kant), Judge B — Harm and Liberty (based on Mill), Judge C — Power and Responsibility (based on Arendt).
 
@@ -102,8 +102,8 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
   - Multi-model (built, the default): every entity uses a different model. Reshuffle model-to-role assignment each run with
     a recorded seed. One model per family (different provider for each entity) when the REQUIRE_DISTINCT_FAMILIES setting is
     on, which it must be once real ids are used.
-  - Single-model (planned, #34): all seven entities use one model, chosen from a short SINGLE_MODELS list in settings; the
-    first entry is the default. One model per family does not apply. If the model fails after retries, that entity moves
+  - Single-model (built): all seven entities use one model, chosen from a short SINGLE_MODELS list in settings (at least
+    two entries); the first entry is the default. The HEARING_MODE setting (multi or single) picks the mode when none is chosen. One model per family does not apply. If the model fails after retries, that entity moves
     to the next model in the list, and the substitution is recorded.
 - Two candidate pools in settings for multi-model mode: a judge pool (stronger models) and a representative pool. Never hardcode model ids in code.
 - OpenRouter's live catalog is only used to drop configured models that no longer exist. It never adds models.
