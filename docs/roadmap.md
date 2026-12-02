@@ -45,8 +45,9 @@ Green = done, blue = in progress, grey = planned.
 You need [uv](https://docs.astral.sh/uv/). Run `uv sync` once, then any of these. They work
 offline and cost nothing, because they use simulated answers instead of real models.
 
-- `uv run python -m verdikt.fake_demo`: two simulated speeches and a simulated judge's opinion,
-  each followed by a small receipt (length, cost, time).
+- `uv run python -m verdikt.fake_demo`: one simulated argument and three simulated rulings,
+  each followed by a small receipt (length, cost, time) and checked against its format, then
+  the count of rulings.
 - `uv run python -m verdikt.lineup_demo`: which model is drawn for each speaker, how the same
   draw can be repeated, and how a spare takes over when a model fails.
 - `uv run python -m verdikt.prompts_demo`: the full instructions every character and judge

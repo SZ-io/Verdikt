@@ -146,7 +146,7 @@ These run in the terminal, use simulated answers and cost nothing:
 
 | Command | What it shows |
 |---|---|
-| `uv run python -m verdikt.fake_demo` | Two simulated speeches and a simulated ruling, each with a receipt (tokens, cost, time) |
+| `uv run python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
 | `uv run python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
 | `uv run python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
 
