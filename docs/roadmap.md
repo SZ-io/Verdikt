@@ -16,6 +16,8 @@ flowchart LR
 
 Green = done, blue = in progress, grey = planned.
 
+Steps 9 and 10 swapped places: the hearing page (step 10) comes before saving hearings (step 9).
+
 ## Steps
 
 | # | Step | What it delivers | Status | PR |
@@ -37,9 +39,9 @@ Green = done, blue = in progress, grey = planned.
 | — | Project intent | One page on why the project exists, who it is for, its goals and principles, where each course requirement is met, what is out of scope and how we will know it is done. | ✅ Done | [#48](https://github.com/SZ-io/Verdikt/pull/48) |
 | — | Decision records | One short record per key decision (why it was made, what else was considered, what it costs), replacing the early decision notes. | ✅ Done | [#49](https://github.com/SZ-io/Verdikt/pull/49) |
 | — | Verification evidence | One short file per finished piece of work: how it was planned, which checks passed and what each review found. | ✅ Done | [#50](https://github.com/SZ-io/Verdikt/pull/50) |
-| 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⏭️ Next | |
+| 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. Built in five pull requests: wording fixes, model failures, single-model mode, the engine itself, and running hearings safely in the app. | 🚧 In progress | [#54](https://github.com/SZ-io/Verdikt/pull/54) (prep) |
+| 10 | Hearing page | A web page where you watch the speeches appear live and read the rulings. Comes before step 9, so the site gets a real hearing page sooner; it runs in demo mode until step 13. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
-| 10 | Hearing page | A web page where you watch the speeches appear live and read the rulings. | ⬜ Planned | |
 | 11 | Limits | A cost ceiling for each hearing, a limit per visitor and a daily cap. | ⬜ Planned | |
 | 12 | Batch mode (optional) | Many hearings in a row, with a report on how the outcomes vary by model and role. | ⬜ Planned | |
 | 13 | First real hearing | The first hearing with real AI models, a hard credit limit on the OpenRouter key, and a complete README. | ⬜ Planned | |

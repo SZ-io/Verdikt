@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines, in one place, the answer formats advocates and judges must follow, so the prompts, the token ceilings, the fake client and later the checker all work from the same sections, wording and limits.
+Defines, in one place, the answer formats advocates and judges must follow, so the prompts, the token ceilings, the fake client and the checker (answers.py) all work from the same sections, wording and limits.
 
 ## Requirements
 
