@@ -58,7 +58,8 @@ flowchart TD
   C2 --> R["Three separate rulings, shown side by side,<br/>plus a plain count.<br/>Never a merged verdict."]
 ```
 
-- The four advocates write in parallel, each from the same case file, without seeing each other.
+- The four advocates argue separately, each from the same case file, without seeing each other.
+  Whether they run at the same time is decided in step 8.
 - The three judges rule in parallel. Each reads the case file and all four arguments, never
   another judge's ruling, and is never told who should win.
 - Each answer uses labeled sections from the case pack, not JSON. A ruling's verdict is exactly
