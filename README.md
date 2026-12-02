@@ -207,6 +207,7 @@ flowchart LR
 
 | Document | What it covers | Status |
 |---|---|---|
+| [`docs/intent.md`](docs/intent.md) | Problem, audience, goals, principles, course requirements, scope, definition of done | Done |
 | [`docs/case-pack.md`](docs/case-pack.md) | The official course case pack: the source of truth | Done |
 | [`docs/how-it-works.md`](docs/how-it-works.md) | Each part of the app, in plain language | Done, grows each step |
 | [`docs/roadmap.md`](docs/roadmap.md) | Steps, status and pull requests | Done, grows each step |
@@ -215,7 +216,6 @@ flowchart LR
 | [`openspec/`](openspec/) | Specs and archived OpenSpec changes | Done |
 | [`SECURITY.md`](SECURITY.md) | Reporting a problem; how the key and budget are protected | Done |
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
-| `docs/intent.md` | Problem, audience, goals, scope, definition of done | Planned ([#43](https://github.com/SZ-io/Verdikt/issues/43)) |
 | `docs/verification/` | How each finished step was checked | Planned ([#44](https://github.com/SZ-io/Verdikt/issues/44)) |
 | `docs/adr/` | One decision record per key decision | Planned ([#38](https://github.com/SZ-io/Verdikt/issues/38)) |
 | `docs/architecture.md` | Modules, hearing flow and testing | Planned after step 8 ([#39](https://github.com/SZ-io/Verdikt/issues/39)) |
