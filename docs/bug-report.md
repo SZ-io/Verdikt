@@ -206,10 +206,10 @@ Bugs we found and how we fixed them.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
-  Found: review of PR #48. Fix at: PR #48.
+  Found: review of PR #48. Fixed in: PR #48 (awaiting review).
   Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
   Fix: prompts row "step 6, PR #12; case pack PR #36"; facts row "step 3, PR #5; case pack PRs #33, #36, #37".
 - [ ] **B56. The intent doc assumes one repair request always fixes a broken answer.**
-  Found: review of PR #48. Fix at: PR #48.
+  Found: review of PR #48. Fixed in: PR #48 (awaiting review).
   Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
   Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
