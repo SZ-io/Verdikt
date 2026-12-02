@@ -131,7 +131,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - Keep the app working at every merge.
 - Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
 - Bugs are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
-- When a step is merged, update docs/roadmap.md in the same PR, before merging.
+- Each step updates docs/roadmap.md in the same PR, before merging.
 
 ## Spec workflow (OpenSpec)
 - An OpenSpec change (propose, apply, archive) is needed when a change alters how the app behaves. Each one has one issue, one branch and one PR.
