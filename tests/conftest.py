@@ -1,4 +1,5 @@
 import os
+import socket
 
 import pytest
 
@@ -24,3 +25,37 @@ def offline_settings(monkeypatch):
     for name in list(os.environ):
         if name.upper() in MODEL_SETTINGS:
             monkeypatch.delenv(name)
+
+
+class NetworkBlocked(RuntimeError):
+    """A test tried to reach the network. Tests must stay offline: use the fake client or
+    httpx.MockTransport instead."""
+
+
+def _refuse(*args, **kwargs):
+    raise NetworkBlocked("Tests may not open network connections.")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Fail any test that looks up a host name or connects to one (B48).
+
+    Local Unix sockets stay allowed: asyncio uses them internally to wake its event loop.
+    """
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+
+    def connect(sock, address):
+        if sock.family == socket.AF_UNIX:
+            return original_connect(sock, address)
+        _refuse()
+
+    def connect_ex(sock, address):
+        if sock.family == socket.AF_UNIX:
+            return original_connect_ex(sock, address)
+        _refuse()
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", _refuse)
+    monkeypatch.setattr(socket, "create_connection", _refuse)
