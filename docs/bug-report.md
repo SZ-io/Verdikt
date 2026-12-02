@@ -251,6 +251,6 @@ Bugs we found and how we fixed them.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B64. A verification file cannot hold its own merge commit, and PR #50 has no entry.**
-  Found: review of PR #50. Fix at: PR #50.
+  Found: review of PR #50. Fixed in: PR #50 (awaiting review).
   Problem: the definition of done for each PR (CLAUDE.md, the PR template) asks for a `docs/verification/` file in the PR, and the format in `docs/verification/README.md` asks for the merge commit and date, which do not exist until the PR merges. PR #50 adds the rule but is itself in no file: `docs-foundation.md` and the index list only #45, #48 and #49.
   Fix: say in `docs/verification/README.md` (and the definition of done) that the PR adds its file with the branch, PR, checks and review, and the merge commit and date are filled in right after the merge, as the roadmap rule already allows; add PR #50 (issue #44) to `docs-foundation.md` and the index on that basis.
