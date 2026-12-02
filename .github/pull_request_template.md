@@ -13,4 +13,4 @@ Closes #
 - [ ] `PROMPT_VERSION` bumped and fingerprints re-recorded, if prompt text changed
 - [ ] OpenSpec change archived as the last commit (if this PR has one)
 - [ ] Independent review done (fresh session), findings fixed or logged in `docs/bug-report.md`
-- [ ] A `docs/verification/` file for this step
+- [ ] A `docs/verification/` file for this step, linking this PR ("Merge: see PR #N", no commit hash)

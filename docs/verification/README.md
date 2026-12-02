@@ -9,16 +9,27 @@ Each file has:
 
 - **What it delivered:** two or three lines.
 - **Planning:** the issue, its milestone, and the OpenSpec change with its archive folder, if any.
-- **Branch, PR and merge:** the branch, the pull request(s), the merge commit and the date.
-- **Checks at merge:** the test count and the CI result. The count comes from the PR description;
-  where none was recorded, it comes from running pytest at the merge commit.
+- **Branch, PR and merge:** the branch and the pull request(s). A new file writes
+  "Merge: see PR #N" instead of a commit hash, because the PR records the merge commit and date.
+- **Checks:** the test count from the PR description, and the CI result. A new file writes "CI at
+  merge: see PR #N".
 - **Review:** what each independent review found and how it was fixed, with the B-numbers from
   [`docs/bug-report.md`](../bug-report.md). "Not recorded" where a review left no record.
 - **Open items carried forward:** bugs found here that have a later "Fix at".
 
 Every line is based on git history, the pull requests, the issues, `docs/bug-report.md` and
-[`openspec/changes/archive/`](../../openspec/changes/archive/). Every future step adds its own file
-(see the definition of done for each PR in [`CLAUDE.md`](../../CLAUDE.md)).
+[`openspec/changes/archive/`](../../openspec/changes/archive/).
+
+## When a file is written
+
+Each piece of work writes its verification file in its own pull request, and the file links that
+pull request (see the definition of done for each PR in [`CLAUDE.md`](../../CLAUDE.md)). `main`
+accepts changes only through pull requests, so nothing can be filled in after a merge; the merge
+commit and date stay on the pull request.
+
+The files for work merged up to PR #49 were backfilled afterward, in PR #50, so they list their
+merge commits and dates. Where a PR recorded no test count, the count comes from running pytest at
+its merge commit.
 
 ## Index
 
@@ -38,4 +49,4 @@ Every line is based on git history, the pull requests, the issues, `docs/bug-rep
 | Case pack | [case-pack.md](case-pack.md) | [#33](https://github.com/SZ-io/Verdikt/pull/33), [#36](https://github.com/SZ-io/Verdikt/pull/36), [#37](https://github.com/SZ-io/Verdikt/pull/37) | Merged 2026-12-01 |
 | Security and repo hygiene | [security-hygiene.md](security-hygiene.md) | [#40](https://github.com/SZ-io/Verdikt/pull/40) | Merged 2026-12-01 |
 | Pre-step-8 audit | [pre-step-8-audit.md](pre-step-8-audit.md) | [#47](https://github.com/SZ-io/Verdikt/pull/47) | Merged 2026-12-02 |
-| Docs foundation | [docs-foundation.md](docs-foundation.md) | [#45](https://github.com/SZ-io/Verdikt/pull/45), [#48](https://github.com/SZ-io/Verdikt/pull/48), [#49](https://github.com/SZ-io/Verdikt/pull/49) | Merged 2026-12-02 |
+| Docs foundation | [docs-foundation.md](docs-foundation.md) | [#45](https://github.com/SZ-io/Verdikt/pull/45), [#48](https://github.com/SZ-io/Verdikt/pull/48), [#49](https://github.com/SZ-io/Verdikt/pull/49), [#50](https://github.com/SZ-io/Verdikt/pull/50) | #45, #48, #49 merged 2026-12-02; #50: see PR |

@@ -46,7 +46,8 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Bugs found are logged in docs/bug-report.md.
 - Independent fresh-session review passed.
 - OpenSpec change archived as the last commit (if the PR has one).
-- A docs/verification/ file for this step.
+- A docs/verification/ file for this step, written in the same PR and linking it. It says "Merge: see PR #N"
+  instead of a commit hash: main accepts only PRs, so nothing is filled in after a merge, and the PR records the merge commit and date.
 
 ## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
