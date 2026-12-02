@@ -202,6 +202,11 @@ Bugs we found and how we fixed them.
   Problem: B55–B61 are fixed and confirmed, but they were added after the open entries, so a reader scanning "Open" sees them as open.
   Fix: move them to the "Fixed" section.
   Note: confirmed by the review of PR #50 (B55–B61 sit under "Fixed", after B54; every line removed from "Open" reappears unchanged under "Fixed"; "Open" now holds only unticked entries).
+- [x] **B64. A verification file cannot hold its own merge commit, and PR #50 has no entry.**
+  Found: review of PR #50. Fixed in: PR #50.
+  Problem: the definition of done for each PR (CLAUDE.md, the PR template) asks for a `docs/verification/` file in the PR, and the format in `docs/verification/README.md` asks for the merge commit and date, which do not exist until the PR merges. PR #50 adds the rule but is itself in no file: `docs-foundation.md` and the index list only #45, #48 and #49.
+  Fix: a new verification file links its own PR and writes "Merge: see PR #N" (and "CI at merge: see PR #N") instead of a commit hash, since `main` accepts only PRs and the PR records the merge commit and date; backfilled files keep their merge commits. Stated in `docs/verification/README.md` ("When a file is written"), the CLAUDE.md definition of done and the PR template. PR #50 (issue #44) added to `docs-foundation.md` and the index on that basis.
+  Note: confirmed by the re-review of PR #50 (the fix commits since the review touch only those five files; README format, CLAUDE.md and the PR template agree; `docs-foundation.md` lists #50 in every table, with "Merge: see PR #50"; the index row lists #50; CI green).
 
 ## Open
 
@@ -250,7 +255,3 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [ ] **B64. A verification file cannot hold its own merge commit, and PR #50 has no entry.**
-  Found: review of PR #50. Fixed in: PR #50 (awaiting review).
-  Problem: the definition of done for each PR (CLAUDE.md, the PR template) asks for a `docs/verification/` file in the PR, and the format in `docs/verification/README.md` asks for the merge commit and date, which do not exist until the PR merges. PR #50 adds the rule but is itself in no file: `docs-foundation.md` and the index list only #45, #48 and #49.
-  Fix: say in `docs/verification/README.md` (and the definition of done) that the PR adds its file with the branch, PR, checks and review, and the merge commit and date are filled in right after the merge, as the roadmap rule already allows; add PR #50 (issue #44) to `docs-foundation.md` and the index on that basis.
