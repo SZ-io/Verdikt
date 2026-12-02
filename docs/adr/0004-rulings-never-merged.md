@@ -8,8 +8,9 @@
 Three judges, each following a different profile, write their own ruling. The same arguments
 can lead them to different rulings, and CLAUDE.md calls that disagreement "the point, not a
 bug". The first CLAUDE.md asked the lecturer "Does he want a majority verdict, or separate
-opinions as in the dossier?", and kept it as an open decision ("Build nothing beyond the count
-until this is decided"). The official case pack then settled it: it keeps the verdicts apart.
+opinions as in the dossier?" and said "UNRESOLVED: the lecturer may expect a majority verdict."
+PR [#10](https://github.com/SZ-io/Verdikt/pull/10) (commit `c5446bf`) turned this into an open
+decision: "Build nothing beyond the count until this is decided". The official case pack then settled it: it keeps the verdicts apart.
 
 ## Decision
 
