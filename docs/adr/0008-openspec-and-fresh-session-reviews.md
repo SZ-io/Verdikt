@@ -1,7 +1,11 @@
 # 0008. OpenSpec for changes to behavior, with independent fresh-session reviews
 
 - **Status:** Accepted
-- **Date:** 2026-12-01 (PR [#32](https://github.com/SZ-io/Verdikt/pull/32))
+- **Date:** 2026-10-21 (a bug is ticked only after an independent review, PR
+  [#14](https://github.com/SZ-io/Verdikt/pull/14)); 2026-12-01 (OpenSpec for each piece of work,
+  PR [#32](https://github.com/SZ-io/Verdikt/pull/32); OpenSpec only for changes in behavior, PR
+  [#40](https://github.com/SZ-io/Verdikt/pull/40), B31; fresh-session review and archiving as the
+  last commit, PR [#41](https://github.com/SZ-io/Verdikt/pull/41), commit `297ffd1`)
 
 ## Context
 
@@ -30,7 +34,7 @@ None recorded.
 
 - Good: every behavior change has a written why and its rejected alternatives in
   `openspec/changes/archive/`, which several of these records draw on.
-- Good: reviews keep finding bugs before merge (for example B44 and B49–B54, confirmed by the
-  review of PR [#47](https://github.com/SZ-io/Verdikt/pull/47)).
+- Good: reviews keep finding bugs before merge (for example B44, B49 and B51–B54, confirmed by
+  the review of PR [#47](https://github.com/SZ-io/Verdikt/pull/47)).
 - Bad: OpenSpec does not let a modified requirement drop scenarios, so such requirements must be
   removed and added again (PR [#36](https://github.com/SZ-io/Verdikt/pull/36)).
