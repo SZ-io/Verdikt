@@ -25,7 +25,7 @@
 
 ## 6. Demo
 
-- [ ] 6.1 Extend `src/verdikt/lineup_demo.py` to print a single-mode lineup (mode, seed, model per speaker, spares) and one single-mode switch, and whether it is "single-model with substitution"; update `tests/test_lineup_demo.py` to check that output; verify `uv run python -m verdikt.lineup_demo` runs offline and the test passes
+- [x] 6.1 Extend `src/verdikt/lineup_demo.py` to print a single-mode lineup (mode, seed, model per speaker, spares) and one single-mode switch, and whether it is "single-model with substitution"; update `tests/test_lineup_demo.py` to check that output; verify `uv run python -m verdikt.lineup_demo` runs offline and the test passes
 
 ## 7. Docs
 
