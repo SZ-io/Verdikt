@@ -192,6 +192,16 @@ Bugs we found and how we fixed them.
   Problem: (1) the index row for 0003 shows only 2026-10-19, but the record has two dates on purpose (OpenRouter on 2026-10-19, the two modes on 2026-12-02). (2) The index says every line is based on CLAUDE.md, the issues and PRs, and the archived `design.md` files. The records also cite OpenSpec proposals (0004, 0006), git commits (0003 `c5446bf`), the intent doc (0005) and the old decision note (0001, 0002, 0005).
   Fix: give 0003 both dates in the index (`2026-10-19; 2026-12-02`), and add the proposals, git history, `docs/intent.md` and the retired decision notes to the list of sources.
   Note: confirmed by the re-review of PR #49 (the index shows both dates for 0003 and 0008, matching the records; the source list adds the proposals, git history, git commits, docs/intent.md and the retired decision note; every link resolves).
+- [x] **B62. B48 still says its network block is "awaiting review", though the review confirmed it.**
+  Found: writing the verification files (PR #50). Fixed in: PR #50.
+  Problem: B48's Found line says "Network block fixed in: PR #47 (awaiting review)", while its own note says the review of PR #47 confirmed the network block.
+  Fix: "Network block fixed in: PR #47".
+  Note: confirmed by the review of PR #50 (B48's Found line says "Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client: Fix at: step 8."; B48 stays open under "Open" for the scripted fake client; the move of B48's other lines was checked line by line).
+- [x] **B63. Ticked bugs B55–B61 sit under the "Open" heading.**
+  Found: writing the verification files (PR #50). Fixed in: PR #50.
+  Problem: B55–B61 are fixed and confirmed, but they were added after the open entries, so a reader scanning "Open" sees them as open.
+  Fix: move them to the "Fixed" section.
+  Note: confirmed by the review of PR #50 (B55–B61 sit under "Fixed", after B54; every line removed from "Open" reappears unchanged under "Fixed"; "Open" now holds only unticked entries).
 
 ## Open
 
@@ -240,11 +250,7 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [ ] **B62. B48 still says its network block is "awaiting review", though the review confirmed it.**
-  Found: writing the verification files (PR #50). Fixed in: PR #50 (awaiting review).
-  Problem: B48's Found line says "Network block fixed in: PR #47 (awaiting review)", while its own note says the review of PR #47 confirmed the network block.
-  Fix: "Network block fixed in: PR #47".
-- [ ] **B63. Ticked bugs B55–B61 sit under the "Open" heading.**
-  Found: writing the verification files (PR #50). Fixed in: PR #50 (awaiting review).
-  Problem: B55–B61 are fixed and confirmed, but they were added after the open entries, so a reader scanning "Open" sees them as open.
-  Fix: move them to the "Fixed" section.
+- [ ] **B64. A verification file cannot hold its own merge commit, and PR #50 has no entry.**
+  Found: review of PR #50. Fix at: PR #50.
+  Problem: the definition of done for each PR (CLAUDE.md, the PR template) asks for a `docs/verification/` file in the PR, and the format in `docs/verification/README.md` asks for the merge commit and date, which do not exist until the PR merges. PR #50 adds the rule but is itself in no file: `docs-foundation.md` and the index list only #45, #48 and #49.
+  Fix: say in `docs/verification/README.md` (and the definition of done) that the PR adds its file with the branch, PR, checks and review, and the merge commit and date are filled in right after the merge, as the roadmap rule already allows; add PR #50 (issue #44) to `docs-foundation.md` and the index on that basis.
