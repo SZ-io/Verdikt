@@ -34,7 +34,7 @@ Green = done, blue = in progress, grey = planned.
 | 7 | Output formats and validation | Every argument and ruling is read back and checked against the case pack's format; step 7 builds the repair request for a broken answer, and step 8 runs it; the verdicts are counted, never merged. | ✅ Done | [#41](https://github.com/SZ-io/Verdikt/pull/41) |
 | — | README rewrite | A README for graders and visitors: what the project is, how a hearing works, what is built and what is planned, how to run and test it, and a map of every document. | ✅ Done | [#45](https://github.com/SZ-io/Verdikt/pull/45) |
 | — | Pre-step-8 audit fixes | A check of everything before the hearing engine: two modes written into the project rules, tests cut off from the network, a sentence-counting fix, five missing tests and one word for the judges' decision (a "ruling") everywhere. | ✅ Done | [#47](https://github.com/SZ-io/Verdikt/pull/47) |
-| — | Project intent | One page on why the project exists, who it is for, its goals and principles, where each course requirement is met, what is out of scope and how we will know it is done. | 🔄 In review | |
+| — | Project intent | One page on why the project exists, who it is for, its goals and principles, where each course requirement is met, what is out of scope and how we will know it is done. | ✅ Done | [#48](https://github.com/SZ-io/Verdikt/pull/48) |
 | 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the rulings. | ⬜ Planned | |
