@@ -285,3 +285,7 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B70. A mode given as plain text ("single") silently gives a multi-model lineup.**
+  Found: review of PR #56. Fix at: step 8, PR 2 (#34), before merge.
+  Problem: `lineup_from_settings` (src/verdikt/lineup.py:363) and `Lineup.substitute` / `single_model_with_substitution` (lineup.py:93, 106) test the mode with `is HearingMode.SINGLE`. `HearingMode` is a `StrEnum`, so the text "single" equals `HearingMode.SINGLE` but is not the same object: `lineup_from_settings(..., mode="single")` draws a multi-model lineup with no error, and with a model also given it raises the misleading "can only be chosen in single-model mode". Any other text ("both") is also taken as multi. Step 10 will pass a visitor's choice, which arrives as text.
+  Fix: turn the argument into the enum at the top (`mode = HearingMode(mode) if mode else settings.hearing_mode`, which refuses unknown text), compare with `==`, and add a test passing the plain text "single".
