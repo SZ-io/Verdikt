@@ -104,3 +104,79 @@ status table. The fake client can follow a script per model and record its calls
 - B45 (the engine's plan for each kind): the kinds and the stop rule are built here; acting on
   them is PR 3 (#26).
 - B11 and B46: PR 4 (#53).
+
+## PR 2: Single-model mode
+
+**What it delivered:** a hearing can now be planned in either of the two modes the lecturer
+requires. The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode, and
+`SINGLE_MODELS` (an owner-set list, at least two entries, made-up demo ids by default) holds the
+models for single-model mode. In single mode all seven speakers get the chosen model (the first
+entry unless another entry is passed in), keep their judge or representative tag, and a speaker
+whose model fails alone moves to the next model in the list; the switch is recorded and the
+lineup reports "single-model with substitution" (worked out, never stored). One model per family
+and "model already in use" apply only in multi mode. The catalog check covers the list of the
+mode in use. Every lineup records its mode and seed. All in `src/verdikt/config.py` and
+`src/verdikt/lineup.py`; no prompt text changed (`PROMPT_VERSION` stays v6). The cap of two
+models per speaker is the engine's (PR 3).
+
+### Planning
+- Issue: [#34](https://github.com/SZ-io/Verdikt/issues/34), milestone "Step 8: Hearing engine".
+- OpenSpec change: `single-model-mode` (new `lineup` capability, 9 requirements, one of them
+  today's multi-model rules). Archived at the end of this PR, after the review.
+
+### Branch, PR and merge
+- Branch `feat/single-model-mode`, PR [#56](https://github.com/SZ-io/Verdikt/pull/56).
+- Merge: see PR #56.
+
+### Checks
+- Tests: 519 before, 556 after (37 new test cases; no existing test removed or weakened; the
+  offline-settings test now also covers `HEARING_MODE` and `SINGLE_MODELS`). ruff check, ruff
+  format --check and `openspec validate --all --strict` pass. The prompt fingerprint test passes
+  unchanged.
+- New tests, by requirement (`tests/test_lineup.py` unless noted):
+  - Multi-model rules: `test_a_substitution_records_the_reason` (the rest were already covered by
+    the existing lineup tests).
+  - The mode setting, mode and seed recorded: `test_hearing_mode_is_multi_by_default`,
+    `test_hearing_mode_can_be_set_from_the_environment`, `test_an_unknown_hearing_mode_is_refused`,
+    `test_a_multi_mode_lineup_records_its_mode_and_seed`,
+    `test_lineup_from_settings_is_multi_by_default`, `test_the_setting_chooses_single_mode`,
+    `test_the_mode_argument_wins_over_the_setting`, `test_single_mode_makes_and_records_a_seed`.
+  - Single-model draw: `test_single_mode_with_no_model_gives_everyone_the_first_entry`,
+    `test_single_mode_with_a_model_gives_everyone_that_model`,
+    `test_single_mode_spares_are_the_rest_of_the_list_in_order`,
+    `test_a_model_from_settings_in_single_mode`.
+  - Only a listed model, only in single mode: `test_single_mode_refuses_a_model_not_in_the_list`,
+    `test_a_model_in_multi_mode_is_refused`.
+  - At least two models: `test_an_empty_single_model_list_is_refused_by_settings`,
+    `test_single_models_can_be_set_from_the_environment`,
+    `test_default_single_models_are_fake_and_at_least_two`,
+    `test_single_mode_needs_two_different_models`, `test_single_mode_draws_from_the_demo_defaults`,
+    `test_the_single_list_is_not_needed_in_multi_mode`.
+  - Family and in-use rules only in multi mode: `test_single_mode_ignores_the_family_rule`,
+    `test_single_mode_a_switch_ignores_the_family_rule`.
+  - A failed speaker alone moves on:
+    `test_single_mode_a_failed_speaker_alone_moves_to_the_next_model`,
+    `test_single_mode_the_chosen_model_is_skipped`,
+    `test_single_mode_two_speakers_failing_on_the_chosen_model_both_move_to_the_next`,
+    `test_single_mode_a_model_that_failed_for_one_speaker_stays_open_to_another`,
+    `test_single_mode_no_model_left_gives_a_clear_error`.
+  - "Single-model with substitution":
+    `test_single_model_with_substitution_before_and_after_a_switch`,
+    `test_multi_mode_never_reports_single_model_with_substitution`.
+  - Catalog (`tests/test_catalog.py`): `test_a_retired_default_single_model_is_skipped`,
+    `test_a_retired_chosen_single_model_gives_a_clear_error`,
+    `test_a_chosen_model_not_in_the_list_is_named_before_the_catalog_is_read`,
+    `test_too_few_listed_single_models_give_a_clear_error`,
+    `test_unreachable_catalog_keeps_the_single_list_as_it_is`,
+    `test_multi_mode_does_not_check_the_single_list`, `test_single_mode_does_not_check_the_pools`.
+  - Demo (`tests/test_lineup_demo.py`): `test_demo_runs_offline` now also checks the single-model
+    lineup and switch.
+- CI at merge: see PR #56.
+
+### Review
+- Independent fresh-session review: pending.
+
+### Open items carried forward
+- The cap of two models per speaker, the repair loop and the judges' argument order: PR 3 (#26).
+- Choosing the mode or the single model for one hearing on the page: step 10 (#28).
+- Real ids in `SINGLE_MODELS` and the pools: before the first real run (step 13).

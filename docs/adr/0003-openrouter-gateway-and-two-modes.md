@@ -4,7 +4,7 @@
 - **Date:** 2026-10-19 (OpenRouter, PR [#7](https://github.com/SZ-io/Verdikt/pull/7));
   2026-12-02 (two modes written into CLAUDE.md, PR [#47](https://github.com/SZ-io/Verdikt/pull/47))
 - **Status note (2026-12-02):** single-model mode moved from planned to built in step 8 PR 2
-  (issue [#34](https://github.com/SZ-io/Verdikt/issues/34), PR [#PRNUM](https://github.com/SZ-io/Verdikt/pull/PRNUM)): the `HEARING_MODE` and
+  (issue [#34](https://github.com/SZ-io/Verdikt/issues/34), PR [#56](https://github.com/SZ-io/Verdikt/pull/56)): the `HEARING_MODE` and
   `SINGLE_MODELS` settings, and a single-model lineup in `lineup.py`. The decision below is
   unchanged.
 
