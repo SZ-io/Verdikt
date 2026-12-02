@@ -37,9 +37,9 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass, offline
-- [ ] 7.2 Run `openspec validate model-failures --strict`; it passes
-- [ ] 7.3 Check that no prompt text changed: `tests/test_prompts.py` fingerprints pass with `PROMPT_VERSION` still "v6"
+- [x] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped; all pass, offline
+- [x] 7.2 Run `openspec validate model-failures --strict`; it passes
+- [x] 7.3 Check that no prompt text changed: `tests/test_prompts.py` fingerprints pass with `PROMPT_VERSION` still "v6"
 
 ## Workflow follow-up
 
