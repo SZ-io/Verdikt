@@ -16,7 +16,8 @@ line: "using python and FastAPI for this project".
 Python 3.12+, managed with uv, with FastAPI, Pydantic v2 to validate every model output, async
 httpx for the model calls and pydantic-settings for configuration. The frontend is
 server-rendered HTML with vanilla JS or HTMX, not React. The skeleton (one page, `/healthz`,
-Docker, CI) was deployed first, in PR #2.
+Docker, CI) was built first, in PR #2, and deployed on Render in step 2 (PR
+[#3](https://github.com/SZ-io/Verdikt/pull/3)).
 
 ## Alternatives considered
 
