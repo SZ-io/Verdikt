@@ -230,19 +230,19 @@ Bugs we found and how we fixed them.
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
 - [ ] **B21. A reply that ends because of a content filter or a provider error counts as complete.**
-  Found: review of PR #16. Fix at: step 8.
+  Found: review of PR #16. Fixed in: PR #55 (awaiting review).
   Fix: treat finish_reason "content_filter" and "error" as failed replies, with a reason.
 - [ ] **B22. A provider error or a connection broken midway loses usage that was already reported.**
-  Found: review of PR #16. Fix at: step 8.
+  Found: review of PR #16. Fixed in: PR #55 (awaiting review).
   Fix: attach any usage already reported to the LLMError, so the cost is still counted.
 - [ ] **B23. The cost field accepts text, true and negative numbers.**
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
 - [ ] **B24. A corrupt compressed reply raises httpx.DecodingError instead of LLMError.**
-  Found: review of PR #16. Fix at: step 8.
+  Found: review of PR #16. Fixed in: PR #55 (awaiting review).
   Fix: catch decoding errors and report them as a model error.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
-  Found: review of PR #16. Fix at: step 8.
+  Found: review of PR #16. Fixed in: PR #55 (awaiting review).
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
   Found: pre-step-8 audit. Fix at: step 8.
@@ -257,7 +257,7 @@ Bugs we found and how we fixed them.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
 - [ ] **B48. The fake client can never fail, and tests could reach the internet.**
-  Found: pre-step-8 audit. Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client: Fix at: step 8.
+  Found: pre-step-8 audit. Network block fixed in: PR #47 (confirmed by the review of PR #47). Scripted fake client fixed in: PR #55 (awaiting review).
   Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
   Fix: make any test that opens a network connection fail (PR #47); give the fake client scripted failures for the engine's tests (step 8).
   Note: the network block is confirmed by the review of PR #47 (DNS lookups, TCP over IPv4 and IPv6, httpx, urllib, asyncio and socket.create_connection all fail with NetworkBlocked; asyncio still runs). Plain UDP sendto is not blocked; nothing in the project uses it. Stays open for the scripted fake client (step 8).

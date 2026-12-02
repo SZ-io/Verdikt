@@ -59,6 +59,8 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    failed call, with a reason:
    - it stops before OpenRouter's "finished" signal;
    - it was cut off because it reached its length limit;
+   - it was stopped by the provider's content filter;
+   - the provider ended it with an error;
    - it is empty, or only spaces;
    - it does not say how many tokens it used and what it cost.
 
@@ -66,6 +68,39 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    passed on. The hearing (a later step) decides whether to try again or switch to a spare
    model, and throws away any text that arrived. If the failed call was still paid for, its
    cost travels with the failure, so the spending limits can count it.
+8. It never waits forever. Each call has one **deadline**, two minutes by default, counted from
+   the moment the call starts. Connecting, waiting for each piece of the answer, every retry
+   and every wait between retries all count against it. Some providers keep sending "still
+   working" notes without ever answering; without a deadline, such a model could hold a call
+   open for good. When the deadline passes, the call fails, and the client does not try that
+   model again: the hearing can move the speaker to a spare instead. If a wait before a retry
+   would run past the deadline, the client gives up at once instead of waiting.
+
+### When a call fails: six kinds
+
+Every failed call says what **kind** of failure it was, so the hearing can decide what to do
+without reading the error message:
+
+| Kind | What it means | Examples |
+|---|---|---|
+| auth | Our key was refused | HTTP 401 |
+| credit | Our key has no credit left | HTTP 402 |
+| bad request | The provider refused the request as we sent it | HTTP 400, 413, 422 |
+| incomplete | The answer arrived but ended badly | cut off at its length limit, stopped by a content filter, empty, no "finished" signal, no cost reported |
+| transient | Something that may pass if tried again | busy (429), server errors (5xx), a timeout (408), a lost connection, the deadline above |
+| provider | The provider or the model itself failed | an error inside the answer, a reply that cannot be read, a model that does not exist (404), input blocked by moderation (403) |
+
+A failure also carries the web status number (for example 401) when there was one, and the
+cost already spent when the provider reported it.
+
+**The stop rule.** Two kinds stop a hearing: **auth** and **credit**. Every model is called
+with the same key, so if the key is refused or out of credit, a spare model would fail in
+exactly the same way. Every other kind allows a **spare**: the speaker can move to another model
+and the hearing goes on. This rule is written in one place in the code, next to the list of
+kinds. The hearing (built in a later part of step 8) is what acts on it.
+
+The same table is used when the list of available models (the **catalog**) is read: a refused
+key there is also "auth", and so on.
 
 ### The fake client
 
@@ -87,6 +122,24 @@ client, but it never goes on the internet. It writes a simulated answer on the s
 
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
+
+**Scripted failures for testing.** A real model can fail in many ways, and the hearing has to
+handle each of them. To test that without the internet, the fake client can follow a **script**:
+for each model name, a short list of what its next calls should do. Each call takes the next
+step:
+
+- **Answer**: give the normal fake answer;
+- **Reply**: give exactly this text (for example an answer in the wrong format, to test the
+  repair request);
+- **Fail**: fail with a given kind, optionally after sending part of an answer first (to test a
+  reply that breaks off midway) and with a cost already spent;
+- **Hold**: wait until the test says "go", then carry on (to test what happens while a model is
+  slow).
+
+When a model's steps run out, it gives the normal answer again. A scripted fake client also
+keeps a list of every call it got (which model, and exactly what it was sent), so a test can
+check what each speaker saw. Without a script, the fake client behaves exactly as before, and
+keeps no such list, because in demo mode it serves every visitor and the list would only grow.
 
 The tests never use the internet: they talk only to the fake client, or to a pretend
 connection that stands in for OpenRouter. On top of that, before each test the settings for the
@@ -612,6 +665,11 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
 - **Streaming**: receiving an answer bit by bit while it is being written, instead of waiting
   for the whole answer.
 - **Retry**: trying a failed call again after a short wait.
+- **Deadline**: the most time one call to a model may take, retries included.
+- **Failure kind**: what kind of failure ended a call (auth, credit, bad request, incomplete,
+  transient or provider); it decides whether the hearing tries a spare or stops.
+- **Script**: for the fake client, a list of what each model's next calls should do (answer,
+  reply with given text, fail, or wait), used to test failures offline.
 - **JSON**: a simple, strict text format for data that a program can read reliably. OpenRouter
   sends its replies in it.
 - **Fake client**: a stand-in for the real models that writes simulated answers offline, for

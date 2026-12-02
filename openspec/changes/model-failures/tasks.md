@@ -31,9 +31,9 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Update `docs/how-it-works.md` in plain language: in the model-connection section, what each kind of failure means and which two stop a hearing; the overall time limit; that the cost of a failed reply is kept; the scripted fake client in the testing part; verify by reading the section
-- [ ] 6.2 Update `docs/roadmap.md` (step 8 row: model failures in this PR) and `docs/bug-report.md` (B21, B22, B24, B25, B45 and B48 to "Fixed in: PR #<n> (awaiting review)"; B48's network block stays as recorded)
-- [ ] 6.3 Add the "Model failures" section to `docs/verification/step-8-hearing-engine.md` (issue #52, OpenSpec change `model-failures`, branch `feat/model-failures`, "Merge: see PR #<n>", test count, review pending) and the PR to its index row; verify both link the PR
+- [x] 6.1 Update `docs/how-it-works.md` in plain language: in the model-connection section, what each kind of failure means and which two stop a hearing; the overall time limit; that the cost of a failed reply is kept; the scripted fake client in the testing part; verify by reading the section
+- [x] 6.2 Update `docs/roadmap.md` (step 8 row: model failures in this PR) and `docs/bug-report.md` (B21, B22, B24, B25, B45 and B48 to "Fixed in: PR #<n> (awaiting review)"; B48's network block stays as recorded)
+- [x] 6.3 Add the "Model failures" section to `docs/verification/step-8-hearing-engine.md` (issue #52, OpenSpec change `model-failures`, branch `feat/model-failures`, "Merge: see PR #<n>", test count, review pending) and the PR to its index row; verify both link the PR
 
 ## 7. Integration check
 
