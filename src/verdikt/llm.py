@@ -6,19 +6,23 @@ by piece, followed by one Usage record (tokens, cost, time taken). Two clients f
 - OpenRouterClient sends the request to OpenRouter over the internet. It costs money.
 - FakeClient makes up a simulated reply on the spot. It is offline, free and always gives the
   same answer to the same question. It is used in demo mode (no API key) and in every test.
+  Given a script, it can also reply, fail or wait on cue for each model, so every failure the
+  hearing must handle can be tested offline.
 
 Model names always come in as arguments. This module never picks a model.
 """
 
 import asyncio
 import contextlib
+import copy
 import hashlib
 import json
 import logging
 import random
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass
+from collections import deque
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
@@ -155,13 +159,59 @@ _FAKE_JUDGE_SENTENCES = (
 )
 
 
+# --- Script steps for the fake client: what one call to a model does ------------------------
+
+
+@dataclass(frozen=True)
+class Answer:
+    """The normal simulated answer, exactly as an unscripted fake client gives it."""
+
+
+@dataclass(frozen=True)
+class Reply:
+    """Stream this exact text, then a simulated usage record (e.g. a broken answer)."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Fail:
+    """Stream after_text (if any), then raise an LLMError with this kind, status and usage."""
+
+    kind: FailureKind
+    status: int | None = None
+    usage: Usage | None = None
+    after_text: str = ""
+
+
+@dataclass(frozen=True)
+class Hold:
+    """Hand out nothing until the event is set, then carry on with `then`."""
+
+    event: asyncio.Event
+    then: "Answer | Reply | Fail" = field(default_factory=Answer)
+
+
+Step = Answer | Reply | Fail | Hold
+
+
 class FakeClient:
     """A stand-in for a real model: offline, free, deterministic and clearly marked simulated.
 
     The same model name and messages always give the same reply, which makes tests repeatable.
     Given an answer format, it answers in that format's sections. Without one, it gives a plain
     speech that quotes the start of the last message, so it is easy to see what it was sent.
+
+    A script ({model: [steps]}) makes calls to a model reply, fail or wait on cue: each call
+    takes that model's next step, and gets the normal answer once its steps run out. A scripted
+    client records every call in `calls` as (model, a copy of the messages). An unscripted one
+    records nothing: in demo mode it serves every visitor, so a record would only grow.
     """
+
+    def __init__(self, script: Mapping[str, Sequence[Step]] | None = None):
+        self._steps = {model: deque(steps) for model, steps in (script or {}).items()}
+        self._recording = script is not None
+        self.calls: list[tuple[str, list[Message]]] = []
 
     async def stream(
         self,
@@ -173,11 +223,31 @@ class FakeClient:
         output_format: "OutputFormat | None" = None,
     ) -> AsyncIterator[str | Usage]:
         start = time.monotonic()
-        rng = random.Random(_fingerprint(model, messages))
-        if output_format is not None:
-            text = _fake_answer(output_format, rng)
+        if self._recording:
+            self.calls.append((model, copy.deepcopy(messages)))
+        queue = self._steps.get(model)
+        step = queue.popleft() if queue else Answer()
+
+        if isinstance(step, Hold):
+            await step.event.wait()
+            step = step.then
+        if isinstance(step, Fail):
+            for piece in _split_into_pieces(step.after_text):
+                yield piece
+            raise LLMError(
+                f"{model}: scripted {step.kind} failure",
+                kind=step.kind,
+                status=step.status,
+                usage=step.usage,
+            )
+        if isinstance(step, Reply):
+            text = step.text
         else:
-            text = _fake_speech(messages, rng)
+            rng = random.Random(_fingerprint(model, messages))
+            if output_format is not None:
+                text = _fake_answer(output_format, rng)
+            else:
+                text = _fake_speech(messages, rng)
 
         # Hand the text out in small pieces, the way a real streaming reply arrives.
         for piece in _split_into_pieces(text):

@@ -26,8 +26,8 @@
 
 ## 5. Scripted fake client (B48)
 
-- [ ] 5.1 Add the steps `Answer`, `Reply`, `Fail` and `Hold` and `FakeClient(script=None)` with per-model queues and the `calls` record, kept only when a script is given (design D8); an unscripted call takes today's code path unchanged
-- [ ] 5.2 Add tests for every scenario of "The fake client follows a script per model", "A scripted fake client records every call" and "Without a script, the fake client is unchanged": steps in order then the normal answer; a failure after text with kind, status and usage; a hold that hands out nothing until its event is set (and `Hold(event, then=Fail(...))`); scripts kept apart per model; the caller's script lists unchanged; calls recorded in order with copies of the messages; an unscripted client records nothing; the fingerprint from 1.1 still matches; verify `uv run pytest tests/test_llm_fake.py` passes
+- [x] 5.1 Add the steps `Answer`, `Reply`, `Fail` and `Hold` and `FakeClient(script=None)` with per-model queues and the `calls` record, kept only when a script is given (design D8); an unscripted call takes today's code path unchanged
+- [x] 5.2 Add tests for every scenario of "The fake client follows a script per model", "A scripted fake client records every call" and "Without a script, the fake client is unchanged": steps in order then the normal answer; a failure after text with kind, status and usage; a hold that hands out nothing until its event is set (and `Hold(event, then=Fail(...))`); scripts kept apart per model; the caller's script lists unchanged; calls recorded in order with copies of the messages; an unscripted client records nothing; the fingerprint from 1.1 still matches; verify `uv run pytest tests/test_llm_fake.py` passes
 
 ## 6. Docs
 

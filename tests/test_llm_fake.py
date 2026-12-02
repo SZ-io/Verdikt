@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import json
 import re
 
+import pytest
 from pydantic import SecretStr
 
 from verdikt.config import Settings
@@ -9,7 +11,13 @@ from verdikt.llm import (
     _FAKE_JUDGE_SENTENCES,
     _FAKE_SPEECH_SENTENCES,
     SIMULATED_MARKER,
+    Answer,
+    Fail,
+    FailureKind,
     FakeClient,
+    Hold,
+    LLMError,
+    Reply,
     Usage,
     get_client,
 )
@@ -234,3 +242,143 @@ async def unscripted_fingerprint(client) -> str:
 
 async def test_unscripted_fake_client_is_unchanged():
     assert await unscripted_fingerprint(FakeClient()) == UNSCRIPTED_FINGERPRINT
+
+
+# --- Scripted fake client (B48) -------------------------------------------------------------
+
+SPENT = Usage(
+    model="fake/a", input_tokens=10, output_tokens=4, cost_usd=0.01, latency_s=0.1, simulated=True
+)
+
+
+async def test_steps_are_used_in_order_then_the_normal_answer():
+    client = FakeClient(script={"fake/a": [Reply("Exact text."), Fail(FailureKind.TRANSIENT)]})
+
+    text, usage = await collect(client, "fake/a", MESSAGES, output_format=ADVOCATE_FORMAT)
+    assert text == "Exact text."
+    assert usage.simulated is True
+    assert usage.cost_usd == 0.0
+
+    with pytest.raises(LLMError) as failure:
+        await collect(client, "fake/a", MESSAGES, output_format=ADVOCATE_FORMAT)
+    assert failure.value.kind is FailureKind.TRANSIENT
+
+    third = await collect(client, "fake/a", MESSAGES, output_format=ADVOCATE_FORMAT)
+    normal = await collect(FakeClient(), "fake/a", MESSAGES, output_format=ADVOCATE_FORMAT)
+    assert third[0] == normal[0]
+
+
+async def test_answer_step_is_the_normal_answer():
+    client = FakeClient(script={"fake/a": [Answer()]})
+
+    scripted = await collect(client, "fake/a", MESSAGES, output_format=JUDGE_FORMAT)
+    normal = await collect(FakeClient(), "fake/a", MESSAGES, output_format=JUDGE_FORMAT)
+
+    assert scripted[0] == normal[0]
+
+
+async def test_a_failure_after_some_text():
+    client = FakeClient(
+        script={
+            "fake/a": [
+                Fail(FailureKind.PROVIDER, status=404, usage=SPENT, after_text="Half an ans")
+            ]
+        }
+    )
+    pieces = []
+
+    with pytest.raises(LLMError) as failure:
+        async for item in client.stream("fake/a", MESSAGES, max_tokens=300, max_reasoning_tokens=0):
+            pieces.append(item)
+
+    assert "".join(pieces) == "Half an ans"
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.status == 404
+    assert failure.value.usage == SPENT
+
+
+async def first_item(client, model):
+    stream = client.stream(model, MESSAGES, max_tokens=300, max_reasoning_tokens=0)
+    try:
+        return await anext(stream)
+    finally:
+        await stream.aclose()
+
+
+async def test_a_hold_waits_for_its_event():
+    event = asyncio.Event()
+    client = FakeClient(script={"fake/a": [Hold(event)]})
+
+    waiting = asyncio.create_task(first_item(client, "fake/a"))
+    await asyncio.sleep(0.02)
+    assert not waiting.done()
+
+    event.set()
+    assert isinstance(await waiting, str)
+
+
+async def test_a_hold_can_then_fail():
+    event = asyncio.Event()
+    event.set()
+    client = FakeClient(script={"fake/a": [Hold(event, then=Fail(FailureKind.CREDIT, 402))]})
+
+    with pytest.raises(LLMError) as failure:
+        await collect(client, "fake/a", MESSAGES)
+
+    assert failure.value.kind is FailureKind.CREDIT
+    assert failure.value.status == 402
+
+
+async def test_scripts_are_kept_apart_per_model():
+    client = FakeClient(script={"fake/a": [Reply("For A.")], "fake/b": [Reply("For B.")]})
+
+    b, _ = await collect(client, "fake/b", MESSAGES)
+    a, _ = await collect(client, "fake/a", MESSAGES)
+    c, _ = await collect(client, "fake/c", MESSAGES)
+
+    assert (a, b) == ("For A.", "For B.")
+    assert c == (await collect(FakeClient(), "fake/c", MESSAGES))[0]
+
+
+async def test_the_callers_script_is_not_changed():
+    steps = [Reply("Once.")]
+    client = FakeClient(script={"fake/a": steps})
+
+    await collect(client, "fake/a", MESSAGES)
+
+    assert steps == [Reply("Once.")]
+
+
+async def test_a_scripted_client_records_every_call_in_order():
+    client = FakeClient(script={"fake/a": [Reply("Scripted.")]})
+    first = [{"role": "user", "content": "First."}]
+    second = [{"role": "user", "content": "Second."}]
+
+    await collect(client, "fake/a", first)
+    await collect(client, "fake/b", second)
+    first[0]["content"] = "Changed after the call."
+
+    assert client.calls == [
+        ("fake/a", [{"role": "user", "content": "First."}]),
+        ("fake/b", [{"role": "user", "content": "Second."}]),
+    ]
+
+
+async def test_an_empty_script_still_records_calls():
+    client = FakeClient(script={})
+
+    await collect(client, "fake/a", MESSAGES)
+
+    assert [model for model, _ in client.calls] == ["fake/a"]
+
+
+async def test_an_unscripted_client_records_nothing():
+    client = FakeClient()
+
+    await collect(client, "fake/a", MESSAGES)
+
+    assert client.calls == []
+
+
+async def test_a_scripted_client_without_steps_is_unchanged():
+    assert await unscripted_fingerprint(FakeClient(script={})) == UNSCRIPTED_FINGERPRINT
