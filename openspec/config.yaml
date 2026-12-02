@@ -5,7 +5,8 @@ context: |
   fictional case: four advocates argue separately, then three judges each give a separate ruling.
   case.py is the only file that names the case and its people; everything else loops over CASE.
   Judges' verdicts are never merged into one; only a plain count computed in code.
-  Each of the seven speakers uses a different model.
+  A hearing runs in one of two modes: multi-model (each of the seven speakers uses a
+  different model) or single-model (all seven use one model from SINGLE_MODELS).
   llm.py is the only module that talks to OpenRouter. Tests run offline with a fake client.
   No real API calls or spending until step 13. No API key on Render before step 11.
   Prompt text changes require a PROMPT_VERSION bump.

@@ -29,8 +29,8 @@
 
 ## 7. Docs
 
-- [ ] 7.1 Update the lineup section of `docs/how-it-works.md` in plain language: the two modes and `HEARING_MODE`, `SINGLE_MODELS` and its order, the switch for one speaker only, "single-model with substitution", which rules apply only to multi mode, the catalog check of the list, and that the cap of 2 models per speaker comes with the engine; move single-model mode out of "Not built yet"; verify by reading the section
-- [ ] 7.2 Update CLAUDE.md (drop "planned, #34" in both places), ADR 0003 (a dated status note: single-model planned, then built in this PR; Decision section untouched), the README's part on how the models are chosen, and the context line in `openspec/config.yaml` (design D8); verify with `grep -rn "planned, #34" CLAUDE.md docs/adr README.md` returning nothing
+- [x] 7.1 Update the lineup section of `docs/how-it-works.md` in plain language: the two modes and `HEARING_MODE`, `SINGLE_MODELS` and its order, the switch for one speaker only, "single-model with substitution", which rules apply only to multi mode, the catalog check of the list, and that the cap of 2 models per speaker comes with the engine; move single-model mode out of "Not built yet"; verify by reading the section
+- [x] 7.2 Update CLAUDE.md (drop "planned, #34" in both places), ADR 0003 (a dated status note: single-model planned, then built in this PR; Decision section untouched), the README's part on how the models are chosen, and the context line in `openspec/config.yaml` (design D8); verify with `grep -rn "planned, #34" CLAUDE.md docs/adr README.md` returning only the original Decision line of ADR 0003, which stays as written
 - [ ] 7.3 Update `docs/roadmap.md` (step 8 row: single-model mode in this PR) and log any bug found in `docs/bug-report.md`; add the "PR 2: Single-model mode" section to `docs/verification/step-8-hearing-engine.md` (issue #34, OpenSpec change `single-model-mode`, branch `feat/single-model-mode`, "Merge: see PR #<n>", test count, review pending) and the PR to its index row; verify both link the PR
 
 ## 8. Integration check
