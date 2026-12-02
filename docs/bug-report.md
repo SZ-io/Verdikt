@@ -155,7 +155,7 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B44. CLAUDE.md says every speaker uses a different model, but single-model mode is a lecturer requirement.**
-  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Found: pre-step-8 audit. Fixed in: PR #47 (awaiting review).
   Problem: CLAUDE.md says the seven entities are each backed by a different model, and its Models section has no single-model mode. Issue #34 plans one (all seven on one model from SINGLE_MODELS).
   Fix: describe both modes in CLAUDE.md: multi-model (one model per speaker, one per family when REQUIRE_DISTINCT_FAMILIES is on) and single-model (planned, #34).
 - [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
@@ -171,11 +171,11 @@ Bugs we found and how we fixed them.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
 - [ ] **B48. The fake client can never fail, and tests could reach the internet.**
-  Found: pre-step-8 audit. Fix at: network block in this PR (issue #46); scripted fake client at step 8.
+  Found: pre-step-8 audit. Network block fixed in: PR #47 (awaiting review). Scripted fake client: fix at step 8.
   Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
   Fix: make any test that opens a network connection fail (this PR); give the fake client scripted failures for the engine's tests (step 8).
 - [ ] **B49. "No." at the start of a Position gets around the one-sentence rule.**
-  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Found: pre-step-8 audit. Fixed in: PR #47 (awaiting review).
   Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
   Fix: treat "No." as an abbreviation only when a digit follows ("No. 5").
 - [ ] **B50. A ParseResult can hold contradictory states.**
@@ -183,15 +183,15 @@ Bugs we found and how we fixed them.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B51. Five behaviours the specs promise have no test.**
-  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Found: pre-step-8 audit. Fixed in: PR #47 (awaiting review).
   Problem: untested: a list item over its word guide (a warning), an empty list item (an error), the "between X and Y" count message, pools with too few different models, and Lineup.model_for with an unknown entity.
   Fix: one test for each.
 - [ ] **B52. Old-flow words remain: "opinion" in the judge prompt, and "transcript", "opening statement" and "round" elsewhere.**
-  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Found: pre-step-8 audit. Fixed in: PR #47 (awaiting review).
   Problem: the judge prompt says the other judges write "opinions", while the case pack and the formats say "ruling". case.py, tests and docs (how-it-works, roadmap, CLAUDE.md) still use words from the old flow.
   Fix: say "ruling" in the judge prompt (PROMPT_VERSION v6, new fingerprints for the judge prompts only) and replace the old-flow words in code, tests and docs. Tests that check a word is absent keep it.
 - [ ] **B53. Two doc lines are untrue.**
-  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Found: pre-step-8 audit. Fixed in: PR #47 (awaiting review).
   Problem: how-it-works says the speakers are run by different companies, but that holds only once real model ids are used and REQUIRE_DISTINCT_FAMILIES is on. main.py says /healthz is used by Docker and the hosting platform, but only CI calls it; the image has no HEALTHCHECK.
   Fix: correct both lines.
 - [ ] **B54. A pull request can merge without being up to date with main.**
