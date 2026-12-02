@@ -276,7 +276,7 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
 - [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
-  Found: pre-step-8 audit. Failure kinds and the stop rule fixed in: PR #55 (awaiting review). Engine's plan for each kind: Fix at: step 8, PR 3 (#26).
+  Found: pre-step-8 audit. Failure kinds and the stop rule fixed in: PR #55 (confirmed by the re-check of PR #55). Engine's plan for each kind: Fix at: step 8, PR 3 (#26).
   Problem: LLMError carries only a message. The engine cannot tell a rate limit from a refused key or a cut reply, so it cannot choose between retrying, switching to a spare or stopping.
   Fix: give LLMError a failure kind, and write the engine's plan for each kind.
 - [ ] **B46. An abandoned model stream keeps running, and the app has no startup or shutdown setup.**

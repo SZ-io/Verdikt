@@ -175,10 +175,12 @@ models per speaker is the engine's (PR 3).
 
 ### Review
 - The review of PR #56 found B70 (a mode given as plain text, such as "single", quietly gave a
-  multi-model lineup). Fixed in PR #56, with `test_the_text_single_gives_a_single_model_lineup`,
-  `test_the_text_single_with_a_listed_model`, `test_the_text_multi_gives_a_multi_model_lineup`,
-  `test_an_unknown_mode_text_gives_a_clear_error` and
-  `test_a_lineup_built_with_the_text_single_behaves_as_single_mode`; awaiting the re-check.
+  multi-model lineup). It was fixed in PR #56 (commit `b75d35a`), with
+  `test_the_text_single_gives_a_single_model_lineup`, `test_the_text_single_with_a_listed_model`,
+  `test_the_text_multi_gives_a_multi_model_lineup`, `test_an_unknown_mode_text_gives_a_clear_error`
+  and `test_a_lineup_built_with_the_text_single_behaves_as_single_mode`.
+- The fresh-session re-check confirmed B70, with no new findings: ready to merge. It also checked
+  that multi mode matches main for seeds 0-199, with families on and off.
 
 ### Open items carried forward
 - The cap of two models per speaker, the repair loop and the judges' argument order: PR 3 (#26).
