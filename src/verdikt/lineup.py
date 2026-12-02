@@ -355,11 +355,13 @@ async def lineup_from_settings(
     """Draw a lineup from settings, checked against the live catalog if enabled.
 
     The mode is the one passed in, or else settings.hearing_mode. A model may be passed only in
-    single-model mode; it must be in SINGLE_MODELS. Raises LineupError, with the reason.
+    single-model mode; it must be in SINGLE_MODELS and, when the catalog is checked, listed
+    there. Only the lists the mode uses are checked against the catalog. Raises LineupError,
+    with the reason.
     """
     mode = mode or settings.hearing_mode
     if mode is HearingMode.SINGLE:
-        return draw_single_lineup(case, settings.single_models, model=model, seed=seed)
+        return await _single_lineup_from_settings(case, settings, model, seed, catalog)
     if model is not None:
         raise LineupError(
             f"A model ({model}) can only be chosen in single-model mode, not in multi-model mode."
@@ -373,8 +375,8 @@ async def lineup_from_settings(
         if listed is None:
             log.warning("Model catalog unavailable; using the configured pools as they are")
         else:
-            judge_pool = _only_listed("judge", judge_pool, listed)
-            representative_pool = _only_listed("representative", representative_pool, listed)
+            judge_pool = _only_listed("judge pool", judge_pool, listed)
+            representative_pool = _only_listed("representative pool", representative_pool, listed)
 
     return draw_lineup(
         case,
@@ -385,8 +387,34 @@ async def lineup_from_settings(
     )
 
 
-def _only_listed(name: str, pool: list[str], listed: set[str]) -> list[str]:
-    missing = [model for model in pool if model not in listed]
+async def _single_lineup_from_settings(
+    case: Case,
+    settings: Settings,
+    model: str | None,
+    seed: int | None,
+    catalog: ModelCatalog | None,
+) -> Lineup:
+    single_models = settings.single_models
+    if model is not None and model not in single_models:
+        raise LineupError(f"{model} is not in SINGLE_MODELS, so it cannot be chosen.")
+
+    if settings.check_catalog:
+        listed = await (catalog or _default_catalog).model_ids()
+        if listed is None:
+            log.warning("Model catalog unavailable; using SINGLE_MODELS as it is")
+        else:
+            single_models = _only_listed("SINGLE_MODELS", single_models, listed)
+            if model is not None and model not in single_models:
+                raise LineupError(
+                    f"{model} cannot be chosen: the model catalog does not list it any more."
+                )
+
+    # The size of the (checked) list is checked by the draw itself.
+    return draw_single_lineup(case, single_models, model=model, seed=seed)
+
+
+def _only_listed(name: str, models: list[str], listed: set[str]) -> list[str]:
+    missing = [model for model in models if model not in listed]
     if missing:
-        log.warning("Dropping %s pool models not in the catalog: %s", name, ", ".join(missing))
-    return [model for model in pool if model in listed]
+        log.warning("Dropping %s models not in the catalog: %s", name, ", ".join(missing))
+    return [model for model in models if model in listed]

@@ -21,7 +21,7 @@
 
 ## 5. Catalog
 
-- [ ] 5.1 In `lineup_from_settings`, filter only the lists of the mode in use through the catalog (design D7), with the checks in order: not in `SINGLE_MODELS`, not listed by the catalog, too few left; log dropped entries; verify with tests in `tests/test_catalog.py` for "The default entry has been retired", "A chosen model that has been retired", "Too few listed models" and "Catalog unavailable", plus a multi-mode draw that succeeds while every `SINGLE_MODELS` entry is unlisted
+- [x] 5.1 In `lineup_from_settings`, filter only the lists of the mode in use through the catalog (design D7), with the checks in order: not in `SINGLE_MODELS`, not listed by the catalog, too few left; log dropped entries; verify with tests in `tests/test_catalog.py` for "The default entry has been retired", "A chosen model that has been retired", "Too few listed models" and "Catalog unavailable", plus a multi-mode draw that succeeds while every `SINGLE_MODELS` entry is unlisted
 
 ## 6. Demo
 
