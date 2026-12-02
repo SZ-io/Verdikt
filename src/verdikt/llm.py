@@ -324,18 +324,26 @@ def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None
     )
 
 
-def _why_incomplete(
+def _bad_ending(
     finished: bool, finish_reason: str | None, has_text: bool, usage: Usage | None
-) -> str | None:
-    """Why a reply that arrived without errors still cannot count as a success, if it can't."""
+) -> tuple[FailureKind, str] | None:
+    """Why a reply that arrived without errors still cannot count as a success, if it can't.
+
+    "error" is checked first because it says why the reply ended. A content filter is treated
+    like a cut-off at max_tokens: the reply was cut short, and another model may answer.
+    """
     if not finished:
-        return "the reply ended without [DONE]"
+        return FailureKind.INCOMPLETE, "the reply ended without [DONE]"
+    if finish_reason == "error":
+        return FailureKind.PROVIDER, "the provider ended the reply with an error"
     if finish_reason == "length":
-        return "the reply was cut off at max_tokens"
+        return FailureKind.INCOMPLETE, "the reply was cut off at max_tokens"
+    if finish_reason == "content_filter":
+        return FailureKind.INCOMPLETE, "the reply was stopped by a content filter"
     if not has_text:
-        return "the reply was empty"
+        return FailureKind.INCOMPLETE, "the reply was empty"
     if usage is None:
-        return "the reply did not report its token counts and cost"
+        return FailureKind.INCOMPLETE, "the reply did not report its token counts and cost"
     return None
 
 
@@ -420,7 +428,7 @@ class OpenRouterClient:
     ) -> AsyncIterator[str | Usage]:
         headers = {"Authorization": f"Bearer {self._api_key}"}
         async with self._http.stream("POST", OPENROUTER_URL, json=body, headers=headers) as resp:
-            if resp.status_code == 429 or resp.status_code >= 500:
+            if resp.status_code != 200 and _kind_for(resp.status_code) is FailureKind.TRANSIENT:
                 raise _Retryable(
                     f"HTTP {resp.status_code}", _parse_retry_after(resp), resp.status_code
                 )
@@ -456,11 +464,12 @@ class OpenRouterClient:
                 reported = chunk.usage or reported
 
         usage = _usage_from(model, reported, start)
-        problem = _why_incomplete(finished, finish_reason, has_text, usage)
+        problem = _bad_ending(finished, finish_reason, has_text, usage)
         if problem:
+            kind, reason = problem
             # Not retried here: text may already have been handed out. The caller decides
             # whether to retry or use a spare, and must discard any text it received.
-            raise LLMError(f"{model}: {problem}", kind=FailureKind.INCOMPLETE, usage=usage)
+            raise LLMError(f"{model}: {reason}", kind=kind, usage=usage)
         yield usage
 
     def _read_chunk(self, model: str, payload: str) -> _Chunk:
@@ -569,15 +578,25 @@ async def fetch_model_ids(
     """The ids of every model OpenRouter lists right now.
 
     Reading the list needs no API key and costs nothing. Raises LLMError when the list cannot
-    be read, so the caller can fall back to the models it already knows.
+    be read, so the caller can fall back to the models it already knows. It makes one try: an
+    HTTP status maps to a kind through the same table as model calls, a network error is
+    transient, and a list that cannot be read is a provider failure.
     """
+    prefix = "Could not read the model catalog"
     try:
         async with httpx.AsyncClient(timeout=timeout_s, transport=transport) as http:
             resp = await http.get(OPENROUTER_MODELS_URL)
-            resp.raise_for_status()
-            return {model["id"] for model in resp.json()["data"]}
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+    except httpx.DecodingError:
+        raise LLMError(f"{prefix} (DecodingError)", kind=FailureKind.PROVIDER) from None
+    except httpx.HTTPError as exc:
+        raise LLMError(f"{prefix} ({type(exc).__name__})", kind=FailureKind.TRANSIENT) from None
+    if resp.status_code != 200:
         raise LLMError(
-            f"Could not read the model catalog ({type(exc).__name__})",
-            kind=FailureKind.TRANSIENT,
-        ) from None
+            f"{prefix} (HTTP {resp.status_code})",
+            kind=_kind_for(resp.status_code),
+            status=resp.status_code,
+        )
+    try:
+        return {model["id"] for model in resp.json()["data"]}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise LLMError(f"{prefix} ({type(exc).__name__})", kind=FailureKind.PROVIDER) from None

@@ -8,10 +8,10 @@
 
 ## 2. Statuses and bad endings (B21)
 
-- [ ] 2.1 Add the status table and `_kind_for` (design D3): 408 joins the retried statuses; every other non-200 raises at once with its kind and status
-- [ ] 2.2 Replace `_why_incomplete` with `_bad_ending` returning a kind and a reason, in the order of design D4, so `content_filter` is `incomplete` and `finish_reason` "error" is `provider` (B21); an error chunk and an unreadable chunk are `provider`
-- [ ] 2.3 Map the catalog fetch's non-200 statuses through `_kind_for`, with the status on the error, and add a test in `tests/test_catalog.py` for "The catalog fetch uses the same table" (401, 402, 503, a network error, an unreadable list; one try each); verify it passes
-- [ ] 2.4 Add tests for the "Each HTTP status maps to one kind" and "A reply that ends badly is a failure with a kind" scenarios: 401, 402, 400, 413, 422, 403, 404 and 418 are not retried and carry their kind and status; 408, 429 and 503 use every attempt then raise `transient` with the last status; content_filter, error, no `[DONE]`, length, empty, no cost, an error chunk and an unreadable piece each give their kind; verify the tests pass
+- [x] 2.1 Add the status table and `_kind_for` (design D3): 408 joins the retried statuses; every other non-200 raises at once with its kind and status
+- [x] 2.2 Replace `_why_incomplete` with `_bad_ending` returning a kind and a reason, in the order of design D4, so `content_filter` is `incomplete` and `finish_reason` "error" is `provider` (B21); an error chunk and an unreadable chunk are `provider`
+- [x] 2.3 Map the catalog fetch's non-200 statuses through `_kind_for`, with the status on the error, and add a test in `tests/test_catalog.py` for "The catalog fetch uses the same table" (401, 402, 503, a network error, an unreadable list; one try each); verify it passes
+- [x] 2.4 Add tests for the "Each HTTP status maps to one kind" and "A reply that ends badly is a failure with a kind" scenarios: 401, 402, 400, 413, 422, 403, 404 and 418 are not retried and carry their kind and status; 408, 429 and 503 use every attempt then raise `transient` with the last status; content_filter, error, no `[DONE]`, length, empty, no cost, an error chunk and an unreadable piece each give their kind; verify the tests pass
 
 ## 3. Usage, network and decoding errors (B22, B24)
 

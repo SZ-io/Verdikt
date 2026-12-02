@@ -388,3 +388,126 @@ async def test_no_status_when_the_response_was_200():
 
     assert failure.value.kind is FailureKind.INCOMPLETE
     assert failure.value.status is None
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (401, FailureKind.AUTH),
+        (402, FailureKind.CREDIT),
+        (400, FailureKind.BAD_REQUEST),
+        (413, FailureKind.BAD_REQUEST),
+        (422, FailureKind.BAD_REQUEST),
+        (403, FailureKind.PROVIDER),
+        (404, FailureKind.PROVIDER),
+        (418, FailureKind.PROVIDER),
+    ],
+)
+async def test_statuses_that_are_not_retried_and_their_kinds(status, kind):
+    calls = []
+    sleeps = Sleeps()
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status, json={"error": {"message": "no"}})
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler, sleeps))
+
+    assert failure.value.kind is kind
+    assert failure.value.status == status
+    assert len(calls) == 1
+    assert sleeps.calls == []
+
+
+@pytest.mark.parametrize("status", [408, 429, 503])
+async def test_transient_statuses_are_retried_then_reported(status):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status)
+
+    with pytest.raises(LLMError, match="failed after 3 attempts") as failure:
+        await collect(make_client(handler))
+
+    assert len(calls) == 3
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == status
+
+
+async def test_a_408_is_retried_and_can_succeed():
+    responses = [httpx.Response(408), ok_reply()]
+
+    text, _ = await collect(make_client(lambda request: responses.pop(0)))
+
+    assert text == "Hello court."
+
+
+def ending(finish_reason):
+    return httpx.Response(
+        200,
+        content=sse(
+            {"choices": [{"delta": {"content": "Hello court."}}]},
+            {"choices": [{"delta": {}, "finish_reason": finish_reason}], "usage": USAGE},
+        ),
+    )
+
+
+async def test_a_content_filter_ending_is_incomplete():
+    with pytest.raises(LLMError, match="content filter") as failure:
+        await collect(make_client(lambda request: ending("content_filter")))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+async def test_an_error_finish_reason_is_a_provider_failure():
+    with pytest.raises(LLMError, match="ended the reply with an error") as failure:
+        await collect(make_client(lambda request: ending("error")))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+
+
+@pytest.mark.parametrize(
+    ("events", "done"),
+    [
+        ([{"choices": [{"delta": {"content": "Hello"}}], "usage": USAGE}], False),
+        ([{"choices": [{"delta": {"content": "Hi"}, "finish_reason": "length"}]}], True),
+        ([{"choices": [{"delta": {}, "finish_reason": "stop"}]}], True),
+    ],
+    ids=["no [DONE]", "cut off", "empty"],
+)
+async def test_other_bad_endings_are_incomplete(events, done):
+    def handler(request):
+        return httpx.Response(200, content=sse(*events, {"usage": USAGE}, done=done))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+async def test_no_cost_is_incomplete():
+    def handler(request):
+        return httpx.Response(200, content=sse({"choices": [{"delta": {"content": "Hi"}}]}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ['{"error": {"message": "model overloaded"}}', "not json {"],
+    ids=["error chunk", "unreadable piece"],
+)
+async def test_an_error_chunk_or_unreadable_piece_is_a_provider_failure(payload):
+    def handler(request):
+        return httpx.Response(200, content=f"data: {payload}\n\ndata: [DONE]\n\n".encode())
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.PROVIDER
+    assert failure.value.status is None
