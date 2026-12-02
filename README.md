@@ -137,8 +137,9 @@ docker build -t verdikt .
 docker run -p 8000:8000 verdikt
 ```
 
-Then open http://localhost:8000. No key or setup is needed: without one, the app is in demo
-mode. To configure it, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
+Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
+the same as the live site. Hearings run only in the terminal demos below until the hearing page
+arrives in step 10. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 
 ### Offline demos
 
