@@ -1,0 +1,129 @@
+# Spec Delta
+
+## Purpose
+
+How a model call reports failure, so the hearing can choose between a spare model and stopping, and count the cost of every failed call; and the fake client that lets every failure be tested offline, for free.
+
+## ADDED Requirements
+
+### Requirement: A failed call reports its kind and status
+A model call that fails for good SHALL raise a model error with exactly one kind: `auth`, `credit`, `bad_request`, `incomplete`, `transient` or `provider`. The error SHALL carry the HTTP status when the failure came from a response with a status other than 200, and no status otherwise. Its message SHALL name the model and never contain the API key.
+
+#### Scenario: Kind and status on an HTTP failure
+- **WHEN** the provider answers a call with HTTP 401
+- **THEN** the call raises a model error with kind `auth` and status 401, whose message names the model and does not contain the key
+
+#### Scenario: No status when the response was 200
+- **WHEN** a reply with HTTP 200 is cut off at max_tokens
+- **THEN** the model error has kind `incomplete` and no status
+
+### Requirement: Only auth and credit failures stop a hearing
+Each failure kind SHALL state, in one place, whether it stops the hearing: `auth` and `credit` SHALL stop it, because every model is called with the same key; every other kind SHALL allow a spare model.
+
+#### Scenario: Which kinds stop a hearing
+- **WHEN** each failure kind is asked whether it stops the hearing
+- **THEN** `auth` and `credit` answer yes, and `bad_request`, `incomplete`, `transient` and `provider` answer no
+
+### Requirement: Each HTTP status maps to one kind
+A response that is not 200, to a model call or to the model catalog fetch, SHALL give: 401 `auth`; 402 `credit`; 400, 413 and 422 `bad_request`; 403 and 404 `provider`; 408, 429 and any 5xx `transient`; any other status `provider`. For a model call, only `transient` statuses SHALL be retried, and only before any text has been handed to the caller. The catalog fetch SHALL not retry; a network error there SHALL be `transient` and a list it cannot read SHALL be `provider`.
+
+#### Scenario: Statuses and their kinds
+- **WHEN** a call gets HTTP 401, 402, 400, 413, 422, 403, 404 or 418
+- **THEN** it raises at once, without a retry, with kind `auth`, `credit`, `bad_request`, `bad_request`, `bad_request`, `provider`, `provider` or `provider`, and that status
+
+#### Scenario: Transient statuses are retried, then reported
+- **WHEN** every attempt of a call gets HTTP 408, 429 or 503
+- **THEN** the call makes every allowed attempt, then raises with kind `transient` and the last status
+
+#### Scenario: The catalog fetch uses the same table
+- **WHEN** reading the model catalog gets HTTP 401, 402 or 503, a network error, or a list that is not the expected JSON
+- **THEN** it raises a model error with kind `auth` (status 401), `credit` (status 402), `transient` (status 503), `transient` (no status) or `provider` (no status), each after one try
+
+### Requirement: A reply that ends badly is a failure with a kind
+A reply SHALL fail with kind `incomplete` when it ends without "[DONE]", is cut off at max_tokens (`finish_reason` "length"), is stopped by a content filter (`finish_reason` "content_filter"), has no text, or reports no token counts and cost. It SHALL fail with kind `provider` when it ends with `finish_reason` "error", when an error arrives inside the stream, or when a piece of the stream cannot be read.
+
+#### Scenario: Content filter
+- **WHEN** a reply streams text and ends with `finish_reason` "content_filter" and "[DONE]"
+- **THEN** the call raises a model error with kind `incomplete`
+
+#### Scenario: Provider error as a finish reason
+- **WHEN** a reply streams text and ends with `finish_reason` "error" and "[DONE]"
+- **THEN** the call raises a model error with kind `provider`
+
+#### Scenario: Other bad endings
+- **WHEN** a reply has no "[DONE]", is cut off at max_tokens, is empty, or reports no cost
+- **THEN** each raises kind `incomplete`; and an error inside the stream or an unreadable piece raises kind `provider`
+
+### Requirement: Network failures are transient, and a corrupt reply is a provider failure
+A network error before any text has been handed out SHALL be retried, and SHALL raise kind `transient` when every attempt fails. A network error after text has been handed out SHALL raise kind `transient` at once, saying the reply broke off midway. A reply that cannot be decoded (for example a corrupt compressed body) SHALL raise kind `provider`, never an error of another type.
+
+#### Scenario: Broke off midway
+- **WHEN** the connection drops after the first piece of text has been handed out
+- **THEN** the call raises kind `transient` at once, with no retry, and the message says the reply broke off midway
+
+#### Scenario: Corrupt compressed reply
+- **WHEN** a reply says it is gzip-compressed but its body is not valid gzip
+- **THEN** the call raises a model error with kind `provider`, not a decoding error
+
+### Requirement: Each call has one overall time limit
+A model call SHALL have one deadline, set when it starts, covering connecting, the response headers, every wait for data, and every retry and pause between retries, however often the provider sends keep-alive messages. When the deadline passes, the call SHALL raise kind `transient` with no further retry. The limit SHALL be set when the client is created, 120 seconds by default.
+
+#### Scenario: A stuck model that keeps sending keep-alives
+- **WHEN** the provider sends only keep-alive comments, each sooner than the wait-for-data limit, for longer than the call's time limit
+- **THEN** the call raises kind `transient` soon after the time limit, with no retry
+
+#### Scenario: A retry does not get a fresh deadline
+- **WHEN** the first attempt fails with a network error after most of the time limit has passed, and the next attempt only sends keep-alive comments
+- **THEN** the call raises kind `transient` soon after the time limit counted from the start of the call, not from the start of the retry
+
+#### Scenario: No pause runs past the deadline
+- **WHEN** a retried status asks the client to wait longer than the time left before the deadline
+- **THEN** the call raises kind `transient` by the deadline instead of waiting and trying again
+
+### Requirement: Usage already reported is kept on failure
+When a reply has reported its token counts and cost and then fails, the model error SHALL carry that usage, whatever the kind, so the money spent can still be counted. When nothing was reported, the error SHALL carry no usage.
+
+#### Scenario: Usage before an error inside the stream
+- **WHEN** a reply reports its token counts and cost and then an error arrives inside the stream
+- **THEN** the model error has kind `provider` and carries that usage
+
+#### Scenario: Usage before the connection drops
+- **WHEN** a reply reports its token counts and cost and then the connection drops
+- **THEN** the model error has kind `transient` and carries that usage
+
+### Requirement: The fake client follows a script per model
+The fake client SHALL accept a script: for each model, a list of steps used one per call, in order. The steps SHALL be: the normal answer; an exact reply text; a failure with a kind, an optional status, optional usage and optional text streamed before it; and a hold that waits until a given event is set before carrying on. When a model's steps run out, or it has none, a call SHALL get the normal answer.
+
+#### Scenario: Steps used in order, then the normal answer
+- **WHEN** a model is scripted with an exact reply, then a failure of kind `transient`, and is called three times
+- **THEN** the first call streams that exact reply and a usage record, the second raises kind `transient`, and the third gives the same answer an unscripted fake client gives
+
+#### Scenario: A failure after some text
+- **WHEN** a model is scripted to fail with kind `provider`, status 404, some usage and text streamed before it
+- **THEN** the call streams that text, then raises a model error with kind `provider`, status 404 and that usage
+
+#### Scenario: A hold waits for its event
+- **WHEN** a model is scripted with a hold and called
+- **THEN** the call hands out nothing until the event is set, and then carries on
+
+#### Scenario: Scripts are kept apart per model
+- **WHEN** two models are scripted differently
+- **THEN** each model's calls use only its own steps
+
+### Requirement: A scripted fake client records every call
+A scripted fake client SHALL record every call it gets, scripted or not, as the model and a copy of the messages, in the order the calls started. Changing the messages after a call SHALL not change the record. An unscripted fake client SHALL record nothing, so a long-running app in demo mode does not grow its memory.
+
+#### Scenario: Calls recorded in order
+- **WHEN** a scripted fake client is called for model A and then for model B
+- **THEN** its record lists model A with its messages, then model B with its messages
+
+#### Scenario: Unscripted client records nothing
+- **WHEN** an unscripted fake client is called
+- **THEN** its record stays empty
+
+### Requirement: Without a script, the fake client is unchanged
+An unscripted fake client SHALL give exactly the replies it gave before this change: the same model and messages give the same text and usage, never fail, and stay offline and free.
+
+#### Scenario: Same reply as before
+- **WHEN** an unscripted fake client is called with a model, messages and an answer format
+- **THEN** the text equals the text recorded before this change for the same input, and the usage has cost 0 and is marked simulated
