@@ -94,6 +94,11 @@ key and the model names are cleared, and the local settings file (`.env`) is swi
 key or real model names set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
 purpose, to prove that clearing them works.
 
+As a last guard, the tests are cut off from the network. If any test tries to look up a web
+address or open a connection to one, it fails at once with a clear message, so a mistake can
+never reach a real service or spend money. Only the computer's own internal connections are
+allowed, because the tools that run the tests need them.
+
 ### Demo mode
 
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
