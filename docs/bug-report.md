@@ -215,3 +215,23 @@ Bugs we found and how we fixed them.
   Problem: Assumptions says "one repair request covers the rest". Issue #26 leaves open what happens when an answer still fails after the repair (switch to a spare or not), so the doc states as settled something step 8 has not decided.
   Fix: say the repair is expected to fix most broken answers, and that what happens if it still fails is decided in step 8 (#26).
   Note: confirmed by the re-review of PR #48 (Assumptions now says the repair is expected to fix most broken answers and that the after-repair case is decided in step 8, matching the open question in #26).
+- [ ] **B57. ADR 0008 says the review of PR #47 confirmed B49–B54, but B50 is still open.**
+  Found: review of PR #49. Fix at: PR #49.
+  Problem: the second Good consequence cites "B44 and B49–B54, confirmed by the review of PR #47". B50 (contradictory ParseResult states) was not fixed in PR #47. It is open, with "Fix at: before step 9".
+  Fix: "B44, B49 and B51–B54".
+- [ ] **B58. ADR 0008 credits PR #32 with the whole decision, but most of it came from other PRs.**
+  Found: review of PR #49. Fix at: PR #49.
+  Problem: PR #32 wrote "Each piece of work is an OpenSpec change". Limiting OpenSpec to changes in behavior, so that docs-only work, tooling and bug fixes skip it, came in PR #40 (commit a64c2c2, B31). The fresh-session review and the archive-as-last-commit rule came in PR #41 (commit 297ffd1, definition of done for each PR). The rule that a bug is ticked only after an independent review came in PR #14 (commit f96bb69, 2026-10-21). The record shows only one source, "2026-12-01 (PR #32)".
+  Fix: in the Date line, name each part's source: OpenSpec, PR #32; scope limited to behavior, PR #40; fresh-session review and archive last, PR #41; bug ticks, PR #14 (2026-10-21).
+- [ ] **B59. ADR 0001 says the skeleton was deployed in PR #2.**
+  Found: review of PR #49. Fix at: PR #49.
+  Problem: "The skeleton (one page, `/healthz`, Docker, CI) was deployed first, in PR #2." The body of PR #2 says "Render deploy follows in a separate step after this merges". The roadmap gives step 2 (Deploy) as PR #3, and ADR 0002 also dates the hosting to PR #3.
+  Fix: "was built first, in PR #2, and deployed on Render in step 2 (PR #3)".
+- [ ] **B60. ADR 0004 attributes a later quote to the first CLAUDE.md.**
+  Found: review of PR #49. Fix at: PR #49.
+  Problem: the record says the first CLAUDE.md "kept it as an open decision ('Build nothing beyond the count until this is decided')". The first CLAUDE.md (commit 417caba) said "UNRESOLVED: the lecturer may expect a majority verdict." The quoted words came a day later, in commit c5446bf (PR #10, 2026-10-20).
+  Fix: say the open decision and the quote were added in PR #10, or quote the first version's "UNRESOLVED" line.
+- [ ] **B61. The ADR index does not match the records.**
+  Found: review of PR #49. Fix at: PR #49.
+  Problem: (1) the index row for 0003 shows only 2026-10-19, but the record has two dates on purpose (OpenRouter on 2026-10-19, the two modes on 2026-12-02). (2) The index says every line is based on CLAUDE.md, the issues and PRs, and the archived `design.md` files. The records also cite OpenSpec proposals (0004, 0006), git commits (0003 `c5446bf`), the intent doc (0005) and the old decision note (0001, 0002, 0005).
+  Fix: give 0003 both dates in the index (`2026-10-19; 2026-12-02`), and add the proposals, git history, `docs/intent.md` and the retired decision notes to the list of sources.
