@@ -29,8 +29,12 @@ See proposal.md (Why). Current state of `src/verdikt/llm.py`:
 ### D1. `FailureKind` is a `StrEnum` with the stop rule on it
 ```python
 class FailureKind(StrEnum):
-    AUTH = "auth"; CREDIT = "credit"; BAD_REQUEST = "bad_request"
-    INCOMPLETE = "incomplete"; TRANSIENT = "transient"; PROVIDER = "provider"
+    AUTH = "auth"
+    CREDIT = "credit"
+    BAD_REQUEST = "bad_request"
+    INCOMPLETE = "incomplete"
+    TRANSIENT = "transient"
+    PROVIDER = "provider"
 
     @property
     def stops_hearing(self) -> bool:
@@ -47,9 +51,21 @@ The catalog fetch (`fetch_model_ids`) maps a non-200 status through the same tab
 
 ### D3. One table maps statuses to kinds
 ```python
-_STATUS_KINDS = {401: AUTH, 402: CREDIT, 400: BAD_REQUEST, 413: BAD_REQUEST, 422: BAD_REQUEST,
-                 403: PROVIDER, 404: PROVIDER, 408: TRANSIENT, 429: TRANSIENT}
-def _kind_for(status): return TRANSIENT if status >= 500 else _STATUS_KINDS.get(status, PROVIDER)
+_STATUS_KINDS = {
+    401: AUTH,
+    402: CREDIT,
+    400: BAD_REQUEST,
+    413: BAD_REQUEST,
+    422: BAD_REQUEST,
+    403: PROVIDER,
+    404: PROVIDER,
+    408: TRANSIENT,
+    429: TRANSIENT,
+}
+
+
+def _kind_for(status):
+    return TRANSIENT if status >= 500 else _STATUS_KINDS.get(status, PROVIDER)
 ```
 `transient` statuses raise `_Retryable` (as 429 and 5xx do today, now with 408); everything else raises `LLMError` at once with the status. An unknown status is `provider`, which allows a spare: it is safer to try another model than to stop a visitor's hearing on a status we did not expect.
 OpenRouter uses 403 when moderation flags the input and 404 when no provider serves the model; both depend on the model, so both are `provider`.

@@ -1,3 +1,5 @@
+import hashlib
+import json
 import re
 
 from pydantic import SecretStr
@@ -194,3 +196,41 @@ def test_empty_key_means_demo_mode():
     settings = Settings(_env_file=None, openrouter_api_key=SecretStr(""))
 
     assert settings.demo_mode
+
+
+# Recorded from the fake client before scripts were added (model-failures, task 1.1). An unscripted
+# fake client must keep giving exactly these replies: same text, same pieces, same usage.
+UNSCRIPTED_FINGERPRINT = "6532b85371fe45bd1545323e69e79fe4bf6f4e827a34e3bf6351a2662bf8f6ea"
+
+
+async def unscripted_fingerprint(client) -> str:
+    messages = [
+        {"role": "system", "content": "You are a test."},
+        {"role": "user", "content": "Write your argument."},
+    ]
+    out = []
+    for model in ("fake/a", "fake/b", "vendor/c"):
+        for fmt in (None, ADVOCATE_FORMAT, JUDGE_FORMAT):
+            items = [
+                item
+                async for item in client.stream(
+                    model, messages, max_tokens=300, max_reasoning_tokens=0, output_format=fmt
+                )
+            ]
+            *pieces, usage = items
+            out.append(
+                [
+                    "".join(pieces),
+                    pieces,
+                    usage.model,
+                    usage.input_tokens,
+                    usage.output_tokens,
+                    usage.cost_usd,
+                    usage.simulated,
+                ]
+            )
+    return hashlib.sha256(json.dumps(out).encode()).hexdigest()
+
+
+async def test_unscripted_fake_client_is_unchanged():
+    assert await unscripted_fingerprint(FakeClient()) == UNSCRIPTED_FINGERPRINT

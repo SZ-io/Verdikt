@@ -18,6 +18,7 @@ import random
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 import httpx
@@ -49,15 +50,46 @@ class Usage:
     simulated: bool  # True when the reply came from FakeClient, not a real model
 
 
+class FailureKind(StrEnum):
+    """What kind of failure ended a model call. The hearing reads this, never the message."""
+
+    AUTH = "auth"  # the key was refused (HTTP 401)
+    CREDIT = "credit"  # the key has no credit left (HTTP 402)
+    BAD_REQUEST = "bad_request"  # the provider refused the request (HTTP 400, 413, 422)
+    INCOMPLETE = "incomplete"  # the reply ended badly: cut off, filtered, empty, no usage
+    TRANSIENT = "transient"  # rate limits, server errors, network errors, the call deadline
+    PROVIDER = "provider"  # the provider or model failed: an error in the reply, 403, 404
+
+    @property
+    def stops_hearing(self) -> bool:
+        """True when no other model can help, so the hearing must stop.
+
+        Every model is called with the same key, so a refused key or used-up credit fails for
+        every spare too. Every other kind allows the speaker to move to a spare model.
+        """
+        return self in (FailureKind.AUTH, FailureKind.CREDIT)
+
+
 class LLMError(Exception):
     """A model call failed for good (after any retries). The message never contains the key.
 
-    `usage` holds the failed call's tokens and cost when the provider reported them (a reply cut
-    off at max_tokens is still paid for), so money spent on failed calls can be counted.
+    `kind` says what kind of failure it was. `status` is the HTTP status when the failure came
+    from a response other than 200, otherwise None. `usage` holds the failed call's tokens and
+    cost when the provider reported them (a reply cut off at max_tokens is still paid for), so
+    money spent on failed calls can be counted.
     """
 
-    def __init__(self, message: str, *, usage: Usage | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        kind: FailureKind,
+        status: int | None = None,
+        usage: Usage | None = None,
+    ):
         super().__init__(message)
+        self.kind = kind
+        self.status = status
         self.usage = usage
 
 
@@ -242,10 +274,11 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 class _Retryable(Exception):
     """Internal: a failure worth trying again (rate limit, server error, timeout)."""
 
-    def __init__(self, reason: str, retry_after: float | None = None):
+    def __init__(self, reason: str, retry_after: float | None = None, status: int | None = None):
         super().__init__(reason)
         self.reason = reason
         self.retry_after = retry_after
+        self.status = status
 
 
 # The shape of one streamed piece from OpenRouter. Only the fields we use are listed; others
@@ -359,10 +392,16 @@ class OpenRouterClient:
             except (_Retryable, httpx.TransportError) as exc:
                 reason = exc.reason if isinstance(exc, _Retryable) else type(exc).__name__
                 if text_sent:
-                    raise LLMError(f"{model}: the reply broke off midway ({reason})") from None
-                if attempt == self._max_attempts:
                     raise LLMError(
-                        f"{model}: failed after {attempt} attempts (last: {reason})"
+                        f"{model}: the reply broke off midway ({reason})",
+                        kind=FailureKind.TRANSIENT,
+                    ) from None
+                if attempt == self._max_attempts:
+                    status = exc.status if isinstance(exc, _Retryable) else None
+                    raise LLMError(
+                        f"{model}: failed after {attempt} attempts (last: {reason})",
+                        kind=FailureKind.TRANSIENT,
+                        status=status,
                     ) from None
                 retry_after = exc.retry_after if isinstance(exc, _Retryable) else None
                 delay = self._delay(attempt, retry_after)
@@ -382,10 +421,16 @@ class OpenRouterClient:
         headers = {"Authorization": f"Bearer {self._api_key}"}
         async with self._http.stream("POST", OPENROUTER_URL, json=body, headers=headers) as resp:
             if resp.status_code == 429 or resp.status_code >= 500:
-                raise _Retryable(f"HTTP {resp.status_code}", _parse_retry_after(resp))
+                raise _Retryable(
+                    f"HTTP {resp.status_code}", _parse_retry_after(resp), resp.status_code
+                )
             if resp.status_code != 200:
                 detail = (await resp.aread()).decode(errors="replace")[:300]
-                raise LLMError(self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"))
+                raise LLMError(
+                    self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"),
+                    kind=_kind_for(resp.status_code),
+                    status=resp.status_code,
+                )
 
             reported: dict | None = None
             finished = has_text = False
@@ -398,7 +443,10 @@ class OpenRouterClient:
                 if chunk.error is not None:
                     error = chunk.error
                     message = error.get("message", error) if isinstance(error, dict) else error
-                    raise LLMError(self._scrub(f"{model}: provider error: {message}"))
+                    raise LLMError(
+                        self._scrub(f"{model}: provider error: {message}"),
+                        kind=FailureKind.PROVIDER,
+                    )
                 for choice in chunk.choices:
                     piece = choice.delta.content if choice.delta else None
                     if piece:
@@ -412,7 +460,7 @@ class OpenRouterClient:
         if problem:
             # Not retried here: text may already have been handed out. The caller decides
             # whether to retry or use a spare, and must discard any text it received.
-            raise LLMError(f"{model}: {problem}", usage=usage)
+            raise LLMError(f"{model}: {problem}", kind=FailureKind.INCOMPLETE, usage=usage)
         yield usage
 
     def _read_chunk(self, model: str, payload: str) -> _Chunk:
@@ -425,7 +473,9 @@ class OpenRouterClient:
             return _Chunk.model_validate_json(payload)
         except ValidationError as exc:
             kind = "not JSON" if exc.errors()[0]["type"] == "json_invalid" else "unexpected shape"
-            raise LLMError(f"{model}: unreadable reply ({kind})") from None
+            raise LLMError(
+                f"{model}: unreadable reply ({kind})", kind=FailureKind.PROVIDER
+            ) from None
 
     def _delay(self, attempt: int, retry_after: float | None) -> float:
         """Seconds to wait before the next attempt.
@@ -464,6 +514,28 @@ def _request_body(
         "usage": {"include": True},  # ask OpenRouter to report tokens and cost at the end
     }
     return body
+
+
+# What each HTTP status other than 200 means. 5xx is always transient; a status not listed here
+# is a provider failure, which allows a spare rather than stopping a visitor's hearing.
+_STATUS_KINDS = {
+    401: FailureKind.AUTH,
+    402: FailureKind.CREDIT,
+    400: FailureKind.BAD_REQUEST,
+    413: FailureKind.BAD_REQUEST,
+    422: FailureKind.BAD_REQUEST,
+    403: FailureKind.PROVIDER,  # OpenRouter: the input was flagged by moderation
+    404: FailureKind.PROVIDER,  # OpenRouter: no provider serves this model
+    408: FailureKind.TRANSIENT,
+    429: FailureKind.TRANSIENT,
+}
+
+
+def _kind_for(status: int) -> FailureKind:
+    """The failure kind for an HTTP status other than 200."""
+    if status >= 500:
+        return FailureKind.TRANSIENT
+    return _STATUS_KINDS.get(status, FailureKind.PROVIDER)
 
 
 def _parse_retry_after(resp: httpx.Response) -> float | None:
@@ -505,4 +577,7 @@ async def fetch_model_ids(
             resp.raise_for_status()
             return {model["id"] for model in resp.json()["data"]}
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-        raise LLMError(f"Could not read the model catalog ({type(exc).__name__})") from None
+        raise LLMError(
+            f"Could not read the model catalog ({type(exc).__name__})",
+            kind=FailureKind.TRANSIENT,
+        ) from None

@@ -2,9 +2,9 @@
 
 ## 1. Failure kinds and the stop rule
 
-- [ ] 1.1 Before changing `llm.py`, record a fingerprint (sha256) of the unscripted fake client's text and usage for a fixed set of inputs (both formats, plain speech, three model names) in `tests/test_llm_fake.py`, and verify it passes on the current code
-- [ ] 1.2 In `src/verdikt/llm.py`, add `FailureKind` (a `StrEnum`) with `stops_hearing` (design D1), and give `LLMError` a required keyword `kind` and an optional `status` (design D2); give every existing `raise LLMError` a kind, including `fetch_model_ids` (`transient` for now; task 2.3 maps its statuses); verify the existing tests still pass
-- [ ] 1.3 Add tests for the "Only auth and credit failures stop a hearing" scenario and for the kind, status and key-free message of an HTTP 401; verify `uv run pytest tests/test_llm_openrouter.py tests/test_llm_fake.py tests/test_catalog.py` passes
+- [x] 1.1 Before changing `llm.py`, record a fingerprint (sha256) of the unscripted fake client's text and usage for a fixed set of inputs (both formats, plain speech, three model names) in `tests/test_llm_fake.py`, and verify it passes on the current code
+- [x] 1.2 In `src/verdikt/llm.py`, add `FailureKind` (a `StrEnum`) with `stops_hearing` (design D1), and give `LLMError` a required keyword `kind` and an optional `status` (design D2); give every existing `raise LLMError` a kind, including `fetch_model_ids` (`transient` for now; task 2.3 maps its statuses); verify the existing tests still pass
+- [x] 1.3 Add tests for the "Only auth and credit failures stop a hearing" scenario and for the kind, status and key-free message of an HTTP 401; verify `uv run pytest tests/test_llm_openrouter.py tests/test_llm_fake.py tests/test_catalog.py` passes
 
 ## 2. Statuses and bad endings (B21)
 

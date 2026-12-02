@@ -8,7 +8,7 @@ import pytest
 from pydantic import SecretStr
 
 from verdikt.config import Settings
-from verdikt.llm import LLMError, OpenRouterClient, Usage, get_client
+from verdikt.llm import FailureKind, LLMError, OpenRouterClient, Usage, get_client
 from verdikt.outputs import JUDGE_FORMAT
 
 KEY = "sk-or-test-SECRET-1234567890"
@@ -348,3 +348,43 @@ def test_key_is_hidden_when_settings_are_printed():
     assert KEY not in repr(settings)
     assert KEY not in str(settings)
     assert isinstance(get_client(settings), OpenRouterClient)
+
+
+# --- Failure kinds (model-failures) ---------------------------------------------------------
+
+
+def test_only_auth_and_credit_stop_a_hearing():
+    stops = {kind for kind in FailureKind if kind.stops_hearing}
+
+    assert stops == {FailureKind.AUTH, FailureKind.CREDIT}
+    assert {kind for kind in FailureKind if not kind.stops_hearing} == {
+        FailureKind.BAD_REQUEST,
+        FailureKind.INCOMPLETE,
+        FailureKind.TRANSIENT,
+        FailureKind.PROVIDER,
+    }
+
+
+async def test_a_refused_key_has_kind_auth_and_status_401():
+    def handler(request):
+        return httpx.Response(401, json={"error": {"message": f"invalid key {KEY}"}})
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.AUTH
+    assert failure.value.status == 401
+    assert "vendor/some-model" in str(failure.value)
+    assert KEY not in str(failure.value)
+
+
+async def test_no_status_when_the_response_was_200():
+    def handler(request):
+        cut_off = {"choices": [{"delta": {"content": "Hel"}, "finish_reason": "length"}]}
+        return httpx.Response(200, content=sse(cut_off, {"usage": USAGE}))
+
+    with pytest.raises(LLMError) as failure:
+        await collect(make_client(handler))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+    assert failure.value.status is None
