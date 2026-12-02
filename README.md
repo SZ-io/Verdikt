@@ -1,28 +1,138 @@
 # Verdikt
 
+Seven AI models hold a hearing on one fictional case: four argue it, three judge it, and the rulings stay apart.
+
 [![CI](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml/badge.svg)](https://github.com/SZ-io/Verdikt/actions/workflows/ci.yml)
-
-An AI courtroom hearing for case TRB-JS-001, *The killing of Daenerys Targaryen*: was Jon Snow justified?
-Four advocates argue the case and three judges, each with a profile based on a different thinker, write separate rulings.
-Every one of the seven speakers is backed by a different language model.
-
-> Work in progress: the deployment skeleton is live. The hearing, screenshot and architecture diagram follow.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Live site:** https://verdikt-r1dx.onrender.com/
-(On the free plan, the first load after inactivity can take up to a minute.)
+(on the free hosting plan, the first load after a quiet spell can take up to a minute)
 
-**Roadmap:** [what's built and what's next](docs/roadmap.md)
+> **In progress.** The live site shows the case file today. You cannot run a hearing there yet:
+> the hearing page is planned for step 10. See [what's built and what's next](#whats-built-and-whats-next).
 
-## Run locally
+Screenshot of a hearing: planned (step 10).
 
-Requires [uv](https://docs.astral.sh/uv/).
+## Contents
+
+- [What Verdikt is](#what-verdikt-is)
+- [How a hearing works](#how-a-hearing-works)
+- [The case](#the-case)
+- [Models](#models)
+- [What's built and what's next](#whats-built-and-whats-next)
+- [Tech stack](#tech-stack)
+- [Run it locally](#run-it-locally)
+- [Cost and safety limits](#cost-and-safety-limits)
+- [Tests and quality](#tests-and-quality)
+- [How the project is built](#how-the-project-is-built)
+- [Documentation map](#documentation-map)
+- [Security, course and license](#security-course-and-license)
+
+## What Verdikt is
+
+Verdikt is a web app that runs an AI hearing of one fixed case from the official course pack:
+did Jon Snow have the right to kill Daenerys Targaryen? Four advocates, played in character by
+Jon Snow, Tyrion Lannister, Daenerys Targaryen and Grey Worm, each write one argument. Three
+judges, each following a profile built on a different thinker (Kant, Mill, Arendt), each write
+their own ruling. The rulings are never merged into one verdict; the app shows only a plain
+count of them.
+
+## How a hearing works
+
+This is the flow from the case pack. The parts that exist today are the prompts, reading each
+answer back against the format, the repair request and the count. Running the whole flow end to
+end is the hearing engine, **planned for step 8**.
+
+```mermaid
+flowchart TD
+  P["Plan: a recorded seed draws a different model for each of the seven speakers"]
+  P --> A1["Jon Snow<br/>(defense)"]
+  P --> A2["Tyrion Lannister<br/>(defense)"]
+  P --> A3["Daenerys Targaryen<br/>(prosecution)"]
+  P --> A4["Grey Worm<br/>(prosecution)"]
+  A1 & A2 & A3 & A4 --> C1{"Each argument checked<br/>against the format<br/>(one repair request if broken)"}
+  C1 --> J1["Judge A<br/>Duty and Right"]
+  C1 --> J2["Judge B<br/>Harm and Liberty"]
+  C1 --> J3["Judge C<br/>Power and Responsibility"]
+  J1 & J2 & J3 --> C2{"Each ruling checked<br/>against the format<br/>(one repair request if broken)"}
+  C2 --> R["Three separate rulings, shown side by side,<br/>plus a plain count.<br/>Never a merged verdict."]
+```
+
+- The four advocates argue separately, each from the same case file, without seeing each other.
+  Whether they run at the same time is decided in step 8.
+- The three judges rule in parallel. Each reads the case file and all four arguments, never
+  another judge's ruling, and is never told who should win.
+- Each answer uses labeled sections from the case pack, not JSON. A ruling's verdict is exactly
+  `JUSTIFIED` or `NOT JUSTIFIED`.
+- The count is computed in code and labeled "Count of rulings (not the court's verdict)",
+  for example "2 justified, 1 not justified, 0 not given". There is no winner and no majority.
+
+## The case
+
+**TRB-JS-001, "The killing of Daenerys Targaryen".** After the fall of King's Landing, Jon Snow
+stabbed Daenerys Targaryen to death in the throne room, on purpose. The question: was he
+justified, judged by what he knew at that moment and what he could sensibly expect to happen
+next? This is a moral and political judgment, not criminal law. The only evidence is the agreed
+facts and the HBO series up to Season 8, Episode 6.
+
+The full case pack (charge sheet, agreed facts, open questions, evidence rules, advocate and
+judge profiles) is in [`docs/case-pack.md`](docs/case-pack.md). It is the source of truth: the
+case data in `src/verdikt/case.py` is copied from it word for word, and a test checks this.
+
+## Models
+
+| Mode | What it means | Status |
+|---|---|---|
+| Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5) |
+| Single-model | All seven speakers use one model chosen from a short owner-set list, with the next model in the list as fallback. | Planned ([#34](https://github.com/SZ-io/Verdikt/issues/34), step 8) |
+
+Model ids live only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`), never in code. With
+no OpenRouter key, the app runs in **demo mode**: a fake client writes simulated answers offline,
+for free. The live site has no key yet, and makes no model calls.
+
+## What's built and what's next
+
+| Step | What it delivers | Status |
+|---|---|---|
+| 1-2 | Skeleton, CI, Docker image, auto-deploy to Render | Done |
+| 3 | The case file in code; the home page shows the charge and agreed facts | Done |
+| 4 | One client for OpenRouter (streaming, retries, cost), plus the offline fake | Done |
+| 5 | Lineup: seven distinct models per hearing, seeded, with spares | Done |
+| 6 | Prompts for every advocate and judge, version controlled | Done |
+| — | Case pack adopted word for word; security and repo hygiene | Done |
+| 7 | Answers read back against the format, the repair request, the verdict count | Done |
+| 8 | Hearing engine, including single-model mode | Next |
+| 9 | Saving hearings | Planned |
+| 10 | Hearing page with live streaming | Planned |
+| 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
+| 12 | Batch mode (optional) | Planned |
+| 13 | First real hearing with real models | Planned |
+
+Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.md).
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| Language | Python 3.12+, managed with [uv](https://docs.astral.sh/uv/) (`uv.lock` committed) |
+| Web | FastAPI, server-rendered Jinja2 templates, no frontend framework |
+| Data and config | Pydantic v2 (every model answer is validated), pydantic-settings |
+| Models | OpenRouter through async httpx, in one module (`src/verdikt/llm.py`) |
+| Tests and lint | pytest, pytest-asyncio, ruff |
+| Delivery | Docker, GitHub Actions, Render |
+| Planning | [OpenSpec](openspec/) |
+
+Planned: SQLModel with SQLite locally and Postgres in production (step 9), and Server-Sent
+Events for live speeches (step 10).
+
+## Run it locally
+
+With [uv](https://docs.astral.sh/uv/):
 
 ```sh
 uv sync
 uv run uvicorn verdikt.main:app --reload
 ```
-
-Then open http://localhost:8000.
 
 With Docker:
 
@@ -31,17 +141,89 @@ docker build -t verdikt .
 docker run -p 8000:8000 verdikt
 ```
 
-## Tests and lint
+Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
+the same as the live site. Simulated answers appear only in the terminal demos below; a full
+hearing runs from step 8, and the hearing page arrives in step 10. To configure the app, copy
+[`.env.example`](.env.example) to `.env`; never commit `.env`.
+
+### Offline demos
+
+These run in the terminal, use simulated answers and cost nothing:
+
+| Command | What it shows |
+|---|---|
+| `uv run python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
+| `uv run python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
+| `uv run python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
+
+## Cost and safety limits
+
+| Limit | Status |
+|---|---|
+| Every model call sets `max_tokens`, so no answer can grow without limit | Built |
+| Hidden reasoning ("thinking") tokens are capped on every call | Built |
+| Tests and demos run offline with the fake client, so they never spend credits | Built |
+| No API key on the hosting service: the live site makes no model calls | Built |
+| A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
+| A hard credit limit on the OpenRouter key, as the last line of defence | Planned (step 13) |
+
+How the key is kept on the server, and how to report a security problem:
+[`SECURITY.md`](SECURITY.md).
+
+## Tests and quality
 
 ```sh
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
-The case text comes from the official case pack, [`docs/case-pack.md`](docs/case-pack.md).
-For a plain-language tour of how the project works, see [`docs/how-it-works.md`](docs/how-it-works.md).
+- **458 tests**, all offline: they use the fake model client and clear any model settings first,
+  so they never spend credits. Fidelity tests check that the case data and prompts match the case
+  pack word for word.
+- **CI** ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and every
+  push to `main`:
+  - `test`: lint, format check and the test suite;
+  - `docker`: builds the image, starts it and checks `/healthz`;
+  - `secrets`: gitleaks scans the whole git history for keys and passwords.
+- **Branch protection:** `main` accepts changes only through a pull request with all three jobs
+  green; force pushes and deleting the branch are blocked.
 
-## License and security
+## How the project is built
 
-MIT, see [`LICENSE`](LICENSE). To report a security problem privately, and to see how the app
-protects its API key and its budget, read [`SECURITY.md`](SECURITY.md).
+```mermaid
+flowchart LR
+  I[Issue] --> O["OpenSpec change<br/>(behaviour changes only)"] --> B[Branch] --> PR[Pull request] --> CI[CI green] --> R["Independent review<br/>(fresh session)"] --> A[Archive the change] --> M[Merge]
+```
+
+- One issue, one branch and one pull request per piece of work, in small commits.
+- A change to how the app behaves starts as an OpenSpec change: proposal, design, tasks, then a
+  spec update when it is archived. Docs-only work and plain bug fixes skip this step. Current
+  specs: [`openspec/specs/`](openspec/specs/); past changes: [`openspec/changes/archive/`](openspec/changes/archive/).
+- Every bug found is logged in [`docs/bug-report.md`](docs/bug-report.md), and ticked only after
+  an independent review confirms the fix.
+- Prompt text is versioned: any change bumps `PROMPT_VERSION` in `src/verdikt/prompts.py`.
+
+## Documentation map
+
+| Document | What it covers | Status |
+|---|---|---|
+| [`docs/case-pack.md`](docs/case-pack.md) | The official course case pack: the source of truth | Done |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | Each part of the app, in plain language | Done, grows each step |
+| [`docs/roadmap.md`](docs/roadmap.md) | Steps, status and pull requests | Done, grows each step |
+| [`docs/bug-report.md`](docs/bug-report.md) | Every bug found and how it was fixed | Done, grows each step |
+| [`docs/decisions.md`](docs/decisions.md) | Early decision notes | To be replaced by decision records ([#38](https://github.com/SZ-io/Verdikt/issues/38)) |
+| [`openspec/`](openspec/) | Specs and archived OpenSpec changes | Done |
+| [`SECURITY.md`](SECURITY.md) | Reporting a problem; how the key and budget are protected | Done |
+| [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
+| `docs/intent.md` | Problem, audience, goals, scope, definition of done | Planned ([#43](https://github.com/SZ-io/Verdikt/issues/43)) |
+| `docs/verification/` | How each finished step was checked | Planned ([#44](https://github.com/SZ-io/Verdikt/issues/44)) |
+| `docs/adr/` | One decision record per key decision | Planned ([#38](https://github.com/SZ-io/Verdikt/issues/38)) |
+| `docs/architecture.md` | Modules, hearing flow and testing | Planned after step 8 ([#39](https://github.com/SZ-io/Verdikt/issues/39)) |
+
+## Security, course and license
+
+- **Security:** to report a problem privately, and to see how the app protects its API key and
+  budget, read [`SECURITY.md`](SECURITY.md).
+- **Course:** built for the Agentic Software Engineering course at HIT (Holon Institute of
+  Technology), 2026.
+- **License:** MIT, see [`LICENSE`](LICENSE).

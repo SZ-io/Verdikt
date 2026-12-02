@@ -32,6 +32,7 @@ Green = done, blue = in progress, grey = planned.
 | — | Case pack | The official case pack adopted word for word: case data, prompts and answer formats, with tests that check every text sits in its place. | ✅ Done | [#33](https://github.com/SZ-io/Verdikt/pull/33), [#36](https://github.com/SZ-io/Verdikt/pull/36), [#37](https://github.com/SZ-io/Verdikt/pull/37) |
 | — | Security and repo hygiene | A license, a security policy, templates for issues and pull requests, and an automatic check that no secret is ever saved in the project. | ✅ Done | [#40](https://github.com/SZ-io/Verdikt/pull/40) |
 | 7 | Output formats and validation | Every argument and ruling is read back and checked against the case pack's format; step 7 builds the repair request for a broken answer, and step 8 runs it; the verdicts are counted, never merged. | ✅ Done | [#41](https://github.com/SZ-io/Verdikt/pull/41) |
+| — | README rewrite | A README for graders and visitors: what the project is, how a hearing works, what is built and what is planned, how to run and test it, and a map of every document. | ✅ Done | [#45](https://github.com/SZ-io/Verdikt/pull/45) |
 | 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the opinions. | ⬜ Planned | |
@@ -44,8 +45,9 @@ Green = done, blue = in progress, grey = planned.
 You need [uv](https://docs.astral.sh/uv/). Run `uv sync` once, then any of these. They work
 offline and cost nothing, because they use simulated answers instead of real models.
 
-- `uv run python -m verdikt.fake_demo`: two simulated speeches and a simulated judge's opinion,
-  each followed by a small receipt (length, cost, time).
+- `uv run python -m verdikt.fake_demo`: one simulated argument and three simulated rulings,
+  each followed by a small receipt (length, cost, time) and checked against its format, then
+  the count of rulings.
 - `uv run python -m verdikt.lineup_demo`: which model is drawn for each speaker, how the same
   draw can be repeated, and how a spare takes over when a model fails.
 - `uv run python -m verdikt.prompts_demo`: the full instructions every character and judge
