@@ -16,8 +16,8 @@
 
 ## 4. Single-mode switch
 
-- [ ] 4.1 Branch `Lineup.substitute` on the mode (design D5): in single mode, the first spare in list order that is not the speaker's current model and has not failed for that speaker, with no in-use or family check; other speakers untouched; the switch recorded; none left raises `LineupError` naming the speaker; verify with tests for "Next in the list, for one speaker only", "The chosen model is skipped", "Two speakers fail on the chosen model", "No model left" and the switch part of "Distinct families on, single mode", and that the multi-mode substitution tests still pass
-- [ ] 4.2 Add the `single_model_with_substitution` property (design D6); verify with tests for "Before and after a switch" and "Multi mode never says so"
+- [x] 4.1 Branch `Lineup.substitute` on the mode (design D5): in single mode, the first spare in list order that is not the speaker's current model and has not failed for that speaker, with no in-use or family check; other speakers untouched; the switch recorded; none left raises `LineupError` naming the speaker; verify with tests for "Next in the list, for one speaker only", "The chosen model is skipped", "Two speakers fail on the chosen model", "No model left" and the switch part of "Distinct families on, single mode", and that the multi-mode substitution tests still pass
+- [x] 4.2 Add the `single_model_with_substitution` property (design D6); verify with tests for "Before and after a switch" and "Multi mode never says so"
 
 ## 5. Catalog
 

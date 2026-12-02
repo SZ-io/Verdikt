@@ -84,13 +84,37 @@ class Lineup:
     def model_for(self, entity_key: str) -> str:
         return self._assignment(entity_key).model
 
-    def substitute(self, entity_key: str, reason: str) -> Substitution:
-        """Give this entity the next usable spare from its own pool, and record the swap.
+    @property
+    def single_model_with_substitution(self) -> bool:
+        """True for a single-model lineup in which at least one entity moved to another model.
 
-        A usable spare is not in the lineup, has not failed before, and (when families must be
-        distinct) does not share a family with any of the other entities' models.
+        Worked out from the mode and the swaps, never stored, so it cannot disagree with them.
+        """
+        return self.mode is HearingMode.SINGLE and bool(self.substitutions)
+
+    def substitute(self, entity_key: str, reason: str) -> Substitution:
+        """Give this entity the next usable spare, and record the swap.
+
+        Multi-model mode: the next spare from the entity's own pool that is not in the lineup,
+        has not failed before, and (when families must be distinct) does not share a family
+        with any of the other entities' models.
+
+        Single-model mode: the next model in the list that has not failed for this entity.
+        The other entities keep their model, so the same model may be in use many times.
         """
         current = self._assignment(entity_key)
+        if self.mode is HearingMode.SINGLE:
+            model = self._next_single_spare(current)
+        else:
+            model = self._next_multi_spare(current)
+
+        index = self.assignments.index(current)
+        self.assignments[index] = Assignment(entity_key, current.pool, model)
+        substitution = Substitution(entity_key, current.model, model, reason)
+        self.substitutions.append(substitution)
+        return substitution
+
+    def _next_multi_spare(self, current: Assignment) -> str:
         in_use = {a.model for a in self.assignments}
         failed = {s.old_model for s in self.substitutions} | {current.model}
         other_families = {family(a.model) for a in self.assignments if a is not current}
@@ -100,18 +124,23 @@ class Lineup:
                 continue
             if self.require_distinct_families and family(model) in other_families:
                 continue
-            break
-        else:
-            raise LineupError(
-                f"No usable spare left in the {current.pool.value} pool to replace"
-                f" {current.model} for {entity_key}."
-            )
+            return model
+        raise LineupError(
+            f"No usable spare left in the {current.pool.value} pool to replace"
+            f" {current.model} for {current.entity_key}."
+        )
 
-        index = self.assignments.index(current)
-        self.assignments[index] = Assignment(entity_key, current.pool, model)
-        substitution = Substitution(entity_key, current.model, model, reason)
-        self.substitutions.append(substitution)
-        return substitution
+    def _next_single_spare(self, current: Assignment) -> str:
+        # Only this entity's own failures count: a model that failed for another entity
+        # (often a passing error) may still be tried here.
+        own = [s for s in self.substitutions if s.entity_key == current.entity_key]
+        failed = {s.old_model for s in own} | {current.model}
+        for model in self.spares[current.pool]:
+            if model not in failed:
+                return model
+        raise LineupError(
+            f"No model left in SINGLE_MODELS to replace {current.model} for {current.entity_key}."
+        )
 
     def _assignment(self, entity_key: str) -> Assignment:
         for assignment in self.assignments:

@@ -443,3 +443,95 @@ async def test_the_single_list_is_not_needed_in_multi_mode():
 
     assert lineup.mode is HearingMode.MULTI
     assert len(set(models(lineup))) == 7
+
+
+def test_single_mode_a_failed_speaker_alone_moves_to_the_next_model():
+    lineup = draw_single_lineup(CASE, ABC, seed=1)
+    advocate = CASE.representatives[0].key
+
+    substitution = lineup.substitute(advocate, "timed out")
+
+    assert lineup.model_for(advocate) == "x/b"
+    others = [a.model for a in lineup.assignments if a.entity_key != advocate]
+    assert others == ["x/a"] * 6
+    assert lineup.substitutions == [substitution]
+    assert (substitution.entity_key, substitution.old_model, substitution.new_model) == (
+        advocate,
+        "x/a",
+        "x/b",
+    )
+    assert substitution.reason == "timed out"
+
+
+def test_single_mode_the_chosen_model_is_skipped():
+    lineup = draw_single_lineup(CASE, ABC, model="x/b", seed=1)
+    judge = CASE.judges[0].key
+
+    lineup.substitute(judge, "error")
+
+    assert lineup.model_for(judge) == "x/a"
+
+
+def test_single_mode_two_speakers_failing_on_the_chosen_model_both_move_to_the_next():
+    lineup = draw_single_lineup(CASE, ABC, seed=1)
+    judge, advocate = CASE.judges[0].key, CASE.representatives[0].key
+
+    lineup.substitute(judge, "error")
+    lineup.substitute(advocate, "error")
+
+    assert lineup.model_for(judge) == "x/b"
+    assert lineup.model_for(advocate) == "x/b"
+
+
+def test_single_mode_a_model_that_failed_for_one_speaker_stays_open_to_another():
+    lineup = draw_single_lineup(CASE, ABC, seed=1)
+    first, second = CASE.representatives[0].key, CASE.representatives[1].key
+    lineup.substitute(first, "error")  # a -> b
+    lineup.substitute(first, "error again")  # b -> c: b failed for the first speaker only
+
+    lineup.substitute(second, "error")
+
+    assert lineup.model_for(first) == "x/c"
+    assert lineup.model_for(second) == "x/b"
+
+
+def test_single_mode_no_model_left_gives_a_clear_error():
+    lineup = draw_single_lineup(CASE, ["x/a", "x/b"], seed=1)
+    advocate = CASE.representatives[0].key
+    lineup.substitute(advocate, "error")
+
+    with pytest.raises(LineupError, match=f"No model left in SINGLE_MODELS.*for {advocate}"):
+        lineup.substitute(advocate, "error again")
+
+
+async def test_single_mode_a_switch_ignores_the_family_rule():
+    settings = Settings(
+        _env_file=None,
+        hearing_mode=HearingMode.SINGLE,
+        single_models=["vendor/a", "vendor/b"],
+        require_distinct_families=True,
+    )
+    lineup = await lineup_from_settings(CASE, settings, seed=1)
+    judge = CASE.judges[0].key
+
+    lineup.substitute(judge, "error")
+
+    assert lineup.model_for(judge) == "vendor/b"
+
+
+def test_single_model_with_substitution_before_and_after_a_switch():
+    lineup = draw_single_lineup(CASE, ABC, seed=1)
+    assert not lineup.single_model_with_substitution
+
+    lineup.substitute(CASE.judges[0].key, "error")
+
+    assert lineup.single_model_with_substitution
+
+
+def test_multi_mode_never_reports_single_model_with_substitution():
+    lineup = draw_lineup(CASE, JUDGES, REPRESENTATIVES, seed=1)
+
+    lineup.substitute(CASE.judges[0].key, "error")
+
+    assert lineup.substitutions
+    assert not lineup.single_model_with_substitution
