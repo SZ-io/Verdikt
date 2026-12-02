@@ -150,6 +150,6 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
 - [ ] **B43. "Run it locally" says hearings run in the terminal demos, but no demo runs a hearing.**
-  Found: re-review of PR #45. Fix at: PR #45.
+  Found: re-review of PR #45. Fixed in: PR #45 (awaiting review).
   Problem: the B40 fix says "Hearings run only in the terminal demos below". `fake_demo` writes one argument and three rulings on placeholder messages, `lineup_demo` draws models, `prompts_demo` prints prompts. Nothing runs four arguments into three rulings until the hearing engine (step 8).
   Fix: say the demos show simulated answers (one argument, three rulings, the count), and that a full hearing runs from step 8, with the hearing page in step 10.
