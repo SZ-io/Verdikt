@@ -46,6 +46,7 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Bugs found are logged in docs/bug-report.md.
 - Independent fresh-session review passed.
 - OpenSpec change archived as the last commit (if the PR has one).
+- A docs/verification/ file for this step.
 
 ## Hard rules from the case pack
 - The agreed factual record is canonical. Never randomize, drop or add facts.
