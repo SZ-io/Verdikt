@@ -513,16 +513,27 @@ class OpenRouterClient:
                         kind=FailureKind.TRANSIENT,
                         usage=state.usage(model, start),
                     ) from None
+                status = exc.status if isinstance(exc, _Retryable) else None
                 if attempt == self._max_attempts:
-                    status = exc.status if isinstance(exc, _Retryable) else None
                     raise LLMError(
                         f"{model}: failed after {attempt} attempts (last: {reason})",
                         kind=FailureKind.TRANSIENT,
                         status=status,
                         usage=state.usage(model, start),
                     ) from None
+                # Raised if the deadline comes before the next attempt can start. It keeps the
+                # last status and usage, like the last-attempt error above (B69).
+                out_of_time_error = LLMError(
+                    f"{out_of_time} (last: {reason})",
+                    kind=FailureKind.TRANSIENT,
+                    status=status,
+                    usage=state.usage(model, start),
+                )
                 retry_after = exc.retry_after if isinstance(exc, _Retryable) else None
                 delay = self._delay(attempt, retry_after)
+                if loop.time() + delay >= deadline:
+                    # The pause would end past the deadline, so give up now instead of waiting.
+                    raise out_of_time_error from None
                 log.warning(
                     "%s: %s on attempt %d/%d, retrying in %.1fs",
                     model,
@@ -531,13 +542,13 @@ class OpenRouterClient:
                     self._max_attempts,
                     delay,
                 )
-                if loop.time() + delay >= deadline:
-                    # The pause would end past the deadline, so give up now instead of waiting.
-                    raise LLMError(
-                        f"{out_of_time} (last: {reason})", kind=FailureKind.TRANSIENT
-                    ) from None
+            # The pause runs outside the except handlers above, so a deadline that fires during
+            # it is caught here and always becomes an LLMError, never a bare TimeoutError (B67).
+            try:
                 async with asyncio.timeout_at(deadline):
                     await self._sleep(delay)
+            except TimeoutError:
+                raise out_of_time_error from None
 
     async def _one_attempt(
         self, model: str, body: dict, start: float, state: _AttemptState, deadline: float

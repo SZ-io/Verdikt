@@ -687,5 +687,33 @@ async def test_no_pause_runs_past_the_deadline():
         await collect(timed_client(handler, sleeps))
 
     assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == 429  # the last failure's status is kept (B69)
     assert sleeps.calls == []
     assert len(calls) == 1
+
+
+async def test_a_deadline_during_the_pause_is_an_llm_error():
+    # B67: the pause fits before the deadline when it starts, but a busy event loop makes the
+    # pause's timer and the deadline due in the same pass, so the deadline cancels the pause.
+    def handler(request):
+        return httpx.Response(429, headers={"Retry-After": "0.05"})
+
+    async def block_the_loop():
+        await asyncio.sleep(0.01)  # let the call reach its pause first
+        time.sleep(0.2)  # blocking on purpose, to stall the event loop
+
+    client = OpenRouterClient(
+        KEY,
+        transport=httpx.MockTransport(handler),
+        base_delay_s=0,
+        call_timeout_s=0.1,  # the real asyncio.sleep, so the pause really waits
+    )
+    blocker = asyncio.create_task(block_the_loop())
+    try:
+        with pytest.raises(LLMError) as failure:
+            await collect(client)
+    finally:
+        await blocker
+
+    assert failure.value.kind is FailureKind.TRANSIENT
+    assert failure.value.status == 429
