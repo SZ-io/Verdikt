@@ -102,6 +102,26 @@ Bugs we found and how we fixed them.
   Problem: the load check in `ParseResult._rebuild_answer` only ran when `answer` was a dict, so a failed result naming an unknown format loaded quietly.
   Fix: a `format_name` field validator refuses an unknown name on every load and construction, with or without an answer; tested with a failed result.
   Note: confirmed by the second re-review of PR #41 (refused from both a dict and JSON; a failed result with a known name still loads).
+- [x] **B39. The README and roadmap describe the fake demo wrongly.**
+  Found: review of PR #45. Fixed in: PR #45.
+  Problem: both say `verdikt.fake_demo` shows "two simulated speeches and a simulated ruling". It prints one argument and three rulings, each read back against its format, then the count of rulings. The roadmap line was already out of date, and the README copied it.
+  Fix: describe what the demo prints, in both files.
+  Note: confirmed by the re-review of PR #45 (`fake_demo` prints one argument, three rulings each read back, then the count; README and roadmap now say so).
+- [x] **B40. "Run it locally" suggests a hearing runs locally in demo mode.**
+  Found: review of PR #45. Fixed in: PR #45.
+  Problem: the section says no key is needed because the app is in demo mode, then says to open http://localhost:8000. A grader expects a simulated hearing there, but locally the page shows only the case file, the same as the live site. Demo mode only matters to the terminal demos (and to the engine, from step 8).
+  Fix: say the local page shows the case file for now, and point to the offline demos for simulated answers.
+  Note: confirmed by the re-review of PR #45 (the local site is said to show the case page, like the live site). The new wording adds B43.
+- [x] **B41. The README is missing parts that CLAUDE.md requires: a screenshot and the cost and safety limits.**
+  Found: review of PR #45. Fixed in: PR #45.
+  Problem: there is no screenshot and no section on limits. Readers get only a link to SECURITY.md, and the per-answer `max_tokens` and reasoning caps that already exist are not mentioned. Neither gap is marked as planned.
+  Fix: add a short limits section (what exists now: the key stays on the server and each answer has a token cap; step 11: cost ceiling, per-visitor limit, daily cap; step 13: credit limit on the key). Add a screenshot of the case page, or mark it planned for step 13.
+  Note: confirmed by the re-review of PR #45. Every call requires `max_tokens` and `max_reasoning_tokens` (`llm.py`, sent as `reasoning.max_tokens`); prompts.py sets 0 for arguments and 1000 for rulings. Screenshot marked planned for step 10, when the hearing page arrives (intended).
+- [x] **B42. The README says the advocates write in parallel, which nothing agreed yet says.**
+  Found: review of PR #45. Fixed in: PR #45.
+  Problem: CLAUDE.md and the case pack say each advocate writes "separately". Only the judges are said to rule in parallel. Running advocates in parallel is a choice for step 8, but the README states it as how the flow works.
+  Fix: say "separately", or mark it as the step 8 plan.
+  Note: confirmed by the re-review of PR #45 (advocates argue "separately"; timing left to step 8; judges still in parallel).
 
 ## Open
 
@@ -129,19 +149,7 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
-- [ ] **B39. The README and roadmap describe the fake demo wrongly.**
-  Found: review of PR #45. Fixed in: PR #45 (awaiting review).
-  Problem: both say `verdikt.fake_demo` shows "two simulated speeches and a simulated ruling". It prints one argument and three rulings, each read back against its format, then the count of rulings. The roadmap line was already out of date, and the README copied it.
-  Fix: describe what the demo prints, in both files.
-- [ ] **B40. "Run it locally" suggests a hearing runs locally in demo mode.**
-  Found: review of PR #45. Fixed in: PR #45 (awaiting review).
-  Problem: the section says no key is needed because the app is in demo mode, then says to open http://localhost:8000. A grader expects a simulated hearing there, but locally the page shows only the case file, the same as the live site. Demo mode only matters to the terminal demos (and to the engine, from step 8).
-  Fix: say the local page shows the case file for now, and point to the offline demos for simulated answers.
-- [ ] **B41. The README is missing parts that CLAUDE.md requires: a screenshot and the cost and safety limits.**
-  Found: review of PR #45. Fixed in: PR #45 (awaiting review).
-  Problem: there is no screenshot and no section on limits. Readers get only a link to SECURITY.md, and the per-answer `max_tokens` and reasoning caps that already exist are not mentioned. Neither gap is marked as planned.
-  Fix: add a short limits section (what exists now: the key stays on the server and each answer has a token cap; step 11: cost ceiling, per-visitor limit, daily cap; step 13: credit limit on the key). Add a screenshot of the case page, or mark it planned for step 13.
-- [ ] **B42. The README says the advocates write in parallel, which nothing agreed yet says.**
-  Found: review of PR #45. Fixed in: PR #45 (awaiting review).
-  Problem: CLAUDE.md and the case pack say each advocate writes "separately". Only the judges are said to rule in parallel. Running advocates in parallel is a choice for step 8, but the README states it as how the flow works.
-  Fix: say "separately", or mark it as the step 8 plan.
+- [ ] **B43. "Run it locally" says hearings run in the terminal demos, but no demo runs a hearing.**
+  Found: re-review of PR #45. Fix at: PR #45.
+  Problem: the B40 fix says "Hearings run only in the terminal demos below". `fake_demo` writes one argument and three rulings on placeholder messages, `lineup_demo` draws models, `prompts_demo` prints prompts. Nothing runs four arguments into three rulings until the hearing engine (step 8).
+  Fix: say the demos show simulated answers (one argument, three rulings, the count), and that a full hearing runs from step 8, with the hearing page in step 10.
