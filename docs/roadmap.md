@@ -36,7 +36,7 @@ Green = done, blue = in progress, grey = planned.
 | — | Pre-step-8 audit fixes | A check of everything before the hearing engine: two modes written into the project rules, tests cut off from the network, a sentence-counting fix, five missing tests and one word for the judges' decision (a "ruling") everywhere. | ✅ Done | [#47](https://github.com/SZ-io/Verdikt/pull/47) |
 | — | Project intent | One page on why the project exists, who it is for, its goals and principles, where each course requirement is met, what is out of scope and how we will know it is done. | ✅ Done | [#48](https://github.com/SZ-io/Verdikt/pull/48) |
 | — | Decision records | One short record per key decision (why it was made, what else was considered, what it costs), replacing the early decision notes. | ✅ Done | [#49](https://github.com/SZ-io/Verdikt/pull/49) |
-| — | Verification evidence | One short file per finished piece of work: how it was planned, which checks passed and what each review found. | 🔄 In review | |
+| — | Verification evidence | One short file per finished piece of work: how it was planned, which checks passed and what each review found. | ✅ Done | [#50](https://github.com/SZ-io/Verdikt/pull/50) |
 | 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the rulings. | ⬜ Planned | |
