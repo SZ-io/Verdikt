@@ -255,3 +255,11 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B65. The outputs spec's Purpose still says "and later the checker".**
+  Found: step 8 survey. Fix at: step 8 prep (#51).
+  Problem: `openspec/specs/outputs/spec.md` says the prompts, the token ceilings, the fake client "and later the checker" work from the same sections. The checker (`answers.py`) has been built since PR #41.
+  Fix: name the checker alongside the others, without "later".
+- [ ] **B66. The prompts spec names the prompt version number.**
+  Found: step 8 survey. Fix at: step 8 prep (#51).
+  Problem: the requirement "Prompt text changes need a new prompt version" says the version SHALL be "v6", and its scenario checks for "v6". Every PROMPT_VERSION bump then needs a spec edit, which B52 had to make outside an OpenSpec change.
+  Fix: say the prompt version is the version recorded in `PROMPT_VERSION` in prompts.py; the recorded fingerprints still pin the text of each version.
