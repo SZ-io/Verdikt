@@ -255,6 +255,12 @@ Bugs we found and how we fixed them.
   Fix: pass `status=exc.status if isinstance(exc, _Retryable) else None` and `usage=state.usage(model, start)` on that path, and assert `status == 429` in the test.
   Note: confirmed by the re-check of PR #55 (giving up before or during the pause keeps the last status and usage, `test_no_pause_runs_past_the_deadline` and the B67 test assert `status == 429`; the spec's first requirement and design.md D7 agree with the code).
 
+- [x] **B70. A mode given as plain text ("single") silently gives a multi-model lineup.**
+  Found: review of PR #56. Fixed in: PR #56.
+  Problem: `lineup_from_settings` (src/verdikt/lineup.py:363) and `Lineup.substitute` / `single_model_with_substitution` (lineup.py:93, 106) test the mode with `is HearingMode.SINGLE`. `HearingMode` is a `StrEnum`, so the text "single" equals `HearingMode.SINGLE` but is not the same object: `lineup_from_settings(..., mode="single")` draws a multi-model lineup with no error, and with a model also given it raises the misleading "can only be chosen in single-model mode". Any other text ("both") is also taken as multi. Step 10 will pass a visitor's choice, which arrives as text.
+  Fix: turn the argument into the enum at the top (`mode = HearingMode(mode) if mode else settings.hearing_mode`, which refuses unknown text), compare with `==`, and add a test passing the plain text "single".
+  Note: confirmed by the re-check of PR #56 (`lineup_from_settings` turns the mode into `HearingMode` first and unknown text such as "both" raises `LineupError` "Unknown hearing mode 'both'; allowed: multi, single."; `Lineup.__post_init__` turns the text "single" into the enum, so `substitute` and `single_model_with_substitution` act as single mode; no `is` comparison of modes is left in src. Four of the five new tests fail on the code before b75d35a and all pass after it; the fifth ("multi" as text) passes on both, as multi was already the fallback. Multi mode matches main for seeds 0-199, families on and off: same assignments, spares, chains of switches and error messages. 561 tests pass; ruff and `openspec validate --all --strict` pass.)
+
 ## Open
 
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
@@ -285,8 +291,3 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [ ] **B70. A mode given as plain text ("single") silently gives a multi-model lineup.**
-  Found: review of PR #56. Fix at: step 8, PR 2 (#34), before merge.
-  Problem: `lineup_from_settings` (src/verdikt/lineup.py:363) and `Lineup.substitute` / `single_model_with_substitution` (lineup.py:93, 106) test the mode with `is HearingMode.SINGLE`. `HearingMode` is a `StrEnum`, so the text "single" equals `HearingMode.SINGLE` but is not the same object: `lineup_from_settings(..., mode="single")` draws a multi-model lineup with no error, and with a model also given it raises the misleading "can only be chosen in single-model mode". Any other text ("both") is also taken as multi. Step 10 will pass a visitor's choice, which arrives as text.
-  Fix: turn the argument into the enum at the top (`mode = HearingMode(mode) if mode else settings.hearing_mode`, which refuses unknown text), compare with `==`, and add a test passing the plain text "single".
-  Fixed in PR #56, awaiting re-check: `lineup_from_settings` turns the mode into `HearingMode` first (unknown text raises a `LineupError` naming it and listing the allowed values), `Lineup` always holds the enum, and modes are compared with `==`.
