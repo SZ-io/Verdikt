@@ -143,7 +143,7 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 8.
   Fix: treat finish_reason "content_filter" and "error" as failed replies, with a reason.
 - [ ] **B22. A provider error or a connection broken midway loses usage that was already reported.**
-  Found: review of PR #16. Fix at: step 11.
+  Found: review of PR #16. Fix at: step 8.
   Fix: attach any usage already reported to the LLMError, so the cost is still counted.
 - [ ] **B23. The cost field accepts text, true and negative numbers.**
   Found: review of PR #16. Fix at: step 11.
@@ -154,3 +154,47 @@ Bugs we found and how we fixed them.
 - [ ] **B25. A stuck model that keeps sending keep-alive messages can hold a call open forever.**
   Found: review of PR #16. Fix at: step 8.
   Fix: put a time limit on the whole call, not just on each wait for data.
+- [ ] **B44. CLAUDE.md says every speaker uses a different model, but single-model mode is a lecturer requirement.**
+  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Problem: CLAUDE.md says the seven entities are each backed by a different model, and its Models section has no single-model mode. Issue #34 plans one (all seven on one model from SINGLE_MODELS).
+  Fix: describe both modes in CLAUDE.md: multi-model (one model per speaker, one per family when REQUIRE_DISTINCT_FAMILIES is on) and single-model (planned, #34).
+- [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
+  Found: pre-step-8 audit. Fix at: step 8.
+  Problem: LLMError carries only a message. The engine cannot tell a rate limit from a refused key or a cut reply, so it cannot choose between retrying, switching to a spare or stopping.
+  Fix: give LLMError a failure kind, and write the engine's plan for each kind.
+- [ ] **B46. An abandoned model stream keeps running, and the app has no startup or shutdown setup.**
+  Found: pre-step-8 audit. Fix at: step 8.
+  Problem: if the caller stops reading a stream, nothing closes the connection. Shared resources (the catalog cache, B11) have no place to be created and closed with the app.
+  Fix: close abandoned streams; create and close shared resources in the app's startup and shutdown (lifespan), which also fixes B11.
+- [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
+  Found: pre-step-8 audit. Fix at: step 13.
+  Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
+  Fix: check the cap and the reported usage on each real model before the first real hearing.
+- [ ] **B48. The fake client can never fail, and tests could reach the internet.**
+  Found: pre-step-8 audit. Fix at: network block in this PR (issue #46); scripted fake client at step 8.
+  Problem: there is no way to make the fake client fail on cue, so failure paths cannot be tested offline. Nothing stops a test from opening a real network connection by mistake.
+  Fix: make any test that opens a network connection fail (this PR); give the fake client scripted failures for the engine's tests (step 8).
+- [ ] **B49. "No." at the start of a Position gets around the one-sentence rule.**
+  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
+  Fix: treat "No." as an abbreviation only when a digit follows ("No. 5").
+- [ ] **B50. A ParseResult can hold contradictory states.**
+  Found: pre-step-8 audit. Fix at: before step 9.
+  Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
+  Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B51. Five behaviours the specs promise have no test.**
+  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Problem: untested: a list item over its word guide (a warning), an empty list item (an error), the "between X and Y" count message, pools with too few different models, and Lineup.model_for with an unknown entity.
+  Fix: one test for each.
+- [ ] **B52. Old-flow words remain: "opinion" in the judge prompt, and "transcript", "opening statement" and "round" elsewhere.**
+  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Problem: the judge prompt says the other judges write "opinions", while the case pack and the formats say "ruling". case.py, tests and docs (how-it-works, roadmap, CLAUDE.md) still use words from the old flow.
+  Fix: say "ruling" in the judge prompt (PROMPT_VERSION v6, new fingerprints for the judge prompts only) and replace the old-flow words in code, tests and docs. Tests that check a word is absent keep it.
+- [ ] **B53. Two doc lines are untrue.**
+  Found: pre-step-8 audit. Fix at: this PR (issue #46).
+  Problem: how-it-works says the speakers are run by different companies, but that holds only once real model ids are used and REQUIRE_DISTINCT_FAMILIES is on. main.py says /healthz is used by Docker and the hosting platform, but only CI calls it; the image has no HEALTHCHECK.
+  Fix: correct both lines.
+- [ ] **B54. A pull request can merge without being up to date with main.**
+  Found: pre-step-8 audit. Fix at: owner setting.
+  Problem: the main ruleset does not require branches to be up to date, so two PRs that pass CI alone can break main together.
+  Fix: turn on "Require branches to be up to date before merging" in the main ruleset (owner).
