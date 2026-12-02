@@ -32,7 +32,7 @@ roadmap shows step 10 before step 9, and step 8 in progress.
 - CI at merge: see PR #54.
 
 ### Review
-- Pending: the independent review of PR #54.
+- The review of PR #54 confirmed B65 and B66; no new findings.
 
 ### Open items carried forward
 - B11, B21, B22, B24, B25, B45, B46 and the scripted fake client from B48: later PRs of step 8
