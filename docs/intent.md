@@ -85,7 +85,9 @@ A finished Verdikt:
 - The site is hosted on Render's free plan, so the first load after a quiet spell is slow.
 - No model credits are spent before step 13. Until then the app runs in demo mode with a fake
   client, and the hosting service has no API key.
-- Models will mostly follow the answer format; one repair request covers the rest.
+- Models will mostly follow the answer format, and the one repair request is expected to fix
+  most broken answers. What happens when an answer still fails after the repair is decided in
+  step 8 ([#26](https://github.com/SZ-io/Verdikt/issues/26)).
 - Models have no memory: every call carries everything that speaker may see, and every hearing
   is independent.
 
