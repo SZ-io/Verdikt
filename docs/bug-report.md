@@ -205,6 +205,14 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B62. B48 still says its network block is "awaiting review", though the review confirmed it.**
+  Found: writing the verification files (PR #50). Fix at: next docs PR.
+  Problem: B48's Found line says "Network block fixed in: PR #47 (awaiting review)", while its own note says the review of PR #47 confirmed the network block.
+  Fix: "Network block fixed in: PR #47".
+- [ ] **B63. Ticked bugs B55–B61 sit under the "Open" heading.**
+  Found: writing the verification files (PR #50). Fix at: next docs PR.
+  Problem: B55–B61 are fixed and confirmed, but they were added after the open entries, so a reader scanning "Open" sees them as open.
+  Fix: move them to the "Fixed" section.
 - [x] **B55. The intent doc's requirements table pairs two steps with the wrong pull request.**
   Found: review of PR #48. Fixed in: PR #48.
   Problem: the prompts row says "step 6, PR #36", but step 6 is PR #12 and #36 is the case pack adoption of the prompts (roadmap). The facts row says "step 3, case pack PRs #33, #37" and leaves out step 3's own PR #5 and the case pack PR #36.
