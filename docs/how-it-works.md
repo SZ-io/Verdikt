@@ -107,7 +107,7 @@ key there is also "auth", and so on.
 The **fake client** is a stand-in for the real models. It has exactly the same shape as the real
 client, but it never goes on the internet. It writes a simulated answer on the spot, for free.
 
-- Every fake answer is clearly labelled `[SIMULATED]`.
+- Every fake answer is clearly labeled `[SIMULATED]`.
 - The same question always gets the same answer, so tests give the same result every time.
 - When it is told which **answer format** is wanted, the fake client answers in exactly that
   format: every section, in order, each on its own line with its label (for example
@@ -384,13 +384,13 @@ Everyone, characters and judges alike, gets the case pack's evidence rule. The o
 the agreed facts and what happens in the HBO series, up to and including the final episode
 (Season 8, Episode 6). Jon's decision is judged by what he could know at the time, not by what
 viewers learned later. Every guess, and every "what if Jon had done something else", must be
-labelled as a guess. Events only in the novels, interviews with the actors or writers, fan
+labeled as a guess. Events only in the novels, interviews with the actors or writers, fan
 theories and modern criminal law do not count.
 
 ### The answer formats
 
-Advocates and judges answer in fixed, labelled sections taken from the case pack, not in a
-computer format. Labelled text can be shown on the website as it is written, and every model
+Advocates and judges answer in fixed, labeled sections taken from the case pack, not in a
+computer format. Labeled text can be shown on the website as it is written, and every model
 can produce it.
 
 An advocate writes:
@@ -482,7 +482,7 @@ the side rule, the evidence rule and the judges based on three thinkers. The ord
 not change.
 
 Version `v4` follows the case pack's order: each advocate argues once, on their own, and then
-each judge reads all four arguments. Both answer in the case pack's labelled sections.
+each judge reads all four arguments. Both answer in the case pack's labeled sections.
 
 Version `v5` adds the repair request (see "Reading the answers back"). The argument and ruling
 prompts read exactly as in `v4`.
@@ -524,7 +524,7 @@ see where it ends up: inside that argument's block.
 
 ### What it is
 
-Every advocate and every judge must answer in the case pack's labelled sections. When an
+Every advocate and every judge must answer in the case pack's labeled sections. When an
 answer comes back, the code reads it section by section and turns it into checked data: the
 Position, the three points, the Verdict and so on, each in its own place. Only checked data is
 used afterwards. The check follows the same single description of each format as the prompts
@@ -589,7 +589,7 @@ hearing engine, which is the next step.
 
 The three judges' verdicts are never merged into one. The case pack keeps them apart, and so
 does the code: there is no winner and no majority. What can be shown is a plain count, worked
-out by the code and labelled "Count of rulings (not the court's verdict)", for example
+out by the code and labeled "Count of rulings (not the court's verdict)", for example
 "2 justified, 1 not justified, 0 not given". A ruling that was rejected, or never came, is
 counted as "not given", so it is never quietly left out.
 
@@ -691,7 +691,7 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
   judge, also the advocates' arguments.
 - **Prompt injection**: text that tries to trick a model into following it as an instruction.
 - **Prompt version**: a name for one exact set of prompts, recorded with each hearing.
-- **Answer format**: the fixed, labelled sections an advocate or a judge must write, taken from
+- **Answer format**: the fixed, labeled sections an advocate or a judge must write, taken from
   the case pack.
 - **Checked data**: an answer after it has been read back and passed the check, with every
   section in its own place.
