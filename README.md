@@ -143,7 +143,8 @@ docker run -p 8000:8000 verdikt
 
 Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
 the same as the live site. Simulated answers appear only in the terminal demos below; a full
-hearing runs from step 8, and the hearing page arrives in step 10. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
+hearing runs from step 8, and the hearing page arrives in step 10. To configure the app, copy
+[`.env.example`](.env.example) to `.env`; never commit `.env`.
 
 ### Offline demos
 
