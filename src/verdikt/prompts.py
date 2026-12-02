@@ -20,7 +20,7 @@ from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v5"
+PROMPT_VERSION = "v6"
 
 
 class Turn(Enum):
@@ -191,8 +191,8 @@ def format_instructions(fmt: OutputFormat) -> str:
 
 def _judges_sentence(count: int) -> str:
     if count == 1:
-        return "One judge will write an opinion."
-    return f"{count} judges will each write a separate opinion."
+        return "One judge will write a ruling."
+    return f"{count} judges will each write a separate ruling."
 
 
 # The general evidence rule. The case-specific details (which source, up to which point, what is
@@ -323,7 +323,7 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
         [
             f"This is a fictional, simulated hearing in case {_case_title(case)}. "
             f"You are one of the judges. {_judges_sentence(len(case.judges))} You will not see "
-            "any other judge's opinion, and none of them will see yours.",
+            "any other judge's ruling, and none of them will see yours.",
             "YOUR PROFILE",
             "You follow the profile below. It turns principles from three books by "
             f"{judge.thinker} into working rules. You are not {judge.thinker} and do not speak for "
@@ -343,7 +343,7 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
                     "about them: weigh each on its merits, whoever made it.",
                     "- Write your own reasons, in the manner your profile describes.",
                     "- Do not set or discuss any sentence. Do not try to anticipate, combine "
-                    "with or speak for the other judges' opinions.",
+                    "with or speak for the other judges' rulings.",
                 ]
             ),
             format_instructions(FORMATS[Turn.RULING]),

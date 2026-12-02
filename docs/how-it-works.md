@@ -407,7 +407,7 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v5`. Each hearing will record which version it
+The prompts have a version name, currently `v6`. Each hearing will record which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt: every advocate's prompt, every judge's prompt with a set of sample
 arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
@@ -428,6 +428,9 @@ each judge reads all four arguments. Both answer in the case pack's labelled sec
 
 Version `v5` adds the repair request (see "Reading the answers back"). The argument and ruling
 prompts read exactly as in `v4`.
+
+Version `v6` changes one word: the prompts now say the judges write a "ruling", the case pack's
+word, instead of an "opinion". Nothing else changed.
 
 ### Nobody sees a model name
 
@@ -520,7 +523,7 @@ sentences are written so a model can act on them.
 A rejected answer gets one more chance. The model is shown the same instructions again, its
 own answer, the list of problems and the answer format, and asked to write the whole answer
 again, changing only what is needed. Only real problems are listed, never warnings. The
-repair request is part of the prompts, so it has a version like every other prompt (`v5`).
+repair request is part of the prompts, so it has a version like every other prompt (`v6`).
 Running it, and deciding what happens if the second answer is rejected too, belongs to the
 hearing engine, which is the next step.
 

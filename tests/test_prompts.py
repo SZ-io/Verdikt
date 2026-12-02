@@ -99,8 +99,8 @@ def text_of(messages) -> str:
 # --- Version, turns and limits -------------------------------------------------------------
 
 
-def test_version_is_v5():
-    assert PROMPT_VERSION == "v5"
+def test_version_is_v6():
+    assert PROMPT_VERSION == "v6"
 
 
 def test_every_turn_has_a_format_and_limits():
@@ -800,6 +800,13 @@ FINGERPRINTS = {
         "this case": "cf94637199723faafd74a99d72acfc4f6ae670b5b4d8ece7fdbcbfee9bef6d0f",
         "without the deceased": "6760feabc0b63ccb6997a88987262dea1eed4da77f61625a6822ee89c8a7a198",
         "one judge": "aabc3c4dd0198b25892250a86fb66c24159dc32c29e96051caa1c7dceb806dc6",
+    },
+    # v6: "ruling" instead of "opinion" in the judges' prompts and in the advocates' line about
+    # the judges (B52). Nothing else changed.
+    "v6": {
+        "this case": "810e82da12fc2158d1e5efc992a894a6647b2c8bf3565e3e09067d4f8996ff80",
+        "without the deceased": "f7ad7b90123854618669631da32031d4d12f7b1112567edc329a4634d3e29f1c",
+        "one judge": "5fe8d414cd64bf042ec693f7ef2aaca050310ccf6c43385ef4df0ac7ea094066",
     },
 }
 
