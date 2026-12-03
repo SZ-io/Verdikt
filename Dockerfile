@@ -34,4 +34,8 @@ EXPOSE 8000
 # Shell form so $PORT is read at start-up: hosting platforms set it, locally it defaults to 8000.
 # One process only (no --workers): running hearings live in this process's memory, so every
 # request must reach the same process. See docs/adr/0010-in-memory-hearing-runner.md.
-CMD uvicorn verdikt.main:app --host 0.0.0.0 --port $PORT
+# --timeout-graceful-shutdown 10: on a redeploy, uvicorn waits for open connections before it
+# shuts the runner down, and a live event stream stays open until then, so without a limit a
+# redeploy could stall. After 10 s open streams are cut off: a visitor watching a hearing loses
+# it without a "hearing stopped" event, and a reconnect gets 404, as hearings live in memory.
+CMD uvicorn verdikt.main:app --host 0.0.0.0 --port $PORT --timeout-graceful-shutdown 10

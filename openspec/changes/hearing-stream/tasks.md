@@ -32,8 +32,8 @@
 
 ## 6. Shutdown on redeploy and B91
 
-- [ ] 6.1 Add `--timeout-graceful-shutdown 10` to the Dockerfile's `CMD`, with a comment on the trade-off (design D11). Verify that the docker CI job builds and passes its `/healthz` check, and that the local `docker run` of the image starts and stops within the limit
-- [ ] 6.2 Move B83, B84 and B85, unchanged, to the end of "Fixed" in `docs/bug-report.md` (B91), and log B91's fix ("Fixed in PR #<n>, awaiting review", left unticked). Verify that "## Open" lists none of B83-B85
+- [x] 6.1 Add `--timeout-graceful-shutdown 10` to the Dockerfile's `CMD`, with a comment on the trade-off (design D11). Verify that the docker CI job builds and passes its `/healthz` check, and that the local `docker run` of the image starts and stops within the limit
+- [x] 6.2 Move B83, B84 and B85, unchanged, to the end of "Fixed" in `docs/bug-report.md` (B91), and log B91's fix ("Fixed in PR #<n>, awaiting review", left unticked). Verify that "## Open" lists none of B83-B85
 
 ## 7. Docs
 
