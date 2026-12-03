@@ -63,7 +63,9 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
 - Pre-merge: Render's environment `SINGLE_MODELS` must be unset or hold two or more different
   ids, or the app will not start (B87). Checked by the owner on 2026-12-03: Render has no
   environment variables set at all, so `SINGLE_MODELS` takes its default (two fake models) and
-  there is no `OPENROUTER_API_KEY` (demo mode, so starting hearings is allowed).
+  there is no `OPENROUTER_API_KEY` (demo mode, so starting hearings is allowed). Also checked by
+  the owner: Render's Docker Command field is empty, so Render runs the Dockerfile's `CMD`, with
+  `--timeout-graceful-shutdown 10`; Auto-Deploy is "On Commit".
 - Post-merge (Render deploys from main): `curl -N` the live site. `POST /hearings` should give
   201, and `GET /hearings/<id>/events` should show `text/event-stream`, `Cache-Control:
   no-cache` and `X-Accel-Buffering: no`, with the events arriving one by one. To be recorded
@@ -98,10 +100,12 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   trailing spaces, non-ASCII digits), with no traceback in the log. 18 nines gives 204 on an
   ended hearing and 404 on an unknown one. With the old regex restored, three tests fail. B12, B87, B91 and B96-B99 are now under "Fixed" in `docs/bug-report.md`. It found
   B100 (minor, docs only: the change's proposal still stated the 400 rule without the 18-digit
-  cap). Fixed in PR #70, awaiting re-check.
+  cap). Fixed in PR #70.
+- Second re-check of PR #70: passed (ready to merge), no new findings. B100 confirmed fixed
+  (14a4615) and moved to "Fixed" in `docs/bug-report.md`.
 
 ## Open items carried forward
-- B100 (the proposal's 400 rule): fixed in PR #70, awaiting re-check.
+- B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
 - The live-site `curl -N` check of PR #70: after merge.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): after #68.
