@@ -349,6 +349,12 @@ Bugs we found and how we fixed them.
   Problem: docs/roadmap.md:44 ("with two new tests that keep it that way") and docs/how-it-works.md:863 ("Two automatic tests keep this layout tidy") give a count of two, while tests/test_architecture.py has seven test functions, as docs/verification/docs-foundation.md and docs/status.md:35 say ("7 new"). There are two rules, checked by three tests on the real source and four on bad examples.
   Fix: say "two rules" (or "tests for two rules") instead of "two tests".
   Re-check (PR #65): confirmed. Fixed in PR #65 (a230f69). docs/roadmap.md:44 says "two rules that keep it that way, checked by seven new tests", docs/how-it-works.md:863 "Two rules, checked by seven automatic tests", docs/architecture.md:79 "The tests for these two rules" and docs/verification/docs-foundation.md:7 "seven new tests for the two import rules". tests/test_architecture.py has seven test functions. No doc still says "two tests" or "two new tests" about this PR (the hits left are in step-8-hearing-engine.md, about B74 and B81, and the quotes in this file).
+- [x] **B86. Five decision records name single-file modules that the package refactor removed.**
+  Found: survey of #39 (minor, docs only). Fixed in: PR #65.
+  Problem: the refactor PRs (#63, #64) split llm.py, lineup.py, hearing.py and answers.py into packages, but the ADRs still name the old files: docs/adr/0003-openrouter-gateway-and-two-modes.md:8, 20 and 23 (`lineup.py`, `llm.py`), 0004-rulings-never-merged.md:19 (`answers.py`), 0005-fake-client-first.md:16 (`llm.py`), 0007-labeled-sections-not-json.md:19 (`answers.py`) and 0009-how-a-hearing-handles-failure.md:23 (`MAX_MODELS_PER_SPEAKER` in `hearing.py`). docs/architecture.md links ADR 0009, so a reader would look for a file that is gone.
+  Fix: change only the file paths (to `llm/`, `lineup/`, `answers/count.py`, `answers/`, `hearing/engine.py`) and add one line at the end of each record: "Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged."
+  Note: fixed in PR #65, awaiting review. 0003 now names `lineup/` (twice) and `llm/`, 0004 `answers/count.py`, 0005 `llm/`, 0007 `answers/` and 0009 `hearing/engine.py`; each record ends with the note line. No decision text changed.
+  Note: Confirmed by the review of PR #65 (ADR edits clean, no ADR names an old single-file module) and by the re-check.
 
 ## Open
 
@@ -391,11 +397,6 @@ Bugs we found and how we fixed them.
   Fix: in B71's Problem, name the three new files instead of src/verdikt/prompts.py.
   Note: fixed in PR #64, awaiting re-check. B71's Problem now names src/verdikt/prompts/advocate.py ("recognisably"), src/verdikt/prompts/judge.py ("favours") and src/verdikt/prompts/arguments.py (`_neutralise`). B71 stays open.
   Re-check (PR #64): confirmed. B71 (still open) names src/verdikt/prompts/advocate.py, judge.py and arguments.py; "recognisably" is at advocate.py:77, "favours" at judge.py:55 and `_neutralise` at arguments.py:72 and 78. Commits ce853d5 and 936532e changed only docs/bug-report.md and docs/verification/refactor-2-packages.md; no code or test changed. pytest: 694 passed.
-- [ ] **B86. Five decision records name single-file modules that the package refactor removed.**
-  Found: survey of #39 (minor, docs only). Fix at: PR #65 (#39).
-  Problem: the refactor PRs (#63, #64) split llm.py, lineup.py, hearing.py and answers.py into packages, but the ADRs still name the old files: docs/adr/0003-openrouter-gateway-and-two-modes.md:8, 20 and 23 (`lineup.py`, `llm.py`), 0004-rulings-never-merged.md:19 (`answers.py`), 0005-fake-client-first.md:16 (`llm.py`), 0007-labeled-sections-not-json.md:19 (`answers.py`) and 0009-how-a-hearing-handles-failure.md:23 (`MAX_MODELS_PER_SPEAKER` in `hearing.py`). docs/architecture.md links ADR 0009, so a reader would look for a file that is gone.
-  Fix: change only the file paths (to `llm/`, `lineup/`, `answers/count.py`, `answers/`, `hearing/engine.py`) and add one line at the end of each record: "Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged."
-  Note: fixed in PR #65, awaiting review. 0003 now names `lineup/` (twice) and `llm/`, 0004 `answers/count.py`, 0005 `llm/`, 0007 `answers/` and 0009 `hearing/engine.py`; each record ends with the note line. No decision text changed.
 - [ ] **B87. A SINGLE_MODELS setting with one model is accepted at startup, but a hearing needs two.**
   Found: survey of #39 (minor). Fix at: step 10 (#28).
   Problem: src/verdikt/config.py:44-46 declares `single_models` with `min_length=1`, while src/verdikt/lineup/types.py:15 sets `MIN_SINGLE_MODELS = 2` and src/verdikt/lineup/draw.py:36 refuses fewer, as CLAUDE.md and the lineup spec ("The single-model list needs at least two models") require. So a bad setting starts the app without complaint and is only caught when a single-model hearing is started.
