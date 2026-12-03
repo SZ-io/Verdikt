@@ -2,7 +2,8 @@
 
 This page explains the project in plain language, one part at a time. It grows as the project
 grows: every step adds or updates its own section. Words in **bold** are explained in the
-glossary at the bottom.
+glossary at the bottom. Engineers who want the technical map of the code (diagrams of the
+parts, the order of calls and the testing strategy) can read [`architecture.md`](architecture.md).
 
 ## Talking to the AI models (the LLM client)
 
@@ -858,6 +859,10 @@ the same names as before, so no other part had to change. To prove it, every tes
 the demos print exactly what they printed before, and the case text and prompts are unchanged.
 The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md)
 and [`docs/verification/refactor-2-packages.md`](verification/refactor-2-packages.md).
+
+Two automatic tests keep this layout tidy: no two folders may depend on each other in a circle,
+and only the folder that talks to the AI models may make web requests. A diagram of which folder
+uses which is in [`architecture.md`](architecture.md#1-packages-and-what-depends-on-what).
 
 ## How work is planned (OpenSpec)
 

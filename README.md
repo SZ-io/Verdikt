@@ -69,6 +69,9 @@ flowchart TD
 - The count is computed in code and labeled "Count of rulings (not the court's verdict)",
   for example "2 justified, 1 not justified, 0 not given". There is no winner and no majority.
 
+The code behind this flow (packages, the order of calls, failure handling) is described for
+engineers in [`docs/architecture.md`](docs/architecture.md).
+
 ## The case
 
 **TRB-JS-001, "The killing of Daenerys Targaryen".** After the fall of King's Landing, Jon Snow
@@ -228,6 +231,8 @@ With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check 
   - `secrets`: gitleaks scans the whole git history for keys and passwords.
 - **Branch protection:** `main` accepts changes only through a pull request with all three jobs
   green; force pushes and deleting the branch are blocked.
+- **Testing strategy:** what keeps the tests offline and what each area's tests cover, in
+  [`docs/architecture.md`](docs/architecture.md#6-testing-strategy).
 
 ## How the project is built
 
@@ -258,7 +263,7 @@ flowchart LR
 | [`SECURITY.md`](SECURITY.md) | Reporting a problem; how the key and budget are protected | Done |
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
 | [`docs/verification/`](docs/verification/) | How each finished step was planned, checked and reviewed | Done, grows each step |
-| `docs/architecture.md` | Modules, hearing flow and testing | Planned after step 8 ([#39](https://github.com/SZ-io/Verdikt/issues/39)) |
+| [`docs/architecture.md`](docs/architecture.md) | For engineers: packages and their rules, one hearing step by step, failure handling, records and events, testing strategy | Done |
 
 ## Security, course and license
 
