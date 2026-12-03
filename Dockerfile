@@ -32,4 +32,6 @@ USER app
 EXPOSE 8000
 
 # Shell form so $PORT is read at start-up: hosting platforms set it, locally it defaults to 8000.
+# One process only (no --workers): running hearings live in this process's memory, so every
+# request must reach the same process. See docs/adr/0010-in-memory-hearing-runner.md.
 CMD uvicorn verdikt.main:app --host 0.0.0.0 --port $PORT

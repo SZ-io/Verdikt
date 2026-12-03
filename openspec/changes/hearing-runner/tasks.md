@@ -19,8 +19,8 @@
 
 ## 4. The app's lifespan (B46)
 
-- [ ] 4.1 In `src/verdikt/main.py`, add the lifespan (design D1, D7): `Settings()`, `get_client`, one `ModelCatalog`, the `HearingRunner` on `app.state`; on shutdown `runner.aclose()`, then `client.aclose()`. Verify with tests in `tests/test_app.py`, using `with TestClient(app)` and `client.portal.call(...)` (design: Testing the lifespan), for every scenario of "The app sets up and closes shared resources with its lifespan", and that the existing home-page and health-check tests still pass
-- [ ] 4.2 Add a comment next to the `CMD` in `Dockerfile`: one uvicorn process, because hearings live in its memory; see `docs/adr/0010-in-memory-hearing-runner.md`. Verify that the docker CI job still builds and passes its `/healthz` check
+- [x] 4.1 In `src/verdikt/main.py`, add the lifespan (design D1, D7): `Settings()`, `get_client`, one `ModelCatalog`, the `HearingRunner` on `app.state`; on shutdown `runner.aclose()`, then `client.aclose()`. Verify with tests in `tests/test_app.py`, using `with TestClient(app)` and `client.portal.call(...)` (design: Testing the lifespan), for every scenario of "The app sets up and closes shared resources with its lifespan", and that the existing home-page and health-check tests still pass
+- [x] 4.2 Add a comment next to the `CMD` in `Dockerfile`: one uvicorn process, because hearings live in its memory; see `docs/adr/0010-in-memory-hearing-runner.md`. Verify that the docker CI job still builds and passes its `/healthz` check
 
 ## 5. Judge isolation catches a partial leak (B77)
 
