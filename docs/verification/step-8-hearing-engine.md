@@ -223,10 +223,15 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - Merge: see PR #57.
 
 ### Checks
-- Tests: 561 before, 618 after (57 new test cases; no existing test removed or weakened). ruff
+- Tests: 561 before, 621 after (60 new test cases; no existing test removed or weakened). ruff
   check, ruff format --check and `openspec validate --all --strict` pass. The prompt fingerprint
   test passes unchanged, with `PROMPT_VERSION` still v6.
 - Every failure path uses the scripted fake client; the suite still blocks the network.
+- Two engine details added while building, both in design.md D5: a reply that ends without a
+  usage record is an `incomplete` failure (`test_a_reply_without_usage_is_an_incomplete_failure`),
+  and the engine measures each attempt's own time
+  (`test_latency_is_measured_by_the_engine_for_each_attempt`, held for 0.2 s and checked against a
+  floor of 0.15 s, with no upper bound).
 - CI's first run of the `test` job failed while loading `tests/test_hearing.py`: one test drew its
   lineups at import time, before the offline settings applied (B72). Fixed in this PR; the suite
   also passes locally with CI's junk settings exported.
@@ -245,7 +250,8 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
     `test_an_answer_with_only_warnings_needs_no_repair`.
   - The failure kind decides: `test_auth_or_credit_stops_the_hearing` (auth, credit),
     `test_every_other_kind_allows_a_spare` (transient, provider, incomplete, bad_request),
-    `test_no_spare_left_counts_as_not_given`, `test_spares_used_up_by_others_fail_the_hearing`.
+    `test_no_spare_left_counts_as_not_given`, `test_spares_used_up_by_others_fail_the_hearing`,
+    `test_two_speakers_failing_at_once_get_different_spares`.
   - Stopping rules: `test_an_advocate_without_an_argument_fails_the_hearing`,
     `test_a_judge_without_a_ruling_is_not_given`,
     `test_auth_during_the_judges_keeps_finished_rulings_and_gives_no_count`.
@@ -253,6 +259,8 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
     `test_text_from_a_failed_call_is_discarded_and_its_cost_counted`,
     `test_a_failure_without_usage_has_unknown_usage`,
     `test_every_stream_is_closed_when_its_attempt_ends`, `test_a_cancelled_stream_is_closed`,
+    `test_a_reply_without_usage_is_an_incomplete_failure`,
+    `test_latency_is_measured_by_the_engine_for_each_attempt`,
     `test_running_speakers_are_cancelled_and_finished_answers_kept`.
   - The record: `test_a_record_round_trips_through_plain_data`, `test_a_finished_hearing_record`
     (multi and single), `test_switches_and_repairs_are_recorded_in_single_mode`,
@@ -272,13 +280,24 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - CI at merge: see PR #57.
 
 ### Review
-- Independent fresh-session review: pending.
+- The independent fresh-session review confirmed B45 (the engine's plan for each kind) and B72,
+  and found three more, all fixed in this PR:
+  - B73: the scenario "Judges never see a ruling" said no "Verdict:" line, but every judge prompt
+    has the format's instruction line. Reworded to what the test checks: no line that is only
+    an actual verdict, and no other judge's ruling text.
+  - B74: the two engine details added while building had no test. Added the two tests above,
+    and both details are in design.md and in this file.
+  - B75: tests/test_catalog.py read settings when the file loaded, so `HEARING_MODE=bogus` broke
+    the whole suite. The settings are now built inside each test; with `HEARING_MODE=bogus` every
+    test is collected and passes.
+  - Also added `test_two_speakers_failing_at_once_get_different_spares`.
+- Re-check: pending.
 
 ### Open items carried forward
 - B11 and the lifespan half of B46 (settings, one client and one catalog created and closed with
   the app), the limit on hearings running at once and running a hearing as its own task: PR 4
   (#53).
-- B45 (the engine's plan for each kind): fixed in this PR, awaiting review.
+- B45 (the engine's plan for each kind): fixed in this PR, confirmed by the review.
 - B71 (British spelling in two prompt words and one helper name): the next PR that changes
   prompt text.
 - An overall time or cost limit for a hearing: step 11 (`budget.py`).
