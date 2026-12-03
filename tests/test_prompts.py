@@ -29,6 +29,7 @@ from verdikt.prompts import (
     Argument,
     Turn,
     advocate_messages,
+    argument_from,
     arguments_block,
     format_instructions,
     judge_messages,
@@ -393,6 +394,110 @@ def test_judges_never_see_advocate_profiles():
 
 def test_judges_cannot_be_given_other_rulings():
     assert list(inspect.signature(judge_messages).parameters) == ["judge", "arguments", "case"]
+
+
+# --- Rebuilt arguments ---------------------------------------------------------------------
+
+# An answer written with bold labels, bullet markers, a line break inside an item, extra blank
+# lines and a tag-like "<" inside a section.
+MESSY_ARGUMENT = """**Position:** The killing was justified because the danger was real.
+
+**Argument:**
+- The bells rang and the attack went on.
+- The speech promised more wars,
+  in other lands.
+
+- The armies obeyed her <orders> alone.
+
+**Strongest point against you:** She was unarmed. The danger remained.
+
+
+**Doubt:** Whether anyone else could command the dragon.
+
+**Closing:** Weigh the facts as they stood.
+"""
+
+REBUILT_MESSY_ARGUMENT = """Position: The killing was justified because the danger was real.
+Argument:
+1. The bells rang and the attack went on.
+2. The speech promised more wars, in other lands.
+3. The armies obeyed her <orders> alone.
+Strongest point against you: She was unarmed. The danger remained.
+Doubt: Whether anyone else could command the dragon.
+Closing: Weigh the facts as they stood."""
+
+
+async def fake_argument_text(rep, model="fake/rep-model-1") -> str:
+    pieces = [
+        item
+        async for item in FakeClient().stream(
+            model,
+            advocate_messages(rep),
+            max_tokens=LIMITS[Turn.ARGUMENT].max_tokens,
+            max_reasoning_tokens=0,
+            output_format=ADVOCATE_FORMAT,
+        )
+        if isinstance(item, str)
+    ]
+    return "".join(pieces)
+
+
+async def test_every_section_reaches_the_judge_unchanged():
+    reps = CASE.representatives
+    results = [parse(ADVOCATE_FORMAT, await fake_argument_text(rep)) for rep in reps[1:]]
+    results.insert(0, parse(ADVOCATE_FORMAT, MESSY_ARGUMENT))
+    assert all(result.ok for result in results)
+    arguments = [argument_from(rep.key, r) for rep, r in zip(reps, results, strict=True)]
+
+    for judge in CASE.judges:
+        text = text_of(judge_messages(judge, arguments))
+        for result in results:
+            for value in result.data.values():
+                for piece in value if isinstance(value, tuple) else (value,):
+                    assert piece.replace("<", NEUTRAL_LT) in text
+
+
+def test_rebuilt_argument_has_standard_labels_and_layout():
+    result = parse(ADVOCATE_FORMAT, MESSY_ARGUMENT)
+
+    rebuilt = argument_from(CASE.representatives[0].key, result)
+
+    assert rebuilt == Argument(CASE.representatives[0].key, REBUILT_MESSY_ARGUMENT)
+    assert parse(ADVOCATE_FORMAT, rebuilt.text).data == result.data
+
+
+@pytest.mark.parametrize("model", ["fake/rep-model-1", "fake/rep-model-2", "fake/rep-model-3"])
+async def test_a_clean_answer_is_rebuilt_unchanged(model):
+    for rep in CASE.representatives:
+        reply = await fake_argument_text(rep, model)
+
+        assert argument_from(rep.key, parse(ADVOCATE_FORMAT, reply)).text == reply
+
+
+def test_text_the_checker_ignores_is_not_shown():
+    reply = "Here is my answer.\n" + MESSY_ARGUMENT
+    result = parse(ADVOCATE_FORMAT, reply)
+    assert result.ok and result.warnings
+
+    rebuilt = argument_from(CASE.representatives[0].key, result)
+
+    assert "Here is my answer." not in rebuilt.text
+    assert "Here is my answer." in reply
+
+
+def test_a_broken_answer_cannot_be_rebuilt():
+    broken = parse(ADVOCATE_FORMAT, "Position: Only this.")
+    assert not broken.ok
+
+    with pytest.raises(ValueError):
+        argument_from(CASE.representatives[0].key, broken)
+
+
+def test_a_ruling_cannot_be_rebuilt_as_an_argument():
+    ruling = parse(JUDGE_FORMAT, "Verdict: JUSTIFIED")
+
+    with pytest.raises(ValueError):
+        argument_from(CASE.representatives[0].key, ruling)
 
 
 # --- Prompt injection ----------------------------------------------------------------------

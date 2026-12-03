@@ -15,14 +15,20 @@ from verdikt.llm import OPENROUTER_MODELS_URL, FailureKind, LLMError, fetch_mode
 SAMPLE = json.loads((Path(__file__).parent / "data" / "openrouter_models_sample.json").read_text())
 SAMPLE_IDS = {model["id"] for model in SAMPLE["data"]}
 
-# Real-looking pools in which one model per pool is no longer listed.
-CHECKED = Settings(
-    _env_file=None,
-    judge_models=["a/x", "b/y", "retired/judge", "c/z", "d/w"],
-    representative_models=["e/1", "f/2", "gone/rep", "g/3", "h/4", "i/5"],
-    require_distinct_families=True,
-    check_catalog=True,
-)
+
+def checked_settings() -> Settings:
+    """Real-looking pools in which one model per pool is no longer listed.
+
+    Built inside each test, never when the file loads: the fixture that clears model settings
+    (tests/conftest.py) only runs once a test starts (B75).
+    """
+    return Settings(
+        _env_file=None,
+        judge_models=["a/x", "b/y", "retired/judge", "c/z", "d/w"],
+        representative_models=["e/1", "f/2", "gone/rep", "g/3", "h/4", "i/5"],
+        require_distinct_families=True,
+        check_catalog=True,
+    )
 
 
 def sample_transport(requests: list | None = None) -> httpx.MockTransport:
@@ -89,7 +95,7 @@ async def test_unlisted_models_are_dropped_before_the_draw():
     catalog = ModelCatalog(fetch=Fetches())
 
     for seed in range(20):
-        lineup = await lineup_from_settings(CASE, CHECKED, seed=seed, catalog=catalog)
+        lineup = await lineup_from_settings(CASE, checked_settings(), seed=seed, catalog=catalog)
 
         used = [a.model for a in lineup.assignments] + [
             m for spares in lineup.spares.values() for m in spares
@@ -103,12 +109,12 @@ async def test_catalog_is_fetched_once_and_reused_until_it_expires():
     fetches, clock = Fetches(), Clock()
     catalog = ModelCatalog(fetch=fetches, ttl_s=3600, clock=clock)
 
-    await lineup_from_settings(CASE, CHECKED, seed=1, catalog=catalog)
-    await lineup_from_settings(CASE, CHECKED, seed=2, catalog=catalog)
+    await lineup_from_settings(CASE, checked_settings(), seed=1, catalog=catalog)
+    await lineup_from_settings(CASE, checked_settings(), seed=2, catalog=catalog)
     assert fetches.calls == 1
 
     clock.now += 3601
-    await lineup_from_settings(CASE, CHECKED, seed=3, catalog=catalog)
+    await lineup_from_settings(CASE, checked_settings(), seed=3, catalog=catalog)
     assert fetches.calls == 2
 
 

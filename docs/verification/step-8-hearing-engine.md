@@ -186,3 +186,128 @@ models per speaker is the engine's (PR 3).
 - The cap of two models per speaker, the repair loop and the judges' argument order: PR 3 (#26).
 - Choosing the mode or the single model for one hearing on the page: step 10 (#28).
 - Real ids in `SINGLE_MODELS` and the pools: before the first real run (step 13).
+
+## PR 3: Hearing engine
+
+**What it delivered:** a full hearing runs, in the case pack's order. `run_hearing(client,
+lineup, *, case, emit)` in `src/verdikt/hearing.py` takes the model client and a freshly drawn
+lineup from its caller:
+- the four advocates run in parallel, each from its own messages only;
+- once all four arguments are valid, the three judges run in parallel. Each reads every
+  argument, rebuilt from its checked sections, in its own order, set by the seed and the
+  judge's key and recorded.
+- each speaker's turn: call, check, one repair on the same model, then a spare that starts from
+  the original messages, at most two models per speaker. A call error goes straight to a spare.
+  `auth` and `credit` stop the hearing (the engine's half of B45).
+- an advocate with no valid argument fails the hearing. A judge with no valid ruling counts as
+  "not given". When the hearing stops, the speakers still running are cancelled and their
+  streams closed (the engine's half of B46).
+
+The engine returns a Pydantic record (attempts, answers checked and raw, switches, usage and cost
+per attempt, speaker and hearing, the count). Progress goes to `emit` as Pydantic events that the
+engine never waits on. `python -m verdikt.hearing_demo` runs a full hearing offline, and
+`--failures` shows a repair and a switch. ADR 0009 records how a hearing handles failure. No
+prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unchanged (design D3).
+
+### Planning
+- Issue: [#26](https://github.com/SZ-io/Verdikt/issues/26), milestone "Step 8: Hearing engine".
+- OpenSpec change: `hearing-engine` (new `hearing` capability with 9 requirements, plus 1 added
+  requirement in `prompts`: 10 in total). Archived at the end of this PR, after the review.
+- Decisions taken at planning: the progress callback, the caller draws the lineup, judges read
+  rebuilt arguments (option A: exactly what the checker kept; text it ignores stays in the raw
+  reply and the warnings), cancel at once, `auth`/`credit` during the judges gives no count, live
+  text tagged with the attempt number, no overall time or cost limit yet, Pydantic records.
+
+### Branch, PR and merge
+- Branch `feat/hearing-engine`, PR [#57](https://github.com/SZ-io/Verdikt/pull/57).
+- Merge: see PR #57.
+
+### Checks
+- Tests: 561 before, 622 after (61 new test cases; no existing test removed or weakened). ruff
+  check, ruff format --check and `openspec validate --all --strict` pass. The prompt fingerprint
+  test passes unchanged, with `PROMPT_VERSION` still v6.
+- Every failure path uses the scripted fake client; the suite still blocks the network.
+- Two engine details added while building, both in design.md D5: a reply that ends without a
+  usage record is an `incomplete` failure (`test_a_reply_without_usage_is_an_incomplete_failure`),
+  and the engine measures each attempt's own time
+  (`test_latency_is_measured_by_the_engine_for_each_attempt`, held for 0.2 s and checked against a
+  floor of 0.15 s, with no upper bound).
+- CI's first run of the `test` job failed while loading `tests/test_hearing.py`: one test drew its
+  lineups at import time, before the offline settings applied (B72). Fixed in this PR; the suite
+  also passes locally with CI's junk settings exported.
+- New tests, by requirement (`tests/test_hearing.py` unless noted):
+  - Advocates, then judges, each speaker isolated: `test_advocates_get_only_their_own_messages`,
+    `test_judges_come_after_every_argument`, `test_advocates_run_at_the_same_time`,
+    `test_judges_never_see_a_ruling`, `test_a_repaired_judge_sees_only_its_own_earlier_reply`,
+    `test_two_hearings_share_nothing`,
+    `test_a_lineup_without_every_speaker_is_refused`.
+  - Each judge's seeded order: `test_same_seed_gives_the_same_orders`,
+    `test_each_judge_reads_in_its_own_recorded_order`,
+    `test_some_seed_gives_judges_different_orders`, `test_the_order_does_not_depend_on_the_mode`.
+  - One repair, then a spare, at most two models: `test_the_cap_is_two_models`,
+    `test_a_repair_on_the_same_model_succeeds`,
+    `test_a_failed_repair_moves_to_a_spare_that_starts_afresh`,
+    `test_a_call_error_goes_straight_to_a_spare`, `test_never_a_third_model`,
+    `test_an_answer_with_only_warnings_needs_no_repair`.
+  - The failure kind decides: `test_auth_or_credit_stops_the_hearing` (auth, credit),
+    `test_every_other_kind_allows_a_spare` (transient, provider, incomplete, bad_request),
+    `test_no_spare_left_counts_as_not_given`, `test_spares_used_up_by_others_fail_the_hearing`,
+    `test_two_speakers_failing_at_once_get_different_spares`.
+  - Stopping rules: `test_an_advocate_without_an_argument_fails_the_hearing`,
+    `test_a_judge_without_a_ruling_is_not_given`,
+    `test_auth_during_the_judges_keeps_finished_rulings_and_gives_no_count`.
+  - Failed and cancelled attempts:
+    `test_text_from_a_failed_call_is_discarded_and_its_cost_counted`,
+    `test_a_failure_without_usage_has_unknown_usage`,
+    `test_every_stream_is_closed_when_its_attempt_ends`, `test_a_cancelled_stream_is_closed`,
+    `test_a_reply_without_usage_is_an_incomplete_failure`,
+    `test_latency_is_measured_by_the_engine_for_each_attempt`,
+    `test_running_speakers_are_cancelled_and_finished_answers_kept`.
+  - The record: `test_a_record_round_trips_through_plain_data`, `test_a_finished_hearing_record`
+    (multi and single), `test_switches_and_repairs_are_recorded_in_single_mode`,
+    `test_a_real_record_round_trips`, `test_never_one_merged_verdict`,
+    `test_a_failure_is_recorded_with_the_clients_message`, `test_no_model_id_reaches_any_model`.
+  - Events: `test_an_event_is_read_back_by_its_type`, `test_the_order_of_events`,
+    `test_text_of_a_failed_attempt_comes_before_its_failure`,
+    `test_the_live_text_adds_up_to_the_raw_answer`,
+    `test_a_broken_event_function_does_not_stop_the_hearing`.
+  - The offline demo (`tests/test_hearing_demo.py`): `test_the_demo_runs_a_full_hearing_offline`,
+    `test_the_demo_shows_a_repair_and_a_switch`.
+  - Rebuilt arguments (`tests/test_prompts.py`): `test_every_section_reaches_the_judge_unchanged`,
+    `test_rebuilt_argument_has_standard_labels_and_layout`,
+    `test_a_clean_answer_is_rebuilt_unchanged` (3 model ids),
+    `test_text_the_checker_ignores_is_not_shown`, `test_a_broken_answer_cannot_be_rebuilt`,
+    `test_a_ruling_cannot_be_rebuilt_as_an_argument`.
+- CI at merge: see PR #57.
+
+### Review
+- The independent fresh-session review confirmed B45 (the engine's plan for each kind) and B72,
+  and found three more, all fixed in this PR:
+  - B73: the scenario "Judges never see a ruling" said no "Verdict:" line, but every judge prompt
+    has the format's instruction line. Reworded to what the test checks: no line that is only
+    an actual verdict, and no other judge's ruling text.
+  - B74: the two engine details added while building had no test. Added the two tests above,
+    and both details are in design.md and in this file.
+  - B75: tests/test_catalog.py read settings when the file loaded, so `HEARING_MODE=bogus` broke
+    the whole suite. The settings are now built inside each test; with `HEARING_MODE=bogus` every
+    test is collected and passes.
+  - Also added `test_two_speakers_failing_at_once_get_different_spares`.
+- The re-check confirmed B73, B74 and B75 and found B76: the reworded scenario was still false
+  for a judge's repair call, which carries the judge's own earlier reply (a verdict line can be
+  in it). The code was right; the scenario now says a judge never sees another judge's ruling
+  or verdict, and that a repair call may carry the judge's own earlier reply. Added
+  `test_a_repaired_judge_sees_only_its_own_earlier_reply`. Fixed in this PR.
+- The second re-check confirmed B76 and logged B77: the judge isolation tests catch only a
+  ruling copied whole, not part of one. It is a test gap, not an engine bug (the engine has no
+  path for a leak); fix at PR 4 (#53). Result: ready to merge.
+
+### Open items carried forward
+- B11 and the lifespan half of B46 (settings, one client and one catalog created and closed with
+  the app), the limit on hearings running at once and running a hearing as its own task: PR 4
+  (#53).
+- B45 (the engine's plan for each kind): fixed in this PR, confirmed by the review.
+- B71 (British spelling in two prompt words and one helper name): the next PR that changes
+  prompt text.
+- B77 (judge isolation tests check whole rulings only): PR 4 (#53).
+- An overall time or cost limit for a hearing: step 11 (`budget.py`).
+

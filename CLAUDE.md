@@ -75,12 +75,12 @@ src/verdikt/
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
   lineup.py      choose seven distinct models per hearing
-  hearing.py     the hearing engine (async event stream) (planned)
+  hearing.py     the hearing engine: run one hearing, report events through a callback, return its record
   answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app and routes
-  fake_demo.py, lineup_demo.py, prompts_demo.py   offline demo scripts (python -m verdikt.<name>)
+  fake_demo.py, lineup_demo.py, prompts_demo.py, hearing_demo.py   offline demo scripts (python -m verdikt.<name>)
   static/, templates/
 tests/
 docs/            short intent, spec, architecture notes
