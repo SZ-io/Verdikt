@@ -14,8 +14,8 @@
 
 ## 3. Events only grow
 
-- [ ] 3.1 Add `tests/data/event_fields.json` (13 types, each with its sorted field paths walked from `TypeAdapter(RunnerEvent).json_schema()`, including `usage.attempts` from task 2) and a test for "Nothing pinned is removed", "A new field has a default" and "The pinned list covers every type" (design D8). Verify that the test passes, and that it fails, with a message listing the path, when a scratch edit removes a field or adds one without a default (then revert and confirm `git diff src/` is empty)
-- [ ] 3.2 Write the add-only rule in `docs/architecture.md` section 5: what may change (new types, new fields with a default), what may not (renames, removals), why (older pages and the events saved in step 9), and the pinned-list test. Verify the section names `tests/data/event_fields.json`
+- [x] 3.1 Add `tests/data/event_fields.json` (13 types, each with its sorted field paths walked from `TypeAdapter(RunnerEvent).json_schema()`, including `usage.attempts` from task 2) and a test for "Nothing pinned is removed", "A new field has a default" and "The pinned list covers every type" (design D8). Verify that the test passes, and that it fails, with a message listing the path, when a scratch edit removes a field or adds one without a default (then revert and confirm `git diff src/` is empty)
+- [x] 3.2 Write the add-only rule in `docs/architecture.md` section 5: what may change (new types, new fields with a default), what may not (renames, removals), why (older pages and the events saved in step 9), and the pinned-list test. Verify the section names `tests/data/event_fields.json`
 
 ## 4. Starting a hearing over HTTP
 

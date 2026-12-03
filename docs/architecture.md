@@ -270,6 +270,17 @@ For one speaker, `attempt_started` comes before its `text`, which comes before t
 `attempt_finished` or `attempt_failed` (hearing spec, "Progress is reported through events that
 never wait"). Events from different speakers interleave.
 
+**Events only grow.** The page reads these events as they arrive, and step 9 will save them, so
+an event already sent or stored must keep reading back. Changes to events may only add: a new
+event type, or a new field that has a default, at any depth (for example inside the result that
+`hearing_finished` carries). No type or field is ever renamed or removed. The rule covers all 13
+types, `hearing_stopped` included (hearing spec, "Events only grow").
+[`tests/data/event_fields.json`](../tests/data/event_fields.json) pins every type and every field
+path in its data, walked from the JSON schema (`result.speakers[].attempts[].usage.attempts`, for
+example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
+path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
+its paths to the file in the same pull request, so the review sees it.
+
 ## 6. Testing strategy
 
 Every test runs offline and costs nothing. `uv run pytest` runs them all; CI runs them on every
