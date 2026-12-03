@@ -47,8 +47,10 @@ the list of models OpenRouter offers (`catalog.py`).
 3. It receives the answer by **streaming**: word by word, as it is written, not all at once at
    the end. Later this lets the website show an argument appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
-   The time is counted from the first try, so it includes any waiting between retries (see the
-   next point). If OpenRouter does not report the tokens and the cost, the call counts as
+   The time covers only the attempt that gave the answer, so waiting between retries (see the
+   next point) is left out, and the receipt says which attempt that was (1 when there was no
+   retry). If
+   OpenRouter does not report the tokens and the cost, the call counts as
    failed: the spending limits (built later) need a cost for every call.
 5. If the service is busy or briefly broken, it waits and tries again (a **retry**), up to three
    times in total. Each wait is longer than the last, plus a small random extra so that many
