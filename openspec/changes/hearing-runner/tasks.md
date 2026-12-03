@@ -7,7 +7,7 @@
 
 ## 2. The setting
 
-- [ ] 2.1 Add `max_running_hearings: int = Field(default=3, ge=1)` to `src/verdikt/config.py`, with a comment, and `MAX_RUNNING_HEARINGS=` with a comment to `.env.example` (design D4). Verify with a test in `tests/test_offline_settings.py` for "Default and minimum" (3 by default; 0 refused with a validation error)
+- [x] 2.1 Add `max_running_hearings: int = Field(default=3, ge=1)` to `src/verdikt/config.py`, with a comment, and `MAX_RUNNING_HEARINGS=` with a comment to `.env.example` (design D4). Verify with a test in `tests/test_offline_settings.py` for "Default and minimum" (3 by default; 0 refused with a validation error)
 
 ## 3. The runner
 

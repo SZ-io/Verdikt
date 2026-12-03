@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     # draw. Off by default: it needs the internet, and the fake pools are not listed anyway.
     check_catalog: bool = False
 
+    # The most hearings that may run at once in this app. A start over the limit is refused at
+    # once with a clear message; there is no queue (runner.py).
+    max_running_hearings: int = Field(default=3, ge=1)
+
     @property
     def demo_mode(self) -> bool:
         return self.openrouter_api_key is None or not self.openrouter_api_key.get_secret_value()
