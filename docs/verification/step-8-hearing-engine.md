@@ -354,7 +354,19 @@ count, and its "What's built" table puts step 10 before step 9, as the roadmap d
 - CI at merge: see PR #59.
 
 ### Review
-- Not yet reviewed: the independent fresh-session review runs before merge.
+- The independent fresh-session review repeated the pip proof (fresh clone, uv off the `PATH`,
+  Python 3.12.13 and 3.14.2: 622 passed, ruff clean, every demo plus `--failures`, `--seed 7`
+  and `prompts_demo jon_snow`, `/` and `/healthz` with HTTP 200) and found three README gaps,
+  all fixed in this PR:
+  - B78: "Run it locally" never said how to get the project folder. It now starts with
+    `git clone https://github.com/SZ-io/Verdikt.git` and `cd Verdikt`.
+  - B79: two Unix-only instructions for Windows users. The version check now also shows
+    `py --version`, and the note about a new terminal gives both activate commands
+    (`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`).
+  - B80: the README's Models table still marked each mode as built only up to its lineup. Both
+    rows now say they are run by the hearing engine (PR #57), matching `docs/intent.md`.
+- Re-check: pending.
 
 ### Open items carried forward
-- None from this PR. B11, B46 (lifespan half) and B77: PR 4 (#53).
+- B78, B79 and B80: fixed in this PR, awaiting re-check.
+- B11, B46 (lifespan half) and B77: PR 4 (#53).
