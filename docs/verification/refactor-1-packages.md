@@ -76,7 +76,9 @@ through each package's `__init__.py`, and every definition moved word for word.
   OpenSpec changes.
 
 ## Review
-- Independent fresh-session review: pending.
+- Independent fresh-session review: passed, ready to merge, no findings. The reviewer re-checked
+  the definitions, the demos, the imports, the tests, the fingerprints, the git history, the
+  packaging and the docs, and changed no files.
 
 ## Open items carried forward
 - Refactor 2 ([#62](https://github.com/SZ-io/Verdikt/issues/62)): prompts, answers and demos,
