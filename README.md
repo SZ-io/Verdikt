@@ -39,9 +39,9 @@ count of them.
 
 ## How a hearing works
 
-This is the flow from the case pack. The parts that exist today are the prompts, reading each
-answer back against the format, the repair request and the count. Running the whole flow end to
-end is the hearing engine, **planned for step 8**.
+This is the flow from the case pack. The hearing engine (step 8) runs it end to end, offline
+with simulated answers for now (`uv run python -m verdikt.hearing_demo`); the hearing page comes
+in step 10.
 
 ```mermaid
 flowchart TD
@@ -50,18 +50,19 @@ flowchart TD
   P --> A2["Tyrion Lannister<br/>(defense)"]
   P --> A3["Daenerys Targaryen<br/>(prosecution)"]
   P --> A4["Grey Worm<br/>(prosecution)"]
-  A1 & A2 & A3 & A4 --> C1{"Each argument checked<br/>against the format<br/>(one repair request if broken)"}
+  A1 & A2 & A3 & A4 --> C1{"Each argument checked<br/>against the format<br/>(one repair request if broken,<br/>then one spare model)"}
   C1 --> J1["Judge A<br/>Duty and Right"]
   C1 --> J2["Judge B<br/>Harm and Liberty"]
   C1 --> J3["Judge C<br/>Power and Responsibility"]
-  J1 & J2 & J3 --> C2{"Each ruling checked<br/>against the format<br/>(one repair request if broken)"}
+  J1 & J2 & J3 --> C2{"Each ruling checked<br/>against the format<br/>(one repair request if broken,<br/>then one spare model)"}
   C2 --> R["Three separate rulings, shown side by side,<br/>plus a plain count.<br/>Never a merged verdict."]
 ```
 
-- The four advocates argue separately, each from the same case file, without seeing each other.
-  Whether they run at the same time is decided in step 8.
-- The three judges rule in parallel. Each reads the case file and all four arguments, never
-  another judge's ruling, and is never told who should win.
+- The four advocates argue separately and at the same time, each from the same case file,
+  without seeing each other. An advocate with no valid argument stops the hearing.
+- The three judges rule in parallel. Each reads the case file and all four arguments, in an
+  order set by the seed, never another judge's ruling, and is never told who should win. A judge
+  with no valid ruling counts as "not given".
 - Each answer uses labeled sections from the case pack, not JSON. A ruling's verdict is exactly
   `JUSTIFIED` or `NOT JUSTIFIED`.
 - The count is computed in code and labeled "Count of rulings (not the court's verdict)",
@@ -143,9 +144,17 @@ docker run -p 8000:8000 verdikt
 ```
 
 Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
-the same as the live site. Simulated answers appear only in the terminal demos below; a full
-hearing runs from step 8, and the hearing page arrives in step 10. To configure the app, copy
+the same as the live site; the hearing page arrives in step 10. To configure the app, copy
 [`.env.example`](.env.example) to `.env`; never commit `.env`.
+
+To watch a full hearing now, run one in the terminal, offline and for free:
+
+```sh
+uv run python -m verdikt.hearing_demo
+```
+
+The four advocates argue, the three judges rule, and the count of rulings is printed. Add
+`--failures` to see a repair request and a switch to a spare model.
 
 ### Offline demos
 
@@ -153,6 +162,7 @@ These run in the terminal, use simulated answers and cost nothing:
 
 | Command | What it shows |
 |---|---|
+| `uv run python -m verdikt.hearing_demo` | A full hearing: the lineup, four arguments, three rulings and the count of rulings; `--failures` adds a repair and a switch to a spare, `--seed N` picks another seed |
 | `uv run python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
 | `uv run python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
 | `uv run python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |

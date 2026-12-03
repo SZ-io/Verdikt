@@ -38,3 +38,4 @@ A record is not rewritten when a decision changes; a new record supersedes it.
 | [0006](0006-case-pack-flow.md) | Following the case pack's flow: separate arguments, no debate round | Accepted | 2026-12-01 |
 | [0007](0007-labeled-sections-not-json.md) | Labeled sections instead of JSON for answers | Accepted | 2026-12-01 |
 | [0008](0008-openspec-and-fresh-session-reviews.md) | OpenSpec for changes to behavior, with independent fresh-session reviews | Accepted | 2026-10-21; 2026-12-01 |
+| [0009](0009-how-a-hearing-handles-failure.md) | How a hearing handles failure | Accepted | 2026-12-03 |

@@ -7,7 +7,7 @@ The argument a judge reads SHALL be rebuilt from the advocate's checked answer: 
 
 #### Scenario: Every section's content reaches the judge
 - **WHEN** a judge's prompt is built from checked arguments
-- **THEN** every section value and every list item of every argument appears in the prompt, after tag-like text is neutralised
+- **THEN** every section value and every list item of every argument appears in the prompt, after tag-like text is neutralized
 
 #### Scenario: Standard labels and layout
 - **WHEN** an answer written with bold labels, bullet markers and extra blank lines is checked and rebuilt

@@ -125,7 +125,7 @@ A hearing SHALL return one record: status and failure reason; mode, seed and pro
 
 #### Scenario: A finished hearing
 - **WHEN** a hearing with no failures finishes
-- **THEN** the record has status finished, the lineup's mode and seed, the current prompt version, four checked arguments, three checked rulings, seven speakers with one attempt each, and the count labelled "Count of rulings (not the court's verdict)"
+- **THEN** the record has status finished, the lineup's mode and seed, the current prompt version, four checked arguments, three checked rulings, seven speakers with one attempt each, and the count labeled "Count of rulings (not the court's verdict)"
 
 #### Scenario: Switches and repairs are recorded
 - **WHEN** one speaker needs a repair and another switches to a spare

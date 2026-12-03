@@ -264,7 +264,7 @@ Bugs we found and how we fixed them.
 ## Open
 
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
-  Found: health check. Fix at: step 8.
+  Found: health check. Fix at: step 8, PR 4 (#53).
   Fix: create the cache once when the app starts.
 - [ ] **B12. Measured response time includes waiting between retries.**
   Found: health check. Fix at: step 10.
@@ -276,13 +276,14 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
 - [ ] **B45. A failed model call does not say what kind of failure it was, and there is no plan for each kind.**
-  Found: pre-step-8 audit. Failure kinds and the stop rule fixed in: PR #55 (confirmed by the re-check of PR #55). Engine's plan for each kind: Fix at: step 8, PR 3 (#26).
+  Found: pre-step-8 audit. Failure kinds and the stop rule fixed in: PR #55 (confirmed by the re-check of PR #55). Engine's plan for each kind: Fixed in PR #57, awaiting review.
   Problem: LLMError carries only a message. The engine cannot tell a rate limit from a refused key or a cut reply, so it cannot choose between retrying, switching to a spare or stopping.
   Fix: give LLMError a failure kind, and write the engine's plan for each kind.
 - [ ] **B46. An abandoned model stream keeps running, and the app has no startup or shutdown setup.**
   Found: pre-step-8 audit. Fix at: step 8.
   Problem: if the caller stops reading a stream, nothing closes the connection. Shared resources (the catalog cache, B11) have no place to be created and closed with the app.
   Fix: close abandoned streams; create and close shared resources in the app's startup and shutdown (lifespan), which also fixes B11.
+  Note: partly done. Engine streams closed in PR #57: the hearing engine reads every model stream inside `contextlib.aclosing`, and the streams of speakers cancelled when a hearing stops are closed. The lifespan half is step 8, PR 4 (#53).
 - [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
@@ -291,3 +292,7 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B71. Some prompt text and code names use British spelling.**
+  Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
+  Problem: the advocate prompt says "recognisably yourself" and the judge prompt says "favours either" (src/verdikt/prompts.py); the helper that makes tag-like text harmless is named `_neutralise`, and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
+  Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
