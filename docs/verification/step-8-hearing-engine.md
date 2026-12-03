@@ -6,6 +6,11 @@ adding its section below: the prep PR, model failures, single-model mode, the en
 the hearing runner. A docs PR between the engine and the runner (pip install steps and stale
 lines) has its own section too.
 
+**Status: complete.** Step 8 was delivered in PRs [#54](https://github.com/SZ-io/Verdikt/pull/54),
+[#55](https://github.com/SZ-io/Verdikt/pull/55), [#56](https://github.com/SZ-io/Verdikt/pull/56),
+[#57](https://github.com/SZ-io/Verdikt/pull/57), [#59](https://github.com/SZ-io/Verdikt/pull/59) and
+[#60](https://github.com/SZ-io/Verdikt/pull/60), each reviewed in a fresh session before merging.
+
 Plan: issues [#51](https://github.com/SZ-io/Verdikt/issues/51) (prep),
 [#52](https://github.com/SZ-io/Verdikt/issues/52) (model failures),
 [#34](https://github.com/SZ-io/Verdikt/issues/34) (single-model mode),
@@ -485,11 +490,16 @@ v6 and the fingerprints are unchanged.
     `test_a_hearing_that_ends_normally_is_released_once`. Tests: 667 after the fix.
   - B82: SECURITY.md's list of protections did not have the new limit. Its Cost section now
     lists `MAX_RUNNING_HEARINGS`, matching the README.
-- Re-check pending.
+- The re-check confirmed B81 and B82 and found B83: the change's design.md still said only
+  `_run`'s `finally` frees a slot, and that a cancelled task always ends itself. D5 now shows
+  both release paths (`_run`'s `finally` on a normal ending, the task's done-callback
+  `_task_done` when it is cancelled, even before it runs) going through a once-only `_release`.
+  D7 says a task cancelled before it ran is ended by its done-callback. Fixed in this PR, with
+  "defense" for "defence" in SECURITY.md. No code changed in that round.
+- The second re-check confirmed B83 and found nothing new. Result: ready to merge.
 
 ### Open items carried forward
-- B11, B46 and B77: fixed in this PR, confirmed by the review.
-- B81 and B82: fixed in this PR, awaiting re-check.
+- B11, B46, B77, B81, B82 and B83: fixed in this PR, confirmed by the reviews.
 - B71 (British spelling in two prompt words and one helper name): the next PR that changes
   prompt text.
 - Routes, Server-Sent Events and the hearing page: step 10. Saving hearings: step 9. Per-visitor

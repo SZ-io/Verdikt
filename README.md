@@ -104,7 +104,7 @@ for free. The live site has no key yet, and makes no model calls.
 | 6 | Prompts for every advocate and judge, version controlled | Done |
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
-| 8 | Hearing engine, including single-model mode | In progress |
+| 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Planned |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
