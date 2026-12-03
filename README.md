@@ -97,7 +97,10 @@ case data in `src/verdikt/case.py` is copied from it word for word, and a test c
 The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode. Model ids live
 only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code. With
 no OpenRouter key, the app runs in **demo mode**: a fake client writes simulated answers offline,
-for free. The live site has no key yet, and makes no model calls.
+for free. The live site has no key yet, and makes no model calls. In demo mode the
+`DEMO_PACE_S` setting (seconds, 0 to 1, default 0) adds a pause between pieces of simulated
+text, so a hearing can be watched as it streams; the Docker image sets 0.1, so a demo hearing
+on the live site takes about 14 seconds.
 
 ## What's built and what's next
 
@@ -111,7 +114,7 @@ for free. The live site has no key yet, and makes no model calls.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream done) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream done; demo pace in progress) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -178,8 +181,9 @@ docker run -p 8000:8000 verdikt
 ```
 
 Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
-the same as the live site; the hearing page arrives in step 10. To configure the app, copy
-[`.env.example`](.env.example) to `.env`; never commit `.env`.
+the same as the live site; the hearing page arrives in step 10. The image paces demo answers
+like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
+off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 
 To watch a full hearing now, run one in the terminal, offline and for free:
 
