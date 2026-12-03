@@ -91,10 +91,12 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   page already shows the usage), B98 (minor: the README said a hearing cannot be run on the live
   site; over the API it now can) and B99 (minor: no test of `/docs`). All four fixed in PR #70,
   awaiting re-check. B12, B87 and B91 were confirmed by this review.
-- Re-check of PR #70: confirmed B96-B99 fixed (b4b64bf). For B96 it sent many bad headers,
-  through TestClient and to real uvicorn over a raw socket (19 and 5000 digits, an empty value,
-  signs, hex, spaces, a tab, a newline): each gets 400, before `int()` and before the id is
-  looked up. B12, B87, B91 and B96-B99 are now under "Fixed" in `docs/bug-report.md`. It found
+- Re-check of PR #70: confirmed B96-B99 fixed (b4b64bf). For B96, bad headers got 400 for both
+  a known and an unknown id, before `int()` and before the id is looked up: through TestClient
+  (19 digits, 5000 nines, 4301 zeros, an empty value, `+1`, `-0`, `0x1`, `1_0`, spaces, a tab, a
+  newline) and through real uvicorn over a raw socket (19 and 5000 digits, an empty value,
+  trailing spaces, non-ASCII digits), with no traceback in the log. 18 nines gives 204 on an
+  ended hearing and 404 on an unknown one. With the old regex restored, three tests fail. B12, B87, B91 and B96-B99 are now under "Fixed" in `docs/bug-report.md`. It found
   B100 (minor, docs only: the change's proposal still stated the 400 rule without the 18-digit
   cap). Fixed in PR #70, awaiting re-check.
 
