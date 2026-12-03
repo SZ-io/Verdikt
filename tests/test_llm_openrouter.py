@@ -762,7 +762,7 @@ def clocked_client(handler, clock: FakeClock) -> OpenRouterClient:
 async def test_usage_of_a_first_attempt_says_one_attempt():
     _, usage = await collect(clocked_client(lambda request: ok_reply(), FakeClock()))
 
-    assert usage.attempts == 1
+    assert usage.client_attempts == 1
     assert usage.latency_s == 0.0  # the fake clock did not move
 
 
@@ -775,7 +775,7 @@ async def test_usage_latency_leaves_out_the_retry_wait():
 
     assert client._sleep.calls[0] >= 5  # the client did wait 5 s (plus jitter) on the fake clock
     assert clock.now >= 1005.0
-    assert usage.attempts == 2
+    assert usage.client_attempts == 2
     assert usage.latency_s < 5  # only the second attempt's time: 0 on the fake clock
 
 
@@ -796,5 +796,5 @@ async def test_usage_on_a_failure_after_a_retry_counts_from_that_attempt():
         await collect(clocked_client(lambda request: responses.pop(0), clock))
 
     assert failure.value.usage is not None
-    assert failure.value.usage.attempts == 2
+    assert failure.value.usage.client_attempts == 2
     assert failure.value.usage.latency_s < 5

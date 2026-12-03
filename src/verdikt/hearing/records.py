@@ -66,7 +66,8 @@ class UsageRecord(_Frozen):
     simulated: bool
     # How many times the client sent the request for this call, its own retries included.
     # Added after step 8, so it has a default: data saved without it reads back with 1.
-    attempts: int = 1
+    # Named client_attempts so it is not confused with the engine's own attempts (AttemptRecord).
+    client_attempts: int = 1
 
     @classmethod
     def of(cls, usage: Usage | None) -> "UsageRecord | None":
@@ -79,7 +80,7 @@ class UsageRecord(_Frozen):
             cost_usd=usage.cost_usd,
             latency_s=usage.latency_s,
             simulated=usage.simulated,
-            attempts=usage.attempts,
+            client_attempts=usage.client_attempts,
         )
 
 

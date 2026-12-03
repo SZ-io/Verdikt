@@ -909,11 +909,11 @@ async def test_usage_records_the_clients_attempts():
     record_usages = [a.usage for r in result.speakers for a in r.attempts]
     event_usages = [e.usage for e in events if e.type == "attempt_finished"]
     assert len(record_usages) == len(event_usages) == 7
-    assert all(u.attempts == 1 for u in record_usages + event_usages)
+    assert all(u.client_attempts == 1 for u in record_usages + event_usages)
 
 
-def test_usage_saved_without_attempts_still_reads_back():
-    # Data written before attempts existed (B12): the field has a default.
+def test_usage_saved_without_client_attempts_still_reads_back():
+    # Data written before client_attempts existed (B12): the field has a default.
     old = {
         "model": "fake/m",
         "input_tokens": 1,
@@ -923,8 +923,11 @@ def test_usage_saved_without_attempts_still_reads_back():
         "simulated": True,
     }
 
-    assert UsageRecord.model_validate(old).attempts == 1
-    assert UsageRecord.of(Usage("fake/m", 1, 2, 0.0, 0.1, True, attempts=3)).attempts == 3
+    assert UsageRecord.model_validate(old).client_attempts == 1
+    assert (
+        UsageRecord.of(Usage("fake/m", 1, 2, 0.0, 0.1, True, client_attempts=3)).client_attempts
+        == 3
+    )
 
 
 async def test_never_one_merged_verdict():

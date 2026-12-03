@@ -31,7 +31,7 @@ class Usage:
     simulated: bool  # True when the reply came from FakeClient, not a real model
     # How many times the client sent the request for this call, its own retries included: the
     # number of the attempt that produced this reply. Not the engine's attempts (one per call).
-    attempts: int = 1
+    client_attempts: int = 1
 
 
 class FailureKind(StrEnum):

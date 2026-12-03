@@ -124,7 +124,7 @@ def test_the_check_catches_a_removed_field_and_a_new_one_without_default():
             "type": False,
             "usage": False,
             "usage.model": True,
-            "usage.attempts": False,  # new, with a default: fine
+            "usage.client_attempts": False,  # new, with a default: fine
             "extra": True,  # new, required: not allowed
             "added": False,  # new optional parent...
             "added.inner": True,  # ...whose required child is fine

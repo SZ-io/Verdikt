@@ -12,7 +12,7 @@ The runner (PR #60) can run hearings in the background and let readers follow th
 - Replies: `422` for a missing, unknown or extra field; `503` with `Retry-After: 30` when the running-hearings limit is reached or the app is shutting down (one named constant, to revisit at step 13); `403` when an OpenRouter key is set (demo mode only until step 11's limits); `404` for an unknown or forgotten id, decided before any stream begins; `400` for a `Last-Event-ID` that is not a whole number of 0 or more; `204` when the hearing has ended and the resume position is at or past its number of events, so a browser stops reconnecting.
 - A client that disconnects has its reader closed; the hearing keeps running, and no task is left behind.
 - Events only ever grow: a new requirement in the hearing spec, checked against a pinned list of every event type and field (`tests/data/event_fields.json`), and a rule in `docs/architecture.md` section 5.
-- B12: `Usage` and `UsageRecord` gain `attempts: int = 1`. The real client measures `latency_s` from the start of the attempt that produced the reply (retry waits left out) and records which attempt that was. The engine's own `AttemptRecord.latency_s` still measures the whole call. The engine's code does not change.
+- B12: `Usage` and `UsageRecord` gain `client_attempts: int = 1`. The real client measures `latency_s` from the start of the attempt that produced the reply (retry waits left out) and records which attempt that was. The engine's own `AttemptRecord.latency_s` still measures the whole call. The engine's code does not change.
 - B87: settings refuse a `SINGLE_MODELS` with fewer than two distinct ids, so the app will not start with one.
 - B91: B83 to B85 move to "Fixed" in `docs/bug-report.md`.
 - `Dockerfile`: `--timeout-graceful-shutdown 10`, so a redeploy cannot stall on an open stream (open streams are cut off; the trade-off is documented).
@@ -24,7 +24,7 @@ The runner (PR #60) can run hearings in the background and let readers follow th
 - `stream`: starting and following a hearing over HTTP. Covers the start route and its replies, the demo-only guard, the Server-Sent Events format, resuming, not found, keep-alive, and a client leaving.
 
 ### Modified Capabilities
-- `hearing`: two added requirements: "Events only grow" (additive changes only, pinned list) and "Usage records the client's attempts" (each usage holds `attempts`, how many times the client sent the request for that call). No existing requirement changes.
+- `hearing`: two added requirements: "Events only grow" (additive changes only, pinned list) and "Usage records the client's attempts" (each usage holds `client_attempts`, how many times the client sent the request for that call). No existing requirement changes.
 - `llm`: one added requirement: usage reports the latency of the attempt that answered, and the number of attempts.
 - `lineup`: one modified requirement, "The single-model list needs at least two models": settings refuse fewer than two distinct ids, and the multi-mode scenario no longer uses a one-entry list.
 

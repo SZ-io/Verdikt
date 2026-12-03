@@ -71,7 +71,7 @@ The route returns `EventStreamResponse(stream)`, which sends `first` if any, the
 *Alternative:* a new runner method such as `event_count(id)`. Not needed: `status()` plus one non-waiting read gives the same answer for an ended hearing, and the runner stays unchanged as #67 requires.
 
 ### D4. A client leaving
-When the client disconnects, Starlette cancels the task sending the body, and `EventStreamResponse` closes its body generator in any case. Either way the generator's `finally` cancels its reader task; the cancellation arrives at the follower's `await run.changed.wait()`, and the reader task's `aclosing` closes the follower. The generator then waits for the reader task, but if that wait is cancelled again (anyio's cancel scope), the reader task still finishes on its own, so the test polls for the follower to be closed rather than checking at once. The request's tasks end. The hearing's own task is untouched, so it runs on (runner spec: "A reader leaving does not stop the hearing").
+When the client disconnects, Starlette cancels the task sending the body, and `EventStreamResponse` closes its body generator in any case. Either way the generator's `finally` cancels its reader task; the cancellation arrives at the follower's `await run.changed.wait()`, and the reader task's `aclosing` closes the follower. The generator then waits for the reader task, but if that wait is canceled again (anyio's cancel scope), the reader task still finishes on its own, so the test polls for the follower to be closed rather than checking at once. The request's tasks end. The hearing's own task is untouched, so it runs on (runner spec: "A reader leaving does not stop the hearing").
 
 ### D5. A hearing dropped while a client follows it
 Nothing to do: the reader holds the hearing's record, so it gets every event to the end (runner spec, "A reader of a dropped hearing finishes"). Only a new request, such as a reconnect, gets 404. #68's page closes its `EventSource` on the last event, so it does not reconnect; the 204 rule is the backstop if it forgets.
@@ -101,17 +101,17 @@ Each test puts a fresh runner and settings on `app.state` through a fixture that
 - **404:** the reply's first message has status 404 and a JSON content type; no `text/event-stream` header and no `data:` line is ever sent.
 
 ### D8. Events only grow: the pinned list
-`tests/data/event_fields.json` holds, for each of the 13 types, the sorted list of field paths in its data, walked from the JSON schema of `RunnerEvent` (`TypeAdapter(RunnerEvent).json_schema()`), following `$ref`, lists (`[]`) and nested models: for example `hearing_finished.result.speakers[].attempts[].usage.attempts`. Paths follow the wire format, so renaming a Python class does not break the check, but renaming a field does. The test:
+`tests/data/event_fields.json` holds, for each of the 13 types, the sorted list of field paths in its data, walked from the JSON schema of `RunnerEvent` (`TypeAdapter(RunnerEvent).json_schema()`), following `$ref`, lists (`[]`) and nested models: for example `hearing_finished.result.speakers[].attempts[].usage.client_attempts`. Paths follow the wire format, so renaming a Python class does not break the check, but renaming a field does. The test:
 1. every pinned type and path still exists;
 2. every current path not in the list is not required in the schema (it has a default);
 3. the pinned types are exactly the 13.
 
-When check 2 fails, its message prints the new paths, so a deliberate addition updates the file in the same PR, where the review sees it. The rule also goes into `docs/architecture.md` section 5. This change itself adds one path, `usage.attempts` (D9), under every place a usage appears; it has a default.
+When check 2 fails, its message prints the new paths, so a deliberate addition updates the file in the same PR, where the review sees it. The rule also goes into `docs/architecture.md` section 5. This change itself adds one path, `usage.client_attempts` (D9), under every place a usage appears; it has a default.
 
 ### D9. B12: latency per attempt, and the number of attempts
-- `llm/types.py`: `Usage` gains `attempts: int = 1`, how many times the client sent the request for this call; the `latency_s` comment says "from the start of the attempt that produced this reply; retry waits are left out". The client's `attempts` are not the engine's attempts (`AttemptRecord`, one per call the engine makes): one engine attempt can hold several client attempts.
+- `llm/types.py`: `Usage` gains `client_attempts: int = 1`, how many times the client sent the request for this call; the `latency_s` comment says "from the start of the attempt that produced this reply; retry waits are left out". The client's `attempts` are not the engine's attempts (`AttemptRecord`, one per call the engine makes): one engine attempt can hold several client attempts.
 - `llm/openrouter.py`: `OpenRouterClient(..., clock: Callable[[], float] = time.monotonic)`. Inside the retry loop each attempt makes its own `_AttemptState(number, clock, start=self._clock())`, and its `usage(model)` passes that attempt's latency and number to `_usage_from`. The call's overall deadline (`loop.time()`) does not change.
-- `hearing/records.py`: `UsageRecord` gains `attempts: int = 1`, and `UsageRecord.of` copies it. Old data without the field reads back with 1.
+- `hearing/records.py`: `UsageRecord` gains `client_attempts: int = 1`, and `UsageRecord.of` copies it. Old data without the field reads back with 1.
 - `AttemptRecord.latency_s` (the engine's own measure, from the call to its end, retry waits included) does not change, and the engine's code does not change. `docs/architecture.md` section 5 says which latency is which; the page (#66 contract) shows the usage one.
 - Test: a fake clock and a fake `sleep(d)` that moves it forward by `d`, through `httpx.MockTransport`: a 503 with `Retry-After: 5`, then a good reply. Exact numbers, no real waiting.
 
@@ -140,4 +140,4 @@ B83, B84 and B85 move, unchanged, from "Open" to the end of "Fixed" in `docs/bug
 ## Migration Plan
 
 - Before merging: check Render's environment (`SINGLE_MODELS` unset, or two or more distinct ids). After the deploy: `curl -N` the live site's start and events routes, and record the headers and the arrival of events in the verification file.
-- Rollback: revert the PR. No stored data changes; `UsageRecord.attempts` has a default, so nothing written before or after breaks.
+- Rollback: revert the PR. No stored data changes; `UsageRecord.client_attempts` has a default, so nothing written before or after breaks.

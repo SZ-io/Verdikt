@@ -201,7 +201,7 @@ _END = None  # put on the queue when the follower has no more events
 async def _read_into(events: AsyncIterator[RunnerEvent], queue: asyncio.Queue) -> None:
     """The reader task: move each event from the follower to the queue, then _END.
 
-    Only this task touches the follower, and it closes it however it ends (cancelled included).
+    Only this task touches the follower, and it closes it however it ends (canceled included).
     """
     try:
         async with aclosing(events):
@@ -236,7 +236,7 @@ async def _event_stream(stream: _Stream) -> AsyncIterator[bytes]:
             index += 1
     finally:
         reader.cancel()
-        # Wait for it to close the follower. If this wait is itself cancelled (the server
+        # Wait for it to close the follower. If this wait is itself canceled (the server
         # cancels again at every await once a client has left), the task still finishes alone.
         await asyncio.wait({reader})
     if not reader.cancelled() and reader.exception() is not None:

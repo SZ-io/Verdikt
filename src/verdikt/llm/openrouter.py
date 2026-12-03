@@ -63,10 +63,13 @@ class _ReportedUsage(BaseModel):
     cost: float
 
 
-def _usage_from(model: str, reported: dict | None, latency_s: float, attempts: int) -> Usage | None:
+def _usage_from(
+    model: str, reported: dict | None, latency_s: float, client_attempts: int
+) -> Usage | None:
     """The Usage record for a reply, or None if OpenRouter did not report tokens and cost.
 
-    latency_s is the time of the attempt that produced the reply, and attempts its number (B12).
+    latency_s is the time of the attempt that produced the reply, and client_attempts that
+    attempt's number (B12).
     """
     try:
         counts = _ReportedUsage.model_validate(reported)
@@ -79,7 +82,7 @@ def _usage_from(model: str, reported: dict | None, latency_s: float, attempts: i
         cost_usd=counts.cost,
         latency_s=latency_s,
         simulated=False,
-        attempts=attempts,
+        client_attempts=client_attempts,
     )
 
 

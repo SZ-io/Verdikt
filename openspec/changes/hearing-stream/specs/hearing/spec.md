@@ -18,12 +18,12 @@ Changes to the events a reader can receive, the hearing's 12 and the runner's "h
 - **THEN** it holds exactly 13 event types: the hearing's 12 and "hearing stopped"
 
 ### Requirement: Usage records the client's attempts
-Each usage in the hearing record and its events SHALL hold `attempts`: how many times the model client sent the request for that one call, its own retries included. Its latency SHALL be the one the client reported for the attempt that answered. Usage saved without `attempts` SHALL read back with 1.
+Each usage in the hearing record and its events SHALL hold `client_attempts`: how many times the model client sent the request for that one call, its own retries included. Its latency SHALL be the one the client reported for the attempt that answered. Usage saved without `client_attempts` SHALL read back with 1.
 
 #### Scenario: Usage records the client's attempts
 - **WHEN** a hearing runs with the fake client
-- **THEN** every usage in the record and its events has `attempts` 1
+- **THEN** every usage in the record and its events has `client_attempts` 1
 
-#### Scenario: Usage saved without attempts still reads back
-- **WHEN** a usage record written as plain data without `attempts` is read back
-- **THEN** it reads back with `attempts` 1
+#### Scenario: Usage saved without client_attempts still reads back
+- **WHEN** a usage record written as plain data without `client_attempts` is read back
+- **THEN** it reads back with `client_attempts` 1

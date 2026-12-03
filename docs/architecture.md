@@ -254,7 +254,7 @@ form.
 
 Two latencies, on purpose. `UsageRecord.latency_s` is the client's: the time of the attempt
 that produced the reply, with the waits between the client's own retries left out (B12).
-`UsageRecord.attempts` says which of the client's attempts that was (1 when it did not retry).
+`UsageRecord.client_attempts` says which of the client's attempts that was (1 when it did not retry).
 These are the client's attempts within one call, not the engine's: each `AttemptRecord` is one
 call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole call,
 retry waits included. The hearing page shows the usage's.
@@ -294,7 +294,7 @@ event type, or a new field that has a default, at any depth (for example inside 
 `hearing_finished` carries). No type or field is ever renamed or removed. The rule covers all 13
 types, `hearing_stopped` included (hearing spec, "Events only grow").
 [`tests/data/event_fields.json`](../tests/data/event_fields.json) pins every type and every field
-path in its data, walked from the JSON schema (`result.speakers[].attempts[].usage.attempts`, for
+path in its data, walked from the JSON schema (`result.speakers[].attempts[].usage.client_attempts`, for
 example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
 path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
 its paths to the file in the same pull request, so the review sees it.
