@@ -144,11 +144,11 @@ Prompts SHALL support two turns: an advocate's argument, written without any tra
 - **THEN** it contains none of "exchange round", "opening statement" or "closing statement"
 
 ### Requirement: Prompt text changes need a new prompt version
-The prompt version SHALL be the version recorded in `PROMPT_VERSION` in prompts.py. A recorded fingerprint of every rendered prompt, for this case, for the case without the deceased and for a single judge, together with a sample repair request for each answer format, SHALL match the current version. Any change to the rendered text SHALL fail a test until the version is bumped.
+The prompt version SHALL be the version recorded in `PROMPT_VERSION` in the prompts package. A recorded fingerprint of every rendered prompt, for this case, for the case without the deceased and for a single judge, together with a sample repair request for each answer format, SHALL match the current version. Any change to the rendered text SHALL fail a test until the version is bumped.
 
 #### Scenario: Current version
 - **WHEN** the prompt version is read
-- **THEN** it is the version recorded in `PROMPT_VERSION` in prompts.py
+- **THEN** it is the version recorded in `PROMPT_VERSION` in the prompts package
 
 #### Scenario: Fingerprints match the current version
 - **WHEN** the fingerprints of all rendered prompts and the sample repair requests are computed for the three rosters

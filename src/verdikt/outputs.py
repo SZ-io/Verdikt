@@ -2,7 +2,7 @@
 
 Each format is an ordered list of labeled sections. The prompts tell the models these sections,
 the token ceilings are worked out from their word limits, the fake client answers in them, and
-answers.py reads an answer back against them.
+the answers package reads an answer back against them.
 
 Labels and instructions are the case pack's wording, word for word (tests/test_outputs.py checks
 this against docs/case-pack.md). Two kinds of limit live here. The case pack's own limits (one
