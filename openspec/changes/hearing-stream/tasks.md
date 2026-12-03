@@ -43,7 +43,7 @@
 
 ## 8. Integration check
 
-- [ ] 8.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-stream --strict`. All pass offline; `git diff main -- src/verdikt/runner.py src/verdikt/hearing/engine.py src/verdikt/prompts/` is empty, and `PROMPT_VERSION` is unchanged
+- [x] 8.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-stream --strict`. All pass offline; `git diff main -- src/verdikt/runner.py src/verdikt/hearing/engine.py src/verdikt/prompts/` is empty, and `PROMPT_VERSION` is unchanged
 - [ ] 8.2 Pre-merge: check Render's environment: `SINGLE_MODELS` is unset or has at least two distinct ids. Verify by recording the result in the PR's checkbox and the verification file
 
 ## Workflow follow-up
