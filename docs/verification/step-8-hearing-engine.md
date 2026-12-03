@@ -365,8 +365,10 @@ count, and its "What's built" table puts step 10 before step 9, as the roadmap d
     (`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`).
   - B80: the README's Models table still marked each mode as built only up to its lineup. Both
     rows now say they are run by the hearing engine (PR #57), matching `docs/intent.md`.
-- Re-check: pending.
+- The re-check confirmed B78, B79 and B80, following the README word for word from an empty
+  folder with uv off the `PATH` (622 passed, ruff clean, the demos ran, `/` and `/healthz` with
+  HTTP 200), and found nothing new. Result: ready to merge.
 
 ### Open items carried forward
-- B78, B79 and B80: fixed in this PR, awaiting re-check.
+- B78, B79 and B80: fixed in this PR, confirmed by the re-check.
 - B11, B46 (lifespan half) and B77: PR 4 (#53).
