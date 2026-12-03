@@ -223,7 +223,7 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - Merge: see PR #57.
 
 ### Checks
-- Tests: 561 before, 621 after (60 new test cases; no existing test removed or weakened). ruff
+- Tests: 561 before, 622 after (61 new test cases; no existing test removed or weakened). ruff
   check, ruff format --check and `openspec validate --all --strict` pass. The prompt fingerprint
   test passes unchanged, with `PROMPT_VERSION` still v6.
 - Every failure path uses the scripted fake client; the suite still blocks the network.
@@ -238,7 +238,8 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - New tests, by requirement (`tests/test_hearing.py` unless noted):
   - Advocates, then judges, each speaker isolated: `test_advocates_get_only_their_own_messages`,
     `test_judges_come_after_every_argument`, `test_advocates_run_at_the_same_time`,
-    `test_judges_never_see_a_ruling`, `test_two_hearings_share_nothing`,
+    `test_judges_never_see_a_ruling`, `test_a_repaired_judge_sees_only_its_own_earlier_reply`,
+    `test_two_hearings_share_nothing`,
     `test_a_lineup_without_every_speaker_is_refused`.
   - Each judge's seeded order: `test_same_seed_gives_the_same_orders`,
     `test_each_judge_reads_in_its_own_recorded_order`,
@@ -291,7 +292,12 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
     the whole suite. The settings are now built inside each test; with `HEARING_MODE=bogus` every
     test is collected and passes.
   - Also added `test_two_speakers_failing_at_once_get_different_spares`.
-- Re-check: pending.
+- The re-check confirmed B73, B74 and B75 and found B76: the reworded scenario was still false
+  for a judge's repair call, which carries the judge's own earlier reply (a verdict line can be
+  in it). The code was right; the scenario now says a judge never sees another judge's ruling
+  or verdict, and that a repair call may carry the judge's own earlier reply. Added
+  `test_a_repaired_judge_sees_only_its_own_earlier_reply`. Fixed in this PR.
+- Second re-check: pending.
 
 ### Open items carried forward
 - B11 and the lifespan half of B46 (settings, one client and one catalog created and closed with
