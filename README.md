@@ -85,8 +85,8 @@ case data in `src/verdikt/case.py` is copied from it word for word, and a test c
 
 | Mode | What it means | Status |
 |---|---|---|
-| Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5) |
-| Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (the lineup, step 8, [#34](https://github.com/SZ-io/Verdikt/issues/34)) |
+| Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5; run by the hearing engine, step 8, PR #57) |
+| Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (step 8: the lineup, PR #56, [#34](https://github.com/SZ-io/Verdikt/issues/34); run by the hearing engine, PR #57) |
 
 The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode. Model ids live
 only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code. With
