@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdikt hearing mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion, hushed: a serious hearing about a killing, calm and exact
+   IDEA   a courtroom at night: dark walnut bench, brass rails, parchment pages per speaker
+   PICTURE the hearing itself: four advocate pages filling live, three judges' pages, a row of seals for the count
+   COLOUR walnut ground, parchment ink, brass for judges and focus, steel blue defense, claret prosecution
+   TYPE   Cormorant Garamond headings, Source Serif 4 for spoken text, Inter for the interface
+   LAYOUT laptop: header, stepper, 2 columns of advocates, 3 judges side by side, count band; phone: one column, sticky slim progress */
+:root{color-scheme:dark;--bg:#14100d;--bg2:#1a1511;--panel:#1f1914;--panel2:#271f19;--line:#3b3128;--ink:#f0e7d8;--muted:#b9ab96;--brass:#d6b04f;--def:#8db4d6;--pro:#d9798a;--warn:#e9b44c;--fail:#ff8a75;--ok:#9cc59a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+h4{margin:0;font-size:16px;font-weight:600}
+p{margin:0}
+code{font:13px/1.3 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--panel2);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.mock{background:repeating-linear-gradient(135deg,#0d0b09 0 12px,#11100d 12px 24px);border-bottom:1px dashed #5a4d3e;padding-block:10px;font-size:14px}
+.mock .wrap{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.mock b{color:var(--muted);font-weight:500}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:#1b1713;border:1px solid #4a3e32;border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--brass);color:#1a1409;border-color:var(--brass);font-weight:600}
+.demo{background:#2a2108;border-bottom:1px solid #5c4813;color:#f6dea0;font-size:14px;padding-block:8px}
+.demo strong{color:#ffe7a6}
+.top{padding-block:22px 14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{font-size:clamp(34px,5vw,46px)}
+.case{color:var(--muted);margin-top:6px}
+.case strong{color:var(--ink);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:14px;white-space:nowrap}
+.chip.d{border-color:#6b5418;background:#2a2108;color:#f6dea0}
+.chip.m{border-color:#5b4c2a}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--brass)}
+.steps{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding-block:16px;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px)}
+.step{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px}
+.step i{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600}
+.step.on{color:var(--ink)}.step.on i{border-color:var(--brass);color:var(--brass)}
+.step.done i{background:var(--brass);border-color:var(--brass);color:#1a1409}
+.status{margin-inline-start:auto;color:var(--muted);font-size:15px}
+.filter{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px}
+.filter button{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.filter button[aria-pressed=true]{border-color:var(--brass);color:var(--brass)}
+.banner{border-radius:10px;padding:14px 16px;margin-bottom:18px;display:flex;gap:12px;align-items:flex-start;border:1px solid}
+.banner.f{background:#2c1512;border-color:#7a3328;color:#ffd2c8}
+.banner.s{background:#221d14;border-color:#5a4a2c;color:#f2e2bd}
+.banner h3{font-family:Inter,sans-serif;font-size:16px;font-weight:600;letter-spacing:0;margin-bottom:2px}
+section{margin-bottom:34px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:14px}
+.sh h2{font-size:clamp(28px,3.4vw,36px)}
+.sh p{color:var(--muted);font-size:15px}
+.args{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.side h3{font-family:Inter,sans-serif;font-size:14px;font-weight:600;letter-spacing:0;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.side h3::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c)}
+.side{--c:var(--def);display:grid;gap:14px;align-content:start}
+.side.pro{--c:var(--pro)}
+.judges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sp{--c:var(--def);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:14px 16px 12px;display:grid;gap:10px;align-content:start}
+.sp.pro{--c:var(--pro)}.sp.jdg{--c:var(--brass)}
+.sp.s-retry{border-color:#6b5420;border-top-color:var(--warn)}
+.sp.s-fail{border-color:#6e2e24;border-top-color:var(--fail)}
+.sp.s-notgiven{opacity:.85;border-style:dashed}
+.sp.s-idle{opacity:.6}
+.ph{display:flex;gap:12px;align-items:center}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:600 15px Inter,sans-serif;color:#120e0b;background:var(--c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.who{flex:1}
+.who p{color:var(--muted);font-size:14px}
+.pill{flex:none;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.s-live .pill{color:var(--ink);border-color:var(--c)}
+.s-done .pill{color:var(--ok);border-color:#4c6b4a}
+.s-retry .pill{color:var(--warn);border-color:#6b5420}
+.s-fail .pill{color:var(--fail);border-color:#6e2e24}
+.model{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.note{font-size:14px;border-radius:8px;padding:8px 10px;background:#2a2211;color:#f3dca4;border:1px solid #5a4a22}
+.s-fail .note{background:#2c1512;color:#ffd2c8;border-color:#6e2e24}
+.old{font-size:14px;color:var(--muted)}
+.old summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.old p{text-decoration:line-through;opacity:.7;font-family:"Source Serif 4",Georgia,serif;padding:4px 0 2px}
+.txt{font:17px/1.6 "Source Serif 4",Georgia,serif;height:200px;overflow-y:auto;padding-right:6px;color:#eadfcd;scrollbar-color:var(--line) transparent}
+.jdg .txt{height:240px}
+.txt.open{height:auto}
+.txt:empty::before{content:"";display:block;height:12px;width:70%;border-radius:6px;background:linear-gradient(90deg,var(--panel2),#30271f,var(--panel2));margin-top:6px;box-shadow:0 24px 0 var(--panel2),0 48px 0 var(--panel2)}
+.caret{display:inline-block;width:2px;height:1.05em;background:var(--c);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.wait{color:var(--muted);font-style:italic}
+.more{justify-self:start;background:none;border:0;color:var(--brass);font-size:14px;padding:6px 0;min-height:36px}
+.verdict{font:700 26px/1 "Cormorant Garamond",Georgia,serif;color:var(--brass);display:flex;align-items:center;gap:10px}
+.verdict small{font:500 13px Inter,sans-serif;color:var(--muted)}
+.secs{display:grid;gap:10px;font:16px/1.55 "Source Serif 4",Georgia,serif;color:#eadfcd}
+.secs dt{font:600 13px Inter,sans-serif;color:var(--muted)}
+.secs dd{margin:2px 0 0}
+.count{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center}
+.seals{display:flex;flex-wrap:wrap;gap:14px}
+.seal{width:96px;display:grid;justify-items:center;gap:6px;text-align:center;font-size:13px;color:var(--muted)}
+.seal svg{width:72px;height:72px}
+.seal b{color:var(--ink);font-weight:600}
+.tally{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2em;gap:10px;align-items:center;font-size:15px}
+.bar{height:12px;border-radius:6px;background:var(--panel2)}
+.bar span{display:block;height:100%;border-radius:6px;background:var(--brass)}
+.row .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.fine{color:var(--muted);font-size:14px;margin-top:8px}
+.start{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;padding-block:28px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h2{font-size:clamp(30px,3.6vw,40px);margin-bottom:10px}
+.card p{color:#e2d6c3}
+.modes{display:grid;gap:12px;margin:16px 0}
+.mode{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;background:var(--bg2)}
+.mode:has(input:checked){border-color:var(--brass);background:#231d12}
+.mode input{accent-color:var(--brass);width:20px;height:20px;margin-top:2px}
+.mode span{display:block;color:var(--muted);font-size:14px}
+.go{background:var(--brass);color:#1a1409;border:0;border-radius:10px;padding:14px 22px;font-weight:600;min-height:48px;font-size:16px}
+.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:12px 18px;min-height:44px}
+.lineup{display:grid;gap:10px}
+.li{display:flex;gap:10px;align-items:center}
+.li .av{width:36px;height:36px;font-size:13px}
+.li p{font-size:14px;color:var(--muted)}
+.empty{max-width:640px;margin:56px auto;text-align:center;display:grid;gap:14px;justify-items:center}
+.empty h2{font-size:clamp(32px,4vw,44px)}
+.empty p{color:#e2d6c3}
+.seal-big svg{width:96px;height:96px}
+.contract{border-top:1px solid var(--line);padding-top:26px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:14px}
+td:first-child{white-space:nowrap}
+.sample{color:var(--muted);font-size:13px;margin:-8px 0 16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.judges{grid-template-columns:1fr}.jdg .txt{height:200px}.count{grid-template-columns:1fr}}
+@media(max-width:760px){.args{grid-template-columns:1fr}.start{grid-template-columns:1fr}.status{margin-inline-start:0;width:100%}.steps{gap:8px 14px;padding-block:10px}.step span{display:none}.step.on span{display:inline}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;color:var(--muted);font-size:13px}}
+@media(prefers-reduced-motion:reduce){.caret{animation:none}}
+</style>
+</head>
+<body>
+<div class="mock" aria-label="Mockup controls, not part of the page">
+  <div class="wrap">
+    <b>Mockup controls (not part of the page):</b>
+    <div class="seg" id="views" role="group" aria-label="State"></div>
+    <div class="seg" id="modes" role="group" aria-label="Mode"></div>
+    <div class="seg"><button id="play" type="button">Play a live hearing</button></div>
+  </div>
+</div>
+<div class="demo"><div class="wrap"><strong>Demo mode.</strong> Answers come from a simulated client, not real AI models. Nothing is charged.</div></div>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="brand">Verdikt</h1>
+      <p class="case"><strong>Case TRB-JS-001:</strong> the killing of Daenerys Targaryen</p>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+  <main id="main"></main>
+  <section class="contract" id="contract">
+    <div class="sh"><h2>Event-to-page contract</h2><p>Which stream event fills which part of the page (issues #67 and #68).</p></div>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Event or reply</th><th>What changes on the page</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="fine">Arguments, rulings and verdict labels on this page are sample text for the mockup. Real labels and section names come from outputs.py.</p>
+  </section>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+{
+const P=[
+ {id:'jon',name:'Jon Snow',sub:'Defense',side:'def',avatar:null},
+ {id:'tyrion',name:'Tyrion Lannister',sub:'Defense',side:'def',avatar:null},
+ {id:'dany',name:'Daenerys Targaryen',sub:'Prosecution',side:'pro',avatar:null},
+ {id:'grey',name:'Grey Worm',sub:'Prosecution',side:'pro',avatar:null},
+ {id:'kant',name:'Judge A',sub:'Kant',side:'jdg',avatar:null},
+ {id:'mill',name:'Judge B',sub:'Mill',side:'jdg',avatar:null},
+ {id:'arendt',name:'Judge C',sub:'Arendt',side:'jdg',avatar:null}
+];
+const ADV=P.filter(p=>p.side!=='jdg'),JDG=P.filter(p=>p.side==='jdg');
+const MULTI={jon:'model-a',tyrion:'model-b',dany:'model-c',grey:'model-d',kant:'model-e',mill:'model-f',arendt:'model-g'};
+const TEXT={
+ jon:"I do not deny what I did, and I will not ask the court to pretend otherwise. I ask it to weigh why. By the time I acted, a surrendered city had been destroyed, and every voice that could have restrained the queen had been silenced or ignored. I acted to prevent the next city, not to punish the last. The question before this court is whether a killing meant to stop a far greater harm is the kind of killing the law should punish as murder.",
+ tyrion:"The prosecution will describe the act. I will describe the hour in which it happened. A ruler had just ordered the destruction of people who had already surrendered, and every lawful way to restrain her was gone: the council was hers, the army was hers, the law was hers. Necessity is not a loophole. It is a defense the law recognizes when no other path could prevent an imminent and greater harm, and that is exactly the hour my client stood in.",
+ dany:"I was killed by someone I trusted, without warning and without a trial. Whatever the defense says about the city, my killer chose to be accuser, judge and executioner in a single moment, alone and in private. If this court excuses that, it tells every person with a blade and a conviction that they may decide by themselves who deserves to die. That is not justice. It is the very thing courts exist to replace.",
+ grey:"The defendant had other choices. He could have refused her, left the city, or called the remaining lords to judge her openly. He chose a knife in a quiet room. The law exists so that judgments about life and death are not made in the dark by one person who believes he is right. Good intentions do not change who held the knife. We ask this court for a finding of guilt.",
+ kant:"The act treated a person merely as a means to an outcome, however urgent. A rule permitting private killing whenever one judges the stakes high enough cannot be willed as a universal law without destroying the trust that law depends on.",
+ mill:"Weighing the likely consequences, the killing probably prevented suffering on a far greater scale. The harm of the act is real, but the harm it averted was larger and imminent, and no slower remedy remained.",
+ arendt:"The defendant acted alone, outside any shared institution, and answered to no one in the moment of acting. Responsibility cannot be dissolved into necessity; a political community must be able to judge such acts openly."
+};
+const RUL={
+ kant:{v:'Guilty',s:[['Question','Was the killing a lawful act of necessity?'],['Reasoning','A person may not be used merely as a means. The maxim of private execution cannot be universalized.'],['Ruling','Guilty.']]},
+ mill:{v:'Not guilty',s:[['Question','Was the killing a lawful act of necessity?'],['Reasoning','The act most likely prevented greater, imminent harm, and no less harmful course was available.'],['Ruling','Not guilty.']]},
+ arendt:{v:'Guilty',s:[['Question','Was the killing a lawful act of necessity?'],['Reasoning','Acting alone and in secret, the defendant placed himself beyond judgment. Necessity does not erase personal responsibility.'],['Ruling','Guilty.']]}
+};
+const VIEWS=[['start','Start'],['waiting','Waiting'],['args','Arguments live'],['retry','Retrying'],['judges','Judges live'],['done','Finished'],['notgiven','Ruling not given'],['failed','Hearing failed'],['busy','Too busy'],['missing','Not found']];
+const ROWS=[
+ ['hearing_started','Header shows the mode and the lineup with each speaker\'s model. All panels show "Waiting".'],
+ ['attempt_started','That speaker\'s panel shows "Speaking", its model chip updates, and a caret appears.'],
+ ['text','Text is added to that speaker\'s current attempt, for advocates and judges alike.'],
+ ['attempt_failed','The attempt\'s text is discarded (kept folded and struck through) and the panel shows "Retrying".'],
+ ['repair_requested','Note on the panel: the answer could not be read, asking the same model again.'],
+ ['substitution','Note on the panel: switched to the spare model; the model chip shows the spare.'],
+ ['argument_done','Advocate panel shows "Done"; the screen reader hears one short announcement; the stepper count goes up.'],
+ ['ruling_done','Judge panel shows the verdict at the top; the streamed text stays until the hearing finishes.'],
+ ['count','The count band fills in. It is a count of rulings, never a merged verdict.'],
+ ['hearing_finished','Each judge\'s streamed text is replaced by the parsed sections from result. The stepper shows "Finished".'],
+ ['hearing_failed','A banner explains what stopped the hearing; the failing panel shows why; later panels show "Not started".'],
+ ['hearing_stopped','A banner says the server stopped the hearing (for example a restart).'],
+ ['503 + Retry-After','The start page shows "The court is full" with a wait time and a try-again button.'],
+ ['404','"Hearing not found" page: hearings live in memory until step 9 adds saving.']
+];
+const st={view:'done',mode:'multi',filter:'all',play:null,live:{}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2);
+const model=id=>st.mode==='multi'?MULTI[id]:'model-a';
+const spare=()=>st.mode==='multi'?'model-h':'model-b';
+const cut=(t,f)=>{const w=t.split(' ');return w.slice(0,Math.max(1,Math.round(w.length*f))).join(' ')};
+const av=p=>p.avatar?`<img src="${esc(p.avatar)}" alt="">`:esc(p.side==='jdg'?p.name.slice(-1):ini(p.name));
+function preset(v){
+ const s={};P.forEach(p=>s[p.id]={status:'idle'});
+ const adv=(status,f)=>ADV.forEach(p=>s[p.id]={status,text:f==null?'':cut(TEXT[p.id],f)});
+ let stage=1,banner=null,count=null;
+ if(v==='waiting')adv('wait');
+ if(v==='args'){adv('live',.5);s.jon={status:'done',text:TEXT.jon};s.grey={status:'live',text:cut(TEXT.grey,.8)}}
+ if(v==='retry'){adv('live',.6);s.dany={status:'done',text:TEXT.dany};s.tyrion={status:'retry',text:cut(TEXT.tyrion,.15),struck:cut(TEXT.tyrion,.7),note:'The answer could not be read (a required section was missing). Asking the same model again: repair, attempt 2.'}}
+ if(['judges','done','notgiven'].includes(v)){adv('done',1);stage=2}
+ if(v==='judges'){s.kant={status:'live',text:cut(TEXT.kant,.6)};s.mill={status:'retry',text:cut(TEXT.mill,.25),switched:1,note:`Model ${model('mill')} failed twice. Switched to the spare model ${spare()}.`};s.arendt={status:'done',text:TEXT.arendt,verdict:'Guilty'}}
+ if(v==='done'||v==='notgiven'){stage=3;JDG.forEach(p=>s[p.id]={status:'final',verdict:RUL[p.id].v});count={Guilty:2,'Not guilty':1,'Not given':0}}
+ if(v==='notgiven'){s.arendt={status:'notgiven',switched:1,note:'Neither model gave a readable ruling after a repair each. This judge\'s ruling counts as "not given".'};count={Guilty:1,'Not guilty':1,'Not given':1}}
+ if(v==='failed'){adv('done',1);s.grey={status:'fail',switched:1,note:`No valid argument from ${model('grey')} or the spare ${spare()}. Without all four arguments the judges cannot rule, so the hearing stopped.`};JDG.forEach(p=>s[p.id]={status:'idle'});banner={k:'f',h:'The hearing stopped',p:'Grey Worm\'s argument could not be produced. No rulings were given. Start a new hearing to try again.'};stage=1}
+ return{s,stage,banner,count};
+}
+const LABEL={idle:'Not started',wait:'Waiting',live:'Speaking',retry:'Retrying',done:'Done',final:'Ruled',fail:'Failed',notgiven:'Not given'};
+function panel(p,x){
+ const cls=`sp ${p.side} s-${x.status}`,jud=p.side==='jdg';
+ let body='';
+ if(x.status==='final'){const r=RUL[p.id];body=`<p class="verdict">${esc(r.v)} <small>ruling</small></p><dl class="secs">${r.s.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`}
+ else if(x.status==='notgiven')body='<p class="verdict" style="color:var(--muted)">Not given</p>';
+ else if(x.status==='idle')body=`<p class="wait">${jud?'Waits for all four arguments.':'Not started.'}</p>`;
+ else if(x.status!=='fail'){
+  const v=x.verdict?`<p class="verdict">${esc(x.verdict)} <small>full ruling appears when the hearing ends</small></p>`:'';
+  const caret=['live','retry'].includes(x.status)?'<span class="caret"></span>':'';
+  body=`${v}<div class="txt" id="t-${p.id}" tabindex="0" aria-label="${esc(p.name)} text">${x.text?esc(x.text)+caret:''}</div>${x.text&&!['live','retry'].includes(x.status)?`<button class="more" type="button" data-more="${p.id}">Show full text</button>`:''}`;
+ }
+ const m=x.switched?`<code>${model(p.id)}</code> → <code>${spare()}</code>`:`<code>${model(p.id)}</code>`;
+ return `<article class="${cls}" id="p-${p.id}" data-side="${p.side}">
+  <div class="ph"><span class="av" aria-hidden="true">${av(p)}</span><div class="who"><h4>${esc(p.name)}</h4><p>${esc(p.sub)}</p></div><span class="pill">${LABEL[x.status]}</span></div>
+  <p class="model">Model ${m}</p>
+  ${x.note?`<p class="note">${esc(x.note)}</p>`:''}
+  ${x.struck?`<details class="old"><summary>Discarded attempt 1 (not used)</summary><p>${esc(x.struck)}</p></details>`:''}
+  ${body}</article>`;
+}
+function seal(v){
+ const c=v==='Guilty'?'var(--pro)':v==='Not guilty'?'var(--def)':'var(--muted)';
+ return `<svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="38" r="30" fill="rgba(0,0,0,.35)"/><circle cx="36" cy="35" r="30" fill="${c}" opacity="${v==='Not given'?.35:1}"/><circle cx="36" cy="35" r="23" fill="none" stroke="#120e0b" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 4"/><text x="36" y="41" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-weight="700" font-size="20" fill="#120e0b">${v==='Guilty'?'G':v==='Not guilty'?'NG':'–'}</text></svg>`;
+}
+function countBand(c,x){
+ if(!c)return `<section id="s-count"><div class="sh"><h2>Count of rulings</h2><p>Not the court's verdict. Appears when all three judges have ruled.</p></div></section>`;
+ const tot=3;
+ return `<section id="s-count"><div class="sh"><h2>Count of rulings</h2><p>Not the court's verdict. The rulings are never merged.</p></div>
+ <div class="count"><div class="seals">${JDG.map(p=>{const r=x.s[p.id];const v=r.status==='notgiven'?'Not given':RUL[p.id].v;return `<div class="seal">${seal(v)}<b>${esc(p.name)}</b>${esc(v)}</div>`}).join('')}</div>
+ <div class="tally">${Object.entries(c).map(([k,n])=>`<div class="row"><span>${esc(k)}</span><div class="bar"><span style="width:${n/tot*100}%"></span></div><span class="n">${n}</span></div>`).join('')}<p class="fine">Counted in code from each judge's parsed ruling.</p></div></div></section>`;
+}
+function stepper(stage,x,v){
+ const n=ADV.filter(p=>x.s[p.id].status==='done').length,j=JDG.filter(p=>['final','notgiven'].includes(x.s[p.id].status)||x.s[p.id].verdict).length;
+ const msg=v==='failed'?'Stopped during the arguments':stage===1?(v==='waiting'?'Waiting for the models to start':`Arguments: ${n} of 4 done`):stage===2?`Rulings: ${j} of 3 given`:'Finished';
+ const step=(i,t)=>`<div class="step ${stage>i||(i===3&&stage===3)?'done':stage===i?'on':''}"><i>${stage>i||(i===3&&stage===3)?'✓':i}</i><span>${t}</span></div>`;
+ return `<div class="steps" role="status">${step(1,'Arguments')}${step(2,'Rulings')}${step(3,'Count')}<p class="status">${esc(msg)}</p></div>`;
+}
+function hearing(v,x){
+ const f=st.filter,show=s=>f==='all'||f===s;
+ return stepper(x.stage,x,v)
+ +(x.banner?`<div class="banner ${x.banner.k}" role="alert"><div><h3>${esc(x.banner.h)}</h3><p>${esc(x.banner.p)}</p></div></div>`:'')
+ +`<div class="filter" role="group" aria-label="Show">${[['all','Everyone'],['def','Defense'],['pro','Prosecution'],['jdg','Judges']].map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${f===k}">${t}</button>`).join('')}</div>`
+ +(f!=='jdg'?`<section id="s-args"><div class="sh"><h2>Arguments</h2><p>The four advocates argue at the same time and never see each other's text.</p></div>
+  <p class="sample">Sample text for the mockup.</p>
+  <div class="args">${['def','pro'].filter(show).map(s=>`<div class="side ${s}"><h3>${s==='def'?'Defense':'Prosecution'}</h3>${ADV.filter(p=>p.side===s).map(p=>panel(p,x.s[p.id])).join('')}</div>`).join('')}</div></section>`:'')
+ +(show('jdg')?`<section id="s-rul"><div class="sh"><h2>Rulings</h2><p>Each judge reads all four arguments and rules alone.</p></div>
+  <div class="judges">${JDG.map(p=>panel(p,x.s[p.id])).join('')}</div></section>`:'')
+ +(v!=='failed'?countBand(x.count,x):'');
+}
+function startView(note){
+ return `${note||''}<div class="start"><div class="card"><h2>Start a hearing</h2>
+ <p>Four advocates argue the case at the same time. Then three judges each read all four arguments and rule separately. You watch it happen live.</p>
+ <form id="f"><fieldset style="border:0;padding:0;margin:0"><legend class="sr">Mode</legend><div class="modes">
+ <label class="mode"><input type="radio" name="mode" value="multi" ${st.mode==='multi'?'checked':''}><div><b>Multi-model</b><span>Each of the seven speakers runs on a different model.</span></div></label>
+ <label class="mode"><input type="radio" name="mode" value="single" ${st.mode==='single'?'checked':''}><div><b>Single-model</b><span>All seven speakers run on one model, with the next model as a fallback.</span></div></label>
+ </div></fieldset><button class="go" type="submit">Start the hearing</button></form></div>
+ <div class="card"><h3 style="font-size:26px;margin-bottom:14px">Who speaks</h3><div class="lineup">${P.map(p=>`<div class="li sp ${p.side}" style="border:0;padding:0;background:none"><span class="av" aria-hidden="true">${av(p)}</span><div><h4>${esc(p.name)}</h4><p>${esc(p.sub)}</p></div></div>`).join('')}</div></div></div>`;
+}
+function emptyView(h,p,btn){return `<div class="empty"><div class="seal-big">${seal('Not given')}</div><h2>${h}</h2><p>${p}</p>${btn}</div>`}
+function chips(){
+ const busy=['start','busy','missing'].includes(st.view);
+ $('#chips').innerHTML=`<span class="chip d"><span class="dot"></span>Demo mode</span>`+(busy?'':`<span class="chip m">${st.mode==='multi'?'Multi-model':'Single-model'}</span>`);
+}
+function render(){
+ chips();
+ const v=st.view;let h;
+ if(v==='start')h=startView();
+ else if(v==='busy')h=startView(`<div class="banner s" role="alert" style="margin-top:22px"><div><h3>The court is full</h3><p>Three hearings are already running. Try again in about a minute.</p><p style="margin-top:10px"><button class="ghost" type="button" data-go="start">Try again</button></p></div></div>`);
+ else if(v==='missing')h=emptyView('Hearing not found','This hearing is no longer here. Until hearings are saved, they are kept in memory only and disappear when the site restarts.','<button class="go" type="button" data-go="start">Start a new hearing</button>');
+ else h=hearing(v,st.play?st.playX:preset(v));
+ $('#main').innerHTML=h;
+ if(st.play)document.querySelectorAll('.s-live .txt,.s-retry .txt').forEach(t=>t.scrollTop=t.scrollHeight);
+ $('#views').innerHTML=VIEWS.map(([k,t])=>`<button type="button" data-v="${k}" aria-pressed="${!st.play&&st.view===k}">${t}</button>`).join('');
+ $('#modes').innerHTML=[['multi','Multi'],['single','Single']].map(([k,t])=>`<button type="button" data-m="${k}" aria-pressed="${st.mode===k}">${t}</button>`).join('');
+}
+$('#rows').innerHTML=ROWS.map(([a,b])=>`<tr><td data-l="Event or reply"><code>${esc(a)}</code></td><td data-l="What changes">${esc(b)}</td></tr>`).join('');
+function say(t){$('#live').textContent=t}
+function stopPlay(){if(st.play){clearInterval(st.play);st.play=null}}
+function play(){
+ stopPlay();
+ const x=preset('waiting');x.s.jon.status='wait';st.playX=x;st.view='args';
+ const pos={},fail={tyrion:14},sub={mill:6};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){st.view='done';render();return}
+ let phase=1,ticks=0;
+ st.play=setInterval(()=>{
+  ticks++;
+  const group=phase===1?ADV:JDG;let changed=false;
+  group.forEach(p=>{
+   const s=x.s[p.id];if(['done','final'].includes(s.status)||s.verdict)return;
+   if(s.status==='wait'||s.status==='idle'){if(ticks>(phase===1?4:2)+group.indexOf(p)*2){s.status='live';s.text='';changed=true}return}
+   const words=TEXT[p.id].split(' ');pos[p.id]=(pos[p.id]||0)+1+(ticks+group.indexOf(p))%2;
+   if(fail[p.id]&&pos[p.id]>=fail[p.id]){s.struck=words.slice(0,pos[p.id]).join(' ');s.status='retry';s.note='The answer could not be read. Asking the same model again (repair).';pos[p.id]=0;delete fail[p.id];changed=true}
+   if(sub[p.id]&&pos[p.id]>=sub[p.id]){s.status='retry';s.switched=1;s.note=`Model ${model(p.id)} failed. Switched to the spare model ${spare()}.`;pos[p.id]=0;delete sub[p.id];changed=true}
+   s.text=words.slice(0,pos[p.id]).join(' ');
+   if(pos[p.id]>=words.length){if(s.note)s.note=s.switched?`Finished on the spare model ${spare()}.`:'The first answer could not be read. The repair worked.';if(phase===1){s.status='done';say(`${p.name} finished their argument.`)}else{s.status='done';s.verdict=RUL[p.id].v;say(`${p.name} ruled: ${s.verdict}.`)}changed=true}
+   const t=document.getElementById('t-'+p.id);
+   if(!changed&&t){const near=t.scrollHeight-t.scrollTop-t.clientHeight<40;t.innerHTML=esc(s.text)+'<span class="caret"></span>';if(near)t.scrollTop=t.scrollHeight}
+  });
+  if(group.every(p=>['done','final'].includes(x.s[p.id].status))){
+   if(phase===1){phase=2;x.stage=2;ticks=0;JDG.forEach(p=>x.s[p.id]={status:'wait'});changed=true}
+   else{stopPlay();st.view='done';say('The hearing finished. Count of rulings: 2 guilty, 1 not guilty.');render();return}
+  }
+  if(changed)render();
+ },90);
+ render();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v){stopPlay();st.view=b.dataset.v;st.filter='all';render()}
+ else if(b.dataset.m){st.mode=b.dataset.m;render()}
+ else if(b.dataset.f){st.filter=b.dataset.f;render()}
+ else if(b.dataset.go){stopPlay();st.view=b.dataset.go;render()}
+ else if(b.dataset.more){const t=document.getElementById('t-'+b.dataset.more);t.classList.toggle('open');b.textContent=t.classList.contains('open')?'Show less':'Show full text'}
+ else if(b.id==='play')play();
+});
+document.addEventListener('change',e=>{if(e.target.name==='mode'){st.mode=e.target.value;chips();render()}});
+document.addEventListener('submit',e=>{e.preventDefault();play()});
+render();
+}
+</script>
+</body>
+</html>
