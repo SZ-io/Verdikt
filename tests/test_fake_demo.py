@@ -1,6 +1,6 @@
-from verdikt import fake_demo
 from verdikt.answers import COUNT_LABEL
 from verdikt.case import CASE
+from verdikt.demos import fake as fake_demo
 from verdikt.llm import FakeClient
 
 

@@ -1,6 +1,6 @@
-from verdikt import hearing_demo
 from verdikt.answers import COUNT_LABEL
 from verdikt.case import CASE
+from verdikt.demos import hearing as hearing_demo
 
 
 def test_the_demo_runs_a_full_hearing_offline(capsys):
