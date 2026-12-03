@@ -757,7 +757,8 @@ arrives, a call ends or fails, a repair is asked for, a speaker switches models,
 done, the count, the end. Text is sent straight away, before it is checked, and each piece is
 marked with its try number. If that try then fails, a reader simply drops its text. The engine
 never waits for whoever is listening, so a slow or broken page cannot hold up a hearing. The
-live page itself comes in step 10.
+live page itself comes in step 10; its design, with pictures, is in
+[`design/hearing-page.md`](design/hearing-page.md).
 
 ### Try it yourself
 
