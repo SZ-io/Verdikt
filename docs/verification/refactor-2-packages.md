@@ -91,7 +91,12 @@ word, prompt text included.
   OpenSpec changes.
 
 ## Review
-- Independent fresh-session review: pending.
+- Independent fresh-session review: ready to merge, with two minor docs findings and no change in
+  behavior. B84: this file counted nine files for the blame result where there are ten (six in
+  prompts, four in answers); the line counts were right. B85: the open bug B71 still pointed at
+  `src/verdikt/prompts.py`; it now names `prompts/advocate.py`, `prompts/judge.py` and
+  `prompts/arguments.py`. Both were fixed in this PR.
+- Re-check: confirmed B84 and B85, with nothing new. Ready to merge.
 
 ## Open items carried forward
 - None from this refactor. B71 (British spellings in the prompt text) still waits for the next
