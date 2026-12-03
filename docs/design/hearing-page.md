@@ -70,14 +70,19 @@ sign.
 | speaking | Speaking | `attempt_started`, then `text` |
 | retrying | Retrying | `attempt_failed` with outcome `call_failed` or `unreadable`; then `repair_requested` (same model) or `substitution` (a spare) |
 | done | Done | `argument_done` with `given: true`, or `ruling_done` with a verdict |
-| failed | Failed | An advocate: `argument_done` with `given: false`. It ends the hearing, because the judges need all four arguments |
+| failed | Failed | The speaker whose failure ended the hearing. An advocate: `argument_done` with `given: false` (the judges need all four arguments). Any speaker named in `hearing_failed`'s `failure.speaker_key` (its `result` status `not_given`): for a refused key or used-up credit (`auth`, `credit`) its last event is `attempt_failed`, with no `argument_done` or `ruling_done` |
 | not given | Not given | A judge: `ruling_done` with `verdict: null`. The hearing goes on and the count shows it as "not given" |
-| stopped | Stopped | Cancelled or not run: `attempt_failed` with outcome `cancelled`; otherwise only from the end (see below) |
+| stopped | Stopped | Cancelled mid-turn: `attempt_failed` with outcome `cancelled`. Never started: only from the end (see below) |
 
-A speaker that was cancelled mid-turn or never started gets no `argument_done` or `ruling_done`,
-and a speaker that never started gets no event at all. Their "stopped" state comes only from the
-final result (`hearing_failed.result`, where the speaker's status is `cancelled` or `not_run`)
-or from `hearing_stopped`, which stops every card not already done, failed or not given.
+A speaker cancelled mid-turn gets `attempt_failed` with outcome `cancelled` (shown as "Stopped"),
+but no `argument_done` or `ruling_done`. A speaker that never started gets no event at all: its
+"stopped" state comes only from the end, from `hearing_failed.result` (status `not_run`) or from
+`hearing_stopped`.
+
+When the hearing ends without finishing, no card may stay "Speaking" or "Retrying". On
+`hearing_failed`, the speaker in `failure.speaker_key` shows "Failed" and speakers marked
+`cancelled` or `not_run` show "Stopped". On `hearing_stopped`, every card not already done,
+failed or not given shows "Stopped".
 
 ## Event-to-page contract
 
@@ -100,7 +105,7 @@ alike.
 | `ruling_done` | `verdict` set: the verdict at the top of the judge's card and "Done"; the streamed text stays until the hearing finishes. `verdict: null`: "Not given" (the hearing goes on). It carries only the verdict. |
 | `count` | The count band fills in from `count`: the plain count under `count.label`, "Count of rulings (not the court's verdict)". Never a merged verdict. |
 | `hearing_finished` | Each judge's streamed text is replaced by the parsed sections from `result` (each speaker's `result`, headings from `outputs.py`). The hearing's totals come from `result`. The stepper shows "Finished". |
-| `hearing_failed` | A banner from `failure` (`reason`: `advocate_without_argument`, `auth` or `credit`; `speaker_key`). Speakers that `result` marks `cancelled` or `not_run` show "Stopped". No count. |
+| `hearing_failed` | A banner from `failure` (`reason`: `advocate_without_argument`, `auth` or `credit`; `speaker_key`). The speaker in `failure.speaker_key` (its `result` status `not_given`) shows "Failed": after `auth` or `credit` its last event was `attempt_failed`, so it would otherwise stay "Retrying". Speakers that `result` marks `cancelled` or `not_run` show "Stopped". No card is left "Speaking" or "Retrying". No count. |
 | `hearing_stopped` | The runner's own last event, for a hearing the engine did not end (`reason`: `crashed` or `shutdown`). A banner shows `message`; every card not yet done, failed or not given shows "Stopped". No count. |
 | any other type | Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text. |
 | start reply | The hearing's id and its page URL only; the browser goes to that page. |

@@ -283,7 +283,7 @@ const ROWS=[
  ['ruling_done','verdict set: the judge card shows the verdict at the top and "Done"; the streamed text stays until the hearing finishes. verdict null: "Not given" (the hearing goes on).'],
  ['count','The count band fills in from count: the plain count ("1 justified, 2 not justified, 0 not given") under count.label, "Count of rulings (not the court\'s verdict)". Never a merged verdict.'],
  ['hearing_finished','Each judge\'s streamed text is replaced by the parsed sections from result (headings from outputs.py). The hearing\'s totals come from result. The stepper shows "Finished".'],
- ['hearing_failed','A banner from failure (reason: advocate_without_argument, auth or credit; speaker_key). Speakers that result marks cancelled or not_run show "Stopped": they get no event of their own. No count.'],
+ ['hearing_failed','A banner from failure (reason: advocate_without_argument, auth or credit; speaker_key). The speaker in failure.speaker_key (its result status not_given) shows "Failed": after auth or credit its last event was attempt_failed, so it would otherwise stay "Retrying". Speakers that result marks cancelled or not_run show "Stopped" (one cancelled mid-turn already got attempt_failed with outcome cancelled; one that never started gets no event of its own). No card is left "Speaking" or "Retrying". No count.'],
  ['hearing_stopped','The runner\'s own last event (reason: crashed or shutdown). A banner shows message; every card not yet Done, Failed or Not given shows "Stopped". No count.'],
  ['any other type','Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text.'],
  ['start reply','The hearing\'s id and its page URL only; the browser goes to that page.'],
