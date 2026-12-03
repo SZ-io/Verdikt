@@ -215,12 +215,12 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
   `SHUTDOWN_WAIT_S = 5` seconds for cancelled hearings.
 - **One process:** the Dockerfile runs uvicorn with no `--workers`, because a hearing lives in
   the memory of the process that started it. A restart loses every hearing until step 9.
-- **Routes (`main.py`, [stream spec](../openspec/changes/hearing-stream/specs/stream/spec.md)):**
+- **Routes (`main.py`, [stream spec](../openspec/specs/stream/spec.md)):**
   `POST /hearings` takes `{"mode": …}` only (422 otherwise) and answers 201 with `{"id", "url"}`
   and `Location`; 503 with `Retry-After: 30` (`RETRY_AFTER_S`) for `RunnerBusy` and
   `RunnerClosed`; 403 while a key is set (`require_demo_mode`, until step 11). `GET
   /hearings/{id}/events` decides its status in the `open_stream` dependency, before any 200:
-  400 for a bad `Last-Event-ID`, then 404 for an unknown id (`follow` raises at the call), then
+  400 for a bad `Last-Event-ID` (at most 18 digits, B96), then 404 for an unknown id (`follow` raises at the call), then
   204 for an ended hearing already read to the end. A reader opened there is closed on any early
   exit.
 - **The stream:** our own `EventStreamResponse`, not `fastapi.sse`, which in FastAPI 0.148 logged
@@ -254,10 +254,10 @@ form.
 
 Two latencies, on purpose. `UsageRecord.latency_s` is the client's: the time of the attempt
 that produced the reply, with the waits between the client's own retries left out (B12).
-`UsageRecord.client_attempts` says which of the client's attempts that was (1 when it did not retry).
-These are the client's attempts within one call, not the engine's: each `AttemptRecord` is one
-call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole call,
-retry waits included. The hearing page shows the usage's.
+`UsageRecord.client_attempts` says which of the client's attempts that was (1 when it did not
+retry). These are the client's attempts within one call, not the engine's: each `AttemptRecord`
+is one call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole
+call, retry waits included. The hearing page, planned for #68, will show the usage's.
 
 The rulings stay separate in the record. The count is computed in code, never merged into a
 verdict ([ADR 0004](adr/0004-rulings-never-merged.md)).

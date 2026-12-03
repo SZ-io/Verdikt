@@ -67,8 +67,10 @@ KEEPALIVE_COMMENT = b": ping\n\n"
 # no-cache: never store the stream. X-Accel-Buffering: tell a proxy (nginx) not to hold events.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
-BAD_LAST_EVENT_ID_MESSAGE = "Last-Event-ID must be a whole number of 0 or more."
-_WHOLE_NUMBER = re.compile(r"[0-9]+")
+BAD_LAST_EVENT_ID_MESSAGE = "Last-Event-ID must be a whole number of 0 or more, at most 18 digits."
+# ASCII digits only, at most 18 of them: far more events than a hearing has, and short enough
+# for int(), which refuses strings of more than 4300 digits with a ValueError (B96).
+_WHOLE_NUMBER = re.compile(r"[0-9]{1,18}")
 
 
 @asynccontextmanager

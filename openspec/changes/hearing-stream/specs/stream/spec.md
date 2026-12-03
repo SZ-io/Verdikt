@@ -75,7 +75,7 @@ A GET to `/hearings/<id>/events` SHALL reply 200 `text/event-stream` with `Cache
 - **THEN** the last SSE event has `event: hearing_stopped`, its data has reason crashed, and the stream ends
 
 ### Requirement: A stream resumes after the last event the client got
-A `Last-Event-ID: n` header SHALL resume the stream from index n + 1, with ids continuing from there. A value that is not a whole number of 0 or more SHALL get 400. When the hearing has ended and n + 1 is at or past its number of events, the reply SHALL be 204 with no body, decided before any stream starts.
+A `Last-Event-ID: n` header SHALL resume the stream from index n + 1, with ids continuing from there. A value that is not a whole number of 0 or more, written in at most 18 digits, SHALL get 400, before the hearing is looked up. When the hearing has ended and n + 1 is at or past its number of events, the reply SHALL be 204 with no body, decided before any stream starts.
 
 #### Scenario: Resume without repeats or gaps
 - **WHEN** a client reads a held hearing's events up to index k, disconnects, the hold is released, and the client reconnects with `Last-Event-ID: k`
@@ -84,6 +84,10 @@ A `Last-Event-ID: n` header SHALL resume the stream from index n + 1, with ids c
 #### Scenario: A bad Last-Event-ID
 - **WHEN** events are requested with `Last-Event-ID` set to `abc`, and then to `-1`
 - **THEN** both replies are 400
+
+#### Scenario: A Last-Event-ID that is too long
+- **WHEN** events are requested with a `Last-Event-ID` of 5000 digits, for a hearing that exists and for an id that does not
+- **THEN** both replies are 400; a `Last-Event-ID` of 18 digits is still read as a number
 
 #### Scenario: An ended hearing that was read to the end
 - **WHEN** a hearing has ended with N events and its events are requested with `Last-Event-ID` set to N - 1, and then to N + 5

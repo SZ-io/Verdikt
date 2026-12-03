@@ -8,8 +8,10 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 **Live site:** https://verdikt-r1dx.onrender.com/
 (on the free hosting plan, the first load after a quiet spell can take up to a minute)
 
-> **In progress.** The live site shows the case file today. You cannot run a hearing there yet:
-> the hearing page is planned for step 10. See [what's built and what's next](#whats-built-and-whats-next).
+> **In progress.** The live site shows the case file today. It has no hearing page yet (that is
+> #68), but a hearing can already be started and followed over the API in demo mode, for example
+> with `curl`: see [Starting and following a hearing from the web](docs/how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream).
+> See also [what's built and what's next](#whats-built-and-whats-next).
 
 Screenshot of a hearing: planned (step 10). The page's design is ready: see the
 [mockup and its screenshots](docs/design/hearing-page.md).

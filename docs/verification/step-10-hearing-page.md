@@ -25,7 +25,7 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
 - The mockup was opened in headless Chrome in all eleven of its states; each speaker state
   (waiting, speaking, retrying, done, failed, not given, stopped) shows where expected. The
   screenshots were taken the same way.
-- Routes and live stream PR: 749 tests pass offline (701 on main before it), with
+- Routes and live stream PR: 754 tests pass offline (701 on main before it), with
   `ruff check`, `ruff format --check` and `openspec validate hearing-stream --strict`. CI at
   merge: see PR #70. `git diff main` is empty for `src/verdikt/runner.py`,
   `src/verdikt/hearing/engine.py` and `src/verdikt/prompts/`; `PROMPT_VERSION` is unchanged
@@ -36,11 +36,13 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
     cannot be drawn gives 500, too busy, shutting down, 403 with a key set through the lifespan).
   - SSE unchanged, resume, not found, keep-alive, a client leaving: `tests/test_stream.py`
     (every event's id, type and data equal to the runner's events; headers; events while
-    running; a crash ends with `hearing_stopped`; resume with no repeats or gaps; 400 for four
-    bad `Last-Event-ID` values with no reader opened; 204 for N - 1 and N + 5; the 204 closes
+    running; a crash ends with `hearing_stopped`; resume with no repeats or gaps; 400 for six
+    bad `Last-Event-ID` values with no reader opened (19 and 5000 digits among them), 400 before
+    404 for 5000 digits, 18 digits still accepted; 204 for N - 1 and N + 5; the 204 closes
     its reader; 200 for N - 3; a running hearing read up to date stays open; 404 for a never
     started and a dropped hearing; keep-alive with `KEEPALIVE_S` patched; the 15 s value;
-    disconnect mid-hearing; 20 early disconnects with no error logged; `/openapi.json` builds).
+    disconnect mid-hearing; 20 early disconnects with no error logged; `/openapi.json` builds and
+    `/docs` answers).
   - Events only grow: `tests/test_event_fields.py` and `tests/data/event_fields.json` (13 types,
     212 paths). A scratch edit that removed a field and one that added a field without a
     default each failed it, with the path in the message; reverted.
@@ -82,8 +84,14 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   screenshots were pixel-identical, so none changed. B12 was moved to #67 in this PR.
 - Re-check of PR #69: passed (ready to merge), no new findings. B92-B95 confirmed fixed. B12
   moved to #67; B87 and B91 carried forward to #67.
-- Routes and live stream PR (#70): independent fresh-session review pending. B12, B87 and B91
-  are marked "fixed in this PR, awaiting review" in `docs/bug-report.md`.
+- Independent review of PR #70: found B96 (medium: a `Last-Event-ID` of more than 4300 digits
+  reached `int()`, which refuses it, and gave 500 with a traceback, even before the 404 of an
+  unknown id; the header is now capped at 18 digits, so it gets 400), B97 (minor: the
+  architecture doc linked to the change's spec, which the archive moves, and said the hearing
+  page already shows the usage), B98 (minor: the README said a hearing cannot be run on the live
+  site; over the API it now can) and B99 (minor: no test of `/docs`). All four fixed in PR #70,
+  awaiting re-check. B12, B87 and B91 are still marked "fixed in this PR, awaiting review" in
+  `docs/bug-report.md`.
 
 ## Open items carried forward
 - B87, B91 and B12: fixed in PR #70, awaiting its review.

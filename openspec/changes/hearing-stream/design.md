@@ -60,7 +60,7 @@ class _Stream:
 async def open_stream(hearing_id: str, request: Request,
                       last_event_id: Annotated[str | None, Header()] = None) -> _Stream
 ```
-1. `start = 0` without the header; otherwise the header must be a whole number of 0 or more (ASCII digits only, `re.fullmatch(r"[0-9]+", value)`, so `-1`, `1.5` and `abc` fail) and `start = n + 1`; otherwise 400.
+1. `start = 0` without the header; otherwise the header must be a whole number of 0 or more in at most 18 digits (ASCII digits only, `re.fullmatch(r"[0-9]{1,18}", value)`, so `-1`, `1.5`, `abc` and anything longer fail; Python's `int()` refuses more than 4300 digits with a `ValueError`, which gave 500 before the cap, B96) and `start = n + 1`; otherwise 400.
 2. `events = runner.follow(hearing_id, start=start)`. `follow` is a plain `def` that looks the id up before it returns the generator, so `UnknownHearing` is raised here, at the call, and becomes a 404 JSON reply (fix A checked: it is not an async generator function). No runner change is needed.
 3. 204: only when the hearing has ended, checked with the public `runner.status(id)`. An ended hearing's reader never waits: it yields what is left from `start` and returns. So the dependency reads one event, `await anext(events, None)`. `None` means `start` is at or past the number of events: `HTTPException(204)`. Otherwise that event is kept in `first`, and the route sends it before the rest. A running hearing is never read here, so the dependency never waits.
 

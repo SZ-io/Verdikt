@@ -891,7 +891,8 @@ stopped" event.
   itself and says the number of the last event it got. The app then sends from the next one:
   nothing is repeated and nothing is missed. If the hearing is over and the browser already has
   every event, the app answers "nothing more" (code 204), which tells the browser to stop
-  reconnecting. A number that is not a whole number of 0 or more is refused (code 400).
+  reconnecting. A number that is not a whole number of 0 or more, or is absurdly long (over 18 digits), is
+  refused (code 400).
 - **Not found** (code 404): there is no hearing with that id. Hearings live only in the app's
   memory, so one may have been forgotten (only the last 20 that ended are kept) or lost in a
   restart. This is decided before any stream starts.

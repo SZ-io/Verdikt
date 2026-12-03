@@ -480,7 +480,9 @@ async def test_resume_without_repeats_or_gaps(serve):
     assert parsed(first_part + second_part) == events
 
 
-@pytest.mark.parametrize("value", ["abc", "-1", "1.5", ""])
+@pytest.mark.parametrize(
+    "value", ["abc", "-1", "1.5", "", "1" * 19, "9" * 5000], ids=lambda v: v[:8] or "empty"
+)
 async def test_a_bad_last_event_id_opens_no_reader(serve, value):
     runner = serve()
     hearing_id, _ = await finished(runner)
@@ -493,6 +495,30 @@ async def test_a_bad_last_event_id_opens_no_reader(serve, value):
     assert reply.status == 400
     assert body == {"detail": BAD_LAST_EVENT_ID_MESSAGE}
     assert spies == []  # checked before any reader was opened
+
+
+async def test_a_too_long_last_event_id_is_400_before_404(serve):
+    # B96: 5000 digits once reached int(), which refuses them, and gave 500 with a traceback.
+    serve()
+
+    path = f"/hearings/{'0' * 32}/events"  # no such hearing
+    async with Request("GET", path, headers={"Last-Event-ID": "9" * 5000}) as reply:
+        body = await reply.json()
+
+    assert reply.status == 400
+    assert body == {"detail": BAD_LAST_EVENT_ID_MESSAGE}
+
+
+async def test_an_18_digit_last_event_id_is_accepted(serve):
+    runner = serve()
+    hearing_id, _ = await finished(runner)
+
+    path = f"/hearings/{hearing_id}/events"
+    async with Request("GET", path, headers={"Last-Event-ID": "9" * 18}) as reply:
+        body = await reply.body_bytes()
+
+    assert reply.status == 204  # read as a number: far past the hearing's last event
+    assert body == b""
 
 
 @pytest.mark.parametrize("past_the_end", [0, 6])
@@ -669,3 +695,12 @@ def test_the_api_description_still_builds():
     events = reply.json()["paths"]["/hearings/{hearing_id}/events"]["get"]
     assert "text/event-stream" in events["responses"]["200"]["content"]
     assert "/hearings" in reply.json()["paths"]
+
+
+def test_the_api_docs_page_answers():
+    # B99: /docs is built from /openapi.json, so it broke with it.
+    with TestClient(app) as started:
+        reply = started.get("/docs")
+
+    assert reply.status_code == 200
+    assert reply.headers["content-type"].startswith("text/html")
