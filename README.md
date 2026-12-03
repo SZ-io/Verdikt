@@ -120,7 +120,7 @@ Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.m
 | Language | Python 3.12+, managed with [uv](https://docs.astral.sh/uv/) (`uv.lock` committed) |
 | Web | FastAPI, server-rendered Jinja2 templates, no frontend framework |
 | Data and config | Pydantic v2 (every model answer is validated), pydantic-settings |
-| Models | OpenRouter through async httpx, in one module (`src/verdikt/llm.py`) |
+| Models | OpenRouter through async httpx, in one package (`src/verdikt/llm/`) |
 | Tests and lint | pytest, pytest-asyncio, ruff |
 | Delivery | Docker, GitHub Actions, Render |
 | Planning | [OpenSpec](openspec/) |

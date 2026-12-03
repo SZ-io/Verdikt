@@ -20,7 +20,7 @@ roadmap step that adds them.
   has empty values.
 - The key is stored as a secret value, so it is hidden when settings are printed. The client puts
   it only in the request header. It is never logged, and it is removed from any error text
-  before that text is raised (`src/verdikt/llm.py`).
+  before that text is raised (`src/verdikt/llm/openrouter.py`).
 - The live site makes no model calls yet. No key is set on the hosting service before the
   limits of step 11 exist.
 

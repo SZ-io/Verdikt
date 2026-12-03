@@ -1,8 +1,8 @@
 """Run hearings inside the app: in the background, followed by any number of readers.
 
 The app creates one HearingRunner when it starts (main.py) and closes it when it stops. Starting
-a hearing draws a fresh lineup and runs the engine (hearing.py) as its own task, so it runs to its
-end whether or not anyone is reading, and returns an id to find it again.
+a hearing draws a fresh lineup and runs the engine (the hearing package) as its own task, so it
+runs to its end whether or not anyone is reading, and returns an id to find it again.
 
 Each hearing keeps one log of its events. A reader keeps its own position in that log: it gets
 every event from the start (or from a given index), then each new one, until the last. The
@@ -49,7 +49,7 @@ SHUTDOWN_MESSAGE = "The app shut down before the hearing ended."
 class RunState(StrEnum):
     RUNNING = "running"
     FINISHED = "finished"  # the engine finished the hearing
-    FAILED = "failed"  # the engine failed the hearing (a model failure; see hearing.py)
+    FAILED = "failed"  # the engine failed the hearing (a model failure; see verdikt.hearing)
     CRASHED = "crashed"  # an unexpected error inside the hearing
     STOPPED = "stopped"  # the app shut down while it was running
 
