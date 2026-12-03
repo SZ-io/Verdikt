@@ -3,13 +3,15 @@
 **What it delivers:** a full hearing run in order: the four advocates each write one argument,
 then the three judges each read all four and write one ruling. Built in five pull requests, each
 adding its section below: the prep PR, model failures, single-model mode, the engine itself, and
-the hearing runner.
+the hearing runner. A docs PR between the engine and the runner (pip install steps and stale
+lines) has its own section too.
 
 Plan: issues [#51](https://github.com/SZ-io/Verdikt/issues/51) (prep),
 [#52](https://github.com/SZ-io/Verdikt/issues/52) (model failures),
 [#34](https://github.com/SZ-io/Verdikt/issues/34) (single-model mode),
 [#26](https://github.com/SZ-io/Verdikt/issues/26) (hearing engine, core) and
-[#53](https://github.com/SZ-io/Verdikt/issues/53) (hearing runner), all in the milestone
+[#53](https://github.com/SZ-io/Verdikt/issues/53) (hearing runner), plus
+[#58](https://github.com/SZ-io/Verdikt/issues/58) (docs: pip steps and stale lines), all in the milestone
 "Step 8: Hearing engine".
 
 ## Prep: spec wording and roadmap order
@@ -311,3 +313,62 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - B77 (judge isolation tests check whole rulings only): PR 4 (#53).
 - An overall time or cost limit for a hearing: step 11 (`budget.py`).
 
+
+## Docs: pip install steps and stale lines
+
+**What it delivered:** the README's "Run it locally" and "Tests and quality" show pip first (a
+virtual environment and `pip install -e . --group dev`), then uv; CLAUDE.md and CI stay on uv.
+The "Try it yourself" parts of `docs/roadmap.md` and `docs/how-it-works.md` say "pip or uv"
+briefly, and the roadmap lists `hearing_demo`. Lines made stale by PRs #55, #56 and #57 now say
+what is built: single-model mode, the hearing engine, the repair run and the after-repair spare
+(ADR 0009) in `docs/how-it-works.md` and `docs/intent.md`. The README no longer hard-codes a test
+count, and its "What's built" table puts step 10 before step 9, as the roadmap does.
+`pyproject.toml` needed no change: its `[build-system]` (`uv_build`) works with pip.
+
+### Planning
+- Issue: [#58](https://github.com/SZ-io/Verdikt/issues/58), milestone "Step 8: Hearing engine".
+- OpenSpec change: none (docs only; no behavior changes).
+
+### Branch, PR and merge
+- Branch `docs/pip-and-refresh`, PR [#59](https://github.com/SZ-io/Verdikt/pull/59).
+- Merge: see PR #59.
+
+### Checks
+- Tests: 622 passed (no code or test changed). ruff check and ruff format --check pass.
+- pip proof, run on the branch before the PR opened. For each interpreter: a fresh `git clone`
+  of the branch, a clean environment (`env -i`) with `PATH` set to a folder holding only
+  `python3` plus `/usr/bin:/bin`, so `uv` was not found. Then the README's pip steps word for
+  word (`python3 -m venv .venv`, `source .venv/bin/activate`, `python -m pip install --upgrade
+  pip`, `pip install -e . --group dev`), then `pytest`, `ruff check . && ruff format --check .`,
+  every demo the README lists, and `uvicorn verdikt.main:app --reload`, checked with curl.
+  - Python 3.12.13 (pip 25.0.1 upgraded to 26.3): 622 passed; ruff clean; `hearing_demo`,
+    `hearing_demo --failures`, `fake_demo`, `lineup_demo` and `prompts_demo` all exit 0;
+    `/healthz` gives `{"status":"ok"}` with HTTP 200, and `/` gives HTTP 200.
+  - Python 3.14.2 (pip upgraded to 26.3): the same results.
+  - The one test warning (the known `httpx` with `starlette.testclient` deprecation) is the same
+    as with uv.
+  - The `python3` folder pointed at the Python 3.12 that uv had downloaded, because no other 3.12
+    is installed on the test machine. It was run directly, with uv off the `PATH`.
+  - Why the pip upgrade is in the steps: Python 3.12.13 comes with pip 25.0.1, and
+    `--group dev` needs pip 25.1 or newer.
+- CI at merge: see PR #59.
+
+### Review
+- The independent fresh-session review repeated the pip proof (fresh clone, uv off the `PATH`,
+  Python 3.12.13 and 3.14.2: 622 passed, ruff clean, every demo plus `--failures`, `--seed 7`
+  and `prompts_demo jon_snow`, `/` and `/healthz` with HTTP 200) and found three README gaps,
+  all fixed in this PR:
+  - B78: "Run it locally" never said how to get the project folder. It now starts with
+    `git clone https://github.com/SZ-io/Verdikt.git` and `cd Verdikt`.
+  - B79: two Unix-only instructions for Windows users. The version check now also shows
+    `py --version`, and the note about a new terminal gives both activate commands
+    (`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`).
+  - B80: the README's Models table still marked each mode as built only up to its lineup. Both
+    rows now say they are run by the hearing engine (PR #57), matching `docs/intent.md`.
+- The re-check confirmed B78, B79 and B80, following the README word for word from an empty
+  folder with uv off the `PATH` (622 passed, ruff clean, the demos ran, `/` and `/healthz` with
+  HTTP 200), and found nothing new. Result: ready to merge.
+
+### Open items carried forward
+- B78, B79 and B80: fixed in this PR, confirmed by the re-check.
+- B11, B46 (lifespan half) and B77: PR 4 (#53).

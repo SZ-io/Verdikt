@@ -9,10 +9,11 @@ glossary at the bottom.
 ### What it is
 
 Verdikt runs a hearing where seven AI **models** speak: in this case, four characters argue and
-three judges write rulings. Each of them is a different model (a mode where all seven share one
-model is planned, #34). Once real model ids are used, the seven also come from different
-companies (see "One model per company" below). We reach all of them through one service,
-OpenRouter, which passes our questions on to the right model.
+three judges write rulings. In multi-model mode each of them is a different model; in single-model
+mode all seven share one (see "Single-model mode" below). Once real model ids are used, the
+seven in multi-model mode also come from different companies (see "One model per company"
+below). We reach all of them through one service, OpenRouter, which passes our questions on to
+the right model.
 
 The **LLM client** is the part of our code that makes those calls. ("LLM" means large language
 model, the kind of AI that writes text.)
@@ -65,9 +66,9 @@ The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
    - it does not say how many tokens it used and what it cost.
 
    The client does not retry these itself, because part of the text may already have been
-   passed on. The hearing (a later step) decides whether to try again or switch to a spare
-   model, and throws away any text that arrived. If the failed call was still paid for, its
-   cost travels with the failure, so the spending limits can count it.
+   passed on. The hearing engine decides whether to try again or switch to a spare model,
+   and throws away any text that arrived (see "Running a hearing" below). If the failed call
+   was still paid for, its cost travels with the failure, so the spending limits can count it.
 8. It never waits forever. Each call has one **deadline**, two minutes by default, counted from
    the moment the call starts. Connecting, waiting for each piece of the answer, every retry
    and every wait between retries all count against it. Some providers keep sending "still
@@ -97,7 +98,7 @@ cost already spent when the provider reported it.
 with the same key, so if the key is refused or out of credit, a spare model would fail in
 exactly the same way. Every other kind allows a **spare**: the speaker can move to another model
 and the hearing goes on. This rule is written in one place in the code, next to the list of
-kinds. The hearing (built in a later part of step 8) is what acts on it.
+kinds. The hearing engine is what acts on it.
 
 The same table is used when the list of available models (the **catalog**) is read: a refused
 key there is also "auth", and so on.
@@ -162,10 +163,11 @@ spending limits are built.
 
 ### Try it yourself
 
-From the project folder, run:
+From the project folder, with the virtual environment active (see "Run it locally" in the
+[README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-uv run python -m verdikt.fake_demo
+python -m verdikt.fake_demo
 ```
 
 It works offline and costs nothing. It prints:
@@ -191,8 +193,6 @@ mistaken for real models.
 
 ### Not built yet
 
-- The hearing itself: running the advocates, then the judges. (The prompts are described
-  further down.)
 - Spending limits, rate limits and the daily cap.
 - Showing any of this on the website.
 
@@ -251,9 +251,9 @@ answer.
 ### The seed: the same draw, every time
 
 The draw is random, but it is driven by a number called the **seed**. The same seed with the
-same pools always gives exactly the same lineup. The seed is saved with the hearing, so anyone
-can repeat the draw later and check it. A new hearing gets a new random seed, so the lineup
-changes from one hearing to the next.
+same pools always gives exactly the same lineup. The seed is recorded in the hearing's record
+(and saved with it once saving is built, step 9), so anyone can repeat the draw later and check
+it. A new hearing gets a new random seed, so the lineup changes from one hearing to the next.
 
 ### One model per company
 
@@ -320,18 +320,19 @@ so clearly.
 **Rules that apply only to multi-model mode.** "No model used twice" and "one model per company"
 do not apply here: using one model for everyone is the point of this mode.
 
-**The seed** is still drawn and recorded. Nothing is shuffled in this mode, but the hearing will
-use the seed to decide the order in which each judge reads the arguments.
+**The seed** is still drawn and recorded. Nothing is shuffled in this mode, but the hearing uses
+the seed to decide the order in which each judge reads the arguments.
 
 **How many models one speaker may try** (the first one plus one spare, at most two) is decided by
-the hearing itself, which comes next. The lineup only answers "which model next?".
+the hearing engine (see "Running a hearing" below). The lineup only answers "which model next?".
 
 ### Try it yourself
 
-From the project folder, run:
+From the project folder, with the virtual environment active (see "Run it locally" in the
+[README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-uv run python -m verdikt.lineup_demo
+python -m verdikt.lineup_demo
 ```
 
 It works offline and costs nothing. It prints:
@@ -523,7 +524,7 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v6`. Each hearing will record which version it
+The prompts have a version name, currently `v6`. Each hearing records which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt: every advocate's prompt, every judge's prompt with a set of sample
 arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
@@ -555,10 +556,11 @@ contain a model name, so no prompt can show one.
 
 ### Try it yourself
 
-From the project folder, run:
+From the project folder, with the virtual environment active (see "Run it locally" in the
+[README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-uv run python -m verdikt.prompts_demo
+python -m verdikt.prompts_demo
 ```
 
 It works offline and costs nothing. It prints the argument prompt of every advocate and the
@@ -566,7 +568,7 @@ ruling prompt of every judge, each with its token ceiling. To see only one speak
 key from the case file, for example:
 
 ```sh
-uv run python -m verdikt.prompts_demo jon_snow
+python -m verdikt.prompts_demo jon_snow
 ```
 
 The judges are shown short, made-up arguments, one of which tries to give orders, so you can
@@ -574,8 +576,6 @@ see where it ends up: inside that argument's block.
 
 ### Not built yet
 
-- Running the hearing: the advocates' arguments, then the judges, each judge with its own
-  order of arguments.
 - Trying the prompts with real models. That happens just before the first real hearing.
 
 ## Reading the answers back (checking the format)
@@ -653,8 +653,11 @@ counted as "not given", so it is never quietly left out.
 
 ### Try it yourself
 
+From the project folder, with the virtual environment active (see "Run it locally" in the
+[README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
+
 ```sh
-uv run python -m verdikt.fake_demo
+python -m verdikt.fake_demo
 ```
 
 It reads each simulated answer back, prints "Read back: OK" for each, and ends with the count
@@ -747,9 +750,12 @@ live page itself comes in step 10.
 
 ### Try it yourself
 
+From the project folder, with the virtual environment active (see "Run it locally" in the
+[README](../README.md#run-it-locally)), run the commands below. With uv, put `uv run` in front.
+
 ```sh
-uv run python -m verdikt.hearing_demo
-uv run python -m verdikt.hearing_demo --failures
+python -m verdikt.hearing_demo
+python -m verdikt.hearing_demo --failures
 ```
 
 Both work offline and cost nothing: they always use the fake client. The first runs one full

@@ -40,7 +40,8 @@ count of them.
 ## How a hearing works
 
 This is the flow from the case pack. The hearing engine (step 8) runs it end to end, offline
-with simulated answers for now (`uv run python -m verdikt.hearing_demo`); the hearing page comes
+with simulated answers for now (`python -m verdikt.hearing_demo`, see
+[Run it locally](#run-it-locally)); the hearing page comes
 in step 10.
 
 ```mermaid
@@ -84,8 +85,8 @@ case data in `src/verdikt/case.py` is copied from it word for word, and a test c
 
 | Mode | What it means | Status |
 |---|---|---|
-| Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5) |
-| Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (the lineup, step 8, [#34](https://github.com/SZ-io/Verdikt/issues/34)) |
+| Multi-model | Each of the seven speakers gets a different model (and, once real ids are used, a different model family, through the `REQUIRE_DISTINCT_FAMILIES` setting). A recorded seed reshuffles who gets which model each run, so a draw can be repeated. Judges come from a pool of stronger models; spares replace a model that fails. | Built (the draw, step 5; run by the hearing engine, step 8, PR #57) |
+| Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (step 8: the lineup, PR #56, [#34](https://github.com/SZ-io/Verdikt/issues/34); run by the hearing engine, PR #57) |
 
 The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode. Model ids live
 only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code. With
@@ -104,8 +105,8 @@ for free. The live site has no key yet, and makes no model calls.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | In progress |
-| 9 | Saving hearings | Planned |
 | 10 | Hearing page with live streaming | Planned |
+| 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |
@@ -129,12 +130,38 @@ Events for live speeches (step 10).
 
 ## Run it locally
 
-With [uv](https://docs.astral.sh/uv/):
+Get the project first:
+
+```sh
+git clone https://github.com/SZ-io/Verdikt.git
+cd Verdikt
+```
+
+You need Python 3.12 or newer; check with `python3 --version` (Windows: `py --version`).
+
+With pip, from the project folder:
+
+```sh
+python3 -m venv .venv               # Windows: py -m venv .venv
+source .venv/bin/activate           # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -e . --group dev
+uvicorn verdikt.main:app --reload
+```
+
+The pip upgrade matters: `--group dev` (the test and lint tools) needs pip 25.1 or newer. pip
+installs the newest versions that fit `pyproject.toml`. The commands further down need the
+virtual environment active; in a new terminal, run the activate line again
+(`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`).
+
+With [uv](https://docs.astral.sh/uv/), which installs the exact versions in `uv.lock`:
 
 ```sh
 uv sync
 uv run uvicorn verdikt.main:app --reload
 ```
+
+With uv, put `uv run` in front of the Python commands further down (the demos and the tests).
 
 With Docker:
 
@@ -150,7 +177,7 @@ the same as the live site; the hearing page arrives in step 10. To configure the
 To watch a full hearing now, run one in the terminal, offline and for free:
 
 ```sh
-uv run python -m verdikt.hearing_demo
+python -m verdikt.hearing_demo
 ```
 
 The four advocates argue, the three judges rule, and the count of rulings is printed. Add
@@ -162,10 +189,10 @@ These run in the terminal, use simulated answers and cost nothing:
 
 | Command | What it shows |
 |---|---|
-| `uv run python -m verdikt.hearing_demo` | A full hearing: the lineup, four arguments, three rulings and the count of rulings; `--failures` adds a repair and a switch to a spare, `--seed N` picks another seed |
-| `uv run python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
-| `uv run python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
-| `uv run python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
+| `python -m verdikt.hearing_demo` | A full hearing: the lineup, four arguments, three rulings and the count of rulings; `--failures` adds a repair and a switch to a spare, `--seed N` picks another seed |
+| `python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
+| `python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
+| `python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
 
 ## Cost and safety limits
 
@@ -184,11 +211,13 @@ How the key is kept on the server, and how to report a security problem:
 ## Tests and quality
 
 ```sh
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
+pytest
+ruff check . && ruff format --check .
 ```
 
-- **458 tests**, all offline: they use the fake model client and clear any model settings first,
+With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check .`.
+
+- **Every test runs offline**: they use the fake model client and clear any model settings first,
   so they never spend credits. Fidelity tests check that the case data and prompts match the case
   pack word for word.
 - **CI** ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and every
