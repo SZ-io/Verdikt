@@ -1,7 +1,7 @@
 """Print the full prompts each speaker would receive, so they can be read. Offline and free.
 
-Run with: uv run python -m verdikt.prompts_demo             (everyone)
-     or:  uv run python -m verdikt.prompts_demo <key>       (one speaker, e.g. a key from case.py)
+Run with: uv run python -m verdikt.demos.prompts          (everyone)
+     or:  uv run python -m verdikt.demos.prompts <key>    (one speaker, e.g. a key from case.py)
 
 Lines are wrapped here for reading; the model receives the same text without the extra breaks.
 Judges are shown made-up arguments, one of which tries to give orders.
