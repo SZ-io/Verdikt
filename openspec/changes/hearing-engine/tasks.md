@@ -21,7 +21,7 @@
 
 ## 5. Demo
 
-- [ ] 5.1 Add `src/verdikt/hearing_demo.py` (design D9) and `tests/test_hearing_demo.py`; verify with tests for "The demo runs" (no network: the existing `test_no_network.py` guard) and "The demo shows failures", and that `uv run python -m verdikt.hearing_demo` and `uv run python -m verdikt.hearing_demo --failures` run offline
+- [x] 5.1 Add `src/verdikt/hearing_demo.py` (design D9) and `tests/test_hearing_demo.py`; verify with tests for "The demo runs" (no network: the existing `test_no_network.py` guard) and "The demo shows failures", and that `uv run python -m verdikt.hearing_demo` and `uv run python -m verdikt.hearing_demo --failures` run offline
 
 ## 6. Docs
 
