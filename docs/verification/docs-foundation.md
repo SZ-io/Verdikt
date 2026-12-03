@@ -47,7 +47,11 @@ apart from that one test file.
 - PR #65: the survey for #39 found B86 (five ADRs still named the single-file modules removed
   by the refactor), fixed in PR #65, and B87 (a one-entry `SINGLE_MODELS` setting is accepted at
   startup), carried forward. It also found two CLAUDE.md lines still saying every hearing uses
-  seven distinct models, fixed in PR #65. The independent review: see PR #65.
+  seven distinct models, fixed in PR #65. The independent review found B88 (CI set junk values
+  for only five of the eight settings the test fixture clears), B89 (the speaker's-turn diagram
+  left out a failed repair call) and B90 ("two new tests" where there are seven), all minor
+  (docs and CI), all fixed in PR #65; re-check pending. It also added a note to B87 (a check on
+  the setting must count distinct ids).
 
 ## Open items carried forward
 - The screenshot from B41 is marked planned for step 10.
