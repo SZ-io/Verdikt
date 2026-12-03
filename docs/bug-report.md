@@ -359,7 +359,7 @@ Bugs we found and how we fixed them.
 ## Open
 
 - [ ] **B12. Measured response time includes waiting between retries.**
-  Found: health check. Fix at: step 10.
+  Found: health check. Fix at: #67.
   Fix: measure only the successful attempt and record how many attempts it took.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
