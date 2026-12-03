@@ -33,6 +33,10 @@ jobs:
           REPRESENTATIVE_MODELS: '["junk/rep"]'
           REQUIRE_DISTINCT_FAMILIES: "true"
           CHECK_CATALOG: "true"
+          # Invalid values: Settings fails to load if any test reads them.
+          HEARING_MODE: junk-mode
+          SINGLE_MODELS: junk
+          MAX_RUNNING_HEARINGS: junk
 
   secrets:
     # Scans every commit in the history for keys and passwords, not only the latest files:

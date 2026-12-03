@@ -279,8 +279,8 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   `httpx.MockTransport`.
 - **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting
   from the environment, in any letter case. `tests/test_offline_settings.py` proves it. CI sets
-  junk values for those settings (`.github/workflows/ci.yml`), so the suite fails if the fixture
-  ever stops clearing them.
+  junk values for all eight of those settings (`.github/workflows/ci.yml`; three of them invalid,
+  so `Settings` cannot even load them), so the suite fails if the fixture ever stops clearing one.
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
