@@ -13,8 +13,8 @@
 
 ## 3. The image sets the pace
 
-- [ ] 3.1 In the `Dockerfile` runtime stage, add `ENV DEMO_PACE_S=0.1` on its own line with a comment (live site paced with no Render setting; `-e DEMO_PACE_S=0` turns it off) (design D5). Add a test that reads that line from the `Dockerfile` and loads its value through `Settings`, for "The image's value is valid" (0.1). Verify the test passes and fails on a scratch edit to `1.5` (reverted)
-- [ ] 3.2 Update the `RETRY_AFTER_S` comment in `src/verdikt/main.py` ("A demo hearing ends in milliseconds") to the paced figure. Verify `grep -rn millisec src/` finds nothing stale
+- [x] 3.1 In the `Dockerfile` runtime stage, add `ENV DEMO_PACE_S=0.1` on its own line with a comment (live site paced with no Render setting; `-e DEMO_PACE_S=0` turns it off) (design D5). Add a test that reads that line from the `Dockerfile` and loads its value through `Settings`, for "The image's value is valid" (0.1). Verify the test passes and fails on a scratch edit to `1.5` (reverted)
+- [x] 3.2 Update the `RETRY_AFTER_S` comment in `src/verdikt/main.py` ("A demo hearing ends in milliseconds") to the paced figure. Verify `grep -rn millisec src/` finds nothing stale
 
 ## 4. Shutdown during a pause
 

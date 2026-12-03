@@ -1,4 +1,6 @@
 import asyncio
+import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -180,3 +182,16 @@ def test_the_real_client_is_not_paced(monkeypatch):
         client = app.state.runner._client
         assert isinstance(client, OpenRouterClient)
         assert not hasattr(client, "_pace_s")
+
+
+DOCKERFILE = Path(__file__).parents[1] / "Dockerfile"
+
+
+def test_the_images_demo_pace_is_valid(monkeypatch):
+    # The image sets the live site's pace (Render has no environment variables). The app would
+    # not start with a value it refuses, so read the line and load it as the app would.
+    values = re.findall(r"^ENV DEMO_PACE_S=(\S+)$", DOCKERFILE.read_text(), re.MULTILINE)
+    assert len(values) == 1
+    monkeypatch.setenv("DEMO_PACE_S", values[0])
+
+    assert Settings(_env_file=None).demo_pace_s == 0.1

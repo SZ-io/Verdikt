@@ -48,8 +48,9 @@ log = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).parent
 
-# How long a refused start is told to wait (the Retry-After header). A demo hearing ends in
-# milliseconds; a real one takes minutes. Revisit at step 13, with real models.
+# How long a refused start is told to wait (the Retry-After header). A demo hearing takes about
+# 14 s on the live site (DEMO_PACE_S=0.1 in the image); a real one takes minutes. Revisit at
+# step 13, with real models.
 RETRY_AFTER_S = 30
 
 DEMO_ONLY_MESSAGE = (

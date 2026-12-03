@@ -319,10 +319,11 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   socket connection raise; only local Unix sockets, which asyncio uses internally, are allowed.
   `tests/test_no_network.py` proves it. The real OpenRouter client is tested against
   `httpx.MockTransport`.
-- **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting and the demo pace
-  from the environment, in any letter case. `tests/test_offline_settings.py` proves it. CI sets
-  junk values for all nine of those settings (`.github/workflows/ci.yml`; four of them invalid,
-  so `Settings` cannot even load them), so the suite fails if the fixture ever stops clearing one.
+- **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting
+  and the demo pace from the environment, in any letter case. `tests/test_offline_settings.py`
+  proves it. CI sets junk values for all nine of those settings (`.github/workflows/ci.yml`;
+  four of them invalid, so `Settings` cannot even load them), so the suite fails if the fixture
+  ever stops clearing one.
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
