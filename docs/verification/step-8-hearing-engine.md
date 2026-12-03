@@ -10,7 +10,8 @@ Plan: issues [#51](https://github.com/SZ-io/Verdikt/issues/51) (prep),
 [#52](https://github.com/SZ-io/Verdikt/issues/52) (model failures),
 [#34](https://github.com/SZ-io/Verdikt/issues/34) (single-model mode),
 [#26](https://github.com/SZ-io/Verdikt/issues/26) (hearing engine, core) and
-[#53](https://github.com/SZ-io/Verdikt/issues/53) (hearing runner), all in the milestone
+[#53](https://github.com/SZ-io/Verdikt/issues/53) (hearing runner), plus
+[#58](https://github.com/SZ-io/Verdikt/issues/58) (docs: pip steps and stale lines), all in the milestone
 "Step 8: Hearing engine".
 
 ## Prep: spec wording and roadmap order
@@ -329,8 +330,8 @@ count, and its "What's built" table puts step 10 before step 9, as the roadmap d
 - OpenSpec change: none (docs only; no behavior changes).
 
 ### Branch, PR and merge
-- Branch `docs/pip-and-refresh`, PR [#PRNUM](https://github.com/SZ-io/Verdikt/pull/PRNUM).
-- Merge: see PR #PRNUM.
+- Branch `docs/pip-and-refresh`, PR [#59](https://github.com/SZ-io/Verdikt/pull/59).
+- Merge: see PR #59.
 
 ### Checks
 - Tests: 622 passed (no code or test changed). ruff check and ruff format --check pass.
@@ -350,7 +351,7 @@ count, and its "What's built" table puts step 10 before step 9, as the roadmap d
     is installed on the test machine. It was run directly, with uv off the `PATH`.
   - Why the pip upgrade is in the steps: Python 3.12.13 comes with pip 25.0.1, and
     `--group dev` needs pip 25.1 or newer.
-- CI at merge: see PR #PRNUM.
+- CI at merge: see PR #59.
 
 ### Review
 - Not yet reviewed: the independent fresh-session review runs before merge.
