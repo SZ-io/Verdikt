@@ -1,0 +1,125 @@
+# Hearing page: design mockup
+
+The page where a visitor picks a mode, starts a hearing and watches it happen: the four
+advocates' arguments appear live, then the three judges' rulings, then the plain count of
+rulings. This folder holds the design, made before any page code (issue
+[#66](https://github.com/SZ-io/Verdikt/issues/66), part 1 of step 10). The page itself is built
+in [#68](https://github.com/SZ-io/Verdikt/issues/68), on the live stream from
+[#67](https://github.com/SZ-io/Verdikt/issues/67).
+
+- [`hearing-page.html`](hearing-page.html): the mockup. One static file with sample data and
+  no app code. Buttons at the top switch between its states.
+- [`screenshots/`](screenshots/): the screenshots below.
+
+**This is the current look, not a final design.** #68's "Built for change" rules keep a restyle
+a matter of changing files, not a rewrite: every color, font and spacing value in one tokens
+stylesheet, one template partial per page part, one renderer that maps each event type to a
+handler, state shown by CSS classes, and names, labels and headings passed in from the server.
+
+## Screenshots
+
+These were taken with headless Chrome from the mockup's Finished and Retrying states.
+Arguments, rulings, models, seed and usage are sample values.
+
+| Finished, desktop (1280 px) | Finished, phone (375 px) |
+|---|---|
+| ![The finished hearing on a desktop: four arguments, three rulings side by side, the count of rulings](screenshots/desktop-finished.png) | ![The finished hearing on a phone, in one column](screenshots/phone-finished.png) |
+
+Retrying, desktop: one advocate's first answer could not be read, so its text is dropped and a
+repair is asked for.
+
+![An advocate card in the retrying state, with the dropped attempt folded away](screenshots/desktop-retrying.png)
+
+## What the page shows
+
+- **The cast,** from `src/verdikt/case.py`: each advocate's name and role line, word for word
+  (for example "Defense — speaks for himself · The reluctant protector"), and each judge's
+  label with the subtitle "Judge profile based on Kant" (Mill, Arendt). No judge is presented
+  as the thinker. Avatars are initials in a circle colored by side; a file in
+  `static/avatars/<key>.svg` or `.png` replaces them.
+- **The mode** (multi-model or single-model), chosen before the hearing starts. Visitors choose
+  only the mode, never a model.
+- **Which model each speaker used,** including a switch to a spare (`model-f → model-h`).
+- **Each call's usage** (tokens in and out, cost, latency), on each card under the model line,
+  and the hearing's total under the count. In demo mode it is marked "simulated".
+- **The arguments** and **the rulings** as they stream in. When the hearing finishes, each
+  judge's streamed text is replaced by the parsed sections, under the headings from
+  `src/verdikt/outputs.py`: the verdict (`JUSTIFIED` or `NOT JUSTIFIED`), Main principle,
+  Reasons, Strongest objection, Doubt. The three rulings sit side by side.
+- **The count,** headed "Count of rulings (not the court's verdict)", for example
+  "1 justified, 2 not justified, 0 not given". The rulings are never merged: no winner, no
+  majority.
+- **The page states:** waiting, arguments live, retrying, judges live, finished, ruling not
+  given, hearing failed, hearing stopped, too busy, hearing not found.
+
+### Demo mode
+
+A banner and a chip say "Demo mode" while answers come from the simulated client. The page
+knows this because the server passes it through the template (it knows whether an OpenRouter
+key is set). The events do not say it directly: only each call's `usage.simulated` does, and no
+usage exists before the first call ends.
+
+## Speaker states
+
+Each card is in one of seven states. Every state shows a text label, so color is never the only
+sign.
+
+| State | Label | Comes from |
+|---|---|---|
+| waiting | Waiting | Page load, before that speaker's first `attempt_started` (judges wait for all four arguments) |
+| speaking | Speaking | `attempt_started`, then `text` |
+| retrying | Retrying | `attempt_failed` with outcome `call_failed` or `unreadable`; then `repair_requested` (same model) or `substitution` (a spare) |
+| done | Done | `argument_done` with `given: true`, or `ruling_done` with a verdict |
+| failed | Failed | An advocate: `argument_done` with `given: false`. It ends the hearing, because the judges need all four arguments |
+| not given | Not given | A judge: `ruling_done` with `verdict: null`. The hearing goes on and the count shows it as "not given" |
+| stopped | Stopped | Cancelled or not run: `attempt_failed` with outcome `cancelled`; otherwise only from the end (see below) |
+
+A speaker that was cancelled mid-turn or never started gets no `argument_done` or `ruling_done`,
+and a speaker that never started gets no event at all. Their "stopped" state comes only from the
+final result (`hearing_failed.result`, where the speaker's status is `cancelled` or `not_run`)
+or from `hearing_stopped`, which stops every card not already done, failed or not given.
+
+## Event-to-page contract
+
+The stream's events are the hearing engine's 12 events (`src/verdikt/hearing/events.py`) plus
+the runner's own `hearing_stopped` (`src/verdikt/runner.py`). Each SSE event's data is the event
+as JSON, unchanged (#67). Text is tagged with its speaker and attempt, for advocates and judges
+alike.
+
+| Event or reply | What changes on the page |
+|---|---|
+| page load | The template draws the cast from `case.py` (keys, names, sides, role lines, judge labels, initials or avatar file), the labels and section headings, and the demo-mode flag. Every card shows "Waiting". |
+| `hearing_started` | The mode chip (`mode`), the seed chip (`seed`, `prompt_version`), and each card's model line (`models`: each speaker's starting model). |
+| `attempt_started` | That card shows "Speaking" and its model line shows `model`. A repair (`purpose: "repair"`) keeps the repair note. |
+| `text` | Added to that speaker's text for that `attempt`. Text tagged with an older attempt is ignored. |
+| `attempt_finished` | The card's usage line adds `usage`: tokens in and out, cost, latency, marked "simulated" when `usage.simulated` is true. |
+| `attempt_failed` | Outcome `call_failed` or `unreadable`: that attempt's text is dropped (kept folded and struck through), the card shows "Retrying", and the failed call's `usage`, if any, is added to the usage line. Outcome `cancelled`: the text is dropped and the card shows "Stopped". |
+| `repair_requested` | Note on the card: the answer could not be read; asking the same model again (a repair). |
+| `substitution` | Note on the card: switched to a spare model; the model line shows `old_model → new_model`. |
+| `argument_done` | `given: true`: "Done", one short screen-reader announcement, the stepper count goes up. `given: false`: "Failed" (the hearing fails). |
+| `ruling_done` | `verdict` set: the verdict at the top of the judge's card and "Done"; the streamed text stays until the hearing finishes. `verdict: null`: "Not given" (the hearing goes on). It carries only the verdict. |
+| `count` | The count band fills in from `count`: the plain count under `count.label`, "Count of rulings (not the court's verdict)". Never a merged verdict. |
+| `hearing_finished` | Each judge's streamed text is replaced by the parsed sections from `result` (each speaker's `result`, headings from `outputs.py`). The hearing's totals come from `result`. The stepper shows "Finished". |
+| `hearing_failed` | A banner from `failure` (`reason`: `advocate_without_argument`, `auth` or `credit`; `speaker_key`). Speakers that `result` marks `cancelled` or `not_run` show "Stopped". No count. |
+| `hearing_stopped` | The runner's own last event, for a hearing the engine did not end (`reason`: `crashed` or `shutdown`). A banner shows `message`; every card not yet done, failed or not given shows "Stopped". No count. |
+| any other type | Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text. |
+| start reply | The hearing's id and its page URL only; the browser goes to that page. |
+| 503 with `Retry-After` | The start page shows "Too busy", with the wait from `Retry-After` and a try-again button. |
+| 404 | The "Hearing not found" page: hearings live in memory until step 9 saves them, so a restart forgets them. |
+| start refused (key set) | When an OpenRouter key is set, the start route refuses, so no credits are spent before step 11's limits. Not a mockup state: the live site runs without a key. |
+
+The engine and the runner do not change for this page.
+
+## Open the mockup locally
+
+It is one self-contained file (fonts load from Google Fonts when online). From the project
+folder:
+
+```sh
+open docs/design/hearing-page.html        # macOS
+xdg-open docs/design/hearing-page.html    # Linux
+```
+
+Or open the file in any browser. Use the buttons at the top to switch states and modes, or
+"Play a live hearing" to watch the text stream in. Adding `#done`, `#retry`, `#failed` and so on
+to the address opens that state directly (the screenshots used `#done` and `#retry`).
