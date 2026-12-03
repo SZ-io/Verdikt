@@ -429,3 +429,19 @@ Bugs we found and how we fixed them.
   Problem: the key at the top of this file says [x] means fixed and confirmed, and confirmed bugs are kept under "Fixed" (B63 was this same problem). B83 (PR #60), B84 and B85 (PR #64) are ticked and confirmed by re-checks, but sit under "## Open" between B71 and B86, so a reader counting open bugs counts three that are closed.
   Fix: move the three entries, unchanged, to the end of "## Fixed".
   Note: fixed in this PR (#67, OpenSpec change hearing-stream), awaiting review. B83, B84 and B85 are moved, unchanged, to the end of "## Fixed"; "## Open" lists none of them.
+- [ ] **B96. A Last-Event-ID of more than 4300 digits gives 500 and a traceback, not 400.**
+  Found: review of PR #70 (medium). Fix at: PR #70.
+  Problem: src/verdikt/main.py:168-170 accepts any run of digits (`_WHOLE_NUMBER = re.compile(r"[0-9]+")`, main.py:71) and then calls `int(last_event_id)`. Python 3.12 refuses to turn a string of more than 4300 digits into an int (`ValueError`, the int max-digits limit), and nothing catches it. A visitor's header, even `"0" * 5000`, then gives 500 Internal Server Error and an "Exception in ASGI application" traceback in the log. The same happens for an unknown id, so the 500 comes before the 404. Reproduced with TestClient: 4300 nines gives 204 on an ended hearing, 4301 nines and 5000 zeros give 500, and an unknown id with 4301 nines gives 500. The stream spec says the header is checked first and that only 400, 404 or 204 come before the stream.
+  Fix: bound the header before `int()`, for example `[0-9]{1,18}` (anything longer gets 400), or catch `ValueError` around `int()` and answer 400. Add `"9" * 5000` to the bad values in `test_a_bad_last_event_id_opens_no_reader`.
+- [ ] **B97. docs/architecture.md links to the change's spec, which the archive commit moves, and says the hearing page already shows the usage.**
+  Found: review of PR #70 (minor, docs only). Fix at: PR #70.
+  Problem: docs/architecture.md:218 links to `../openspec/changes/hearing-stream/specs/stream/spec.md`. This PR's last commit archives the change, which moves that folder under `openspec/changes/archive/` and creates `openspec/specs/stream/spec.md`, so the link breaks at merge. The other spec links in the file point at `openspec/specs/` (for example the runner spec in section 4). Separately, docs/architecture.md:260 says "The hearing page shows the usage's." The page is #68 and not built yet (section 7 says so).
+  Fix: link to `../openspec/specs/stream/spec.md`. Change line 260 to say the page will show the usage's latency (#68).
+- [ ] **B98. The README says a hearing cannot be run on the live site; after this PR one can.**
+  Found: review of PR #70 (minor, docs only). Fix at: PR #70.
+  Problem: README.md:11-12 says "You cannot run a hearing there yet: the hearing page is planned for step 10." After merge the live site is in demo mode (no key on Render, per docs/verification/step-10-hearing-page.md), so `POST /hearings` starts a hearing and `GET /hearings/<id>/events` streams it. The hearing page is still to come, but the sentence is no longer true.
+  Fix: say there is no hearing page yet, and that a hearing can already be started and followed from the command line (`curl`), with a link to "Starting and following a hearing from the web" in docs/how-it-works.md.
+- [ ] **B99. No test covers /docs.**
+  Found: review of PR #70 (minor, tests). Fix at: PR #70.
+  Problem: `test_the_api_description_still_builds` (tests/test_stream.py:663) checks only `/openapi.json`. Its comment and the design say the custom response class once broke "/openapi.json (and so /docs)", and the review checklist for this PR asks for a test of both. `/docs` answers 200 today (checked by hand), but if the route were turned off or moved, no test would fail.
+  Fix: in the same test, also `GET /docs` and check for 200 and an HTML content type.
