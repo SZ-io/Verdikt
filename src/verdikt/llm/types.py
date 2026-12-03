@@ -25,8 +25,13 @@ class Usage:
     input_tokens: int
     output_tokens: int
     cost_usd: float  # a reply that reports no cost is treated as a failed call
-    latency_s: float  # from the first attempt to the last piece, including any retry waits
+    # From the start of the attempt that produced this reply to its last piece; waits between
+    # retries are left out (B12).
+    latency_s: float
     simulated: bool  # True when the reply came from FakeClient, not a real model
+    # How many times the client sent the request for this call, its own retries included: the
+    # number of the attempt that produced this reply. Not the engine's attempts (one per call).
+    client_attempts: int = 1
 
 
 class FailureKind(StrEnum):

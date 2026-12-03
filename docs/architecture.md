@@ -27,7 +27,7 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `answers/` | Reading an answer back against `outputs.py`, and the count of rulings | [Reading the answers back](how-it-works.md#reading-the-answers-back-checking-the-format) |
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
-| `main.py` | The FastAPI app, its lifespan and its routes | |
+| `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
 Which part imports which. Dashed nodes are planned (section 7).
@@ -53,7 +53,7 @@ flowchart TD
   end
   runner -.-> db["db.py, models.py<br/>step 9, planned"]
   runner -.-> budget["budget.py<br/>step 11, planned"]
-  main -.-> page["hearing page and SSE<br/>step 10, planned<br/>design: docs/design/hearing-page.md"]
+  main -.-> page["hearing page<br/>step 10, planned<br/>design: docs/design/hearing-page.md"]
   classDef planned stroke-dasharray: 5 5
   class db,budget,page planned
 ```
@@ -64,7 +64,8 @@ Notes on the diagram:
 - `llm/` imports `config.py` (for `get_client`) and `outputs.py`, the latter only under
   `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
   `case.py`.
-- `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`.
+- `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`. Its
+  routes (`POST /hearings`, `GET /hearings/{id}/events`) use only the runner's public methods.
 - `demos/` imports most parts; nothing imports `demos/`, so it is left out of the diagram.
 
 ### The rules that keep it this way
@@ -214,6 +215,23 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
   `SHUTDOWN_WAIT_S = 5` seconds for cancelled hearings.
 - **One process:** the Dockerfile runs uvicorn with no `--workers`, because a hearing lives in
   the memory of the process that started it. A restart loses every hearing until step 9.
+- **Routes (`main.py`, [stream spec](../openspec/specs/stream/spec.md)):**
+  `POST /hearings` takes `{"mode": …}` only (422 otherwise) and answers 201 with `{"id", "url"}`
+  and `Location`; 503 with `Retry-After: 30` (`RETRY_AFTER_S`) for `RunnerBusy` and
+  `RunnerClosed`; 403 while a key is set (`require_demo_mode`, until step 11). `GET
+  /hearings/{id}/events` decides its status in the `open_stream` dependency, before any 200:
+  400 for a bad `Last-Event-ID` (at most 18 digits, B96), then 404 for an unknown id (`follow` raises at the call), then
+  204 for an ended hearing already read to the end. A reader opened there is closed on any early
+  exit.
+- **The stream:** our own `EventStreamResponse`, not `fastapi.sse`, which in FastAPI 0.148 logged
+  a `BrokenResourceError` traceback on every early disconnect (design D6 of the change). A reader
+  task alone reads the follower, inside `aclosing`, and fills a queue; the body waits on the
+  queue with `KEEPALIVE_S = 15` and sends `: ping` on a timeout, so a quiet spell never cuts a
+  read. Any end cancels the reader task, which closes the follower; the hearing runs on.
+- **Shutdown and open streams:** on SIGTERM uvicorn waits for open connections before the
+  lifespan shuts the runner down, and a stream of a running hearing stays open until then. The
+  Dockerfile's `--timeout-graceful-shutdown 10` cuts open streams after 10 s, so a redeploy
+  cannot stall; those viewers get no `hearing_stopped`, and a reconnect gets 404.
 
 ## 5. Records and events
 
@@ -233,6 +251,13 @@ form.
 - one `AttemptRecord` per call: number, model, `purpose` (`first` or `repair`), `outcome` (`ok`,
   `call_failed`, `unreadable`, `cancelled`), failure kind or problems, the reply text, the
   `UsageRecord` and the latency measured by the engine.
+
+Two latencies, on purpose. `UsageRecord.latency_s` is the client's: the time of the attempt
+that produced the reply, with the waits between the client's own retries left out (B12).
+`UsageRecord.client_attempts` says which of the client's attempts that was (1 when it did not
+retry). These are the client's attempts within one call, not the engine's: each `AttemptRecord`
+is one call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole
+call, retry waits included. The hearing page, planned for #68, will show the usage's.
 
 The rulings stay separate in the record. The count is computed in code, never merged into a
 verdict ([ADR 0004](adr/0004-rulings-never-merged.md)).
@@ -262,6 +287,17 @@ runner sees `RunnerEvent`, which is the 12 plus `hearing_stopped`: 13 types.
 For one speaker, `attempt_started` comes before its `text`, which comes before that attempt's
 `attempt_finished` or `attempt_failed` (hearing spec, "Progress is reported through events that
 never wait"). Events from different speakers interleave.
+
+**Events only grow.** The page reads these events as they arrive, and step 9 will save them, so
+an event already sent or stored must keep reading back. Changes to events may only add: a new
+event type, or a new field that has a default, at any depth (for example inside the result that
+`hearing_finished` carries). No type or field is ever renamed or removed. The rule covers all 13
+types, `hearing_stopped` included (hearing spec, "Events only grow").
+[`tests/data/event_fields.json`](../tests/data/event_fields.json) pins every type and every field
+path in its data, walked from the JSON schema (`result.speakers[].attempts[].usage.client_attempts`, for
+example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
+path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
+its paths to the file in the same pull request, so the review sees it.
 
 ## 6. Testing strategy
 
@@ -305,6 +341,7 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
+| stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
 | architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |
 | demos | `test_fake_demo.py`, `test_hearing_demo.py`, `test_lineup_demo.py`, `test_prompts_demo.py` | Each offline demo runs and prints what it should |
@@ -318,12 +355,11 @@ pytest with junk settings), `docker` (build the image, start it, check `/healthz
 The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. File names below
 are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
-- **Step 10, the hearing page (live, in demo mode).** New routes in `main.py` start a hearing
-  through `app.state.runner.start(...)` and stream `runner.follow(id, start=n)` to the browser
-  as Server-Sent Events. Events are already plain data, and `start=n` lets a page that
-  reconnects carry on from the last event it got. The engine and runner should not need to
-  change. The page's design, with the event-to-page contract (which event fills which part of
-  the page), is in [`docs/design/hearing-page.md`](design/hearing-page.md).
+- **Step 10, the hearing page (live, in demo mode).** The routes and the live stream are built
+  (section 4), with no change to the engine or the runner. Still to come: the page at
+  `/hearings/<id>` and its start form (#68), which open the stream with the browser's
+  `EventSource` and fill the page by the event-to-page contract in
+  [`docs/design/hearing-page.md`](design/hearing-page.md).
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without

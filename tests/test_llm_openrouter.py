@@ -726,3 +726,75 @@ async def test_a_deadline_during_the_pause_is_an_llm_error():
 
     assert failure.value.kind is FailureKind.TRANSIENT
     assert failure.value.status == 429
+
+
+# --- B12: latency of the attempt that answered, and the number of attempts ---------------------
+
+
+class FakeClock:
+    """A clock the test controls: only the fake sleep below moves it forward."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class ClockSleeps(Sleeps):
+    """Records each wait and moves the fake clock forward by it, with no real waiting."""
+
+    def __init__(self, clock: FakeClock):
+        super().__init__()
+        self.clock = clock
+
+    async def __call__(self, seconds: float) -> None:
+        await super().__call__(seconds)
+        self.clock.now += seconds
+
+
+def clocked_client(handler, clock: FakeClock) -> OpenRouterClient:
+    return OpenRouterClient(
+        KEY, transport=httpx.MockTransport(handler), sleep=ClockSleeps(clock), clock=clock
+    )
+
+
+async def test_usage_of_a_first_attempt_says_one_attempt():
+    _, usage = await collect(clocked_client(lambda request: ok_reply(), FakeClock()))
+
+    assert usage.client_attempts == 1
+    assert usage.latency_s == 0.0  # the fake clock did not move
+
+
+async def test_usage_latency_leaves_out_the_retry_wait():
+    clock = FakeClock()
+    responses = [httpx.Response(503, headers={"Retry-After": "5"}), ok_reply()]
+    client = clocked_client(lambda request: responses.pop(0), clock)
+
+    _, usage = await collect(client)
+
+    assert client._sleep.calls[0] >= 5  # the client did wait 5 s (plus jitter) on the fake clock
+    assert clock.now >= 1005.0
+    assert usage.client_attempts == 2
+    assert usage.latency_s < 5  # only the second attempt's time: 0 on the fake clock
+
+
+async def test_usage_on_a_failure_after_a_retry_counts_from_that_attempt():
+    clock = FakeClock()
+
+    async def broken_stream():
+        first = {"choices": [{"delta": {"content": "Hello "}}], "usage": USAGE}
+        yield sse(first).split(b"data: [DONE]")[0]
+        raise httpx.ReadError("connection lost")
+
+    responses = [
+        httpx.Response(503, headers={"Retry-After": "5"}),
+        httpx.Response(200, content=broken_stream()),
+    ]
+
+    with pytest.raises(LLMError, match="broke off midway") as failure:
+        await collect(clocked_client(lambda request: responses.pop(0), clock))
+
+    assert failure.value.usage is not None
+    assert failure.value.usage.client_attempts == 2
+    assert failure.value.usage.latency_s < 5

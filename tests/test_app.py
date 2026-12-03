@@ -3,6 +3,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 from markupsafe import escape
+from pydantic import ValidationError
 
 from verdikt.case import CASE
 from verdikt.lineup import ModelCatalog
@@ -113,6 +114,15 @@ def test_shutdown_closes_the_runner_then_the_client(monkeypatch):
     assert log == ["runner closed", "client closed"]
     with pytest.raises(RunnerClosed):
         asyncio.run(runner.start(seed=1))
+
+
+def test_the_app_does_not_start_with_one_single_model(monkeypatch):
+    # B87: two entries, but only one different model.
+    monkeypatch.setenv("SINGLE_MODELS", '["a/x", "a/x"]')
+
+    with pytest.raises(ValidationError, match="needs at least 2 different models"):
+        with TestClient(app):
+            pass
 
 
 def test_pages_still_work_with_the_lifespan():

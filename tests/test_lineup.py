@@ -66,6 +66,19 @@ def test_an_empty_single_model_list_is_refused_by_settings(monkeypatch):
         Settings(_env_file=None)
 
 
+@pytest.mark.parametrize("value", ['["a/x"]', '["a/x", "a/x"]'])
+def test_one_different_single_model_is_refused_by_settings(monkeypatch, value):
+    # B87: the app refuses a short list at startup, not only when a single-mode hearing starts.
+    monkeypatch.setenv("SINGLE_MODELS", value)
+
+    with pytest.raises(ValidationError, match="needs at least 2 different models"):
+        Settings(_env_file=None)
+
+
+def test_the_single_model_minimum_is_one_model_plus_the_spares():
+    assert MIN_SINGLE_MODELS == 1 + MIN_SPARES == 2
+
+
 def test_single_models_can_be_set_from_the_environment(monkeypatch):
     monkeypatch.setenv("SINGLE_MODELS", '["a/x", "b/y"]')
 
@@ -437,12 +450,14 @@ async def test_a_model_in_multi_mode_is_refused():
 
 
 async def test_the_single_list_is_not_needed_in_multi_mode():
-    settings = Settings(_env_file=None, single_models=["x/only"])
+    unused = ["other/single-1", "other/single-2"]  # in neither pool
+    settings = Settings(_env_file=None, single_models=unused)
 
     lineup = await lineup_from_settings(CASE, settings, seed=1)
 
     assert lineup.mode is HearingMode.MULTI
     assert len(set(models(lineup))) == 7
+    assert not set(unused) & set(models(lineup))
 
 
 def test_single_mode_a_failed_speaker_alone_moves_to_the_next_model():

@@ -9,10 +9,9 @@ from enum import Enum
 from verdikt.config import HearingMode
 
 # How many unused models each pool must keep, so a failed model can always be replaced.
+# Single-model mode needs the chosen model plus this many spares: MIN_SINGLE_MODELS, defined in
+# config.py so settings can refuse a short SINGLE_MODELS at startup (B87).
 MIN_SPARES = 1
-
-# Single-model mode: the chosen model plus at least one spare.
-MIN_SINGLE_MODELS = 1 + MIN_SPARES
 
 
 class Pool(Enum):

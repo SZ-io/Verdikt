@@ -52,7 +52,11 @@ class FailureReason(StrEnum):
 
 
 class UsageRecord(_Frozen):
-    """What one model call used, as the client reported it."""
+    """What one model call used, as the client reported it.
+
+    latency_s is the client's, for the attempt that answered (retry waits left out); the
+    engine's own measure of the whole call is AttemptRecord.latency_s.
+    """
 
     model: str
     input_tokens: int
@@ -60,6 +64,10 @@ class UsageRecord(_Frozen):
     cost_usd: float
     latency_s: float
     simulated: bool
+    # How many times the client sent the request for this call, its own retries included.
+    # Added after step 8, so it has a default: data saved without it reads back with 1.
+    # Named client_attempts so it is not confused with the engine's own attempts (AttemptRecord).
+    client_attempts: int = 1
 
     @classmethod
     def of(cls, usage: Usage | None) -> "UsageRecord | None":
@@ -72,6 +80,7 @@ class UsageRecord(_Frozen):
             cost_usd=usage.cost_usd,
             latency_s=usage.latency_s,
             simulated=usage.simulated,
+            client_attempts=usage.client_attempts,
         )
 
 
@@ -87,7 +96,9 @@ class AttemptRecord(_Frozen):
     problems: tuple[Problem, ...] = ()  # the errors of an unreadable answer
     text: str | None = None  # the full reply, when one arrived (ok or unreadable)
     usage: UsageRecord | None = None
-    latency_s: float  # measured by the engine, from the call to its end
+    # Measured by the engine, from the call to its end, the client's retry waits included.
+    # The client's own latency, for the attempt that answered, is usage.latency_s (B12).
+    latency_s: float
 
 
 class SwitchRecord(_Frozen):

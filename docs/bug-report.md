@@ -375,30 +375,6 @@ Bugs we found and how we fixed them.
   Problem: docs/design/hearing-page.html:214, Jon's "Strongest point against you", ends "waiting meant the next city". That is a guess about what Daenerys would do, stated as fact and not labeled. The pack forbids it in two places: Jon's profile "Must not: ... Do not claim to know for sure what Daenerys would have done" (docs/case-pack.md:129), and evidence rule 2, "If you make a prediction, say so" (docs/case-pack.md:99). The other samples label their guesses.
   Fix: label it as a guess and give the facts behind it, for example "my guess, from her speech, was that waiting meant the next city".
   Re-check (PR #69): confirmed. Fixed in PR #69 (d850a5b). docs/design/hearing-page.html:214 now reads "My guess, from her speech, was that waiting meant the next city.", labeled as a guess (case-pack.md:99, :129); no other copy of the old sentence is left. The section is within its 100-word guide and Jon's sample still parses.
-
-## Open
-
-- [ ] **B12. Measured response time includes waiting between retries.**
-  Found: health check. Fix at: #67.
-  Fix: measure only the successful attempt and record how many attempts it took.
-- [ ] **B13. Nothing forces "one model per company" once real models are used.**
-  Found: health check. Fix at: step 13.
-  Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B23. The cost field accepts text, true and negative numbers.**
-  Found: review of PR #16. Fix at: step 11.
-  Fix: accept only a real number of zero or more as the cost.
-- [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
-  Found: pre-step-8 audit. Fix at: step 13.
-  Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
-  Fix: check the cap and the reported usage on each real model before the first real hearing.
-- [ ] **B50. A ParseResult can hold contradictory states.**
-  Found: pre-step-8 audit. Fix at: before step 9.
-  Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
-  Fix: validate that a result with errors has no answer and one without errors has an answer.
-- [ ] **B71. Some prompt text and code names use British spelling.**
-  Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
-  Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
-  Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [x] **B83. The runner change's design still says only `_run`'s `finally` frees a slot, and that a cancelled task always ends itself.**
   Found: re-check of PR #60 (minor, docs only). Fixed in: PR #60.
   Problem: the B81 fix moved the release into `_release`, called from both `_run`'s `finally` and a task done-callback (src/verdikt/runner.py:181, 199, 201-214). openspec/changes/hearing-runner/design.md:95 (D5) still gives the task body's `finally: running -= 1; ... remember as ended` as the only release, and D7 (design.md:111) says "A task that ends by cancellation has already called `end` itself (D5)", which is false for exactly the B81 case: a task cancelled before its first step never enters `_run`, and it is `_task_done` that ends it. The design is archived as the record of how the runner works, so it would describe the pre-fix code.
@@ -417,12 +393,72 @@ Bugs we found and how we fixed them.
   Fix: in B71's Problem, name the three new files instead of src/verdikt/prompts.py.
   Note: fixed in PR #64, awaiting re-check. B71's Problem now names src/verdikt/prompts/advocate.py ("recognisably"), src/verdikt/prompts/judge.py ("favours") and src/verdikt/prompts/arguments.py (`_neutralise`). B71 stays open.
   Re-check (PR #64): confirmed. B71 (still open) names src/verdikt/prompts/advocate.py, judge.py and arguments.py; "recognisably" is at advocate.py:77, "favours" at judge.py:55 and `_neutralise` at arguments.py:72 and 78. Commits ce853d5 and 936532e changed only docs/bug-report.md and docs/verification/refactor-2-packages.md; no code or test changed. pytest: 694 passed.
-- [ ] **B87. A SINGLE_MODELS setting with one model is accepted at startup, but a hearing needs two.**
+- [x] **B12. Measured response time includes waiting between retries.**
+  Found: health check. Fix at: #67.
+  Fix: measure only the successful attempt and record how many attempts it took.
+  Note: fixed in this PR (#67, OpenSpec change hearing-stream), awaiting review. `OpenRouterClient` measures each attempt from its own start (src/verdikt/llm/openrouter.py, `_AttemptState`), so `Usage.latency_s` leaves out the waits between retries, and `Usage.client_attempts` (default 1) says which attempt answered. `UsageRecord` carries `client_attempts` too (default 1, so older data reads back). The engine's `AttemptRecord.latency_s` still measures the whole call. The client takes an injected `clock`; tests in tests/test_llm_openrouter.py drive it with a fake clock moved by a fake sleep (a 503 with `Retry-After: 5`, then a good reply: `client_attempts` 2, latency under 5 s; and a failure after a retry). tests/test_llm_fake.py and tests/test_hearing.py check `client_attempts` 1 and the default.
+  Re-check (PR #70): confirmed by the review of PR #70. Fixed: PR #70.
+- [x] **B87. A SINGLE_MODELS setting with one model is accepted at startup, but a hearing needs two.**
   Found: survey of #39 (minor). Fix at: step 10 (#28).
   Problem: src/verdikt/config.py:44-46 declares `single_models` with `min_length=1`, while src/verdikt/lineup/types.py:15 sets `MIN_SINGLE_MODELS = 2` and src/verdikt/lineup/draw.py:36 refuses fewer, as CLAUDE.md and the lineup spec ("The single-model list needs at least two models") require. So a bad setting starts the app without complaint and is only caught when a single-model hearing is started.
   Fix: make the setting itself require at least `MIN_SINGLE_MODELS` entries (or check it in the app's lifespan), so the app refuses a bad value at startup, with a test.
   Review (PR #65): description confirmed against src/verdikt/config.py:44-46, src/verdikt/lineup/types.py:12-15 (`MIN_SINGLE_MODELS = 1 + MIN_SPARES` = 2) and src/verdikt/lineup/draw.py:35-36. Addition for the fix: draw_single_lineup drops repeated ids before counting (draw.py:35), so a check on the setting must count distinct ids; `["a", "a"]` would pass a plain `min_length=2`.
-- [ ] **B91. Three ticked bugs, B83 to B85, are still listed under "Open".**
+  Note: fixed in this PR (#67, OpenSpec change hearing-stream), awaiting review. src/verdikt/config.py now defines `MIN_SINGLE_MODELS = 2` and a validator on `single_models` that counts different ids, so `["a"]` and `["a", "a"]` fail when settings load and the app does not start. lineup imports the constant from config (config may not import lineup). Tests: `test_one_different_single_model_is_refused_by_settings`, `test_the_single_model_minimum_is_one_model_plus_the_spares` (tests/test_lineup.py) and `test_the_app_does_not_start_with_one_single_model` (tests/test_app.py). `test_the_single_list_is_not_needed_in_multi_mode` now uses two ids in neither pool. The lineup's own check stays, for a list the catalog check shortens.
+  Re-check (PR #70): confirmed by the review of PR #70. Fixed: PR #70.
+- [x] **B91. Three ticked bugs, B83 to B85, are still listed under "Open".**
   Found: re-check of PR #65 (minor, docs only; from PR #60 and PR #64). Fix at: PR #65 (#39), or the next PR that touches this file.
   Problem: the key at the top of this file says [x] means fixed and confirmed, and confirmed bugs are kept under "Fixed" (B63 was this same problem). B83 (PR #60), B84 and B85 (PR #64) are ticked and confirmed by re-checks, but sit under "## Open" between B71 and B86, so a reader counting open bugs counts three that are closed.
   Fix: move the three entries, unchanged, to the end of "## Fixed".
+  Note: fixed in this PR (#67, OpenSpec change hearing-stream), awaiting review. B83, B84 and B85 are moved, unchanged, to the end of "## Fixed"; "## Open" lists none of them.
+  Re-check (PR #70): confirmed by the review of PR #70. Fixed: PR #70.
+- [x] **B96. A Last-Event-ID of more than 4300 digits gives 500 and a traceback, not 400.**
+  Found: review of PR #70 (medium). Fix at: PR #70.
+  Problem: src/verdikt/main.py:168-170 accepts any run of digits (`_WHOLE_NUMBER = re.compile(r"[0-9]+")`, main.py:71) and then calls `int(last_event_id)`. Python 3.12 refuses to turn a string of more than 4300 digits into an int (`ValueError`, the int max-digits limit), and nothing catches it. A visitor's header, even `"0" * 5000`, then gives 500 Internal Server Error and an "Exception in ASGI application" traceback in the log. The same happens for an unknown id, so the 500 comes before the 404. Reproduced with TestClient: 4300 nines gives 204 on an ended hearing, 4301 nines and 5000 zeros give 500, and an unknown id with 4301 nines gives 500. The stream spec says the header is checked first and that only 400, 404 or 204 come before the stream.
+  Fix: bound the header before `int()`, for example `[0-9]{1,18}` (anything longer gets 400), or catch `ValueError` around `int()` and answer 400. Add `"9" * 5000` to the bad values in `test_a_bad_last_event_id_opens_no_reader`.
+  Note: fixed in this PR (#70), awaiting re-check. src/verdikt/main.py now checks the header with `[0-9]{1,18}` (`_WHOLE_NUMBER`), so a longer value gets 400 before `int()` runs and before the hearing is looked up. tests/test_stream.py: `1` * 19 and `9` * 5000 join the bad values of `test_a_bad_last_event_id_opens_no_reader` (no reader opened); `test_a_too_long_last_event_id_is_400_before_404` gives 400 for an unknown id; `test_an_18_digit_last_event_id_is_accepted` gives 204 on an ended hearing. The three new failing cases fail on the old regex. The stream spec (a new scenario), design D3, docs/how-it-works.md and docs/architecture.md say "at most 18 digits".
+  Re-check (PR #70): confirmed. Fixed: PR #70 (b4b64bf). src/verdikt/main.py:73 is `[0-9]{1,18}` with `fullmatch` (main.py:170), checked before `int()` and before `runner.follow`. With TestClient, 19 digits, 5000 nines, 4301 zeros, an empty value, `+1`, `-0`, `0x1`, `1_0`, inner and trailing spaces, a tab and a trailing newline give 400; under real uvicorn (raw socket), 19 and 5000 digits, an empty value, trailing spaces, `\xb2`, Arabic-Indic and full-width digits give 400; each for both a known and an unknown id; 18 nines gives 204 on an ended hearing and 404 on an unknown one; no traceback in the log. Leading spaces are stripped by the server, so ` 7` reads as 7 (a valid number, not a bypass). With the old `[0-9]+` restored, three tests fail (19 digits, 5000 digits, 400 before 404); reverted.
+- [x] **B97. docs/architecture.md links to the change's spec, which the archive commit moves, and says the hearing page already shows the usage.**
+  Found: review of PR #70 (minor, docs only). Fix at: PR #70.
+  Problem: docs/architecture.md:218 links to `../openspec/changes/hearing-stream/specs/stream/spec.md`. This PR's last commit archives the change, which moves that folder under `openspec/changes/archive/` and creates `openspec/specs/stream/spec.md`, so the link breaks at merge. The other spec links in the file point at `openspec/specs/` (for example the runner spec in section 4). Separately, docs/architecture.md:260 says "The hearing page shows the usage's." The page is #68 and not built yet (section 7 says so).
+  Fix: link to `../openspec/specs/stream/spec.md`. Change line 260 to say the page will show the usage's latency (#68).
+  Note: fixed in this PR (#70), awaiting re-check. docs/architecture.md section 4 links to `../openspec/specs/stream/spec.md`, the path after the archive; section 5 says the hearing page, planned for #68, will show the usage's latency.
+  Re-check (PR #70): confirmed. Fixed: PR #70 (b4b64bf). docs/architecture.md:218 links to `../openspec/specs/stream/spec.md`; :260 says the page, planned for #68, will show the usage's latency. No other doc links to `openspec/changes/hearing-stream`.
+- [x] **B98. The README says a hearing cannot be run on the live site; after this PR one can.**
+  Found: review of PR #70 (minor, docs only). Fix at: PR #70.
+  Problem: README.md:11-12 says "You cannot run a hearing there yet: the hearing page is planned for step 10." After merge the live site is in demo mode (no key on Render, per docs/verification/step-10-hearing-page.md), so `POST /hearings` starts a hearing and `GET /hearings/<id>/events` streams it. The hearing page is still to come, but the sentence is no longer true.
+  Fix: say there is no hearing page yet, and that a hearing can already be started and followed from the command line (`curl`), with a link to "Starting and following a hearing from the web" in docs/how-it-works.md.
+  Note: fixed in this PR (#70), awaiting re-check. README.md's "In progress" note says the live site has no hearing page yet (#68), but a hearing can be started and followed over the API in demo mode, for example with `curl`, and links to "Starting and following a hearing from the web" in docs/how-it-works.md.
+  Re-check (PR #70): confirmed. Fixed: PR #70 (b4b64bf). README.md:11-14 is accurate after merge (no key on Render, so demo mode and `POST /hearings` is allowed), and its anchor matches the heading at docs/how-it-works.md:857.
+- [x] **B99. No test covers /docs.**
+  Found: review of PR #70 (minor, tests). Fix at: PR #70.
+  Problem: `test_the_api_description_still_builds` (tests/test_stream.py:663) checks only `/openapi.json`. Its comment and the design say the custom response class once broke "/openapi.json (and so /docs)", and the review checklist for this PR asks for a test of both. `/docs` answers 200 today (checked by hand), but if the route were turned off or moved, no test would fail.
+  Fix: in the same test, also `GET /docs` and check for 200 and an HTML content type.
+  Note: fixed in this PR (#70), awaiting re-check. `test_the_api_docs_page_answers` (tests/test_stream.py) gets `/docs` and checks 200 and an HTML content type, next to the `/openapi.json` test.
+  Re-check (PR #70): confirmed. Fixed: PR #70 (b4b64bf). `test_the_api_docs_page_answers` (tests/test_stream.py:700) checks 200 and `text/html`.
+- [x] **B100. The change's proposal still gives 400 only for a value that is not a whole number, without the 18-digit cap.**
+  Found: re-check of PR #70 (minor, docs only). Fix at: PR #70, before the archive commit.
+  Problem: openspec/changes/hearing-stream/proposal.md:12 says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more". The B96 fix (b4b64bf) added "in at most 18 digits" to the stream spec delta, design D3, docs/how-it-works.md, docs/architecture.md, the error message and the PR description, but not to the proposal. The archive keeps the proposal as the record of what the change delivers, so it would disagree with the spec next to it.
+  Fix: say "not a whole number of 0 or more in at most 18 digits" in proposal.md:12.
+  Note: fixed in this PR (#70), awaiting re-check. openspec/changes/hearing-stream/proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec and design D3 do.
+  Re-check (PR #70): confirmed. Fixed: PR #70 (14a4615). proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec delta (spec.md:78) and design D3 (design.md:63) do. Commits 74e5960, 14a4615 and 896ffdb change only docs/bug-report.md, proposal.md and docs/verification/step-10-hearing-page.md; `git diff b4b64bf HEAD -- src tests` is empty. pytest: 754 passed; ruff check, ruff format --check and openspec validate hearing-stream --strict pass.
+
+## Open
+
+- [ ] **B13. Nothing forces "one model per company" once real models are used.**
+  Found: health check. Fix at: step 13.
+  Fix: warn at startup if real model ids are set but the rule is off.
+- [ ] **B23. The cost field accepts text, true and negative numbers.**
+  Found: review of PR #16. Fix at: step 11.
+  Fix: accept only a real number of zero or more as the cost.
+- [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
+  Found: pre-step-8 audit. Fix at: step 13.
+  Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
+  Fix: check the cap and the reported usage on each real model before the first real hearing.
+- [ ] **B50. A ParseResult can hold contradictory states.**
+  Found: pre-step-8 audit. Fix at: before step 9.
+  Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
+  Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B71. Some prompt text and code names use British spelling.**
+  Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
+  Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
+  Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.

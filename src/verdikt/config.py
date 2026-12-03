@@ -5,8 +5,12 @@ Every setting has a safe default, so the app starts with no configuration at all
 
 from enum import StrEnum
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Single-model mode needs the chosen model plus at least one spare (lineup's MIN_SPARES = 1).
+# It lives here, not in lineup, because config imports nothing from the app; lineup imports it.
+MIN_SINGLE_MODELS = 2
 
 
 class HearingMode(StrEnum):
@@ -41,9 +45,8 @@ class Settings(BaseSettings):
     # Single-model mode: the models one hearing may use, in order. The first is the default
     # model; when a speaker's model fails, that speaker moves to the next one in the list.
     # Set as a JSON list, like the pools. The defaults are made-up names for demo mode.
-    single_models: list[str] = Field(
-        default=["fake/single-model-1", "fake/single-model-2"], min_length=1
-    )
+    # At least MIN_SINGLE_MODELS different ids, so the app refuses a bad list at startup (B87).
+    single_models: list[str] = ["fake/single-model-1", "fake/single-model-2"]
 
     # When on, models that OpenRouter no longer lists are dropped from the pools before each
     # draw. Off by default: it needs the internet, and the fake pools are not listed anyway.
@@ -52,6 +55,18 @@ class Settings(BaseSettings):
     # The most hearings that may run at once in this app. A start over the limit is refused at
     # once with a clear message; there is no queue (runner.py).
     max_running_hearings: int = Field(default=3, ge=1)
+
+    @field_validator("single_models")
+    @classmethod
+    def _enough_different_single_models(cls, value: list[str]) -> list[str]:
+        """Refuse fewer than MIN_SINGLE_MODELS different ids; a repeated id counts once."""
+        different = len(set(value))
+        if different < MIN_SINGLE_MODELS:
+            raise ValueError(
+                f"SINGLE_MODELS has {different} different model(s); it needs at least "
+                f"{MIN_SINGLE_MODELS} different models (1 for the hearing + 1 spare)."
+            )
+        return value
 
     @property
     def demo_mode(self) -> bool:
