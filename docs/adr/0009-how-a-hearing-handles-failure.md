@@ -20,7 +20,7 @@ the `hearing-engine` change set the rules below (issue #26, decisions 1 to 3).
 - **One speaker's turn:** call, then check the answer. An answer that cannot be read gets one
   repair request on the same model, then it is checked again. If it still fails, or if the call
   failed, the speaker moves to a spare model, which starts again from the original messages.
-  At most two models per speaker (`MAX_MODELS_PER_SPEAKER` in `hearing.py`). No spare left
+  At most two models per speaker (`MAX_MODELS_PER_SPEAKER` in `hearing/engine.py`). No spare left
   counts the same as reaching that limit.
 - **A call error goes straight to a spare:** no repair (there is no complete answer to repair)
   and no new try on the same model (the client has already retried what was worth retrying).
@@ -61,3 +61,5 @@ the `hearing-engine` change set the rules below (issue #26, decisions 1 to 3).
   ceiling for a whole hearing comes later (`budget.py`).
 - Bad: a `bad_request` (for example a prompt that is too long) will probably fail on the spare
   too; the limit of two models stops it there.
+
+Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged.

@@ -84,7 +84,7 @@ src/verdikt/
     fake.py        the fake client (demo mode and tests)
     openrouter.py  the real OpenRouter client
     catalog.py     OpenRouter's live list of models, and its cache (ModelCatalog)
-  lineup/        choose seven distinct models per hearing
+  lineup/        choose each speaker's model per hearing (seven distinct models, or one model for all seven)
     types.py       the lineup, its spares and swaps
     draw.py        the seeded draws (multi-model and single-model)
     from_settings.py   drawing from settings, checked against the catalog
@@ -109,7 +109,7 @@ docs/            short intent, spec, architecture notes
 ```
 
 ## Hearing flow
-The case pack's sequence: plan (seed, seven distinct models) -> each of the four advocates writes one argument separately,
+The case pack's sequence: plan (seed; seven distinct models in multi-model mode, one model in single-model mode) -> each of the four advocates writes one argument separately,
 from the same charge sheet, without seeing any other argument -> each judge reads the charge sheet and all four arguments (in an order the
 hearing picks per judge) and writes one ruling separately (in parallel), never seeing another judge's ruling.
 Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebuttals: advocates answering each other is an optional extra, not in scope.

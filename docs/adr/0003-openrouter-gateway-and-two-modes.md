@@ -5,7 +5,7 @@
   2026-12-02 (two modes written into CLAUDE.md, PR [#47](https://github.com/SZ-io/Verdikt/pull/47))
 - **Status note (2026-12-02):** single-model mode moved from planned to built in step 8 PR 2
   (issue [#34](https://github.com/SZ-io/Verdikt/issues/34), PR [#56](https://github.com/SZ-io/Verdikt/pull/56)): the `HEARING_MODE` and
-  `SINGLE_MODELS` settings, and a single-model lineup in `lineup.py`. The decision below is
+  `SINGLE_MODELS` settings, and a single-model lineup in `lineup/`. The decision below is
   unchanged.
 
 ## Context
@@ -17,10 +17,10 @@ hearing runs in two modes (issue [#34](https://github.com/SZ-io/Verdikt/issues/3
 
 ## Decision
 
-- All models are reached through OpenRouter, from one module, `llm.py` (streaming, retries,
+- All models are reached through OpenRouter, from one package, `llm/` (streaming, retries,
   usage and cost). The key lives only on the server.
 - Multi-model mode (built, the default): each of the seven speakers gets a different model,
-  drawn from a judge pool and a representative pool with a recorded seed (`lineup.py`, PR
+  drawn from a judge pool and a representative pool with a recorded seed (`lineup/`, PR
   [#9](https://github.com/SZ-io/Verdikt/pull/9)). A failed model moves to a spare from the same
   pool, and the swap is recorded.
 - Single-model mode (planned, #34): all seven use one model from a short `SINGLE_MODELS` list;
@@ -41,3 +41,5 @@ hearing runs in two modes (issue [#34](https://github.com/SZ-io/Verdikt/issues/3
   ([0005](0005-fake-client-first.md)), and the key stays in one place.
 - Good: the prompts are the same in both modes, and every hearing records its mode.
 - Bad: None recorded.
+
+Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged.

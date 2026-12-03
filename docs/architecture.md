@@ -1,0 +1,333 @@
+# Architecture
+
+How the code fits together and how it is tested, for an engineer reading or changing it.
+
+- [`docs/how-it-works.md`](how-it-works.md) explains each part in plain language. This page does
+  not repeat it; it links to the right section instead.
+- The decision records in [`docs/adr/`](adr/) say why things are built this way.
+- The specs in [`openspec/specs/`](../openspec/specs/) state the agreed behavior, one folder per
+  area.
+
+Everything below describes the code as it is. Planned work is in the last section and is marked
+as planned.
+
+## 1. Packages and what depends on what
+
+The app is one Python package, `verdikt`, under `src/verdikt/`. The big jobs are subpackages,
+one file per job inside each (CLAUDE.md, Layout); the small ones are single modules.
+
+| Part | Job | Plain-language guide |
+|---|---|---|
+| `case.py` | The case data, word for word from the case pack | [The case](../README.md#the-case) |
+| `config.py` | Settings from environment variables, each with a safe default | [Run it locally](../README.md#run-it-locally) |
+| `outputs.py` | The one definition of the argument and ruling formats | [The answer formats](how-it-works.md#the-answer-formats) |
+| `llm/` | The model client interface, the fake client, the OpenRouter client, the model catalog | [The LLM client](how-it-works.md#talking-to-the-ai-models-the-llm-client) |
+| `lineup/` | Drawing each speaker's model for one hearing, with spares | [The lineup](how-it-works.md#choosing-the-seven-models-the-lineup) |
+| `prompts/` | The messages each speaker gets, the repair request, `PROMPT_VERSION` | [The prompts](how-it-works.md#what-each-speaker-is-told-the-prompts) |
+| `answers/` | Reading an answer back against `outputs.py`, and the count of rulings | [Reading the answers back](how-it-works.md#reading-the-answers-back-checking-the-format) |
+| `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
+| `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
+| `main.py` | The FastAPI app, its lifespan and its routes | |
+| `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
+
+Which part imports which. Dashed nodes are planned (section 7).
+
+```mermaid
+flowchart TD
+  main["main.py"] --> runner["runner.py"]
+  main --> lineup["lineup/"]
+  main --> llm["llm/"]
+  runner --> hearing["hearing/"]
+  runner --> lineup
+  runner --> llm
+  hearing --> prompts["prompts/"]
+  hearing --> answers["answers/"]
+  hearing --> lineup
+  hearing --> llm
+  prompts --> answers
+  prompts --> llm
+  lineup --> llm
+  subgraph base["Imported by any part; imports nothing above it"]
+    outputs["outputs.py"] --> case["case.py"]
+    config["config.py"]
+  end
+  runner -.-> db["db.py, models.py<br/>step 9, planned"]
+  runner -.-> budget["budget.py<br/>step 11, planned"]
+  main -.-> page["hearing page and SSE<br/>step 10, planned"]
+  classDef planned stroke-dasharray: 5 5
+  class db,budget,page planned
+```
+
+Notes on the diagram:
+
+- `case.py` and `config.py` import nothing from the app. `outputs.py` imports only `case.py`.
+- `llm/` imports `config.py` (for `get_client`) and `outputs.py`, the latter only under
+  `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
+  `case.py`.
+- `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`.
+- `demos/` imports most parts; nothing imports `demos/`, so it is left out of the diagram.
+
+### The rules that keep it this way
+
+| Rule | Why | Enforced by |
+|---|---|---|
+| No import cycles between parts | Each part can be read and tested on its own; the diagram stays a tree | `test_no_import_cycles_between_packages` in [`tests/test_architecture.py`](../tests/test_architecture.py) |
+| Only `llm/` imports httpx, so only `llm/` talks to OpenRouter | One place for the key, retries, streaming and cost ([ADR 0003](adr/0003-openrouter-gateway-and-two-modes.md)) | `test_only_llm_imports_httpx` in the same file |
+| Only `case.py` names the case and its people | The case stays swappable and word for word from the pack | `test_no_names_or_banned_words_in_our_source` in [`tests/test_prompts.py`](../tests/test_prompts.py) (case spec: "Only the case module names the case and its people") |
+| Import from a package, not its files | The files inside a package can move without breaking callers | Each `__init__.py` re-exports its public names; [`tests/test_packages.py`](../tests/test_packages.py) checks them |
+
+The tests for these two rules read the source with `ast` and never import it, so no setting is
+read. They count every import, including those under `if TYPE_CHECKING:` and inside functions,
+which is stricter than Python. Each check also runs on a small bad example (a fake cycle, a fake
+httpx import outside `llm/`) and must fail on it, so a broken check cannot pass silently.
+
+## 2. One hearing from start to end
+
+The case pack's flow, as the code runs it. [ADR 0006](adr/0006-case-pack-flow.md) explains the
+order; the README's [How a hearing works](../README.md#how-a-hearing-works) shows it from the
+visitor's side.
+
+```mermaid
+sequenceDiagram
+  participant R as HearingRunner
+  participant L as lineup
+  participant E as run_hearing
+  participant P as prompts
+  participant C as LLMClient
+  participant A as answers
+  R->>L: lineup_from_settings(mode, model, seed)
+  L-->>R: Lineup (a model per speaker, spares, seed)
+  R->>E: start a task: run_hearing(client, lineup, emit)
+  E-->>R: emit HearingStarted
+  par each of the four advocates
+    E->>P: advocate_messages(representative, case)
+    E->>C: stream(model, messages, max_tokens, max_reasoning_tokens)
+    C-->>E: text pieces, then one Usage
+    E->>A: parse(argument format, text)
+    A-->>E: ParseResult
+  end
+  E->>P: argument_from(each argument)
+  par each of the three judges
+    E->>P: judge_messages(profile, arguments in seeded order, case)
+    E->>C: stream(model, messages, ...)
+    C-->>E: text pieces, then one Usage
+    E->>A: parse(ruling format, text)
+  end
+  E->>A: count_verdicts(rulings)
+  E-->>R: emit CountReady, then HearingFinished(result)
+  E-->>R: return HearingResult
+```
+
+What the diagram leaves out:
+
+- Every step also emits events (`attempt_started`, `text`, `attempt_finished`, and so on;
+  section 5). `emit` is a plain function that only appends to the runner's log. The engine
+  never waits on it, and an error it raises is logged and ignored.
+- Token ceilings come from `prompts/turns.py`: the longest answer the format allows, times
+  `TOKENS_PER_WORD` and `SAFETY_MARGIN`, plus a cap on hidden reasoning tokens.
+- Each judge reads the arguments in its own order, `judge_argument_order(seed, judge, advocates)`
+  in `hearing/engine.py`, so the order is fixed by the seed and differs per judge.
+- `argument_from` rebuilds each argument from its checked sections, and the judge prompt fences
+  the arguments off as data ([prompts: guarding against tricks](how-it-works.md#guarding-against-tricks-in-the-arguments)).
+- Advocates see the case file only, and judges never see another ruling. A model has no memory,
+  so each call carries everything its speaker may see, and nothing is kept between hearings.
+
+## 3. Failure handling
+
+[ADR 0009](adr/0009-how-a-hearing-handles-failure.md) records the decisions and the
+alternatives. This section maps them to the code.
+
+A failed model call raises `LLMError` with a `FailureKind` (`llm/types.py`). The hearing reads
+the kind, never the message.
+
+| Kind | Typical cause | Effect on the hearing |
+|---|---|---|
+| `auth` | HTTP 401: the key was refused | Stops the hearing |
+| `credit` | HTTP 402: no credit left | Stops the hearing |
+| `bad_request` | HTTP 400, 413, 422 | The speaker moves to a spare |
+| `incomplete` | The reply was cut off, filtered, empty or had no usage | The speaker moves to a spare |
+| `transient` | 408, 429, 5xx, network errors, the call deadline (the client already retried) | The speaker moves to a spare |
+| `provider` | 403, 404, an error inside the reply, any other status | The speaker moves to a spare |
+
+`auth` and `credit` stop the hearing because every model uses the same key, so no spare can
+help (`FailureKind.stops_hearing`).
+
+One speaker's turn (`_turn` and `_try_model` in `hearing/engine.py`):
+
+```mermaid
+flowchart TD
+  S["Call the model"] --> Q{"Call worked?"}
+  Q -- "no: auth or credit" --> STOP["Stop the hearing"]
+  Q -- "no: any other kind" --> SP
+  Q -- yes --> P{"Answer readable?"}
+  P -- yes --> OK["Given"]
+  P -- no --> R["One repair request,<br/>same model"]
+  R --> Q2{"Repair call worked?"}
+  Q2 -- "no: auth or credit" --> STOP
+  Q2 -- "no: any other kind" --> SP
+  Q2 -- yes --> P2{"Readable now?"}
+  P2 -- yes --> OK
+  P2 -- no --> SP{"Fewer than 2 models used,<br/>and a spare left?"}
+  SP -- yes --> S2["Switch to the spare,<br/>start from the original messages"] --> S
+  SP -- no --> NG["Not given"]
+```
+
+- `MAX_MODELS_PER_SPEAKER = 2`, so one speaker makes at most four calls. A spare comes from
+  `Lineup.substitute`: the next unused spare of the same pool in multi-model mode, or the next
+  model in `SINGLE_MODELS` in single-model mode ([lineup spec](../openspec/specs/lineup/spec.md)).
+- **An advocate not given** fails the hearing (`advocate_without_argument`), because each judge
+  needs all four arguments. **A judge not given** counts as "not given", and the hearing still
+  finishes with the count.
+- **A stop** cancels the speakers still running. Each phase is an `asyncio.TaskGroup`; the first
+  `_StopHearing` or `_AdvocateFailed` cancels its siblings, and a stop outranks a failed advocate.
+  Cancelled attempts are recorded as `cancelled` with usage unknown, and every model stream is
+  closed.
+- **Cost:** a failed attempt's text is discarded, but its usage is counted. When the provider
+  reported no usage, `cost_complete` is false, so the totals never claim to be exact.
+- **No exception escapes `run_hearing`** for a model failure. The result's `status` and
+  `failure` say what happened. Only a programming error (for example a lineup that misses a
+  speaker) raises.
+
+## 4. The runner and the app lifespan
+
+[ADR 0010](adr/0010-in-memory-hearing-runner.md) records why the runner is in memory and why
+the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has the rules.
+
+- **Lifespan (`main.py`):** at startup it reads `Settings`, makes one model client
+  (`get_client`: the fake client when no key is set), one `ModelCatalog` and one
+  `HearingRunner`, and keeps the settings and runner on `app.state`. At shutdown it closes the
+  runner first, so no stream is cut mid-record, then the client. Settings are never read at
+  import time.
+- **Start:** `HearingRunner.start(mode, model, seed)` takes a slot before any `await`, draws a
+  fresh lineup, starts `run_hearing` as its own asyncio task and returns a `uuid4().hex` id. It
+  refuses at once with `RunnerBusy` at `MAX_RUNNING_HEARINGS` (default 3; no queue), and with
+  `RunnerClosed` during shutdown. A lineup error goes back to the caller, and no hearing is
+  created.
+- **Follow:** each hearing keeps one event log. `follow(id, start=n)` gives a reader every event
+  from index `n`, then each new one, until the last. Readers keep their own positions, so a slow
+  or departed reader never slows or stops the hearing.
+- **Memory:** the last `KEEP_FINISHED_HEARINGS = 20` hearings that ended stay readable; the
+  oldest is dropped first.
+- **Endings:** `RunState` is `running`, `finished`, `failed` (the engine's own failure),
+  `crashed` (an unexpected error) or `stopped` (shutdown). For the last two the runner adds its
+  own final event, `hearing_stopped`, so every reader ends. On shutdown it waits up to
+  `SHUTDOWN_WAIT_S = 5` seconds for cancelled hearings.
+- **One process:** the Dockerfile runs uvicorn with no `--workers`, because a hearing lives in
+  the memory of the process that started it. A restart loses every hearing until step 9.
+
+## 5. Records and events
+
+Both are frozen Pydantic models (`hearing/records.py`, `hearing/events.py`), so they convert to
+plain data and back. Step 9 will save them and step 10 will send them to the browser in that
+form.
+
+**The record.** `run_hearing` returns one `HearingResult`:
+
+- the hearing: `status` (`finished` or `failed`), `failure` (reason, speaker, message),
+  `case_id`, `mode`, `seed`, `prompt_version`, every `SwitchRecord`,
+  `single_model_with_substitution`, the `count` (`VerdictCount`, absent when the hearing failed),
+  and total tokens and cost with `cost_complete`;
+- one `SpeakerRecord` per speaker: role, starting and final model, `status` (`given`,
+  `not_given`, `cancelled`, `not_run`), the accepted raw text and its `ParseResult`, a judge's
+  `argument_order`, why the speaker gave up, and tokens and cost;
+- one `AttemptRecord` per call: number, model, `purpose` (`first` or `repair`), `outcome` (`ok`,
+  `call_failed`, `unreadable`, `cancelled`), failure kind or problems, the reply text, the
+  `UsageRecord` and the latency measured by the engine.
+
+The rulings stay separate in the record. The count is computed in code, never merged into a
+verdict ([ADR 0004](adr/0004-rulings-never-merged.md)).
+
+**The events.** `HearingEvent` in `hearing/events.py` is a union of exactly **12 event types**,
+told apart by their `type` field:
+
+| `type` | When |
+|---|---|
+| `hearing_started` | First: mode, seed, prompt version, each speaker's starting model |
+| `attempt_started` | A call begins (speaker, attempt number, model, first or repair) |
+| `text` | A piece of the reply as it streams, tagged with its attempt |
+| `attempt_finished` | The call ended and its answer was accepted, with usage |
+| `attempt_failed` | The call failed, or its answer was unreadable; a reader drops that attempt's text |
+| `repair_requested` | A repair is about to be asked, with the problems found |
+| `substitution` | The speaker moved to a spare model |
+| `argument_done` | An advocate is done (given or not) |
+| `ruling_done` | A judge is done, with the verdict or none |
+| `count` | The plain count of rulings |
+| `hearing_finished` | Last event of a finished hearing, carrying the result |
+| `hearing_failed` | Last event of a failed hearing, carrying the failure and the result |
+
+The runner's `hearing_stopped` (in `runner.py`) is **not** one of the 12. It is the runner's
+own final event for a hearing the engine did not end (crashed or shut down). A reader of the
+runner sees `RunnerEvent`, which is the 12 plus `hearing_stopped`: 13 types.
+
+For one speaker, `attempt_started` comes before its `text`, which comes before that attempt's
+`attempt_finished` or `attempt_failed` (hearing spec, "Progress is reported through events that
+never wait"). Events from different speakers interleave.
+
+## 6. Testing strategy
+
+Every test runs offline and costs nothing. `uv run pytest` runs them all; CI runs them on every
+pull request ([README: Tests and quality](../README.md#tests-and-quality)).
+
+### What keeps the tests offline and repeatable
+
+- **The fake client** (`llm/fake.py`, [ADR 0005](adr/0005-fake-client-first.md)). With no
+  script it gives a deterministic, `[SIMULATED]` answer in the requested format. With a script,
+  each model gets a list of steps: `Answer` (the normal answer), `Reply` (exact text, for broken
+  answers), `Fail` (an `LLMError` of a given kind, optionally after some text) and `Hold`
+  (nothing until an `asyncio.Event` is set). It records every call. Every failure path in
+  section 3 is tested this way.
+- **The network block.** An autouse fixture in `tests/conftest.py` makes any host lookup or
+  socket connection raise; only local Unix sockets, which asyncio uses internally, are allowed.
+  `tests/test_no_network.py` proves it. The real OpenRouter client is tested against
+  `httpx.MockTransport`.
+- **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting
+  from the environment, in any letter case. `tests/test_offline_settings.py` proves it. CI sets
+  junk values for all eight of those settings (`.github/workflows/ci.yml`; three of them invalid,
+  so `Settings` cannot even load them), so the suite fails if the fixture ever stops clearing one.
+- **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
+  `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
+  `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
+  output cannot drift unnoticed.
+- **Timing margins.** Timing checks assert only safe lower bounds with wide margins, never tight
+  upper ones (`LATENCY_FLOOR_S` in `test_hearing.py`, B68 in `test_llm_openrouter.py`), and the
+  runner tests use `Hold` steps instead of sleeps. A slow CI runner cannot fail them.
+- **The name check.** No module except `case.py` may contain any word of a person's name from
+  the case, the case title, or banned words (section 1).
+
+### What each area's tests cover
+
+| Area | Test files | What they check |
+|---|---|---|
+| llm | `test_llm_fake.py`, `test_llm_openrouter.py`, `test_catalog.py` | Fake client scripts and determinism; status to kind mapping, retries, streaming, the call deadline, usage kept on failure; the catalog: its cache and refresh, and dropping unlisted models before a draw |
+| lineup | `test_lineup.py` | Seeded draws in both modes, pools and spares, one model per family, the single-model list and its fallback, the mode and pool settings |
+| prompts | `test_prompts.py` | Who sees what, the evidence and side rules, the answer formats, token limits, the repair request, fenced arguments, fingerprints, the name check |
+| answers | `test_answers.py`, `test_outputs.py` | Reading answers back, forgiven noise, errors versus warnings, the count; the one format definition and the fake client answering in it |
+| hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
+| runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
+| app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
+| fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
+| architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |
+| demos | `test_fake_demo.py`, `test_hearing_demo.py`, `test_lineup_demo.py`, `test_prompts_demo.py` | Each offline demo runs and prints what it should |
+
+CI ([`ci.yml`](../.github/workflows/ci.yml)) has three jobs: `test` (ruff lint, format check,
+pytest with junk settings), `docker` (build the image, start it, check `/healthz`) and
+`secrets` (gitleaks over the whole history).
+
+## 7. Planned work and where it plugs in
+
+The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. File names below
+are the ones CLAUDE.md already uses; they are planned, and the names may change.
+
+- **Step 10, the hearing page (live, in demo mode).** New routes in `main.py` start a hearing
+  through `app.state.runner.start(...)` and stream `runner.follow(id, start=n)` to the browser
+  as Server-Sent Events. Events are already plain data, and `start=n` lets a page that
+  reconnects carry on from the last event it got. The engine and runner should not need to
+  change.
+- **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
+  on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
+  save the `HearingResult` (and possibly its events), so past hearings can be reopened without
+  running anything and survive a restart.
+- **Step 11, limits.** `budget.py` (planned, names may change): a per-hearing cost ceiling,
+  checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
+  a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or
+  cost limit for a hearing yet.

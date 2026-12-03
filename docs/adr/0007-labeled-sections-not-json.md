@@ -16,7 +16,7 @@ Reasons, Strongest objection, Doubt.
 
 Advocates and judges answer in the pack's labeled sections, never JSON. `outputs.py` holds the
 one definition of both formats (labels, the pack's wording, limits). The prompts, the token
-ceilings, the fake client and the checker all use it. `answers.py` reads an answer back into a
+ceilings, the fake client and the checker all use it. `answers/` reads an answer back into a
 Pydantic model built from that definition, forgives layout noise (bold, headings, any case),
 treats the pack's rules as errors and our own limits as warnings. A broken answer gets one
 repair request.
@@ -37,3 +37,5 @@ repair request.
 - Bad: nothing forces the structure at the provider; models may add markdown around labels. The
   lenient reader and the repair request handle this.
 - Bad: models built with `create_model` are invisible to type checkers; tests pin the field keys.
+
+Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged.

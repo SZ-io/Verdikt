@@ -3,7 +3,9 @@
 **What it delivered:** a README for graders and visitors (PR #45), a one-page project intent
 (PR #48), and decision records for eight key decisions in `docs/adr/`, replacing the early
 decision notes (PR #49), and this verification evidence for every finished piece of work
-(PR #50). Docs only.
+(PR #50). Then, after step 8 and the refactor, `docs/architecture.md`: the engineer's map of the
+code and its tests, with seven new tests for the two import rules it states (PR #65). Docs only,
+apart from that one test file.
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -12,6 +14,7 @@ decision notes (PR #49), and this verification evidence for every finished piece
 | [#48](https://github.com/SZ-io/Verdikt/pull/48) | [#43](https://github.com/SZ-io/Verdikt/issues/43) | Docs foundation | None (docs only) |
 | [#49](https://github.com/SZ-io/Verdikt/pull/49) | [#38](https://github.com/SZ-io/Verdikt/issues/38) | Docs foundation | None (docs only) |
 | [#50](https://github.com/SZ-io/Verdikt/pull/50) | [#44](https://github.com/SZ-io/Verdikt/issues/44) | Docs foundation | None (docs only) |
+| [#65](https://github.com/SZ-io/Verdikt/pull/65) | [#39](https://github.com/SZ-io/Verdikt/issues/39) | Docs foundation | None (docs, plus a test-only file; no behavior change) |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
@@ -20,10 +23,13 @@ decision notes (PR #49), and this verification evidence for every finished piece
 | #48 | `docs/intent` | `f84429b` | 2026-12-02 |
 | #49 | `docs/adrs` | `29d9839` | 2026-12-02 |
 | #50 | `docs/verification` | Merge: see PR #50 | See PR #50 |
+| #65 | `docs/architecture` | Merge: see PR #65 | See PR #65 |
 
 ## Checks at merge
 - Tests (PR descriptions): #45 458 tests; #48 468 passed; #49 468 passed; #50 468 passed.
 - CI: `test`, `docker` and `secrets` passed on #45, #48 and #49. #50: CI at merge: see PR #50.
+- #65: 701 tests pass locally (694 before; 7 new in `tests/test_architecture.py`). Ruff lint and
+  format check pass. CI at merge: see PR #65.
 
 ## Review
 - PR #45: the review found B39 (the fake demo described wrongly), B40 ("Run it locally" suggested
@@ -38,6 +44,19 @@ decision notes (PR #49), and this verification evidence for every finished piece
   writing the files; both were fixed in PR #50 and confirmed by its review. The review found B64
   (a verification file cannot hold its own merge commit, and PR #50 had no entry), fixed in PR #50
   by the rule in [README.md](README.md#when-a-file-is-written). Later review rounds: see PR #50.
+- PR #65: the survey for #39 found B86 (five ADRs still named the single-file modules removed
+  by the refactor), fixed in PR #65, and B87 (a one-entry `SINGLE_MODELS` setting is accepted at
+  startup), carried forward. It also found two CLAUDE.md lines still saying every hearing uses
+  seven distinct models, fixed in PR #65. The independent review found B88 (CI set junk values
+  for only five of the eight settings the test fixture clears), B89 (the speaker's-turn diagram
+  left out a failed repair call) and B90 ("two new tests" where there are seven), all minor
+  (docs and CI), all fixed in PR #65. It also added a note to B87 (a check on the setting must
+  count distinct ids). The re-check passed (ready to merge): B86 and B88-B90 confirmed fixed. It
+  found B91 (the ticked B83-B85 still listed under "Open"), carried forward. The three Mermaid
+  diagrams in `docs/architecture.md` were checked visually on GitHub and render.
 
 ## Open items carried forward
-None. The screenshot from B41 is marked planned for step 10.
+- The screenshot from B41 is marked planned for step 10.
+- B87 (`SINGLE_MODELS` with one entry accepted at startup): Fix at step 10 (#28).
+- B91 (the ticked B83-B85 still listed under "Open" in `docs/bug-report.md`): Fix at the next
+  PR that touches that file.
