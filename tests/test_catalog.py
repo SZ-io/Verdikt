@@ -1,5 +1,6 @@
 """The live model catalog, tested against a fake network and a saved sample. Fully offline."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -278,3 +279,105 @@ async def test_single_mode_does_not_check_the_pools():
     lineup = await lineup_from_settings(CASE, settings, seed=1, catalog=listing("x/a", "x/b"))
 
     assert {a.model for a in lineup.assignments} == {"x/a"}
+
+
+# --- The caller owns the catalog (B11) -----------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", [HearingMode.MULTI, HearingMode.SINGLE])
+async def test_catalog_check_on_needs_a_catalog(mode):
+    # Nothing is fetched: there is no catalog to fetch with, and the network guard in
+    # conftest.py would fail the test if anything tried.
+    settings = Settings(_env_file=None, check_catalog=True)
+
+    with pytest.raises(ValueError, match="no catalog was passed"):
+        await lineup_from_settings(CASE, settings, mode=mode, seed=1)
+
+
+@pytest.mark.parametrize("mode", [HearingMode.MULTI, HearingMode.SINGLE])
+async def test_catalog_check_off_needs_no_catalog(mode):
+    settings = Settings(_env_file=None)
+
+    lineup = await lineup_from_settings(CASE, settings, mode=mode, seed=1)
+
+    assert lineup.mode is mode
+    assert all(a.model.startswith("fake/") for a in lineup.assignments)
+
+
+def test_there_is_no_catalog_shared_at_module_level():
+    import verdikt.lineup
+
+    assert not any(isinstance(v, ModelCatalog) for v in vars(verdikt.lineup).values())
+
+
+class HeldFetch:
+    """A catalog fetch that counts its calls and waits until released."""
+
+    def __init__(self, fail: bool = False):
+        self.calls = 0
+        self.fail = fail
+        self.release = asyncio.Event()
+
+    async def __call__(self) -> set[str]:
+        self.calls += 1
+        await self.release.wait()
+        if self.fail:
+            raise LLMError("Could not read the model catalog (test)", kind=FailureKind.TRANSIENT)
+        return set(SAMPLE_IDS)
+
+
+async def wait_until(condition, timeout_s: float = 5.0) -> None:
+    async with asyncio.timeout(timeout_s):
+        while not condition():
+            await asyncio.sleep(0.001)
+
+
+async def test_callers_asking_together_share_one_refresh():
+    fetch = HeldFetch()
+    catalog = ModelCatalog(fetch=fetch)
+
+    callers = [asyncio.create_task(catalog.model_ids()) for _ in range(5)]
+    await wait_until(lambda: fetch.calls == 1)
+    await asyncio.sleep(0.01)  # let the other four reach the lock
+    fetch.release.set()
+    lists = await asyncio.gather(*callers)
+
+    assert fetch.calls == 1
+    assert all(ids == SAMPLE_IDS for ids in lists)
+
+
+async def test_a_failed_refresh_is_shared_by_callers_asking_together():
+    fetch = HeldFetch(fail=True)
+    catalog = ModelCatalog(fetch=fetch)
+
+    callers = [asyncio.create_task(catalog.model_ids()) for _ in range(3)]
+    await wait_until(lambda: fetch.calls == 1)
+    await asyncio.sleep(0.01)
+    fetch.release.set()
+    lists = await asyncio.gather(*callers)
+
+    assert fetch.calls == 1
+    assert lists == [None, None, None]
+    # A later call tries again, as before.
+    fetch.fail = False
+    assert await catalog.model_ids() == SAMPLE_IDS
+    assert fetch.calls == 2
+
+
+async def test_lineups_drawn_together_use_the_configured_pools_after_a_shared_failure():
+    fetch = HeldFetch(fail=True)
+    catalog = ModelCatalog(fetch=fetch)
+    settings = Settings(_env_file=None, check_catalog=True)  # the fake pools
+
+    draws = [
+        asyncio.create_task(lineup_from_settings(CASE, settings, seed=s, catalog=catalog))
+        for s in range(3)
+    ]
+    await wait_until(lambda: fetch.calls == 1)
+    await asyncio.sleep(0.01)
+    fetch.release.set()
+    lineups = await asyncio.gather(*draws)
+
+    assert fetch.calls == 1
+    for lineup in lineups:
+        assert all(a.model.startswith("fake/") for a in lineup.assignments)
