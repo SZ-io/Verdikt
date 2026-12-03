@@ -90,11 +90,16 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   architecture doc linked to the change's spec, which the archive moves, and said the hearing
   page already shows the usage), B98 (minor: the README said a hearing cannot be run on the live
   site; over the API it now can) and B99 (minor: no test of `/docs`). All four fixed in PR #70,
-  awaiting re-check. B12, B87 and B91 are still marked "fixed in this PR, awaiting review" in
-  `docs/bug-report.md`.
+  awaiting re-check. B12, B87 and B91 were confirmed by this review.
+- Re-check of PR #70: confirmed B96-B99 fixed (b4b64bf). For B96 it sent many bad headers,
+  through TestClient and to real uvicorn over a raw socket (19 and 5000 digits, an empty value,
+  signs, hex, spaces, a tab, a newline): each gets 400, before `int()` and before the id is
+  looked up. B12, B87, B91 and B96-B99 are now under "Fixed" in `docs/bug-report.md`. It found
+  B100 (minor, docs only: the change's proposal still stated the 400 rule without the 18-digit
+  cap). Fixed in PR #70, awaiting re-check.
 
 ## Open items carried forward
-- B87, B91 and B12: fixed in PR #70, awaiting its review.
+- B100 (the proposal's 400 rule): fixed in PR #70, awaiting re-check.
 - The live-site `curl -N` check of PR #70: after merge.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): after #68.

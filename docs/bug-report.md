@@ -460,3 +460,4 @@ Bugs we found and how we fixed them.
   Found: re-check of PR #70 (minor, docs only). Fix at: PR #70, before the archive commit.
   Problem: openspec/changes/hearing-stream/proposal.md:12 says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more". The B96 fix (b4b64bf) added "in at most 18 digits" to the stream spec delta, design D3, docs/how-it-works.md, docs/architecture.md, the error message and the PR description, but not to the proposal. The archive keeps the proposal as the record of what the change delivers, so it would disagree with the spec next to it.
   Fix: say "not a whole number of 0 or more in at most 18 digits" in proposal.md:12.
+  Note: fixed in this PR (#70), awaiting re-check. openspec/changes/hearing-stream/proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec and design D3 do.
