@@ -18,7 +18,7 @@
 
 ## 4. Shutdown during a pause
 
-- [ ] 4.1 Add a test in `tests/test_runner.py` for "Shutdown during a pause": a runner whose `FakeClient` has pace 0.1 and a sleep that waits on an `asyncio.Event` that is never set, started in multi mode and in single mode, a reader following; once the sleep has been entered, `aclose()` (with a long `shutdown_wait_s`, inside the hang guard). Verify the hearing is "stopped", the reader's last event is `hearing_stopped` with reason shutdown, every running attempt is recorded as cancelled, and no task is left running
+- [x] 4.1 Add a test in `tests/test_runner.py` for "Shutdown during a pause": a runner whose `FakeClient` has pace 0.1 and a sleep that waits on an `asyncio.Event` that is never set, started in multi mode and in single mode, a reader following; once the sleep has been entered, `aclose()` (with a long `shutdown_wait_s`, inside the hang guard). Verify the hearing is "stopped", the reader's last event is `hearing_stopped` with reason shutdown, every running attempt is recorded as cancelled, and no task is left running
 
 ## 5. Docs
 
