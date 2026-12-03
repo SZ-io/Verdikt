@@ -195,7 +195,8 @@ flowchart TD
 the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has the rules.
 
 - **Lifespan (`main.py`):** at startup it reads `Settings`, makes one model client
-  (`get_client`: the fake client when no key is set), one `ModelCatalog` and one
+  (`get_client`: the fake client when no key is set, paced by `DEMO_PACE_S`: 0 s by default,
+  0.1 s in the Docker image, at most 1 s; the real client is never paced), one `ModelCatalog` and one
   `HearingRunner`, and keeps the settings and runner on `app.state`. At shutdown it closes the
   runner first, so no stream is cut mid-record, then the client. Settings are never read at
   import time.
@@ -311,15 +312,18 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   each model gets a list of steps: `Answer` (the normal answer), `Reply` (exact text, for broken
   answers), `Fail` (an `LLMError` of a given kind, optionally after some text) and `Hold`
   (nothing until an `asyncio.Event` is set). It records every call. Every failure path in
-  section 3 is tested this way.
+  section 3 is tested this way. It can also pace its text: `pace_s` seconds between one piece and
+  the next, waited through an injected `sleep` (`asyncio.sleep` by default). Tests pass a sleep
+  that records its calls, so they count the pauses and never time them; the pace is 0 unless set.
 - **The network block.** An autouse fixture in `tests/conftest.py` makes any host lookup or
   socket connection raise; only local Unix sockets, which asyncio uses internally, are allowed.
   `tests/test_no_network.py` proves it. The real OpenRouter client is tested against
   `httpx.MockTransport`.
 - **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting
-  from the environment, in any letter case. `tests/test_offline_settings.py` proves it. CI sets
-  junk values for all eight of those settings (`.github/workflows/ci.yml`; three of them invalid,
-  so `Settings` cannot even load them), so the suite fails if the fixture ever stops clearing one.
+  and the demo pace from the environment, in any letter case. `tests/test_offline_settings.py`
+  proves it. CI sets junk values for all nine of those settings (`.github/workflows/ci.yml`;
+  four of them invalid, so `Settings` cannot even load them), so the suite fails if the fixture
+  ever stops clearing one.
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo

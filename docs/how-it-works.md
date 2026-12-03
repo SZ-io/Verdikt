@@ -147,10 +147,21 @@ keeps a list of every call it got (which model, and exactly what it was sent), s
 check what each speaker saw. Without a script, the fake client behaves exactly as before, and
 keeps no such list, because in demo mode it serves every visitor and the list would only grow.
 
+**A pause between pieces, for watching.** On its own, the fake client writes a whole answer in
+a split second, so a demo hearing would be over before anyone could watch it. It can be told to
+wait a moment between one piece of text and the next. The `DEMO_PACE_S` setting says how long,
+in seconds: 0 (no pause) unless it is set, and never more than 1 second; a value that is not a
+number, below 0 or above 1 stops the app from starting. The live site sets it to 0.1 seconds, so
+a demo hearing there takes about 14 seconds and the text appears bit by bit, as it would with
+real models. Only the fake client pauses; the real models are never slowed down. The pause
+changes only when the text arrives, never what it says. The tests and local runs have no pause,
+so they stay instant, and the tests check the pause by counting how many times the fake client
+asked to wait, never by timing it.
+
 The tests never use the internet: they talk only to the fake client, or to a pretend
 connection that stands in for OpenRouter. On top of that, before each test the settings for the
 key and the model names are cleared, and the local settings file (`.env`) is switched off, so a
-key or real model names set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
+key, real model names or a pause set on the computer running the tests are ignored. The automatic checks on GitHub set junk values for these settings on
 purpose, to prove that clearing them works.
 
 As a last guard, the tests are cut off from the network. If any test tries to look up a web
@@ -161,7 +172,9 @@ allowed, because the tools that run the tests need them.
 ### Demo mode
 
 If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
-real models. Nothing is spent, and every answer is marked as simulated.
+real models. Nothing is spent, and every answer is marked as simulated. On the live site the
+simulated answers arrive a piece at a time, with a short pause, so a demo hearing can be
+watched as it happens (about 14 seconds).
 
 Right now the live site doesn't call any models yet. A key will only be added after the
 spending limits are built.
@@ -823,6 +836,8 @@ Each hearing keeps a list of everything that has happened so far: the events des
 Only a few hearings may run at the same time: 3 unless the `MAX_RUNNING_HEARINGS` setting says
 otherwise. If that many are already running, a new one is refused straight away with a clear
 message. There is no waiting line. A hearing gives up its place when it ends, however it ends.
+On the live site a demo hearing keeps its place for about 14 seconds, because of the pause
+between pieces of text (see "The fake client").
 
 ### How long a hearing is kept
 
@@ -896,6 +911,10 @@ stopped" event.
 - **Not found** (code 404): there is no hearing with that id. Hearings live only in the app's
   memory, so one may have been forgotten (only the last 20 that ended are kept) or lost in a
   restart. This is decided before any stream starts.
+- **Watching it arrive.** On the live site, a demo hearing's text comes a piece at a time, a
+  tenth of a second apart (see "The fake client"), so the events arrive spread over about 14
+  seconds instead of all at once. That is also how we check that nothing between the site and
+  the browser holds the events back and delivers them in one lump.
 - **Keep-alive.** A judge can think for a long time. When nothing has been sent for 15 seconds,
   the app sends a short note that carries no event, so that nothing in between (a proxy, the
   browser) closes the quiet connection.
@@ -912,6 +931,8 @@ When a new version of the site goes live, the old copy waits at most 10 seconds 
 connections before it stops. A visitor watching a hearing at that moment is cut off without a
 "hearing stopped" event, and reconnecting finds nothing, because the restart forgets every
 hearing until step 9 saves them. Without the limit, one open stream could hold up the release.
+A demo hearing on the live site takes about 14 seconds, so one started in the last few seconds
+before a new version goes live can be cut off this way.
 
 ### Not built yet
 

@@ -5,7 +5,7 @@ import pytest
 
 from verdikt.config import Settings
 
-# Settings that would make tests use real models, the internet or other pools.
+# Settings that would make tests use real models, the internet or other pools, or wait on a pace.
 MODEL_SETTINGS = (
     "OPENROUTER_API_KEY",
     "JUDGE_MODELS",
@@ -15,6 +15,7 @@ MODEL_SETTINGS = (
     "HEARING_MODE",
     "SINGLE_MODELS",
     "MAX_RUNNING_HEARINGS",
+    "DEMO_PACE_S",
 )
 
 

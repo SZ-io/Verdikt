@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import re
+from dataclasses import replace
 
 import pytest
 from pydantic import SecretStr
@@ -387,3 +388,87 @@ async def test_an_unscripted_client_records_nothing():
 
 async def test_a_scripted_client_without_steps_is_unchanged():
     assert await unscripted_fingerprint(FakeClient(script={})) == UNSCRIPTED_FINGERPRINT
+
+
+# --- The pace (demo-pace) ---------------------------------------------------------------------
+
+
+class RecordingSleep:
+    """A sleep that returns at once and records what it was asked to wait: no timing."""
+
+    def __init__(self):
+        self.calls: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)
+
+
+async def pieces_of(client, model="fake/a", **kwargs):
+    """Every item one call hands out: the text pieces, then the usage."""
+    return [
+        item
+        async for item in client.stream(
+            model, MESSAGES, max_tokens=300, max_reasoning_tokens=0, **kwargs
+        )
+    ]
+
+
+async def test_pauses_between_pieces():
+    sleep = RecordingSleep()
+    client = FakeClient(pace_s=0.1, sleep=sleep)
+
+    *pieces, usage = await pieces_of(client, output_format=ADVOCATE_FORMAT)
+
+    assert len(pieces) > 2
+    assert sleep.calls == [0.1] * (len(pieces) - 1)
+    assert isinstance(usage, Usage)
+
+
+async def test_no_pause_at_pace_0():
+    sleep = RecordingSleep()
+
+    await pieces_of(FakeClient(sleep=sleep), output_format=JUDGE_FORMAT)
+
+    assert sleep.calls == []
+
+
+async def test_scripted_text_is_paced_too():
+    sleep = RecordingSleep()
+    reply = "x" * 40  # three pieces of at most 16 characters
+    client = FakeClient(
+        script={"fake/a": [Reply(reply), Fail(FailureKind.PROVIDER, after_text="y" * 33)]},
+        pace_s=0.1,
+        sleep=sleep,
+    )
+
+    *pieces, _ = await pieces_of(client)
+    assert "".join(pieces) == reply
+    assert sleep.calls == [0.1, 0.1]
+
+    sleep.calls.clear()
+    with pytest.raises(LLMError) as raised:
+        await pieces_of(client)
+    assert raised.value.kind is FailureKind.PROVIDER
+    assert sleep.calls == [0.1, 0.1]
+
+
+@pytest.mark.parametrize("pace", [-1, float("inf"), float("nan")])
+def test_a_bad_pace_is_refused(pace):
+    with pytest.raises(ValueError, match="pace_s"):
+        FakeClient(pace_s=pace)
+
+
+async def test_same_reply_at_any_pace():
+    *plain, plain_usage = await pieces_of(FakeClient(), output_format=ADVOCATE_FORMAT)
+    *paced, paced_usage = await pieces_of(
+        FakeClient(pace_s=0.1, sleep=RecordingSleep()), output_format=ADVOCATE_FORMAT
+    )
+
+    assert paced == plain
+    assert replace(paced_usage, latency_s=0) == replace(plain_usage, latency_s=0)
+
+
+async def test_a_paced_unscripted_client_keeps_its_fingerprint():
+    client = FakeClient(pace_s=0.1, sleep=RecordingSleep())
+
+    assert await unscripted_fingerprint(client) == UNSCRIPTED_FINGERPRINT

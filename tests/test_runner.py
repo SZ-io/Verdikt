@@ -450,6 +450,43 @@ async def test_shutdown_stops_running_hearings():
     assert runner.running == 0
 
 
+class PausedSleep:
+    """A pace's sleep that never returns until cancelled: a hearing stuck mid-pause, no timing."""
+
+    def __init__(self):
+        self.entered = 0
+
+    async def __call__(self, seconds: float) -> None:
+        self.entered += 1
+        await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("mode", [HearingMode.MULTI, HearingMode.SINGLE])
+async def test_shutdown_during_a_pause(mode):
+    sleep = PausedSleep()
+    # A wait limit far beyond the hang guard: returning inside the guard proves shutdown did not
+    # wait it out, without measuring any time.
+    runner = make_runner(FakeClient(pace_s=0.1, sleep=sleep), shutdown_wait_s=3600)
+    hearing_id = await runner.start(mode=mode, seed=1)
+    reader = asyncio.create_task(events_of(runner, hearing_id))
+    advocates = len(CASE.representatives)
+    await wait_until(lambda: sleep.entered == advocates)  # every advocate is mid-pause
+
+    async with asyncio.timeout(HANG_GUARD_S):
+        await runner.aclose()
+    events = await reader
+
+    assert runner.status(hearing_id) is RunState.STOPPED
+    assert events[-1] == HearingStopped(reason="shutdown", message=SHUTDOWN_MESSAGE)
+    started = [e for e in events if isinstance(e, AttemptStarted)]
+    cancelled = [
+        e for e in events if isinstance(e, AttemptFailed) and e.outcome is Outcome.CANCELLED
+    ]
+    assert len(started) == len(cancelled) == advocates  # every running attempt, cancelled
+    assert runner.running == 0
+    assert runner._runs[hearing_id].task.done()  # no task left running
+
+
 class StubbornClient:
     """A model client that holds on to its cancellation until the test lets it go."""
 
