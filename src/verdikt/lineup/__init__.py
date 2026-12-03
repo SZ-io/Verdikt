@@ -29,10 +29,10 @@ ModelCatalog lives in verdikt.llm (catalog.py) and is re-exported here, so exist
 working. Import from the package (`from verdikt.lineup import draw_lineup`).
 """
 
+from verdikt.config import MIN_SINGLE_MODELS
 from verdikt.lineup.draw import draw_lineup, draw_single_lineup
 from verdikt.lineup.from_settings import lineup_from_settings
 from verdikt.lineup.types import (
-    MIN_SINGLE_MODELS,
     MIN_SPARES,
     Assignment,
     Lineup,

@@ -2,9 +2,9 @@
 
 ## 1. B87: two distinct single models, checked in settings
 
-- [ ] 1.1 In `src/verdikt/config.py`, add `MIN_SINGLE_MODELS = 2` with its comment and a `field_validator` on `single_models` that counts distinct ids, replacing `min_length=1` (design D10). In `src/verdikt/lineup/types.py`, import `MIN_SINGLE_MODELS` from `config.py` instead of defining it. Verify with tests in `tests/test_lineup.py` for "Empty list refused by settings", "One model refused by settings" (A, and A, A), "Two different models load" and `MIN_SINGLE_MODELS == 1 + MIN_SPARES`, and that `tests/test_architecture.py` still passes (config imports nothing from the app)
-- [ ] 1.2 Move `test_the_single_list_is_not_needed_in_multi_mode` off `["x/only"]` to two ids in neither pool, and check the lineup uses neither (the modified scenario "The list is not needed in multi mode"). Add "The app does not start with one model" to `tests/test_app.py` (`SINGLE_MODELS='["a/x", "a/x"]'`, entering `TestClient(app)` raises a validation error). Verify that the whole suite passes with the CI junk value cleared by `conftest.py`
-- [ ] 1.3 Log the work on B87 in `docs/bug-report.md` ("Fixed in PR #<n>, awaiting review", left unticked). Verify the entry names the validator and the test
+- [x] 1.1 In `src/verdikt/config.py`, add `MIN_SINGLE_MODELS = 2` with its comment and a `field_validator` on `single_models` that counts distinct ids, replacing `min_length=1` (design D10). In `src/verdikt/lineup/types.py`, import `MIN_SINGLE_MODELS` from `config.py` instead of defining it. Verify with tests in `tests/test_lineup.py` for "Empty list refused by settings", "One model refused by settings" (A, and A, A), "Two different models load" and `MIN_SINGLE_MODELS == 1 + MIN_SPARES`, and that `tests/test_architecture.py` still passes (config imports nothing from the app)
+- [x] 1.2 Move `test_the_single_list_is_not_needed_in_multi_mode` off `["x/only"]` to two ids in neither pool, and check the lineup uses neither (the modified scenario "The list is not needed in multi mode"). Add "The app does not start with one model" to `tests/test_app.py` (`SINGLE_MODELS='["a/x", "a/x"]'`, entering `TestClient(app)` raises a validation error). Verify that the whole suite passes with the CI junk value cleared by `conftest.py`
+- [x] 1.3 Log the work on B87 in `docs/bug-report.md` ("Fixed in PR #<n>, awaiting review", left unticked). Verify the entry names the validator and the test
 
 ## 2. B12: latency per attempt, and the number of attempts
 

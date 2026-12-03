@@ -4,9 +4,8 @@ import random
 import secrets
 
 from verdikt.case import Case
-from verdikt.config import HearingMode
+from verdikt.config import MIN_SINGLE_MODELS, HearingMode
 from verdikt.lineup.types import (
-    MIN_SINGLE_MODELS,
     MIN_SPARES,
     Assignment,
     Lineup,
