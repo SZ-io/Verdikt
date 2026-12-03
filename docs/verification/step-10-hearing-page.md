@@ -46,7 +46,7 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
     default each failed it, with the path in the message; reverted.
   - Usage and attempts (B12): `tests/test_llm_openrouter.py` (a fake clock moved by a fake
     sleep: one attempt; a 5 s retry wait left out; a failure after a retry),
-    `tests/test_llm_fake.py`, `tests/test_hearing.py` (every usage has `attempts` 1; old data
+    `tests/test_llm_fake.py`, `tests/test_hearing.py` (every usage has `client_attempts` 1; old data
     without it reads back).
   - Two different single models (B87): `tests/test_lineup.py` and `tests/test_app.py` (the app
     does not start with one model, or the same model twice).
@@ -59,7 +59,9 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   cleanly on SIGTERM. The image itself is built and checked by CI's docker job (no Docker on the
   build machine).
 - Pre-merge: Render's environment `SINGLE_MODELS` must be unset or hold two or more different
-  ids, or the app will not start (B87). Result: recorded in the PR's checkbox.
+  ids, or the app will not start (B87). Checked by the owner on 2026-12-03: Render has no
+  environment variables set at all, so `SINGLE_MODELS` takes its default (two fake models) and
+  there is no `OPENROUTER_API_KEY` (demo mode, so starting hearings is allowed).
 - Post-merge (Render deploys from main): `curl -N` the live site. `POST /hearings` should give
   201, and `GET /hearings/<id>/events` should show `text/event-stream`, `Cache-Control:
   no-cache` and `X-Accel-Buffering: no`, with the events arriving one by one. To be recorded

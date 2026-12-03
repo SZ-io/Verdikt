@@ -8,13 +8,13 @@
 
 ## 2. B12: latency per attempt, and the number of attempts
 
-- [x] 2.1 In `src/verdikt/llm/types.py`, add `attempts: int = 1` to `Usage` and update the `latency_s` comment (design D9). In `src/verdikt/llm/openrouter.py`, add the `clock=time.monotonic` parameter and measure each attempt from its own start, passing the attempt number to the usage (success and failure). Verify with tests in `tests/test_llm_openrouter.py` (fake clock, fake `sleep` that moves it, `httpx.MockTransport`) for "One attempt", "A retry wait is left out" (503 with `Retry-After: 5`, then a good reply: `attempts` 2, latency under 5 s) and "A failed call's usage after a retry", and in `tests/test_llm_fake.py` for "The fake client" (`attempts` 1); and that every existing llm test passes unchanged
-- [x] 2.2 In `src/verdikt/hearing/records.py`, add `attempts: int = 1` to `UsageRecord` and copy it in `UsageRecord.of`. Verify with tests in `tests/test_hearing.py` for "Usage records the client's attempts" (fake client: every usage has `attempts` 1) and "Usage saved without attempts still reads back"; that "Round trip" still passes; and that `git diff main -- src/verdikt/hearing/engine.py src/verdikt/runner.py` is empty
-- [x] 2.3 Log the work on B12 in `docs/bug-report.md` ("Fixed in PR #<n>, awaiting review", left unticked), and say in `docs/architecture.md` section 5 which latency is which (the usage's, for the client attempt that answered; the attempt record's, for the whole call), and that `usage.attempts` counts the client's own retries within one engine attempt. Verify both name the two fields
+- [x] 2.1 In `src/verdikt/llm/types.py`, add `client_attempts: int = 1` to `Usage` and update the `latency_s` comment (design D9). In `src/verdikt/llm/openrouter.py`, add the `clock=time.monotonic` parameter and measure each attempt from its own start, passing the attempt number to the usage (success and failure). Verify with tests in `tests/test_llm_openrouter.py` (fake clock, fake `sleep` that moves it, `httpx.MockTransport`) for "One attempt", "A retry wait is left out" (503 with `Retry-After: 5`, then a good reply: `client_attempts` 2, latency under 5 s) and "A failed call's usage after a retry", and in `tests/test_llm_fake.py` for "The fake client" (`client_attempts` 1); and that every existing llm test passes unchanged
+- [x] 2.2 In `src/verdikt/hearing/records.py`, add `client_attempts: int = 1` to `UsageRecord` and copy it in `UsageRecord.of`. Verify with tests in `tests/test_hearing.py` for "Usage records the client's attempts" (fake client: every usage has `client_attempts` 1) and "Usage saved without client_attempts still reads back"; that "Round trip" still passes; and that `git diff main -- src/verdikt/hearing/engine.py src/verdikt/runner.py` is empty
+- [x] 2.3 Log the work on B12 in `docs/bug-report.md` ("Fixed in PR #<n>, awaiting review", left unticked), and say in `docs/architecture.md` section 5 which latency is which (the usage's, for the client attempt that answered; the attempt record's, for the whole call), and that `usage.client_attempts` counts the client's own retries within one engine attempt. Verify both name the two fields
 
 ## 3. Events only grow
 
-- [x] 3.1 Add `tests/data/event_fields.json` (13 types, each with its sorted field paths walked from `TypeAdapter(RunnerEvent).json_schema()`, including `usage.attempts` from task 2) and a test for "Nothing pinned is removed", "A new field has a default" and "The pinned list covers every type" (design D8). Verify that the test passes, and that it fails, with a message listing the path, when a scratch edit removes a field or adds one without a default (then revert and confirm `git diff src/` is empty)
+- [x] 3.1 Add `tests/data/event_fields.json` (13 types, each with its sorted field paths walked from `TypeAdapter(RunnerEvent).json_schema()`, including `usage.client_attempts` from task 2) and a test for "Nothing pinned is removed", "A new field has a default" and "The pinned list covers every type" (design D8). Verify that the test passes, and that it fails, with a message listing the path, when a scratch edit removes a field or adds one without a default (then revert and confirm `git diff src/` is empty)
 - [x] 3.2 Write the add-only rule in `docs/architecture.md` section 5: what may change (new types, new fields with a default), what may not (renames, removals), why (older pages and the events saved in step 9), and the pinned-list test. Verify the section names `tests/data/event_fields.json`
 
 ## 4. Starting a hearing over HTTP
@@ -44,7 +44,7 @@
 ## 8. Integration check
 
 - [x] 8.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-stream --strict`. All pass offline; `git diff main -- src/verdikt/runner.py src/verdikt/hearing/engine.py src/verdikt/prompts/` is empty, and `PROMPT_VERSION` is unchanged
-- [ ] 8.2 Pre-merge: check Render's environment: `SINGLE_MODELS` is unset or has at least two distinct ids. Verify by recording the result in the PR's checkbox and the verification file
+- [x] 8.2 Pre-merge: check Render's environment: `SINGLE_MODELS` is unset or has at least two distinct ids. Verify by recording the result in the PR's checkbox and the verification file
 
 ## Workflow follow-up
 
