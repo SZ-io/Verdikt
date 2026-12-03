@@ -85,16 +85,32 @@ start():
         if closing: raise RunnerClosed   # shutdown began while the lineup was drawn
     except BaseException:
         running -= 1; raise
-    create the _Run, store it, create its task, return its id
+    create the _Run, store it, create its task
+    task.add_done_callback(_task_done)  # runs however the task ends
+    return its id
 
-task body:
+task body (_run):
     try:      result = await run_hearing(client, lineup, case=case, emit=run.add)
               state = finished or failed (from result.status)
     except CancelledError:  end(run, stopped, "shutdown"); raise
     except Exception:       log.exception(...); end(run, crashed, "crashed")
-    finally:  running -= 1; mark ended and wake readers; remember as ended (D6)
+    finally:  _release(run)
+
+_task_done(task):                        # the task's done-callback
+    if task.cancelled(): end(run, stopped, "shutdown")   # does nothing if already ended
+    _release(run)
+
+_release(run):                           # exactly once per hearing
+    if run.released: return
+    run.released = True; running -= 1; remember as ended (D6)
 ```
 The check and the increment have no await between them, so starts made together can't pass the limit. A strong reference to each task is kept in the `_Run`, so the event loop can't garbage-collect it.
+
+The slot is given back in one of two places, and both go through `_release`:
+- **A normal ending:** `_run`'s `finally` gives it back. This happens at once, so a reader that sees the end can start another hearing straight away.
+- **A cancelled task:** the task's done-callback, `_task_done`, gives it back. This covers a task cancelled before it ever runs, which never enters `_run` and so never reaches its `finally` (B81). In that case the callback also ends the hearing as "stopped", with its final event.
+
+The `released` flag makes the release happen exactly once, so a hearing whose `finally` and callback both run is never freed twice.
 
 ### D6. Ended hearings kept: the last 20
 A `deque` of ended ids. When a hearing ends, its id is added; while there are more than `KEEP_FINISHED_HEARINGS`, the oldest id is removed from the registry. Memory stays bounded: at most `MAX_RUNNING_HEARINGS + 20` hearings, each with its own log. A fake hearing has a few hundred events. The number is a constant rather than a setting, to keep the settings few. Step 9 will save each hearing in this same place, when it ends.
@@ -108,7 +124,7 @@ A `deque` of ended ids. When a hearing ends, its id is added; while there are mo
   3. `asyncio.wait(tasks, timeout=shutdown_wait_s)`.
   4. `end(run, stopped, "shutdown")` for any run that has still not ended.
 
-  A task that ends by cancellation has already called `end` itself (D5). Every reader is woken by the final event and returns. Finished and failed hearings are not touched.
+  A task cancelled while it runs ends itself in `_run`, and a task cancelled before it ever ran is ended by its done-callback (D5, B81). `end` does nothing for a hearing that has already ended. Every reader is woken by the final event and returns. Finished and failed hearings are not touched.
 - The lifespan closes the client after `aclose`, so no stream is cut while the engine is still recording.
 
 ### D8. The catalog belongs to the caller; one refresh at a time

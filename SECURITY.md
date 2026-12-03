@@ -34,7 +34,7 @@ roadmap step that adds them.
   limit is refused at once, with no queue (`src/verdikt/runner.py`).
 - Planned (step 11): a cost ceiling per hearing, a limit per visitor and a daily cap.
 - Planned (step 13, before the first real hearing): a hard credit limit on the key in the
-  OpenRouter dashboard, as the last line of defence.
+  OpenRouter dashboard, as the last line of defense.
 
 ### Prompt injection
 
