@@ -34,7 +34,7 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-runner --strict`. All pass offline; `git diff main -- src/verdikt/prompts.py src/verdikt/hearing.py` is empty
+- [x] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-runner --strict`. All pass offline; `git diff main -- src/verdikt/prompts.py src/verdikt/hearing.py` is empty
 
 ## Workflow follow-up
 
