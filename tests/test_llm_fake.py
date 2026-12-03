@@ -63,6 +63,12 @@ async def test_speech_is_marked_simulated_and_free():
     assert usage.output_tokens > 0
 
 
+async def test_fake_usage_says_one_attempt():
+    _, usage = await collect(FakeClient(), "fake/model-a", MESSAGES)
+
+    assert usage.attempts == 1
+
+
 async def test_fake_text_never_names_the_model():
     speech, _ = await collect(FakeClient(), "fake/speaker-a", MESSAGES)
     argument, _ = await collect(

@@ -63,8 +63,11 @@ class _ReportedUsage(BaseModel):
     cost: float
 
 
-def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None:
-    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost."""
+def _usage_from(model: str, reported: dict | None, latency_s: float, attempts: int) -> Usage | None:
+    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost.
+
+    latency_s is the time of the attempt that produced the reply, and attempts its number (B12).
+    """
     try:
         counts = _ReportedUsage.model_validate(reported)
     except ValidationError:
@@ -74,8 +77,9 @@ def _usage_from(model: str, reported: dict | None, start: float) -> Usage | None
         input_tokens=counts.prompt_tokens,
         output_tokens=counts.completion_tokens,
         cost_usd=counts.cost,
-        latency_s=time.monotonic() - start,
+        latency_s=latency_s,
         simulated=False,
+        attempts=attempts,
     )
 
 
@@ -108,13 +112,17 @@ class _AttemptState:
 
     Filled in by _one_attempt as the reply arrives, and read by stream's error handling, which
     is where errors raised by httpx itself (a dropped connection, a corrupt body) are caught.
+    The usage's latency runs from this attempt's start, so retry waits are left out (B12).
     """
 
+    number: int  # which attempt of the call this is, from 1
+    clock: Callable[[], float]
+    start: float  # clock() when this attempt began
     reported: dict | None = None  # the last usage the stream reported
     text_sent: bool = False  # True once any text has been handed to the caller
 
-    def usage(self, model: str, start: float) -> Usage | None:
-        return _usage_from(model, self.reported, start)
+    def usage(self, model: str) -> Usage | None:
+        return _usage_from(model, self.reported, self.clock() - self.start, self.number)
 
 
 class OpenRouterClient:
@@ -142,12 +150,14 @@ class OpenRouterClient:
         call_timeout_s: float = 120.0,  # the whole call, retries and pauses included
         transport: httpx.AsyncBaseTransport | None = None,  # tests pass a fake network here
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,  # tests skip the waiting
+        clock: Callable[[], float] = time.monotonic,  # measures latency; tests pass a fake one
     ):
         self._api_key = api_key
         self._max_attempts = max_attempts
         self._base_delay_s = base_delay_s
         self._max_delay_s = max_delay_s
         self._sleep = sleep
+        self._clock = clock
         self._call_timeout_s = call_timeout_s
         self._http = httpx.AsyncClient(timeout=timeout, transport=transport)
 
@@ -164,22 +174,22 @@ class OpenRouterClient:
         output_format: "OutputFormat | None" = None,
     ) -> AsyncIterator[str | Usage]:
         body = _request_body(model, messages, max_tokens, max_reasoning_tokens)
-        start = time.monotonic()
         loop = asyncio.get_running_loop()
         # One deadline for the whole call: a retry never gets a fresh one (design D7).
         deadline = loop.time() + self._call_timeout_s
         out_of_time = f"{model}: no complete reply within {self._call_timeout_s:g} s"
         for attempt in range(1, self._max_attempts + 1):
-            state = _AttemptState()  # a retried attempt starts its reply from scratch
+            # A retried attempt starts its reply, and its latency, from scratch.
+            state = _AttemptState(number=attempt, clock=self._clock, start=self._clock())
             try:
-                async for item in self._one_attempt(model, body, start, state, deadline):
+                async for item in self._one_attempt(model, body, state, deadline):
                     if isinstance(item, str):
                         state.text_sent = True
                     yield item
                 return
             except TimeoutError:
                 raise LLMError(
-                    out_of_time, kind=FailureKind.TRANSIENT, usage=state.usage(model, start)
+                    out_of_time, kind=FailureKind.TRANSIENT, usage=state.usage(model)
                 ) from None
             except httpx.DecodingError:
                 # A corrupt (for example badly compressed) body: the provider's fault, not
@@ -187,7 +197,7 @@ class OpenRouterClient:
                 raise LLMError(
                     f"{model}: the reply could not be decoded",
                     kind=FailureKind.PROVIDER,
-                    usage=state.usage(model, start),
+                    usage=state.usage(model),
                 ) from None
             except (_Retryable, httpx.TransportError) as exc:
                 reason = exc.reason if isinstance(exc, _Retryable) else type(exc).__name__
@@ -195,7 +205,7 @@ class OpenRouterClient:
                     raise LLMError(
                         f"{model}: the reply broke off midway ({reason})",
                         kind=FailureKind.TRANSIENT,
-                        usage=state.usage(model, start),
+                        usage=state.usage(model),
                     ) from None
                 status = exc.status if isinstance(exc, _Retryable) else None
                 if attempt == self._max_attempts:
@@ -203,7 +213,7 @@ class OpenRouterClient:
                         f"{model}: failed after {attempt} attempts (last: {reason})",
                         kind=FailureKind.TRANSIENT,
                         status=status,
-                        usage=state.usage(model, start),
+                        usage=state.usage(model),
                     ) from None
                 # Raised if the deadline comes before the next attempt can start. It keeps the
                 # last status and usage, like the last-attempt error above (B69).
@@ -211,7 +221,7 @@ class OpenRouterClient:
                     f"{out_of_time} (last: {reason})",
                     kind=FailureKind.TRANSIENT,
                     status=status,
-                    usage=state.usage(model, start),
+                    usage=state.usage(model),
                 )
                 retry_after = exc.retry_after if isinstance(exc, _Retryable) else None
                 delay = self._delay(attempt, retry_after)
@@ -235,7 +245,7 @@ class OpenRouterClient:
                 raise out_of_time_error from None
 
     async def _one_attempt(
-        self, model: str, body: dict, start: float, state: _AttemptState, deadline: float
+        self, model: str, body: dict, state: _AttemptState, deadline: float
     ) -> AsyncIterator[str | Usage]:
         """One attempt. Every wait runs against the call's deadline, never across a yield.
 
@@ -247,7 +257,7 @@ class OpenRouterClient:
         async with asyncio.timeout_at(deadline):
             resp = await self._http.send(request, stream=True)
         try:
-            async for item in self._read_reply(model, resp, start, state, deadline):
+            async for item in self._read_reply(model, resp, state, deadline):
                 yield item
         finally:
             await resp.aclose()
@@ -256,7 +266,6 @@ class OpenRouterClient:
         self,
         model: str,
         resp: httpx.Response,
-        start: float,
         state: _AttemptState,
         deadline: float,
     ) -> AsyncIterator[str | Usage]:
@@ -287,7 +296,7 @@ class OpenRouterClient:
                 if payload == "[DONE]":
                     finished = True
                     break
-                chunk = self._read_chunk(model, payload, state.usage(model, start))
+                chunk = self._read_chunk(model, payload, state.usage(model))
                 state.reported = chunk.usage or state.reported
                 if chunk.error is not None:
                     error = chunk.error
@@ -295,7 +304,7 @@ class OpenRouterClient:
                     raise LLMError(
                         self._scrub(f"{model}: provider error: {message}"),
                         kind=FailureKind.PROVIDER,
-                        usage=state.usage(model, start),
+                        usage=state.usage(model),
                     )
                 for choice in chunk.choices:
                     piece = choice.delta.content if choice.delta else None
@@ -304,7 +313,7 @@ class OpenRouterClient:
                         yield piece
                     finish_reason = choice.finish_reason or finish_reason
 
-        usage = state.usage(model, start)
+        usage = state.usage(model)
         problem = _bad_ending(finished, finish_reason, has_text, usage)
         if problem:
             kind, reason = problem

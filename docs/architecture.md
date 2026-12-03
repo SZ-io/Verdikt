@@ -234,6 +234,13 @@ form.
   `call_failed`, `unreadable`, `cancelled`), failure kind or problems, the reply text, the
   `UsageRecord` and the latency measured by the engine.
 
+Two latencies, on purpose. `UsageRecord.latency_s` is the client's: the time of the attempt
+that produced the reply, with the waits between the client's own retries left out (B12).
+`UsageRecord.attempts` says which of the client's attempts that was (1 when it did not retry).
+These are the client's attempts within one call, not the engine's: each `AttemptRecord` is one
+call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole call,
+retry waits included. The hearing page shows the usage's.
+
 The rulings stay separate in the record. The count is computed in code, never merged into a
 verdict ([ADR 0004](adr/0004-rulings-never-merged.md)).
 

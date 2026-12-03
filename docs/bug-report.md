@@ -381,6 +381,7 @@ Bugs we found and how we fixed them.
 - [ ] **B12. Measured response time includes waiting between retries.**
   Found: health check. Fix at: #67.
   Fix: measure only the successful attempt and record how many attempts it took.
+  Note: fixed in this PR (#67, OpenSpec change hearing-stream), awaiting review. `OpenRouterClient` measures each attempt from its own start (src/verdikt/llm/openrouter.py, `_AttemptState`), so `Usage.latency_s` leaves out the waits between retries, and `Usage.attempts` (default 1) says which attempt answered. `UsageRecord` carries `attempts` too (default 1, so older data reads back). The engine's `AttemptRecord.latency_s` still measures the whole call. The client takes an injected `clock`; tests in tests/test_llm_openrouter.py drive it with a fake clock moved by a fake sleep (a 503 with `Retry-After: 5`, then a good reply: `attempts` 2, latency under 5 s; and a failure after a retry). tests/test_llm_fake.py and tests/test_hearing.py check `attempts` 1 and the default.
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
