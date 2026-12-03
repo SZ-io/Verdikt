@@ -356,7 +356,7 @@ Bugs we found and how we fixed them.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B71. Some prompt text and code names use British spelling.**
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
-  Problem: the advocate prompt says "recognisably yourself" and the judge prompt says "favours either" (src/verdikt/prompts.py); the helper that makes tag-like text harmless is named `_neutralise`, and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
+  Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [x] **B83. The runner change's design still says only `_run`'s `finally` frees a slot, and that a cancelled task always ends itself.**
   Found: re-check of PR #60 (minor, docs only). Fixed in: PR #60.
@@ -368,7 +368,9 @@ Bugs we found and how we fixed them.
   Found: review of PR #64 (minor, docs only). Fix at: PR #64.
   Problem: docs/verification/refactor-2-packages.md:66 says `git blame -C -C` credits "909 of the 983 lines in the nine non-`__init__` files of prompts and answers". prompts has six such files (turns, shared, advocate, arguments, judge, repair) and answers four (text, results, parser, count): ten. The 909 and 983 are the sums over all ten (re-run: 61/62, 73/77, 89/101, 70/80, 77/91, 27/33, 36/40, 168/176, 277/284, 31/39), so the numbers are right and only the file count is wrong.
   Fix: say "ten" instead of "nine".
+  Note: fixed in PR #64, awaiting re-check. docs/verification/refactor-2-packages.md now says "the ten non-`__init__` files of prompts and answers"; the 909 and 983 are unchanged.
 - [ ] **B85. The open bug B71 points at src/verdikt/prompts.py, which this PR removes.**
   Found: review of PR #64 (minor, docs only). Fix at: PR #64, or the PR that fixes B71.
   Problem: B71 (docs/bug-report.md, Open) says the British spellings are in "src/verdikt/prompts.py". After the split that file no longer exists: "recognisably" is in src/verdikt/prompts/advocate.py:77, "favours" in src/verdikt/prompts/judge.py:55, and `_neutralise` in src/verdikt/prompts/arguments.py:78. B71 is still open, so whoever fixes it is sent to a file that is gone. (Fixed entries are history and rightly stay as written; this one is a live pointer.)
   Fix: in B71's Problem, name the three new files instead of src/verdikt/prompts.py.
+  Note: fixed in PR #64, awaiting re-check. B71's Problem now names src/verdikt/prompts/advocate.py ("recognisably"), src/verdikt/prompts/judge.py ("favours") and src/verdikt/prompts/arguments.py (`_neutralise`). B71 stays open.

@@ -63,7 +63,7 @@ word, prompt text included.
   - 6 for `demos/fake.py`, 5 for `demos/lineup.py`, 5 for `demos/prompts.py` and 3 for
     `demos/hearing.py`, each back to the commit that added the demo.
 
-  `git blame -C -C` credits 909 of the 983 lines in the nine non-`__init__` files of prompts and
+  `git blame -C -C` credits 909 of the 983 lines in the ten non-`__init__` files of prompts and
   answers to earlier commits. For example, `answers/parser.py` has 277 of 284 lines from earlier
   commits and `prompts/turns.py` 61 of 62. The other lines are new imports, module docstrings and
   blank lines.
