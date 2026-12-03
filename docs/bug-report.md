@@ -327,14 +327,14 @@ Bugs we found and how we fixed them.
   Problem: the scenarios say no judge's call contains "another judge's ruling text" (openspec/changes/hearing-engine/specs/hearing/spec.md:26, 30), but `test_judges_never_see_a_ruling` (tests/test_hearing.py:576) and `test_a_repaired_judge_sees_only_its_own_earlier_reply` (tests/test_hearing.py:597-598, the check on line 598) check only `ruling in text`, the whole raw reply as one substring. Shown with a scratch mutation that adds another judge's ruling without its verdict line (or any one section of it) to the repair call: the new test still passes. A full leaked ruling, or an extra verdict line that differs from the judge's own, is caught.
   Fix: also check that no section value of another judge's parsed ruling (for example its main principle and each reason, from `result.speaker(key).result.data`) appears in the judge's calls. The fake rulings share sentences from one small pool, so check section values, not single sentences.
 - [ ] **B78. The README's "Run it locally" never says how to get the project folder.**
-  Found: review of PR #59. Fix at: PR #59 (#58).
+  Found: review of PR #59. Fixed in PR #59, awaiting re-check.
   Problem: README.md:135 says "With pip, from the project folder:" and starts at `python3 -m venv .venv`, but no step gets the folder (no `git clone https://github.com/SZ-io/Verdikt.git` and `cd Verdikt`). The uv and Docker blocks (README.md:150-162) assume it too. This PR set out to make the steps complete for a newcomer; someone arriving from the live site has no folder to be in. The steps themselves work: in a fresh clone with uv off the `PATH`, Python 3.12.13 and 3.14.2 both installed, passed 622 tests and ruff, ran all four demos (plus `--failures`, `--seed 7`, `prompts_demo jon_snow`) and served `/` and `/healthz` with HTTP 200.
   Fix: open "Run it locally" with the clone and `cd` commands, before the pip block.
 - [ ] **B79. The README's pip steps give Windows users two Unix-only instructions.**
-  Found: review of PR #59. Fix at: PR #59 (#58).
+  Found: review of PR #59. Fixed in PR #59, awaiting re-check.
   Problem: README.md:133 says "check with `python3 --version`", but the Windows line two rows down uses `py` (README.md:138), and on Windows `python3` is often missing or opens the Microsoft Store stub. README.md:146-147 says "in a new terminal, run the `source` line again"; Windows has no `source` line, only `.venv\Scripts\activate`.
   Fix: "check with `python3 --version` (Windows: `py --version`)" and "run the activate line again (`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`)".
 - [ ] **B80. The README's Models table still marks each mode as built only up to its lineup.**
-  Found: review of PR #59. Fix at: PR #59 (#58), or the hearing runner PR (#53).
+  Found: review of PR #59. Fixed in PR #59, awaiting re-check.
   Problem: README.md:88 says multi-model is "Built (the draw, step 5)" and README.md:89 says single-model is "Built (the lineup, step 8, #34)". Since PR #57 the hearing engine runs a whole hearing in either mode (src/verdikt/hearing.py, `hearing_demo`), and this PR updated the same claims in docs/intent.md:74-75 to "Built ... run by the hearing engine (PR #57)". The README table was missed, so the two documents now describe the same thing differently.
   Fix: "Built (the draw, step 5; run by the hearing engine, step 8, PR #57)" and "Built (step 8: the lineup, PR #56; run by the hearing engine, PR #57)", or similar.
