@@ -6,7 +6,7 @@
 
 ## 2. Records and events
 
-- [ ] 2.1 In a new `src/verdikt/hearing.py`, define the Pydantic records and events (design D8), with `MAX_MODELS_PER_SPEAKER = 2`; verify with a test in `tests/test_hearing.py` that a sample `HearingResult` (with a `ParseResult`, a `VerdictCount`, a usage of `None` and a switch) round-trips through `model_dump` / `model_validate`, and that an event union parses by its `type`
+- [x] 2.1 In a new `src/verdikt/hearing.py`, define the Pydantic records and events (design D8), with `MAX_MODELS_PER_SPEAKER = 2`; verify with a test in `tests/test_hearing.py` that a sample `HearingResult` (with a `ParseResult`, a `VerdictCount`, a usage of `None` and a switch) round-trips through `model_dump` / `model_validate`, and that an event union parses by its `type`
 
 ## 3. One speaker's turn
 
