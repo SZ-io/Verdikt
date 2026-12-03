@@ -385,3 +385,16 @@ Bugs we found and how we fixed them.
   Found: survey of #39 (minor). Fix at: step 10 (#28).
   Problem: src/verdikt/config.py:44-46 declares `single_models` with `min_length=1`, while src/verdikt/lineup/types.py:15 sets `MIN_SINGLE_MODELS = 2` and src/verdikt/lineup/draw.py:36 refuses fewer, as CLAUDE.md and the lineup spec ("The single-model list needs at least two models") require. So a bad setting starts the app without complaint and is only caught when a single-model hearing is started.
   Fix: make the setting itself require at least `MIN_SINGLE_MODELS` entries (or check it in the app's lifespan), so the app refuses a bad value at startup, with a test.
+  Review (PR #65): description confirmed against src/verdikt/config.py:44-46, src/verdikt/lineup/types.py:12-15 (`MIN_SINGLE_MODELS = 1 + MIN_SPARES` = 2) and src/verdikt/lineup/draw.py:35-36. Addition for the fix: draw_single_lineup drops repeated ids before counting (draw.py:35), so a check on the setting must count distinct ids; `["a", "a"]` would pass a plain `min_length=2`.
+- [ ] **B88. docs/architecture.md overstates what CI's junk settings prove.**
+  Found: review of PR #65 (minor, docs only). Fix at: PR #65 (#39).
+  Problem: docs/architecture.md:281-283 says CI "sets junk values for those settings", meaning every model setting the conftest fixture clears, "so the suite fails if the fixture ever stops clearing them". tests/conftest.py:9-18 clears eight settings, but .github/workflows/ci.yml (Test step, `env:`) sets only five: OPENROUTER_API_KEY, JUDGE_MODELS, REPRESENTATIVE_MODELS, REQUIRE_DISTINCT_FAMILIES, CHECK_CATALOG. HEARING_MODE, SINGLE_MODELS and MAX_RUNNING_HEARINGS get no junk value, so CI would not notice the fixture missing them.
+  Fix: say CI sets junk values for five of them (name them), or add junk values for the other three to ci.yml.
+- [ ] **B89. The failure flowchart in docs/architecture.md leaves out a failed repair call.**
+  Found: review of PR #65 (minor, docs only). Fix at: PR #65 (#39).
+  Problem: the diagram at docs/architecture.md:155-171, introduced as "One speaker's turn (`_turn` and `_try_model`)", has only the first call branch on a failure kind; the repair step (line 164-165) goes straight to "Readable now?". In src/verdikt/hearing/engine.py:300-331 the repair call is inside the same `try`, so a repair call that fails with `auth` or `credit` stops the hearing, and any other kind moves the speaker to a spare. A reader of the diagram would think a repair call cannot fail, or that its failure only means "not readable".
+  Fix: route the repair call through the same check (for example "Call worked?" after R, or a note under the diagram that the repair call fails the same way as the first).
+- [ ] **B90. The roadmap row and how-it-works speak of "two new tests"; PR #65 adds seven.**
+  Found: review of PR #65 (minor, docs only). Fix at: PR #65 (#39).
+  Problem: docs/roadmap.md:44 ("with two new tests that keep it that way") and docs/how-it-works.md:863 ("Two automatic tests keep this layout tidy") give a count of two, while tests/test_architecture.py has seven test functions, as docs/verification/docs-foundation.md and docs/status.md:35 say ("7 new"). There are two rules, checked by three tests on the real source and four on bad examples.
+  Fix: say "two rules" (or "tests for two rules") instead of "two tests".
