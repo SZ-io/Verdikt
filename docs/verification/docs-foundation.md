@@ -50,9 +50,13 @@ apart from that one test file.
   seven distinct models, fixed in PR #65. The independent review found B88 (CI set junk values
   for only five of the eight settings the test fixture clears), B89 (the speaker's-turn diagram
   left out a failed repair call) and B90 ("two new tests" where there are seven), all minor
-  (docs and CI), all fixed in PR #65; re-check pending. It also added a note to B87 (a check on
-  the setting must count distinct ids).
+  (docs and CI), all fixed in PR #65. It also added a note to B87 (a check on the setting must
+  count distinct ids). The re-check passed (ready to merge): B86 and B88-B90 confirmed fixed. It
+  found B91 (the ticked B83-B85 still listed under "Open"), carried forward. The three Mermaid
+  diagrams in `docs/architecture.md` were checked visually on GitHub and render.
 
 ## Open items carried forward
 - The screenshot from B41 is marked planned for step 10.
 - B87 (`SINGLE_MODELS` with one entry accepted at startup): Fix at step 10 (#28).
+- B91 (the ticked B83-B85 still listed under "Open" in `docs/bug-report.md`): Fix at the next
+  PR that touches that file.
