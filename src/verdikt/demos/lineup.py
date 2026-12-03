@@ -1,6 +1,6 @@
 """Print sample lineups: which model would speak for whom. Offline and free.
 
-Run with: uv run python -m verdikt.lineup_demo
+Run with: uv run python -m verdikt.demos.lineup
 
 It uses the default (fake) pools and single-model list, and never reads the live catalog, so it
 needs no internet. It shows both modes: multi-model and single-model.

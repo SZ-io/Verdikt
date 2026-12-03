@@ -1,5 +1,5 @@
-"""The packages split by job (#61) keep every public name of the single-file modules they replaced,
-so `from verdikt.llm import ...` and the others keep working."""
+"""The packages split by job (#61, #62) keep every public name of the single-file modules they
+replaced, so `from verdikt.llm import ...` and the others keep working."""
 
 import importlib
 
@@ -8,7 +8,8 @@ import pytest
 import verdikt.lineup
 import verdikt.llm.catalog
 
-# Every public name the modules llm.py, lineup.py and hearing.py defined before the split.
+# Every public name the modules llm.py, lineup.py, hearing.py, prompts.py and answers.py defined
+# before the split.
 OLD_PUBLIC_NAMES = {
     "verdikt.llm": [
         "Answer",
@@ -73,6 +74,49 @@ OLD_PUBLIC_NAMES = {
         "UsageRecord",
         "judge_argument_order",
         "run_hearing",
+    ],
+    "verdikt.prompts": [
+        "ARGUMENTS_WARNING",
+        "Argument",
+        "EVIDENCE_RULE",
+        "FORMATS",
+        "FORMAT_EXTRA_TOKENS",
+        "LIMITS",
+        "NEUTRAL_LT",
+        "PROFILE_LABELS",
+        "PROMPT_VERSION",
+        "SAFETY_MARGIN",
+        "SIDE_RULE",
+        "TOKENS_PER_WORD",
+        "Turn",
+        "TurnLimits",
+        "advocate_messages",
+        "advocate_system_prompt",
+        "argument_from",
+        "arguments_block",
+        "format_instructions",
+        "judge_messages",
+        "judge_system_prompt",
+        "repair_messages",
+    ],
+    "verdikt.answers": [
+        "ARGUMENT_MODEL",
+        "COUNT_LABEL",
+        "ERROR_CODES",
+        "ErrorCode",
+        "FORMATS",
+        "ParseResult",
+        "Problem",
+        "RULING_MODEL",
+        "VerdictCount",
+        "WARNING_CODES",
+        "WarningCode",
+        "clean_verdict",
+        "count_verdicts",
+        "model_for",
+        "parse",
+        "sentence_count",
+        "word_count",
     ],
 }
 

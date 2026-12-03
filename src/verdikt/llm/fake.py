@@ -178,7 +178,7 @@ def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
     """An answer in the given format: every section in order, each on its own line.
 
     It follows the format's counts, word limits, sentence limits and allowed values, so it reads
-    back with no errors and no warnings (answers.py). The simulated marker has no full stop and
+    back with no errors and no warnings (verdikt.answers). The simulated marker has no full stop and
     is counted within the word limit, so it breaks no limit. A format with a fixed-choice section
     (the verdict) is a ruling, so it uses the neutral judge sentences; otherwise the speech
     sentences.

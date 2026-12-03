@@ -87,10 +87,10 @@ class LLMClient(Protocol):
         """Yield the reply as text pieces, then exactly one Usage record.
 
         max_tokens is the overall ceiling for the call. Some models count their hidden
-        "thinking" inside it, so prompts.py sets it to the room for the answer plus the thinking
-        cap. max_reasoning_tokens caps that thinking, which is also billed. output_format is the
-        answer format the prompt asks for (outputs.py). The real client cannot enforce it and
-        ignores it; the fake client answers in it.
+        "thinking" inside it, so the prompts package sets it to the room for the answer plus the
+        thinking cap. max_reasoning_tokens caps that thinking, which is also billed. output_format
+        is the answer format the prompt asks for (outputs.py). The real client cannot enforce it
+        and ignores it; the fake client answers in it.
         """
         ...
 

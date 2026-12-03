@@ -944,7 +944,7 @@ def test_prompt_text_changes_need_a_new_version():
 
     assert FINGERPRINTS.get(PROMPT_VERSION) == fingerprints, (
         "The prompt text changed (or PROMPT_VERSION has no fingerprints yet). Bump "
-        "PROMPT_VERSION in src/verdikt/prompts.py and add it to FINGERPRINTS in "
+        "PROMPT_VERSION in src/verdikt/prompts/__init__.py and add it to FINGERPRINTS in "
         f"tests/test_prompts.py with these values: {fingerprints}"
     )
 

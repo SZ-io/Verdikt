@@ -1,6 +1,6 @@
 """Run one full hearing in the terminal with simulated answers. Offline and free.
 
-Run with: uv run python -m verdikt.hearing_demo [--seed N] [--failures]
+Run with: uv run python -m verdikt.demos.hearing [--seed N] [--failures]
 
 It always uses the fake client, even when a key is set, and the default (fake) models, so it
 needs no internet and costs nothing. The four advocates argue, then the three judges rule; the

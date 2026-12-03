@@ -71,7 +71,13 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 src/verdikt/
   config.py      settings from environment variables (pydantic-settings)
   case.py        canonical case file, character and judge profiles
-  prompts.py     all prompts, version controlled
+  prompts/       all prompts, version controlled (PROMPT_VERSION is in __init__.py)
+    turns.py       the two turns: each one's answer format and token ceilings
+    shared.py      the case file, the format instructions, the evidence rule
+    advocate.py    the advocate's prompt
+    arguments.py   the advocates' arguments, rebuilt and fenced off for the judges
+    judge.py       the judge's prompt
+    repair.py      the repair request
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm/           the ONLY package that talks to OpenRouter (streaming, retries, usage/cost)
     types.py       messages, usage, failure kinds, the client interface
@@ -86,12 +92,16 @@ src/verdikt/
     records.py     the hearing record
     events.py      the events reported while it runs
     engine.py      run_hearing
-  answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
+  answers/       read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
+    text.py        counting words and sentences, tidying a verdict
+    results.py     the problem codes, the models built from the formats, ParseResult
+    parser.py      splitting an answer into sections and items, and parse()
+    count.py       the plain count of the rulings
   runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
-  fake_demo.py, lineup_demo.py, prompts_demo.py, hearing_demo.py   offline demo scripts (python -m verdikt.<name>)
+  demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
   static/, templates/
 tests/

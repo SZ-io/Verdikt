@@ -1,11 +1,11 @@
 """Print a sample of what the fake client produces. Offline and free.
 
-Run with: uv run python -m verdikt.fake_demo
+Run with: uv run python -m verdikt.demos.fake
 
 It always uses FakeClient, even if an API key is set, so it never calls a real model.
-The prompts here are placeholders (see prompts_demo for the real ones); the answers follow the
-real answer formats from outputs.py, and each is read back with answers.parse. It ends with the
-plain count of the rulings, which is a count and never the court's verdict.
+The prompts here are placeholders (see verdikt.demos.prompts for the real ones); the answers
+follow the real answer formats from outputs.py, and each is read back with answers.parse. It ends
+with the plain count of the rulings, which is a count and never the court's verdict.
 """
 
 import asyncio

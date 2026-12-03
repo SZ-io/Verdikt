@@ -1,4 +1,4 @@
-from verdikt import lineup_demo
+from verdikt.demos import lineup as lineup_demo
 
 
 def test_demo_runs_offline(capsys):

@@ -40,7 +40,7 @@ count of them.
 ## How a hearing works
 
 This is the flow from the case pack. The hearing engine (step 8) runs it end to end, offline
-with simulated answers for now (`python -m verdikt.hearing_demo`, see
+with simulated answers for now (`python -m verdikt.demos.hearing`, see
 [Run it locally](#run-it-locally)); the hearing page comes
 in step 10.
 
@@ -177,7 +177,7 @@ the same as the live site; the hearing page arrives in step 10. To configure the
 To watch a full hearing now, run one in the terminal, offline and for free:
 
 ```sh
-python -m verdikt.hearing_demo
+python -m verdikt.demos.hearing
 ```
 
 The four advocates argue, the three judges rule, and the count of rulings is printed. Add
@@ -189,10 +189,10 @@ These run in the terminal, use simulated answers and cost nothing:
 
 | Command | What it shows |
 |---|---|
-| `python -m verdikt.hearing_demo` | A full hearing: the lineup, four arguments, three rulings and the count of rulings; `--failures` adds a repair and a switch to a spare, `--seed N` picks another seed |
-| `python -m verdikt.fake_demo` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
-| `python -m verdikt.lineup_demo` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
-| `python -m verdikt.prompts_demo` | The full instructions every advocate and judge receives |
+| `python -m verdikt.demos.hearing` | A full hearing: the lineup, four arguments, three rulings and the count of rulings; `--failures` adds a repair and a switch to a spare, `--seed N` picks another seed |
+| `python -m verdikt.demos.fake` | One simulated argument and three simulated rulings, each with a receipt (tokens, cost, time) and checked against its format, then the count of rulings |
+| `python -m verdikt.demos.lineup` | Which model each speaker draws, how a seed repeats a draw, how a spare takes over |
+| `python -m verdikt.demos.prompts` | The full instructions every advocate and judge receives |
 
 ## Cost and safety limits
 
@@ -242,7 +242,7 @@ flowchart LR
   specs: [`openspec/specs/`](openspec/specs/); past changes: [`openspec/changes/archive/`](openspec/changes/archive/).
 - Every bug found is logged in [`docs/bug-report.md`](docs/bug-report.md), and ticked only after
   an independent review confirms the fix.
-- Prompt text is versioned: any change bumps `PROMPT_VERSION` in `src/verdikt/prompts.py`.
+- Prompt text is versioned: any change bumps `PROMPT_VERSION` in `src/verdikt/prompts/__init__.py`.
 
 ## Documentation map
 

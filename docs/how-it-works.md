@@ -169,7 +169,7 @@ From the project folder, with the virtual environment active (see "Run it locall
 [README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-python -m verdikt.fake_demo
+python -m verdikt.demos.fake
 ```
 
 It works offline and costs nothing. It prints:
@@ -337,7 +337,7 @@ From the project folder, with the virtual environment active (see "Run it locall
 [README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-python -m verdikt.lineup_demo
+python -m verdikt.demos.lineup
 ```
 
 It works offline and costs nothing. It prints:
@@ -376,8 +376,9 @@ seeing the other judges' rulings.
 Think of four witnesses who each write a statement in a separate room, and three judges who
 each read all four statements in their own chambers.
 
-All prompts live in one file, [`src/verdikt/prompts.py`](../src/verdikt/prompts.py). They are
-built from the case file, so the names, facts and profiles always match the case pack.
+All prompts live in the [`src/verdikt/prompts/`](../src/verdikt/prompts/) folder, one file per
+kind of prompt: the advocate's, the judge's and the repair request, plus the parts they share.
+They are built from the case file, so the names, facts and profiles always match the case pack.
 
 ### Where the case comes from
 
@@ -565,7 +566,7 @@ From the project folder, with the virtual environment active (see "Run it locall
 [README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-python -m verdikt.prompts_demo
+python -m verdikt.demos.prompts
 ```
 
 It works offline and costs nothing. It prints the argument prompt of every advocate and the
@@ -573,7 +574,7 @@ ruling prompt of every judge, each with its token ceiling. To see only one speak
 key from the case file, for example:
 
 ```sh
-python -m verdikt.prompts_demo jon_snow
+python -m verdikt.demos.prompts jon_snow
 ```
 
 The judges are shown short, made-up arguments, one of which tries to give orders, so you can
@@ -591,8 +592,10 @@ Every advocate and every judge must answer in the case pack's labeled sections. 
 answer comes back, the code reads it section by section and turns it into checked data: the
 Position, the three points, the Verdict and so on, each in its own place. Only checked data is
 used afterwards. The check follows the same single description of each format as the prompts
-(`src/verdikt/outputs.py`), so the two can never disagree. The code is in
-[`src/verdikt/answers.py`](../src/verdikt/answers.py).
+(`src/verdikt/outputs.py`), so the two can never disagree. The code is in the
+[`src/verdikt/answers/`](../src/verdikt/answers/) folder: counting words and sentences
+(`text.py`), what a checked answer is (`results.py`), reading one answer (`parser.py`) and the
+count of the rulings (`count.py`).
 
 ### What is forgiven
 
@@ -662,7 +665,7 @@ From the project folder, with the virtual environment active (see "Run it locall
 [README](../README.md#run-it-locally)), run the command below. With uv, put `uv run` in front.
 
 ```sh
-python -m verdikt.fake_demo
+python -m verdikt.demos.fake
 ```
 
 It reads each simulated answer back, prints "Read back: OK" for each, and ends with the count
@@ -761,8 +764,8 @@ From the project folder, with the virtual environment active (see "Run it locall
 [README](../README.md#run-it-locally)), run the commands below. With uv, put `uv run` in front.
 
 ```sh
-python -m verdikt.hearing_demo
-python -m verdikt.hearing_demo --failures
+python -m verdikt.demos.hearing
+python -m verdikt.demos.hearing --failures
 ```
 
 Both work offline and cost nothing: they always use the fake client. The first runs one full
@@ -844,14 +847,17 @@ the app stops, it closes them again, after the hearings have stopped.
 
 ## How the code is organized (folders by job)
 
-The three biggest parts of the code (the connection to the models, the lineup and the hearing
-engine) each started as one long file that did several jobs. Each is now a folder, with one
-file per job, like a filing cabinet with one drawer per topic instead of one overfull drawer.
+The biggest parts of the code each started as one long file that did several jobs. Each is now
+a folder, with one file per job, like a filing cabinet with one drawer per topic instead of one
+overfull drawer. The first round did the connection to the models, the lineup and the hearing
+engine; the second did the prompts, the answer checks and the demos. The demos now run as
+`python -m verdikt.demos.<name>`, for example `python -m verdikt.demos.hearing`.
 
 Nothing the app does changed. The rest of the code still asks each folder for what it needs by
 the same names as before, so no other part had to change. To prove it, every test still passes,
 the demos print exactly what they printed before, and the case text and prompts are unchanged.
-The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md).
+The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md)
+and [`docs/verification/refactor-2-packages.md`](verification/refactor-2-packages.md).
 
 ## How work is planned (OpenSpec)
 

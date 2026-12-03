@@ -1,5 +1,5 @@
-from verdikt import prompts_demo
 from verdikt.case import CASE
+from verdikt.demos import prompts as prompts_demo
 
 
 def test_demo_prints_every_speaker_offline(capsys):
