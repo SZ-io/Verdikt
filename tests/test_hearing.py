@@ -576,6 +576,28 @@ async def test_judges_never_see_a_ruling():
         assert not any(ruling in text for ruling in rulings)
 
 
+async def test_a_repaired_judge_sees_only_its_own_earlier_reply():
+    lineup = multi_lineup()
+    judge = JUDGES[0]
+    model = lineup.model_for(judge)
+    broken = "Verdict: JUSTIFIED\nMain principle: Only two sections here."
+    client = FakeClient({model: [Reply(broken), Answer()]})
+
+    result, _ = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FINISHED
+    record = result.speaker(judge)
+    assert [a.purpose for a in record.attempts] == [Purpose.FIRST, Purpose.REPAIR]
+    first, repair = calls_to(client, model)
+    assert not RULING_LINE.search(text_of(first))
+    assert {"role": "assistant", "content": broken} in repair
+    own_lines = set(RULING_LINE.findall(broken))
+    assert set(RULING_LINE.findall(text_of(repair))) <= own_lines
+    others = [result.speaker(key).raw_text for key in JUDGES if key != judge]
+    for messages in (first, repair):
+        assert not any(ruling in text_of(messages) for ruling in others)
+
+
 def answers_of(result):
     return {record.key: record.raw_text for record in result.speakers}
 

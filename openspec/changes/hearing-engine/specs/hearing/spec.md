@@ -23,7 +23,11 @@ A hearing SHALL take the model client and a drawn lineup from its caller. It SHA
 
 #### Scenario: Judges never see a ruling
 - **WHEN** a hearing finishes
-- **THEN** no judge's messages contain another judge's ruling text, or a line that is only an actual verdict ("Verdict: JUSTIFIED" or "Verdict: NOT JUSTIFIED"); the answer format's instruction line for the verdict is allowed
+- **THEN** no judge ever sees another judge's ruling or verdict: a judge's first call has no line that is only an actual verdict ("Verdict: JUSTIFIED" or "Verdict: NOT JUSTIFIED"), and no judge's call contains another judge's ruling text; the answer format's instruction line for the verdict is allowed
+
+#### Scenario: A repaired judge sees only its own earlier reply
+- **WHEN** a judge's first answer has a verdict line but is missing sections, and its repair succeeds
+- **THEN** its repair call contains its own earlier reply, any line in its calls that is only an actual verdict comes from that reply, and no other judge's ruling text appears in any of its calls
 
 #### Scenario: Two hearings share nothing
 - **WHEN** two hearings run one after the other with the same seed, the same client and freshly drawn lineups
