@@ -202,6 +202,7 @@ These run in the terminal, use simulated answers and cost nothing:
 | Hidden reasoning ("thinking") tokens are capped on every call | Built |
 | Tests and demos run offline with the fake client, so they never spend credits | Built |
 | No API key on the hosting service: the live site makes no model calls | Built |
+| At most a few hearings run at once (`MAX_RUNNING_HEARINGS`, default 3); a start over the limit is refused at once, with no queue | Built (step 8, PR #60) |
 | A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
 | A hard credit limit on the OpenRouter key, as the last line of defense | Planned (step 13) |
 

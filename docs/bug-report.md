@@ -309,8 +309,9 @@ Bugs we found and how we fixed them.
 ## Open
 
 - [ ] **B11. A shared global cache could cause problems when several hearings run at once.**
-  Found: health check. Fix at: step 8, PR 4 (#53).
+  Found: health check. Fixed in: PR #60, awaiting review.
   Fix: create the cache once when the app starts.
+  Note: the module-level catalog in src/verdikt/lineup.py is gone. The app's lifespan (src/verdikt/main.py) creates one `ModelCatalog` and passes it to every lineup through the runner. `lineup_from_settings` raises `ValueError` when the catalog check is on and no catalog is passed. A lock and a fetch counter in `ModelCatalog.model_ids()` make callers asking together share one fetch, and also its failure (tests/test_catalog.py).
 - [ ] **B12. Measured response time includes waiting between retries.**
   Found: health check. Fix at: step 10.
   Fix: measure only the successful attempt and record how many attempts it took.
@@ -321,10 +322,10 @@ Bugs we found and how we fixed them.
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
 - [ ] **B46. An abandoned model stream keeps running, and the app has no startup or shutdown setup.**
-  Found: pre-step-8 audit. Fix at: step 8.
+  Found: pre-step-8 audit. Fixed in: PR #57 (engine streams) and PR #60 (lifespan), awaiting review.
   Problem: if the caller stops reading a stream, nothing closes the connection. Shared resources (the catalog cache, B11) have no place to be created and closed with the app.
   Fix: close abandoned streams; create and close shared resources in the app's startup and shutdown (lifespan), which also fixes B11.
-  Note: partly done. Engine streams closed in PR #57: the hearing engine reads every model stream inside `contextlib.aclosing`, and the streams of speakers cancelled when a hearing stops are closed. The lifespan half is step 8, PR 4 (#53).
+  Note: engine streams closed in PR #57: the hearing engine reads every model stream inside `contextlib.aclosing`, and the streams of speakers cancelled when a hearing stops are closed. Lifespan half fixed in: PR #60, awaiting review. A FastAPI lifespan (src/verdikt/main.py) loads settings, creates one model client, one catalog and the runner. On shutdown the runner cancels running hearings, so their streams are closed, and ends every reader; then the client is closed. A reader leaving never stops a hearing: each hearing is its own task (src/verdikt/runner.py; tests/test_runner.py, tests/test_app.py).
 - [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
@@ -338,6 +339,7 @@ Bugs we found and how we fixed them.
   Problem: the advocate prompt says "recognisably yourself" and the judge prompt says "favours either" (src/verdikt/prompts.py); the helper that makes tag-like text harmless is named `_neutralise`, and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [ ] **B77. The judge isolation tests catch only a leaked ruling copied whole, not part of one.**
-  Found: re-check of PR #57. Fix at: step 8, PR 4 (#53), or any later PR that touches tests/test_hearing.py (minor; the engine has no path for a leak today).
+  Found: re-check of PR #57 (minor; the engine has no path for a leak today). Fixed in: PR #60, awaiting review.
   Problem: the scenarios say no judge's call contains "another judge's ruling text" (openspec/changes/hearing-engine/specs/hearing/spec.md:26, 30), but `test_judges_never_see_a_ruling` (tests/test_hearing.py:576) and `test_a_repaired_judge_sees_only_its_own_earlier_reply` (tests/test_hearing.py:597-598, the check on line 598) check only `ruling in text`, the whole raw reply as one substring. Shown with a scratch mutation that adds another judge's ruling without its verdict line (or any one section of it) to the repair call: the new test still passes. A full leaked ruling, or an extra verdict line that differs from the judge's own, is caught.
   Fix: also check that no section value of another judge's parsed ruling (for example its main principle and each reason, from `result.speaker(key).result.data`) appears in the judge's calls. The fake rulings share sentences from one small pool, so check section values, not single sentences.
+  Note: fixed in PR #60, awaiting review, in a different way from the fix above. The fake client builds each section of a ruling from one or two sentences out of a pool of six, so two judges can share a whole section value by chance, and checking section values could give a false alarm. Instead, both tests give each judge a scripted ruling whose every sentence carries a word unique to that judge (`unique_ruling`, tests/test_hearing.py). They then check that no judge's calls contain any sentence of another judge's ruling. The whole-ruling and verdict-line checks stay. A scratch mutation in hearing.py that adds one section (the doubt) of another judge's ruling to a repair call makes the repaired-judge test fail; it was reverted.

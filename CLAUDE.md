@@ -77,9 +77,10 @@ src/verdikt/
   lineup.py      choose seven distinct models per hearing
   hearing.py     the hearing engine: run one hearing, report events through a callback, return its record
   answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
+  runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
-  main.py        FastAPI app and routes
+  main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
   fake_demo.py, lineup_demo.py, prompts_demo.py, hearing_demo.py   offline demo scripts (python -m verdikt.<name>)
   static/, templates/
 tests/
