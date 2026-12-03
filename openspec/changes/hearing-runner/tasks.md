@@ -24,7 +24,7 @@
 
 ## 5. Judge isolation catches a partial leak (B77)
 
-- [ ] 5.1 In `tests/test_hearing.py`, add a helper that builds a valid ruling of sentences unique to one judge (design D10), and use it in `test_judges_never_see_a_ruling` and `test_a_repaired_judge_sees_only_its_own_earlier_reply`, keeping the whole-ruling and verdict-line checks. Verify that both tests pass; that the helper's rulings read back with no errors; and, with a scratch mutation in `hearing.py` that adds one section of another judge's ruling to a repair call, that the repaired-judge test fails (then revert the mutation and confirm `git diff src/` is empty)
+- [x] 5.1 In `tests/test_hearing.py`, add a helper that builds a valid ruling of sentences unique to one judge (design D10), and use it in `test_judges_never_see_a_ruling` and `test_a_repaired_judge_sees_only_its_own_earlier_reply`, keeping the whole-ruling and verdict-line checks. Verify that both tests pass; that the helper's rulings read back with no errors; and, with a scratch mutation in `hearing.py` that adds one section of another judge's ruling to a repair call, that the repaired-judge test fails (then revert the mutation and confirm `git diff src/` is empty)
 
 ## 6. Docs
 

@@ -562,18 +562,82 @@ async def test_advocates_run_at_the_same_time():
 
 RULING_LINE = re.compile(r"^Verdict: (?:JUSTIFIED|NOT JUSTIFIED)$", re.MULTILINE)
 
+# One word per judge, found nowhere else in a hearing, so any sentence of a judge's ruling that
+# reaches another judge can be spotted (B77). The fake client's own rulings share sentences from
+# a small pool, so they can't be used for this.
+UNIQUE_WORDS = ("Kestrel", "Heron", "Osprey")
+
+
+def unique_ruling(word: str, verdict: str = "NOT JUSTIFIED") -> tuple[str, list[str]]:
+    """A valid ruling whose every free-text section holds sentences carrying `word`.
+
+    Returns the ruling and its sentences. Every sentence is different, and none appears in
+    the case file, the prompts or another judge's ruling.
+    """
+    principle = f"The {word} ruling rests on one stated principle."
+    reasons = [
+        f"The {word} ruling gives its first reason here.",
+        f"The {word} ruling gives its second reason here.",
+    ]
+    objection = f"The {word} ruling weighs the strongest objection fairly."
+    doubt = f"The {word} ruling still has one honest doubt."
+    text = (
+        f"Verdict: {verdict}\n"
+        f"Main principle: {principle}\n"
+        f"Reasons:\n1. {reasons[0]}\n2. {reasons[1]}\n"
+        f"Strongest objection: {objection}\n"
+        f"Doubt: {doubt}"
+    )
+    return text, [principle, *reasons, objection, doubt]
+
+
+def test_unique_rulings_are_valid_and_share_no_sentence():
+    rulings = [unique_ruling(word) for word in UNIQUE_WORDS]
+
+    for text, sentences in rulings:
+        result = parse(JUDGE_FORMAT, text)
+        assert result.ok and not result.warnings
+        assert all(sentence in text for sentence in sentences)
+    every_sentence = [sentence for _, sentences in rulings for sentence in sentences]
+    assert len(set(every_sentence)) == len(every_sentence)
+
+
+def scripted_rulings(lineup, first_steps=None):
+    """A client that gives each judge its own unique ruling, after any steps given for it.
+
+    Returns the client and, per judge, its ruling text and sentences.
+    """
+    first_steps = first_steps or {}
+    rulings = {key: unique_ruling(word) for key, word in zip(JUDGES, UNIQUE_WORDS, strict=True)}
+    script = {
+        lineup.model_for(key): [*first_steps.get(key, []), Reply(rulings[key][0])] for key in JUDGES
+    }
+    return FakeClient(script), rulings
+
+
+def assert_no_sentence_of_another_judge(client, lineup, rulings):
+    for key in JUDGES:
+        for messages in calls_to(client, lineup.model_for(key)):
+            text = text_of(messages)
+            for other, (_, sentences) in rulings.items():
+                if other != key:
+                    assert not any(sentence in text for sentence in sentences), (key, other)
+
 
 async def test_judges_never_see_a_ruling():
     lineup = multi_lineup()
-    client = FakeClient({})
+    client, scripted = scripted_rulings(lineup)
 
     result, _ = await hear(client, lineup)
 
+    assert result.status is HearingStatus.FINISHED
     rulings = [result.speaker(key).raw_text for key in JUDGES]
+    assert rulings == [scripted[key][0] for key in JUDGES]
     for key in JUDGES:
         text = text_of(calls_to(client, lineup.model_for(key))[0])
         assert not RULING_LINE.search(text)
         assert not any(ruling in text for ruling in rulings)
+    assert_no_sentence_of_another_judge(client, lineup, scripted)
 
 
 async def test_a_repaired_judge_sees_only_its_own_earlier_reply():
@@ -581,7 +645,7 @@ async def test_a_repaired_judge_sees_only_its_own_earlier_reply():
     judge = JUDGES[0]
     model = lineup.model_for(judge)
     broken = "Verdict: JUSTIFIED\nMain principle: Only two sections here."
-    client = FakeClient({model: [Reply(broken), Answer()]})
+    client, scripted = scripted_rulings(lineup, {judge: [Reply(broken)]})
 
     result, _ = await hear(client, lineup)
 
@@ -596,6 +660,7 @@ async def test_a_repaired_judge_sees_only_its_own_earlier_reply():
     others = [result.speaker(key).raw_text for key in JUDGES if key != judge]
     for messages in (first, repair):
         assert not any(ruling in text_of(messages) for ruling in others)
+    assert_no_sentence_of_another_judge(client, lineup, scripted)
 
 
 def answers_of(result):
