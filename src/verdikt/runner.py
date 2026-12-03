@@ -89,6 +89,7 @@ class _Run:
     result: HearingResult | None = None
     task: asyncio.Task | None = None  # a strong reference, so the task is never collected
     ended: bool = False
+    released: bool = False  # its slot given back and its id listed as ended (exactly once)
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
     def add(self, event: RunnerEvent) -> None:
@@ -175,6 +176,9 @@ class HearingRunner:
         run = _Run(id=uuid.uuid4().hex)
         self._runs[run.id] = run
         run.task = asyncio.create_task(self._run(run, lineup), name=f"hearing-{run.id}")
+        # Runs however the task ends, even when it is cancelled before its first step, which
+        # never enters _run at all (B81).
+        run.task.add_done_callback(lambda task: self._task_done(run, task))
         return run.id
 
     async def _run(self, run: _Run, lineup: Lineup) -> None:
@@ -192,8 +196,22 @@ class HearingRunner:
             log.exception("Hearing %s crashed", run.id)
             self._stop(run, RunState.CRASHED, "crashed", CRASHED_MESSAGE)
         finally:
-            self._running -= 1
-            self._remember_ended(run)
+            self._release(run)  # at once, so a reader that sees the end can start another
+
+    def _task_done(self, run: _Run, task: asyncio.Task) -> None:
+        """The task's done-callback: covers a task cancelled before it ever ran."""
+        if task.cancelled():
+            self._stop(run, RunState.STOPPED, "shutdown", SHUTDOWN_MESSAGE)
+        self._release(run)
+
+    def _release(self, run: _Run) -> None:
+        """Give back the hearing's slot and list it as ended. Only once per hearing: both
+        _run's finally and the task's done-callback call this."""
+        if run.released:
+            return
+        run.released = True
+        self._running -= 1
+        self._remember_ended(run)
 
     def _stop(self, run: _Run, state: RunState, reason: str, message: str) -> None:
         """End a hearing the engine did not end, with the runner's own last event. Only once."""

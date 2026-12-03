@@ -20,6 +20,7 @@ from verdikt.llm import Fail, FailureKind, FakeClient, Hold
 from verdikt.runner import (
     CRASHED_MESSAGE,
     KEEP_FINISHED_HEARINGS,
+    SHUTDOWN_MESSAGE,
     HearingRunner,
     HearingStopped,
     RunnerBusy,
@@ -526,3 +527,28 @@ async def test_finished_hearings_are_left_alone():
     after = await events_of(runner, hearing_id)
     assert after == before
     assert not any(e.type == "hearing_stopped" for e in after)
+
+
+async def test_a_hearing_cancelled_before_it_ever_runs_frees_its_slot():
+    # B81: shutdown in the same step as the start, so the hearing's task never takes a step.
+    runner = make_runner()
+    hearing_id = await runner.start(seed=1)
+    await runner.aclose()
+
+    assert runner.running == 0
+    assert list(runner._ended).count(hearing_id) == 1
+    assert runner.status(hearing_id) is RunState.STOPPED
+    events = await events_of(runner, hearing_id)
+    assert events == [HearingStopped(reason="shutdown", message=SHUTDOWN_MESSAGE)]
+
+
+async def test_a_hearing_that_ends_normally_is_released_once():
+    runner = make_runner()
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await asyncio.sleep(0)  # let the task's done-callback run as well
+
+    assert runner.running == 0
+    assert list(runner._ended).count(hearing_id) == 1
+    await runner.aclose()
+    assert runner.running == 0
