@@ -435,6 +435,12 @@ Bugs we found and how we fixed them.
   Fix: in the same test, also `GET /docs` and check for 200 and an HTML content type.
   Note: fixed in this PR (#70), awaiting re-check. `test_the_api_docs_page_answers` (tests/test_stream.py) gets `/docs` and checks 200 and an HTML content type, next to the `/openapi.json` test.
   Re-check (PR #70): confirmed. Fixed: PR #70 (b4b64bf). `test_the_api_docs_page_answers` (tests/test_stream.py:700) checks 200 and `text/html`.
+- [x] **B100. The change's proposal still gives 400 only for a value that is not a whole number, without the 18-digit cap.**
+  Found: re-check of PR #70 (minor, docs only). Fix at: PR #70, before the archive commit.
+  Problem: openspec/changes/hearing-stream/proposal.md:12 says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more". The B96 fix (b4b64bf) added "in at most 18 digits" to the stream spec delta, design D3, docs/how-it-works.md, docs/architecture.md, the error message and the PR description, but not to the proposal. The archive keeps the proposal as the record of what the change delivers, so it would disagree with the spec next to it.
+  Fix: say "not a whole number of 0 or more in at most 18 digits" in proposal.md:12.
+  Note: fixed in this PR (#70), awaiting re-check. openspec/changes/hearing-stream/proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec and design D3 do.
+  Re-check (PR #70): confirmed. Fixed: PR #70 (14a4615). proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec delta (spec.md:78) and design D3 (design.md:63) do. Commits 74e5960, 14a4615 and 896ffdb change only docs/bug-report.md, proposal.md and docs/verification/step-10-hearing-page.md; `git diff b4b64bf HEAD -- src tests` is empty. pytest: 754 passed; ruff check, ruff format --check and openspec validate hearing-stream --strict pass.
 
 ## Open
 
@@ -456,8 +462,3 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
-- [ ] **B100. The change's proposal still gives 400 only for a value that is not a whole number, without the 18-digit cap.**
-  Found: re-check of PR #70 (minor, docs only). Fix at: PR #70, before the archive commit.
-  Problem: openspec/changes/hearing-stream/proposal.md:12 says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more". The B96 fix (b4b64bf) added "in at most 18 digits" to the stream spec delta, design D3, docs/how-it-works.md, docs/architecture.md, the error message and the PR description, but not to the proposal. The archive keeps the proposal as the record of what the change delivers, so it would disagree with the spec next to it.
-  Fix: say "not a whole number of 0 or more in at most 18 digits" in proposal.md:12.
-  Note: fixed in this PR (#70), awaiting re-check. openspec/changes/hearing-stream/proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec and design D3 do.
