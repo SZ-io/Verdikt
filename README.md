@@ -11,7 +11,8 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 > **In progress.** The live site shows the case file today. You cannot run a hearing there yet:
 > the hearing page is planned for step 10. See [what's built and what's next](#whats-built-and-whats-next).
 
-Screenshot of a hearing: planned (step 10).
+Screenshot of a hearing: planned (step 10). The page's design is ready: see the
+[mockup and its screenshots](docs/design/hearing-page.md).
 
 ## Contents
 
@@ -108,7 +109,7 @@ for free. The live site has no key yet, and makes no model calls.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | Planned |
+| 10 | Hearing page with live streaming | In progress (design mockup done) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -264,6 +265,7 @@ flowchart LR
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
 | [`docs/verification/`](docs/verification/) | How each finished step was planned, checked and reviewed | Done, grows each step |
 | [`docs/architecture.md`](docs/architecture.md) | For engineers: packages and their rules, one hearing step by step, failure handling, records and events, testing strategy | Done |
+| [`docs/design/`](docs/design/hearing-page.md) | The hearing page's design mockup: screenshots, speaker states, which event fills which part of the page | Done (current look; may be restyled) |
 
 ## Security, course and license
 

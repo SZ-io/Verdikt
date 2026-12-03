@@ -53,7 +53,7 @@ flowchart TD
   end
   runner -.-> db["db.py, models.py<br/>step 9, planned"]
   runner -.-> budget["budget.py<br/>step 11, planned"]
-  main -.-> page["hearing page and SSE<br/>step 10, planned"]
+  main -.-> page["hearing page and SSE<br/>step 10, planned<br/>design: docs/design/hearing-page.md"]
   classDef planned stroke-dasharray: 5 5
   class db,budget,page planned
 ```
@@ -322,7 +322,8 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
   through `app.state.runner.start(...)` and stream `runner.follow(id, start=n)` to the browser
   as Server-Sent Events. Events are already plain data, and `start=n` lets a page that
   reconnects carry on from the last event it got. The engine and runner should not need to
-  change.
+  change. The page's design, with the event-to-page contract (which event fills which part of
+  the page), is in [`docs/design/hearing-page.md`](design/hearing-page.md).
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without
