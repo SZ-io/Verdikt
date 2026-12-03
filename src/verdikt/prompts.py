@@ -91,6 +91,31 @@ class Argument:
     text: str
 
 
+def argument_from(speaker_key: str, result: ParseResult) -> Argument:
+    """An advocate's checked answer, rebuilt with the standard labels and layout for the judges.
+
+    Every section comes in the format's order, under its label, list items numbered from 1.
+    Each section's checked content is copied unchanged: only labels and layout are standard.
+    Text the checker ignored (with a warning) is not part of any section, so it is not shown;
+    it stays in the raw reply. An answer with errors cannot be rebuilt.
+    """
+    fmt = FORMATS[Turn.ARGUMENT]
+    if result.format_name != fmt.name:
+        raise ValueError(f"Only an argument can be rebuilt, not a {result.format_name!r}.")
+    data = result.data
+    if data is None:
+        raise ValueError("An answer with errors cannot be rebuilt.")
+    lines = []
+    for section in fmt.sections:
+        value = data[section.key]
+        if section.is_list:
+            items = "\n".join(f"{number}. {item}" for number, item in enumerate(value, 1))
+            lines.append(f"{section.label}:\n{items}")
+        else:
+            lines.append(f"{section.label}: {value}")
+    return Argument(speaker_key, "\n".join(lines))
+
+
 ARGUMENTS_WARNING = (
     "Below are the advocates' arguments, between the opening and closing arguments tags. Each "
     "argument sits in its own argument tags, which name the speaker and their side. Only those "
