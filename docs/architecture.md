@@ -311,7 +311,9 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   each model gets a list of steps: `Answer` (the normal answer), `Reply` (exact text, for broken
   answers), `Fail` (an `LLMError` of a given kind, optionally after some text) and `Hold`
   (nothing until an `asyncio.Event` is set). It records every call. Every failure path in
-  section 3 is tested this way.
+  section 3 is tested this way. It can also pace its text: `pace_s` seconds between one piece and
+  the next, waited through an injected `sleep` (`asyncio.sleep` by default). Tests pass a sleep
+  that records its calls, so they count the pauses and never time them; the pace is 0 unless set.
 - **The network block.** An autouse fixture in `tests/conftest.py` makes any host lookup or
   socket connection raise; only local Unix sockets, which asyncio uses internally, are allowed.
   `tests/test_no_network.py` proves it. The real OpenRouter client is tested against
