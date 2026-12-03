@@ -16,7 +16,7 @@ settled it: it keeps the verdicts apart.
 ## Decision
 
 No model and no code merges the rulings into one verdict. The only summary is a plain count,
-computed in code by `count_verdicts` in `answers.py`: one number per allowed verdict plus "not
+computed in code by `count_verdicts` in `answers/count.py`: one number per allowed verdict plus "not
 given", labeled "Count of rulings (not the court's verdict)". It has no winner, majority or
 verdict field. Judges never see each other's rulings.
 
@@ -32,3 +32,5 @@ verdict field. Judges never see each other's rulings.
   profiles stay visible.
 - Good: the count is plain code with tests, so it cannot be worded as a verdict by a model.
 - Bad: None recorded.
+
+Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged.

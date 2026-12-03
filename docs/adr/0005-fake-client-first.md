@@ -13,7 +13,7 @@ overtime".
 
 ## Decision
 
-`llm.py` has a `FakeClient` next to the real `OpenRouterClient`. It is offline, free and
+`llm/` has a `FakeClient` next to the real `OpenRouterClient`. It is offline, free and
 deterministic, and marks its text `[SIMULATED]`. With no `OPENROUTER_API_KEY` the app runs in
 demo mode with the fake client; every test uses it, and the real client is tested against
 `httpx.MockTransport`. Tests are also cut off from the network (PR
@@ -32,3 +32,5 @@ None recorded.
   every run (200 fake answers parse cleanly, PR #41).
 - Bad: how real models follow the prompts and the format is unknown until step 13 (intent,
   Assumptions).
+
+Note: file paths updated after the package refactor (PRs #63, #64); the decision is unchanged.
