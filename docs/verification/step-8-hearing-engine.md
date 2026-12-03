@@ -420,9 +420,10 @@ v6 and the fingerprints are unchanged.
 - Merge: see PR #60.
 
 ### Checks
-- Tests: 622 before, 665 after (43 new test cases, one of them the existing source check now
-  also run on `runner.py`; no existing test removed or weakened; the two judge isolation tests
-  keep every earlier check and add one). ruff check, ruff format --check
+- Tests: 622 before, 665 at the first push, 667 after the review fixes. That is 43 new test
+  cases at first (one of them the existing source check, now also run on `runner.py`), plus 2
+  for B81. No existing test was removed or weakened, and the two judge isolation tests keep
+  every earlier check and add one. ruff check, ruff format --check
   and `openspec validate --all --strict` pass. The prompt fingerprint test passes unchanged.
 - The suite also passes with CI's junk settings exported plus `MAX_RUNNING_HEARINGS=bogus`:
   no test reads settings when its file loads. `tests/conftest.py` now also ignores
@@ -472,10 +473,23 @@ v6 and the fingerprints are unchanged.
 - CI at merge: see PR #60.
 
 ### Review
-- Review pending.
+- The independent fresh-session review confirmed B11, B46 and B77. B77 was checked with a
+  scratch pytest plugin that leaks one sentence of another judge's ruling: both judge isolation
+  tests fail on the new sentence check. It found two problems, both fixed in this PR:
+  - B81: a hearing cancelled at shutdown before its task first ran never entered `_run`, so its
+    slot was never given back and it was never listed as ended (`running` stayed 1). Each
+    hearing's task now has a done-callback that ends it as "stopped" if needed and releases it.
+    `_run`'s `finally` releases it too, and a `released` flag makes sure this happens only once.
+    Two new tests: `test_a_hearing_cancelled_before_it_ever_runs_frees_its_slot` (start and
+    shut down in the same step; it failed before the fix) and
+    `test_a_hearing_that_ends_normally_is_released_once`. Tests: 667 after the fix.
+  - B82: SECURITY.md's list of protections did not have the new limit. Its Cost section now
+    lists `MAX_RUNNING_HEARINGS`, matching the README.
+- Re-check pending.
 
 ### Open items carried forward
-- B11, B46 and B77: fixed in this PR, awaiting review.
+- B11, B46 and B77: fixed in this PR, confirmed by the review.
+- B81 and B82: fixed in this PR, awaiting re-check.
 - B71 (British spelling in two prompt words and one helper name): the next PR that changes
   prompt text.
 - Routes, Server-Sent Events and the hearing page: step 10. Saving hearings: step 9. Per-visitor

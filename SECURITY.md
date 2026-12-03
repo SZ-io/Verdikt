@@ -30,6 +30,8 @@ roadmap step that adds them.
   free. All tests and demo scripts run this way, and the tests clear any model settings first.
 - Every model call must set `max_tokens`, and the hidden "thinking" is capped as well, so no
   single answer can grow without limit.
+- At most a few hearings run at once: `MAX_RUNNING_HEARINGS`, 3 by default. A start over the
+  limit is refused at once, with no queue (`src/verdikt/runner.py`).
 - Planned (step 11): a cost ceiling per hearing, a limit per visitor and a daily cap.
 - Planned (step 13, before the first real hearing): a hard credit limit on the key in the
   OpenRouter dashboard, as the last line of defence.
