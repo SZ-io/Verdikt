@@ -37,9 +37,9 @@
 
 ## 7. Docs
 
-- [ ] 7.1 Add a section to `docs/how-it-works.md` in plain language: starting a hearing from the web (mode only), following it live, picking up after a dropped connection, the "too busy", "not found" and "demo mode only" replies, the keep-alive, and that a redeploy cuts off a hearing being watched; update its "Not built yet" lines. Verify each statement against the specs
-- [ ] 7.2 Update `docs/architecture.md`: section 4 (graceful shutdown and open streams), section 7 (step 10: routes and stream built, the page still to come) and section 1's diagram (the routes no longer planned; the page still planned). Verify the three Mermaid diagrams still render on GitHub after the push
-- [ ] 7.3 Update `docs/roadmap.md` (step 10: add this PR; step 13: the true 15 s keep-alive check on the live site) and add this PR's section to `docs/verification/step-10-hearing-page.md` (issue #67, OpenSpec change `hearing-stream`, branch `feat/hearing-stream`, "Merge: see PR #<n>", test count, tests per requirement, `PROMPT_VERSION` unchanged, the live-site `curl -N` check, the keep-alive check moved to step 13, review pending). Verify both link the PR
+- [x] 7.1 Add a section to `docs/how-it-works.md` in plain language: starting a hearing from the web (mode only), following it live, picking up after a dropped connection, the "too busy", "not found" and "demo mode only" replies, the keep-alive, and that a redeploy cuts off a hearing being watched; update its "Not built yet" lines. Verify each statement against the specs
+- [x] 7.2 Update `docs/architecture.md`: section 4 (graceful shutdown and open streams), section 7 (step 10: routes and stream built, the page still to come) and section 1's diagram (the routes no longer planned; the page still planned). Verify the three Mermaid diagrams still render on GitHub after the push
+- [x] 7.3 Update `docs/roadmap.md` (step 10: add this PR; step 13: the true 15 s keep-alive check on the live site) and add this PR's section to `docs/verification/step-10-hearing-page.md` (issue #67, OpenSpec change `hearing-stream`, branch `feat/hearing-stream`, "Merge: see PR #<n>", test count, tests per requirement, `PROMPT_VERSION` unchanged, the live-site `curl -N` check, the keep-alive check moved to step 13, review pending). Verify both link the PR
 
 ## 8. Integration check
 

@@ -308,8 +308,9 @@ settings, `SINGLE_MODELS`, chosen by the owner, in order:
   chosen; typing in any other name is refused with a clear message.
 - The **rest** of the list, in order, are the spares.
 - The list must hold at least two different models (one for the hearing and one spare). The
-  settings refuse an empty list when the program starts, and a hearing refuses a list with only
-  one model.
+  settings refuse a shorter list when the program starts, so the app does not start at all with
+  an empty list, one model, or the same model twice. A hearing checks again, because the live
+  catalog can drop a model after the app has started.
 
 For now the list holds two made-up names, `fake/single-model-1` and `fake/single-model-2`, so
 single-model mode also works offline and for free. A real name goes in just before the first
@@ -361,7 +362,9 @@ It works offline and costs nothing. It prints:
 
 - Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
   hearing.
-- Choosing the mode, or the single model, for one hearing on the website.
+- Choosing the mode on the website's page (step 10, the hearing page). The web address that
+  starts a hearing already takes the mode (see "Starting and following a hearing from the web").
+  A visitor cannot choose the single model.
 
 ## What each speaker is told (the prompts)
 
@@ -758,8 +761,9 @@ While the hearing runs, the engine reports each step as it happens: a speaker st
 arrives, a call ends or fails, a repair is asked for, a speaker switches models, a ruling is
 done, the count, the end. Text is sent straight away, before it is checked, and each piece is
 marked with its try number. If that try then fails, a reader simply drops its text. The engine
-never waits for whoever is listening, so a slow or broken page cannot hold up a hearing. The
-live page itself comes in step 10; its design, with pictures, is in
+never waits for whoever is listening, so a slow or broken page cannot hold up a hearing. These
+reports already reach a browser, one by one (see "Starting and following a hearing from the
+web"). The live page that shows them is the rest of step 10; its design, with pictures, is in
 [`design/hearing-page.md`](design/hearing-page.md).
 
 ### Try it yourself
@@ -780,8 +784,8 @@ picks another seed.
 
 ### Not built yet
 
-- Running hearings from the website: the live hearing page (step 10). Running a hearing in the
-  background is built (see the next section).
+- The live hearing page (step 10). Running a hearing in the background, and starting and
+  following it through web addresses, are built (see the next two sections).
 - Saving hearings (step 9).
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
@@ -845,9 +849,75 @@ the app stops, it closes them again, after the hearings have stopped.
 
 ### Not built yet
 
-- The web addresses and the page to start and follow a hearing (step 10).
+- The page to start and follow a hearing (step 10). The web addresses it uses are built (see
+  the next section).
 - Saving hearings, so they survive a restart (step 9).
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
+
+## Starting and following a hearing from the web (the routes and the live stream)
+
+### What it is
+
+Two web addresses let a browser use the runner. One starts a hearing; the other sends that
+hearing's events to the browser as they happen. The page that uses them is the next part of
+step 10. The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
+
+### Starting a hearing
+
+The browser sends a short request to `/hearings` saying which mode it wants: `multi` (seven
+different models) or `single` (one model for all seven). The mode is the only thing a visitor
+chooses: asking for a particular model or seed is refused, and so is a request that leaves the
+mode out. The app answers at once with the new hearing's id and the address of its page,
+`/hearings/<id>`.
+
+Some answers say no, each with a short message:
+
+- **Too busy, or shutting down** (code 503): too many hearings are already running, or the app
+  is restarting. The answer says to try again in 30 seconds. No hearing is started.
+- **Demo mode only** (code 403): while a real OpenRouter key is set, the site refuses to start
+  hearings. It stays this way until the spending limits of step 11 exist, so no visitor can
+  spend real money. In demo mode a hearing uses the free, offline fake models.
+
+### Following a hearing live
+
+The browser opens `/hearings/<id>/events` and keeps the connection open. The app sends each
+event (a speaker starting, a piece of text, a ruling, the end) the moment it happens, using a
+standard way for a server to keep sending to a browser, called **Server-Sent Events**. Each
+event is sent exactly as the runner holds it, numbered from 0 in the order it happened. When the
+hearing ends, the stream ends. A hearing that broke or was stopped ends with its "hearing
+stopped" event.
+
+- **Picking up after a dropped connection.** A browser that loses the connection reconnects by
+  itself and says the number of the last event it got. The app then sends from the next one:
+  nothing is repeated and nothing is missed. If the hearing is over and the browser already has
+  every event, the app answers "nothing more" (code 204), which tells the browser to stop
+  reconnecting. A number that is not a whole number of 0 or more is refused (code 400).
+- **Not found** (code 404): there is no hearing with that id. Hearings live only in the app's
+  memory, so one may have been forgotten (only the last 20 that ended are kept) or lost in a
+  restart. This is decided before any stream starts.
+- **Keep-alive.** A judge can think for a long time. When nothing has been sent for 15 seconds,
+  the app sends a short note that carries no event, so that nothing in between (a proxy, the
+  browser) closes the quiet connection.
+- **Leaving.** Closing the page closes the connection; the hearing goes on without the viewer,
+  and nothing is left running for that connection.
+
+We first used the live-stream helper that comes with FastAPI, the web framework. Testing showed
+that it wrote an error to the server's log whenever a viewer left in the middle of a stream, so
+we replaced it with about 60 lines of our own that do the same job.
+
+### When a new version is put live
+
+When a new version of the site goes live, the old copy waits at most 10 seconds for open
+connections before it stops. A visitor watching a hearing at that moment is cut off without a
+"hearing stopped" event, and reconnecting finds nothing, because the restart forgets every
+hearing until step 9 saves them. Without the limit, one open stream could hold up the release.
+
+### Not built yet
+
+- The hearing page with the start form (the rest of step 10).
+- Limits per visitor and a limit on open streams (step 11).
+- Checking the 15-second keep-alive on the live site, with real models whose judges think long
+  enough (step 13).
 
 ## How the code is organized (folders by job)
 
@@ -941,6 +1011,9 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
   lets people follow them.
 - **Background**: running on its own, without anyone waiting for it or watching it.
 - **Hearing id**: the long random name a hearing gets when it starts, used to find it again.
+- **Server-Sent Events**: a standard way for a server to keep sending messages to a browser over
+  one open connection, used to show a hearing live.
+- **Keep-alive**: a short note sent on a quiet connection so that nothing in between closes it.
 - **Attempt**: one call to a model for one speaker, a first try or a repair.
 - **Event**: a short message the engine sends while a hearing runs, such as "text arrived" or
   "this speaker switched models".

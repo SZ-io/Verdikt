@@ -109,7 +109,7 @@ for free. The live site has no key yet, and makes no model calls.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup done) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream done) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -129,8 +129,9 @@ Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.m
 | Delivery | Docker, GitHub Actions, Render |
 | Planning | [OpenSpec](openspec/) |
 
-Planned: SQLModel with SQLite locally and Postgres in production (step 9), and Server-Sent
-Events for live speeches (step 10).
+Live events reach the browser as Server-Sent Events, through a small streaming response of our
+own in `main.py` (step 10). Planned: SQLModel with SQLite locally and Postgres in production
+(step 9).
 
 ## Run it locally
 
