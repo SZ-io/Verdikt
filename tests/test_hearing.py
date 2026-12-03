@@ -5,11 +5,17 @@ Every model failure is scripted with the fake client; nothing here reaches the n
 
 import asyncio
 import copy
+import json
+import re
 
 import pytest
 from pydantic import TypeAdapter
 
-from verdikt.answers import count_verdicts, parse
+# Shared with the prompt tests (tests/ is on the path): one argument block, and anything shaped
+# like a model id.
+from test_prompts import ARGUMENT_BLOCK, MODEL_ID
+
+from verdikt.answers import COUNT_LABEL, count_verdicts, parse
 from verdikt.case import CASE
 from verdikt.config import HearingMode, Settings
 from verdikt.hearing import (
@@ -30,10 +36,10 @@ from verdikt.hearing import (
     TextPiece,
     run_hearing,
 )
-from verdikt.lineup import draw_lineup, draw_single_lineup
+from verdikt.lineup import Pool, draw_lineup, draw_single_lineup
 from verdikt.llm import Answer, Fail, FailureKind, FakeClient, Hold, Reply, Usage
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
-from verdikt.prompts import advocate_messages, repair_messages
+from verdikt.prompts import PROMPT_VERSION, advocate_messages, repair_messages
 
 # Generous: a fake hearing takes milliseconds. Only stops a test that would otherwise hang.
 HANG_GUARD_S = 10
@@ -403,3 +409,438 @@ async def test_no_spare_left_counts_as_not_given():
     assert result.status is HearingStatus.FINISHED
     assert result.speaker(JUDGES[0]).status is SpeakerStatus.NOT_GIVEN
     assert result.count.not_given == 1
+
+
+# --- The hearing: order and isolation ------------------------------------------------------
+
+
+def text_of(messages):
+    return "\n".join(m["content"] for m in messages)
+
+
+async def test_advocates_get_only_their_own_messages():
+    lineup = multi_lineup()
+    client = FakeClient({})
+
+    await hear(client, lineup)
+
+    for rep in CASE.representatives:
+        calls = calls_to(client, lineup.model_for(rep.key))
+        assert calls[0] == advocate_messages(rep)
+        assert all("<argument" not in text_of(messages) for messages in calls)
+
+
+async def test_judges_come_after_every_argument():
+    lineup = multi_lineup()
+    client = FakeClient({})
+
+    await hear(client, lineup)
+
+    rep_models = {lineup.model_for(key) for key in ADVOCATES}
+    judge_models = {lineup.model_for(key) for key in JUDGES}
+    order = [model for model, _ in client.calls]
+    last_advocate = max(i for i, model in enumerate(order) if model in rep_models)
+    first_judge = min(i for i, model in enumerate(order) if model in judge_models)
+    assert last_advocate < first_judge
+    for model in judge_models:
+        (messages,) = calls_to(client, model)
+        assert len(ARGUMENT_BLOCK.findall(text_of(messages))) == len(ADVOCATES)
+
+
+async def test_advocates_run_at_the_same_time():
+    lineup = multi_lineup()
+    rep_models = {lineup.model_for(key) for key in ADVOCATES}
+    gate = asyncio.Event()
+    client = FakeClient({model: [Hold(gate)] for model in rep_models})
+
+    async def open_when_all_four_have_called():
+        while sum(model in rep_models for model, _ in client.calls) < len(ADVOCATES):
+            await asyncio.sleep(0)
+        gate.set()
+
+    opener = asyncio.create_task(open_when_all_four_have_called())
+    result, _ = await hear(client, lineup)
+    await opener
+
+    assert result.status is HearingStatus.FINISHED
+
+
+RULING_LINE = re.compile(r"^Verdict: (?:JUSTIFIED|NOT JUSTIFIED)$", re.MULTILINE)
+
+
+async def test_judges_never_see_a_ruling():
+    lineup = multi_lineup()
+    client = FakeClient({})
+
+    result, _ = await hear(client, lineup)
+
+    rulings = [result.speaker(key).raw_text for key in JUDGES]
+    for key in JUDGES:
+        text = text_of(calls_to(client, lineup.model_for(key))[0])
+        assert not RULING_LINE.search(text)
+        assert not any(ruling in text for ruling in rulings)
+
+
+def answers_of(result):
+    return {record.key: record.raw_text for record in result.speakers}
+
+
+async def test_two_hearings_share_nothing():
+    client = FakeClient({})
+    first, _ = await hear(client, multi_lineup(seed=5))
+    first_calls = list(client.calls)
+    client.calls.clear()
+
+    second, _ = await hear(client, multi_lineup(seed=5))
+
+    assert answers_of(first) == answers_of(second)
+    key = lambda call: json.dumps(call)  # noqa: E731
+    assert sorted(client.calls, key=key) == sorted(first_calls, key=key)
+
+
+async def test_a_lineup_without_every_speaker_is_refused():
+    lineup = multi_lineup()
+    lineup.assignments.pop()
+
+    with pytest.raises(ValueError):
+        await run_hearing(FakeClient(), lineup)
+
+
+# --- The judges' argument order ------------------------------------------------------------
+
+
+def orders(result):
+    return {key: result.speaker(key).argument_order for key in JUDGES}
+
+
+async def test_same_seed_gives_the_same_orders():
+    first, _ = await hear(FakeClient(), multi_lineup(seed=11))
+    second, _ = await hear(FakeClient(), multi_lineup(seed=11))
+
+    assert orders(first) == orders(second)
+    assert all(order is not None for order in orders(first).values())
+
+
+async def test_each_judge_reads_in_its_own_recorded_order():
+    lineup = multi_lineup(seed=3)
+    client = FakeClient({})
+    keys_by_name = {rep.name: rep.key for rep in CASE.representatives}
+
+    result, _ = await hear(client, lineup)
+
+    for key in JUDGES:
+        order = result.speaker(key).argument_order
+        assert sorted(order) == sorted(ADVOCATES)
+        (messages,) = calls_to(client, lineup.model_for(key))
+        blocks = ARGUMENT_BLOCK.findall(text_of(messages))
+        assert tuple(keys_by_name[name] for name, _, _ in blocks) == order
+
+
+async def test_some_seed_gives_judges_different_orders():
+    for seed in range(20):
+        result, _ = await hear(FakeClient(), multi_lineup(seed=seed))
+        if len(set(orders(result).values())) > 1:
+            return
+    pytest.fail("Twenty seeds gave every judge the same order.")
+
+
+async def test_the_order_does_not_depend_on_the_mode():
+    multi, _ = await hear(FakeClient(), multi_lineup(seed=21))
+    single, _ = await hear(FakeClient(), single_lineup(seed=21))
+
+    assert orders(multi) == orders(single)
+
+
+# --- Stopping ------------------------------------------------------------------------------
+
+
+async def test_an_advocate_without_an_argument_fails_the_hearing():
+    lineup = multi_lineup()
+    rep = ADVOCATES[1]
+    model, spare = lineup.model_for(rep), next_spare(lineup, rep)
+    broken = [Reply(BROKEN_ARGUMENT), Reply(BROKEN_ARGUMENT)]
+    client = FakeClient({model: broken, spare: list(broken)})
+
+    result, events = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FAILED
+    assert result.failure.reason is FailureReason.ADVOCATE_WITHOUT_ARGUMENT
+    assert result.failure.speaker_key == rep
+    assert rep in result.failure.message
+    judge_models = {lineup.model_for(key) for key in JUDGES}
+    assert not any(model in judge_models for model, _ in client.calls)
+    assert all(result.speaker(key).status is SpeakerStatus.NOT_RUN for key in JUDGES)
+    assert result.count is None
+    assert events[-1].type == "hearing_failed"
+    assert not [e for e in events if e.type == "count"]
+
+
+async def test_a_judge_without_a_ruling_is_not_given():
+    lineup = multi_lineup()
+    judge = JUDGES[1]
+    client = FakeClient(
+        {
+            lineup.model_for(judge): [Fail(FailureKind.PROVIDER)],
+            next_spare(lineup, judge): [Fail(FailureKind.INCOMPLETE)],
+        }
+    )
+
+    result, events = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FINISHED
+    assert result.speaker(judge).status is SpeakerStatus.NOT_GIVEN
+    assert result.speaker(judge).result is None
+    assert result.count.not_given == 1
+    assert sum(result.count.counts.values()) == len(JUDGES) - 1
+    done = [e for e in events if e.type == "ruling_done" and e.speaker_key == judge]
+    assert done[0].verdict is None
+
+
+async def test_auth_during_the_judges_keeps_finished_rulings_and_gives_no_count():
+    lineup = multi_lineup()
+    finished, stopped = JUDGES[0], JUDGES[1]
+    first_ruling_done = asyncio.Event()
+    client = FakeClient(
+        {lineup.model_for(stopped): [Hold(first_ruling_done, then=Fail(FailureKind.AUTH))]}
+    )
+
+    def emit(event):
+        if event.type == "ruling_done" and event.speaker_key == finished:
+            first_ruling_done.set()
+
+    async with asyncio.timeout(HANG_GUARD_S):
+        result = await run_hearing(client, lineup, emit=emit)
+
+    assert result.status is HearingStatus.FAILED
+    assert result.failure.reason is FailureReason.AUTH
+    assert result.failure.speaker_key == stopped
+    assert result.speaker(finished).status is SpeakerStatus.GIVEN
+    assert result.speaker(finished).result.ok
+    assert result.count is None
+
+
+async def test_spares_used_up_by_others_fail_the_hearing():
+    lineup = multi_lineup()
+    spares = len(lineup.spares[Pool.REPRESENTATIVE])
+    assert spares < len(ADVOCATES)
+    client = FakeClient({lineup.model_for(key): [Fail(FailureKind.PROVIDER)] for key in ADVOCATES})
+
+    result, _ = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FAILED
+    assert result.failure.reason is FailureReason.ADVOCATE_WITHOUT_ARGUMENT
+    left_out = result.speaker(result.failure.speaker_key)
+    assert left_out.status is SpeakerStatus.NOT_GIVEN
+    assert "No usable spare" in left_out.gave_up_reason
+
+
+async def test_running_speakers_are_cancelled_and_finished_answers_kept():
+    lineup = multi_lineup()
+    held, failing = ADVOCATES[0], ADVOCATES[-1]
+    never = asyncio.Event()  # the held advocate would wait forever
+    client = FakeClient(
+        {
+            lineup.model_for(held): [Hold(never)],
+            lineup.model_for(failing): [Fail(FailureKind.PROVIDER)],
+            next_spare(lineup, failing): [Fail(FailureKind.PROVIDER)],
+        }
+    )
+
+    result, events = await hear(client, lineup)  # returns: it does not wait for the held one
+
+    assert result.status is HearingStatus.FAILED
+    record = result.speaker(held)
+    assert record.status is SpeakerStatus.CANCELLED
+    assert record.attempts[-1].outcome is Outcome.CANCELLED
+    assert record.attempts[-1].usage is None
+    assert not result.cost_complete
+    for key in ADVOCATES[1:-1]:
+        assert result.speaker(key).status is SpeakerStatus.GIVEN
+        assert result.speaker(key).result.ok
+    cancelled = [e for e in events if e.type == "attempt_failed" and e.speaker_key == held]
+    assert cancelled[-1].outcome is Outcome.CANCELLED
+
+
+# --- The record ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "lineup", [multi_lineup(seed=4), single_lineup(seed=4)], ids=["multi", "single"]
+)
+async def test_a_finished_hearing_record(lineup):
+    lineup = copy.deepcopy(lineup)  # each run gets a fresh lineup
+
+    result, _ = await hear(FakeClient(), lineup)
+
+    assert result.status is HearingStatus.FINISHED
+    assert result.failure is None
+    assert (result.mode, result.seed) == (lineup.mode, 4)
+    assert result.prompt_version == PROMPT_VERSION
+    assert result.case_id == CASE.charge_sheet.case_id
+    assert [r.key for r in result.speakers] == ADVOCATES + JUDGES
+    assert all(len(r.attempts) == 1 and r.status is SpeakerStatus.GIVEN for r in result.speakers)
+    assert all(r.result.ok and r.raw_text for r in result.speakers)
+    assert [r.role for r in result.speakers] == [Role.ADVOCATE] * 4 + [Role.JUDGE] * 3
+    assert all(
+        r.starting_model == r.final_model == lineup.model_for(r.key) for r in result.speakers
+    )
+    assert result.count.label == COUNT_LABEL == "Count of rulings (not the court's verdict)"
+    assert sum(result.count.counts.values()) + result.count.not_given == len(JUDGES)
+    assert not result.switches and not result.single_model_with_substitution
+    assert result.cost_complete
+    assert result.total_input_tokens == sum(r.input_tokens for r in result.speakers) > 0
+
+
+async def test_switches_and_repairs_are_recorded_in_single_mode():
+    lineup = single_lineup()
+    first, second = "fake/single-model-1", "fake/single-model-2"
+    # The first advocate's call fails (a switch); the second's answer is broken (a repair).
+    client = FakeClient({first: [Fail(FailureKind.TRANSIENT), Reply(BROKEN_ARGUMENT)]})
+
+    result, _ = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FINISHED
+    assert [(s.speaker_key, s.old_model, s.new_model, s.reason) for s in result.switches] == [
+        (ADVOCATES[0], first, second, "transient")
+    ]
+    assert result.speaker(ADVOCATES[0]).final_model == second
+    assert [a.purpose for a in result.speaker(ADVOCATES[1]).attempts] == [
+        Purpose.FIRST,
+        Purpose.REPAIR,
+    ]
+    assert result.single_model_with_substitution
+
+
+async def test_a_real_record_round_trips():
+    lineup = multi_lineup()
+    client = FakeClient({lineup.model_for(JUDGES[0]): [Fail(FailureKind.PROVIDER)]})
+    result, _ = await hear(client, lineup)
+
+    assert HearingResult.model_validate(result.model_dump()) == result
+    assert HearingResult.model_validate_json(result.model_dump_json()) == result
+
+
+async def test_never_one_merged_verdict():
+    result, _ = await hear(FakeClient(), multi_lineup())
+
+    fields = set(HearingResult.model_fields)
+    assert not fields & {"verdict", "winner", "majority", "outcome", "decision"}
+    verdicts = [result.speaker(key).result.data["verdict"] for key in JUDGES]
+    assert len(verdicts) == len(JUDGES)
+
+
+# --- Events --------------------------------------------------------------------------------
+
+
+async def test_the_order_of_events():
+    result, events = await hear(FakeClient(), multi_lineup())
+
+    assert events[0].type == "hearing_started"
+    assert events[0].models == {r.key: r.starting_model for r in result.speakers}
+    assert events[-1].type == "hearing_finished"
+    assert events[-1].result == result
+    assert events[-2].type == "count"
+    for key in ADVOCATES + JUDGES:
+        mine = [e for e in events if getattr(e, "speaker_key", None) == key]
+        kinds = [e.type for e in mine]
+        assert kinds[0] == "attempt_started"
+        assert kinds[-2:] == [
+            "attempt_finished",
+            "argument_done" if key in ADVOCATES else "ruling_done",
+        ]
+        assert set(kinds[1:-2]) == {"text"}
+    adapter = TypeAdapter(HearingEvent)
+    assert all(adapter.validate_python(e.model_dump()) == e for e in events)
+
+
+async def test_text_of_a_failed_attempt_comes_before_its_failure():
+    lineup = multi_lineup()
+    rep = ADVOCATES[0]
+    client = FakeClient(
+        {lineup.model_for(rep): [Fail(FailureKind.PROVIDER, after_text="Half a speech")]}
+    )
+
+    _, events = await hear(client, lineup)
+
+    mine = [e for e in events if getattr(e, "speaker_key", None) == rep]
+    failed = next(e for e in mine if e.type == "attempt_failed")
+    assert failed.attempt == 1
+    before = mine[: mine.index(failed)]
+    after = mine[mine.index(failed) + 1 :]
+    assert all(e.attempt == 1 for e in before if e.type == "text")
+    assert any(e.type == "text" for e in before)
+    assert {e.attempt for e in after if e.type == "text"} == {2}
+
+
+async def test_the_live_text_adds_up_to_the_raw_answer():
+    lineup = multi_lineup()
+    client = FakeClient({lineup.model_for(ADVOCATES[2]): [Reply(BROKEN_ARGUMENT)]})
+
+    result, events = await hear(client, lineup)
+
+    for record in result.speakers:
+        accepted = next(a for a in record.attempts if a.outcome is Outcome.OK)
+        pieces = [
+            e.text
+            for e in events
+            if e.type == "text" and e.speaker_key == record.key and e.attempt == accepted.number
+        ]
+        assert "".join(pieces) == record.raw_text
+
+
+def without_timing(data):
+    """The record as plain data, with the measured times (which vary per run) removed."""
+    if isinstance(data, dict):
+        return {k: without_timing(v) for k, v in data.items() if k != "latency_s"}
+    if isinstance(data, list | tuple):
+        return [without_timing(v) for v in data]
+    return data
+
+
+async def test_a_broken_event_function_does_not_stop_the_hearing(caplog):
+    def broken(event):
+        raise RuntimeError("the reader broke")
+
+    calm, _ = await hear(FakeClient(), multi_lineup(seed=9))
+    async with asyncio.timeout(HANG_GUARD_S):
+        result = await run_hearing(FakeClient(), multi_lineup(seed=9), emit=broken)
+
+    assert without_timing(result.model_dump()) == without_timing(calm.model_dump())
+    assert sum("event function raised" in r.message for r in caplog.records) == 1
+
+
+# --- What reaches the models and the record ------------------------------------------------
+
+
+async def test_no_model_id_reaches_any_model():
+    lineup = multi_lineup()
+    client = FakeClient(
+        {
+            lineup.model_for(ADVOCATES[0]): [Reply(BROKEN_ARGUMENT)],
+            lineup.model_for(ADVOCATES[1]): [Fail(FailureKind.PROVIDER)],
+            lineup.model_for(JUDGES[0]): [Fail(FailureKind.TRANSIENT)],
+        }
+    )
+
+    result, _ = await hear(client, lineup)
+
+    assert result.switches and result.status is HearingStatus.FINISHED
+    models = {a.model for r in result.speakers for a in r.attempts}
+    for _, messages in client.calls:
+        text = text_of(messages)
+        assert not any(model in text for model in models)
+        assert not MODEL_ID.search(text), MODEL_ID.search(text)
+
+
+async def test_a_failure_is_recorded_with_the_clients_message():
+    lineup = multi_lineup()
+    model = lineup.model_for(JUDGES[2])
+    client = FakeClient({model: [Fail(FailureKind.BAD_REQUEST, status=413)]})
+
+    result, events = await hear(client, lineup)
+
+    attempt = result.speaker(JUDGES[2]).attempts[0]
+    assert attempt.error == f"{model}: scripted bad_request failure"
+    assert attempt.failure_kind is FailureKind.BAD_REQUEST
+    failed = next(e for e in events if e.type == "attempt_failed")
+    assert failed.failure_kind is FailureKind.BAD_REQUEST
