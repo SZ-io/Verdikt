@@ -20,6 +20,7 @@ Optionally, the pools are first checked against OpenRouter's live list of models
 that has been retired is not drawn. If the list cannot be read, the pools are used as they are.
 """
 
+import asyncio
 import logging
 import random
 import secrets
@@ -314,7 +315,11 @@ def _every_pool_keeps_a_spare(groups: list[tuple[list[str], int]], chosen: list[
 
 
 class ModelCatalog:
-    """Remembers OpenRouter's list of model ids for a while, so it is not fetched every hearing."""
+    """Remembers OpenRouter's list of model ids for a while, so it is not fetched every hearing.
+
+    The app creates one when it starts (main.py) and passes it to every lineup; there is no
+    catalog shared at module level (B11).
+    """
 
     def __init__(
         self,
@@ -327,24 +332,35 @@ class ModelCatalog:
         self._clock = clock
         self._ids: set[str] | None = None
         self._fetched_at = 0.0
+        # Hearings that start together share one refresh: one caller fetches, the others wait
+        # on the lock and then use what that fetch gave, even if it failed.
+        self._lock = asyncio.Lock()
+        self._fetches = 0  # how many fetches have ended
 
     async def model_ids(self) -> set[str] | None:
         """The listed model ids, or None if the list has never been read successfully.
 
-        A fresh copy is fetched at most once per ttl_s. If a refresh fails, the last good copy
-        is kept.
+        A fresh copy is fetched at most once per ttl_s, and only once for callers asking
+        together. If a refresh fails, the last good copy is kept, and a later call tries again.
         """
-        if self._ids is not None and self._clock() - self._fetched_at < self._ttl_s:
+        if self._fresh():
             return self._ids
-        try:
-            self._ids = await self._fetch()
-            self._fetched_at = self._clock()
-        except LLMError as exc:
-            log.warning("%s; using the last known list or the configured pools", exc)
+        fetches_before = self._fetches
+        async with self._lock:
+            if self._fetches != fetches_before or self._fresh():
+                return self._ids  # another caller fetched while this one waited
+            try:
+                self._ids = await self._fetch()
+                self._fetched_at = self._clock()
+            except LLMError as exc:
+                log.warning("%s; using the last known list or the configured pools", exc)
+            finally:
+                # Counted when the fetch ends, so every caller that was waiting sees it.
+                self._fetches += 1
         return self._ids
 
-
-_default_catalog = ModelCatalog()
+    def _fresh(self) -> bool:
+        return self._ids is not None and self._clock() - self._fetched_at < self._ttl_s
 
 
 async def lineup_from_settings(
@@ -362,8 +378,11 @@ async def lineup_from_settings(
     settings.hearing_mode; unknown text raises LineupError. A model may be passed only in
     single-model mode; it must be in SINGLE_MODELS and, when the catalog is checked, listed
     there. Only the lists the mode uses are checked against the catalog. Raises LineupError,
-    with the reason.
+    with the reason. With the catalog check on, the caller must pass its catalog: there is no
+    shared default, so a missing one raises ValueError.
     """
+    if settings.check_catalog and catalog is None:
+        raise ValueError("The catalog check is on, but no catalog was passed.")
     mode = _as_mode(mode) if mode is not None else settings.hearing_mode
     if mode == HearingMode.SINGLE:
         return await _single_lineup_from_settings(case, settings, model, seed, catalog)
@@ -376,7 +395,7 @@ async def lineup_from_settings(
     representative_pool = settings.representative_models
 
     if settings.check_catalog:
-        listed = await (catalog or _default_catalog).model_ids()
+        listed = await catalog.model_ids()
         if listed is None:
             log.warning("Model catalog unavailable; using the configured pools as they are")
         else:
@@ -404,7 +423,7 @@ async def _single_lineup_from_settings(
         raise LineupError(f"{model} is not in SINGLE_MODELS, so it cannot be chosen.")
 
     if settings.check_catalog:
-        listed = await (catalog or _default_catalog).model_ids()
+        listed = await catalog.model_ids()
         if listed is None:
             log.warning("Model catalog unavailable; using SINGLE_MODELS as it is")
         else:

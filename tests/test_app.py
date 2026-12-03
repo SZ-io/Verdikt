@@ -1,8 +1,14 @@
+import asyncio
+
+import pytest
 from fastapi.testclient import TestClient
 from markupsafe import escape
 
 from verdikt.case import CASE
+from verdikt.lineup import ModelCatalog
+from verdikt.llm import FakeClient, OpenRouterClient
 from verdikt.main import app
+from verdikt.runner import HearingRunner, RunnerClosed, RunState
 
 client = TestClient(app)
 
@@ -43,3 +49,73 @@ def test_stylesheet_is_served():
     response = client.get("/static/style.css")
 
     assert response.status_code == 200
+
+
+# --- The lifespan: shared resources created and closed with the app (B11, B46) -------------
+
+
+async def collect(runner, hearing_id):
+    return [event async for event in runner.follow(hearing_id)]
+
+
+def test_demo_mode_at_startup():
+    with TestClient(app) as started:
+        runner = app.state.runner
+        assert isinstance(runner._client, FakeClient)
+        assert isinstance(runner._catalog, ModelCatalog)
+        assert app.state.settings.demo_mode
+
+        hearing_id = started.portal.call(lambda: runner.start(seed=1))
+        events = started.portal.call(collect, runner, hearing_id)
+
+    assert events[-1].type == "hearing_finished"
+    assert runner.status(hearing_id) is RunState.FINISHED
+
+
+def test_a_key_at_startup_gives_the_real_client(monkeypatch):
+    # Any request would fail the test: conftest.py blocks the network.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
+
+    with TestClient(app):
+        client = app.state.runner._client
+        assert isinstance(client, OpenRouterClient)
+        assert not app.state.settings.demo_mode
+
+    assert client._http.is_closed
+
+
+class RecordingClient(FakeClient):
+    """The fake client, noting when it is closed."""
+
+    def __init__(self, log):
+        super().__init__()
+        self.log = log
+
+    async def aclose(self) -> None:
+        self.log.append("client closed")
+
+
+def test_shutdown_closes_the_runner_then_the_client(monkeypatch):
+    log = []
+    monkeypatch.setattr("verdikt.main.get_client", lambda settings: RecordingClient(log))
+    original_aclose = HearingRunner.aclose
+
+    async def noting_aclose(self):
+        await original_aclose(self)
+        log.append("runner closed")
+
+    monkeypatch.setattr(HearingRunner, "aclose", noting_aclose)
+
+    with TestClient(app) as started:
+        runner = app.state.runner
+        assert started.get("/healthz").status_code == 200
+
+    assert log == ["runner closed", "client closed"]
+    with pytest.raises(RunnerClosed):
+        asyncio.run(runner.start(seed=1))
+
+
+def test_pages_still_work_with_the_lifespan():
+    with TestClient(app) as started:
+        assert started.get("/").status_code == 200
+        assert started.get("/healthz").json() == {"status": "ok"}

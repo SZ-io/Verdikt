@@ -272,8 +272,10 @@ turned on once real models are in the pools.
 AI companies retire models from time to time. OpenRouter publishes a list of the models it
 currently offers, the **catalog**. Reading it is free and needs no password. When the check is
 switched on, any model in our pools that is no longer in the catalog is skipped before the
-draw. The list is remembered for an hour, so it is not fetched before every hearing. If the
-list cannot be reached, Verdikt uses the pools as they are and carries on.
+draw. The list is remembered for an hour, so it is not fetched before every hearing. The app
+keeps one copy of the list, created when it starts, and hearings that start at the same moment
+share one fetch. If the list cannot be reached, Verdikt uses the pools as they are and carries
+on.
 
 In single-model mode the same check applies to `SINGLE_MODELS`, and only to it (the pools are
 only checked in multi-model mode). Retired models are skipped before the choice, so if the first
@@ -737,7 +739,8 @@ The record holds everything, so a hearing can be studied afterwards:
 - tokens and cost per speaker and in total;
 - the count of the rulings, for a hearing that finished.
 
-There is never one overall verdict. The record is kept in memory for now; saving it is step 9.
+There is never one overall verdict. The record is kept in memory for now (see "Running hearings
+in the app" below); saving it is step 9.
 
 ### Watching it live
 
@@ -766,11 +769,74 @@ picks another seed.
 
 ### Not built yet
 
-- Running hearings from the website, and running a hearing in the background so it keeps going
-  if the browser closes (the next pull request).
-- The live hearing page (step 10) and saving hearings (step 9).
+- Running hearings from the website: the live hearing page (step 10). Running a hearing in the
+  background is built (see the next section).
+- Saving hearings (step 9).
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
+
+## Running hearings in the app (the runner)
+
+### What it is
+
+The runner is the part of the app that starts hearings and keeps track of them. The hearing
+engine runs one hearing when it is asked to and waits until it ends. A website needs more than
+that: a visitor starts a hearing, watches it, maybe closes the page, and maybe comes back. The
+runner handles all of that. The code is in [`src/verdikt/runner.py`](../src/verdikt/runner.py).
+
+### Starting a hearing
+
+Starting a hearing draws a fresh lineup and sets the hearing going **in the background**: it
+runs on its own, whether or not anyone is watching. Starting it gives back a long random
+**hearing id**, such as `3f9c0a…`, which is how the hearing is found again. Closing the page
+does not stop a hearing; it runs to its end.
+
+### Following a hearing
+
+Each hearing keeps a list of everything that has happened so far: the events described under
+"Watching it live" above. Anyone can follow it, and many people at once:
+
+- Someone who starts following late first gets everything from the beginning, then each new
+  event as it happens. They can also ask to start from a given point in the list, for example
+  after a lost connection.
+- Nothing is ever skipped.
+- A slow reader, or one who stops reading, never holds the hearing up: the hearing only adds to
+  its list and moves on.
+
+### Only a few at a time
+
+Only a few hearings may run at the same time: 3 unless the `MAX_RUNNING_HEARINGS` setting says
+otherwise. If that many are already running, a new one is refused straight away with a clear
+message. There is no waiting line. A hearing gives up its place when it ends, however it ends.
+
+### How long a hearing is kept
+
+The last 20 hearings that ended stay in the app's memory, with their record and every event.
+When another one ends, the oldest is forgotten. That keeps the memory the app uses small.
+
+### When the app stops
+
+When the app shuts down (for example when a new version is put live), it stops taking new
+hearings. Then it stops the ones still running, and gives each of them a last "hearing stopped"
+event, so everyone following knows it is over. If a hearing breaks because of a mistake in our
+code, it gets the same last event with the reason "crashed". The details go to the server's log,
+not to the visitor.
+
+Everything is kept in the memory of one running copy of the app, so the site runs as exactly one
+copy. A restart forgets every hearing until step 9 saves them. Why this was chosen is in decision
+record [0010](adr/0010-in-memory-hearing-runner.md).
+
+### Set up once, when the app starts
+
+When the app starts, it reads the settings once. It creates one connection to the models (the
+fake one when there is no key) and one copy of the catalog, and every hearing shares them. When
+the app stops, it closes them again, after the hearings have stopped.
+
+### Not built yet
+
+- The web addresses and the page to start and follow a hearing (step 10).
+- Saving hearings, so they survive a restart (step 9).
+- Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
 
 ## How work is planned (OpenSpec)
 
@@ -842,6 +908,10 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
   is spent.
 - **Lineup**: which model speaks for which character or judge in one hearing.
 - **Hearing engine**: the code that runs one hearing from start to end and records it.
+- **Runner**: the part of the app that starts hearings in the background, keeps their events and
+  lets people follow them.
+- **Background**: running on its own, without anyone waiting for it or watching it.
+- **Hearing id**: the long random name a hearing gets when it starts, used to find it again.
 - **Attempt**: one call to a model for one speaker, a first try or a repair.
 - **Event**: a short message the engine sends while a hearing runs, such as "text arrived" or
   "this speaker switched models".

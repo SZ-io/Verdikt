@@ -6,6 +6,11 @@ adding its section below: the prep PR, model failures, single-model mode, the en
 the hearing runner. A docs PR between the engine and the runner (pip install steps and stale
 lines) has its own section too.
 
+**Status: complete.** Step 8 was delivered in PRs [#54](https://github.com/SZ-io/Verdikt/pull/54),
+[#55](https://github.com/SZ-io/Verdikt/pull/55), [#56](https://github.com/SZ-io/Verdikt/pull/56),
+[#57](https://github.com/SZ-io/Verdikt/pull/57), [#59](https://github.com/SZ-io/Verdikt/pull/59) and
+[#60](https://github.com/SZ-io/Verdikt/pull/60), each reviewed in a fresh session before merging.
+
 Plan: issues [#51](https://github.com/SZ-io/Verdikt/issues/51) (prep),
 [#52](https://github.com/SZ-io/Verdikt/issues/52) (model failures),
 [#34](https://github.com/SZ-io/Verdikt/issues/34) (single-model mode),
@@ -372,3 +377,130 @@ count, and its "What's built" table puts step 10 before step 9, as the roadmap d
 ### Open items carried forward
 - B78, B79 and B80: fixed in this PR, confirmed by the re-check.
 - B11, B46 (lifespan half) and B77: PR 4 (#53).
+
+
+## PR 4: Hearing runner
+
+**What it delivered:** the app runs hearings safely. `HearingRunner` in `src/verdikt/runner.py`:
+- **Starts:** `start(mode, model, seed)` draws a fresh lineup and runs the engine as its own
+  task, so a hearing runs to its end with or without readers. It returns a `uuid4().hex` id.
+- **Readers:** each hearing keeps one shared event log, and each reader keeps its own position.
+  A late reader gets every event from the start, or from a starting index. Nothing is dropped,
+  and the engine's `emit` only appends.
+- **The limit:** at most `MAX_RUNNING_HEARINGS` hearings run at once (a new setting, default 3,
+  at least 1). A start over the limit is refused at once with an error that names the limit,
+  with no queue. The slot is taken before the lineup is drawn.
+- **Memory:** the last 20 hearings that ended stay in memory.
+- **Crashes and shutdown:** a crash is logged and marked "crashed". Shutdown refuses new starts,
+  cancels running hearings, waits at most about 5 s and marks them "stopped". Both end with a
+  runner-level `hearing_stopped` event, so every reader ends.
+
+A FastAPI lifespan in `src/verdikt/main.py` creates the settings, one model client, one model
+catalog and the runner, and closes the runner, then the client (the lifespan half of B46). The
+module-level catalog is gone: the caller passes its catalog in, and callers asking together share
+one refresh (B11). The judge isolation tests now catch a partial leak of another judge's ruling
+(B77). ADR 0010 records the in-memory runner and the single uvicorn process; the Dockerfile
+points to it. No routes. `hearing.py` and `prompts.py` are unchanged, so `PROMPT_VERSION` stays
+v6 and the fingerprints are unchanged.
+
+### Planning
+- Issue: [#53](https://github.com/SZ-io/Verdikt/issues/53), milestone "Step 8: Hearing engine".
+- OpenSpec change: `hearing-runner`: a new `runner` capability with 6 requirements, 1 added
+  requirement in `lineup` and 1 modified requirement in `hearing`, 8 in total. To be archived
+  as the last commit of this PR, after the review.
+- Decisions taken at planning (D1 to D11 of the survey):
+  - `runner.py` with `HearingRunner` on `app.state`, and a `uuid4().hex` id;
+  - one shared log per hearing, with a position per reader;
+  - `MAX_RUNNING_HEARINGS` default 3, refused at once, with the slot taken before the lineup is
+    drawn;
+  - the last 20 ended hearings kept, as a constant;
+  - shutdown and crash both end with a final event;
+  - the catalog passed in, with a lock for one refresh;
+  - no routes;
+  - B77 checked with unique scripted rulings;
+  - ADR 0010.
+
+### Branch, PR and merge
+- Branch `feat/hearing-runner`, PR [#60](https://github.com/SZ-io/Verdikt/pull/60).
+- Merge: see PR #60.
+
+### Checks
+- Tests: 622 before, 665 at the first push, 667 after the review fixes. That is 43 new test
+  cases at first (one of them the existing source check, now also run on `runner.py`), plus 2
+  for B81. No existing test was removed or weakened, and the two judge isolation tests keep
+  every earlier check and add one. ruff check, ruff format --check
+  and `openspec validate --all --strict` pass. The prompt fingerprint test passes unchanged.
+- The suite also passes with CI's junk settings exported plus `MAX_RUNNING_HEARINGS=bogus`:
+  no test reads settings when its file loads. `tests/conftest.py` now also ignores
+  `MAX_RUNNING_HEARINGS` from the terminal.
+- Fake client only; the network stays blocked in every test, including the lifespan test with
+  a key set. Timing checks use wide margins: "at once" is under 1 s, and the shutdown wait limit
+  (0.2 s in the test) is checked with 2 s to spare. Hearings are held with the fake client's
+  `Hold` step, not with sleeps.
+- `uvicorn verdikt.main:app` started locally in demo mode: `/healthz` answered 200, and stopping
+  it ran the shutdown with no error.
+- B77 proof: a scratch mutation in `hearing.py` that adds the doubt line of another judge's
+  ruling to a repair call makes `test_a_repaired_judge_sees_only_its_own_earlier_reply` fail on
+  the new sentence check. It was reverted; `git diff src/verdikt/hearing.py` is empty.
+- New tests, by requirement (`tests/test_runner.py` unless noted):
+  - A hearing starts in the background and has an id: `test_start_returns_an_id_at_once`,
+    `test_two_hearings_get_different_ids`, `test_no_reader_is_needed`,
+    `test_a_reader_leaving_does_not_stop_the_hearing`,
+    `test_a_lineup_error_goes_back_to_the_caller`, `test_every_event_parses_back_by_its_type`.
+  - Readers get every event: `test_a_late_reader_gets_everything`,
+    `test_a_reader_joining_midway`, `test_a_starting_index`,
+    `test_several_readers_get_the_same_events`,
+    `test_a_reader_that_never_reads_does_not_slow_the_hearing`, `test_an_unknown_id_is_named`.
+  - The limit: `test_refused_at_the_limit`, `test_starts_made_together`,
+    `test_a_finished_hearing_frees_its_slot`, `test_a_failed_hearing_frees_its_slot`,
+    `test_a_lineup_error_frees_its_slot`; in `tests/test_offline_settings.py`,
+    `test_max_running_hearings_defaults_to_3_and_is_at_least_1` and
+    `test_max_running_hearings_set_to_0_in_the_environment_is_refused`.
+  - Ended hearings in memory: `test_twenty_ended_hearings_are_kept`,
+    `test_the_result_can_be_read_after_the_end`, `test_the_oldest_is_dropped`,
+    `test_a_reader_of_a_dropped_hearing_finishes`.
+  - Crash and shutdown: `test_a_crash`, `test_shutdown_stops_running_hearings`,
+    `test_shutdown_does_not_wait_for_ever`, `test_no_start_during_shutdown`,
+    `test_a_start_drawing_its_lineup_when_shutdown_begins_is_refused`,
+    `test_finished_hearings_are_left_alone`.
+  - The lifespan (`tests/test_app.py`, each with `with TestClient(app)`):
+    `test_demo_mode_at_startup`, `test_a_key_at_startup_gives_the_real_client`,
+    `test_shutdown_closes_the_runner_then_the_client`, `test_pages_still_work_with_the_lifespan`.
+  - The catalog (`tests/test_catalog.py`): `test_catalog_check_on_needs_a_catalog` (both modes),
+    `test_catalog_check_off_needs_no_catalog` (both modes),
+    `test_there_is_no_catalog_shared_at_module_level`,
+    `test_callers_asking_together_share_one_refresh`,
+    `test_a_failed_refresh_is_shared_by_callers_asking_together`,
+    `test_lineups_drawn_together_use_the_configured_pools_after_a_shared_failure`.
+  - Judge isolation (`tests/test_hearing.py`): `test_judges_never_see_a_ruling` and
+    `test_a_repaired_judge_sees_only_its_own_earlier_reply` (now with unique rulings),
+    `test_unique_rulings_are_valid_and_share_no_sentence`.
+- CI at merge: see PR #60.
+
+### Review
+- The independent fresh-session review confirmed B11, B46 and B77. B77 was checked with a
+  scratch pytest plugin that leaks one sentence of another judge's ruling: both judge isolation
+  tests fail on the new sentence check. It found two problems, both fixed in this PR:
+  - B81: a hearing cancelled at shutdown before its task first ran never entered `_run`, so its
+    slot was never given back and it was never listed as ended (`running` stayed 1). Each
+    hearing's task now has a done-callback that ends it as "stopped" if needed and releases it.
+    `_run`'s `finally` releases it too, and a `released` flag makes sure this happens only once.
+    Two new tests: `test_a_hearing_cancelled_before_it_ever_runs_frees_its_slot` (start and
+    shut down in the same step; it failed before the fix) and
+    `test_a_hearing_that_ends_normally_is_released_once`. Tests: 667 after the fix.
+  - B82: SECURITY.md's list of protections did not have the new limit. Its Cost section now
+    lists `MAX_RUNNING_HEARINGS`, matching the README.
+- The re-check confirmed B81 and B82 and found B83: the change's design.md still said only
+  `_run`'s `finally` frees a slot, and that a cancelled task always ends itself. D5 now shows
+  both release paths (`_run`'s `finally` on a normal ending, the task's done-callback
+  `_task_done` when it is cancelled, even before it runs) going through a once-only `_release`.
+  D7 says a task cancelled before it ran is ended by its done-callback. Fixed in this PR, with
+  "defense" for "defence" in SECURITY.md. No code changed in that round.
+- The second re-check confirmed B83 and found nothing new. Result: ready to merge.
+
+### Open items carried forward
+- B11, B46, B77, B81, B82 and B83: fixed in this PR, confirmed by the reviews.
+- B71 (British spelling in two prompt words and one helper name): the next PR that changes
+  prompt text.
+- Routes, Server-Sent Events and the hearing page: step 10. Saving hearings: step 9. Per-visitor
+  limits, a daily cap and a cost ceiling per hearing: step 11.

@@ -104,7 +104,7 @@ for free. The live site has no key yet, and makes no model calls.
 | 6 | Prompts for every advocate and judge, version controlled | Done |
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
-| 8 | Hearing engine, including single-model mode | In progress |
+| 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Planned |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
@@ -202,6 +202,7 @@ These run in the terminal, use simulated answers and cost nothing:
 | Hidden reasoning ("thinking") tokens are capped on every call | Built |
 | Tests and demos run offline with the fake client, so they never spend credits | Built |
 | No API key on the hosting service: the live site makes no model calls | Built |
+| At most a few hearings run at once (`MAX_RUNNING_HEARINGS`, default 3); a start over the limit is refused at once, with no queue | Built (step 8, PR #60) |
 | A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
 | A hard credit limit on the OpenRouter key, as the last line of defense | Planned (step 13) |
 

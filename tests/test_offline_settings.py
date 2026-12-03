@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from pydantic import ValidationError
 
 from verdikt.config import HearingMode, Settings
 
@@ -15,6 +16,7 @@ TERMINAL_VALUES = {
     "CHECK_CATALOG": "true",
     "HEARING_MODE": "single",
     "SINGLE_MODELS": '["real/single-1", "real/single-2"]',
+    "MAX_RUNNING_HEARINGS": "bogus",
 }
 
 
@@ -43,6 +45,7 @@ def test_terminal_settings_never_reach_the_tests(terminal_settings):
     assert not settings.check_catalog
     assert settings.hearing_mode is HearingMode.MULTI
     assert settings.single_models == Settings.model_fields["single_models"].default
+    assert settings.max_running_hearings == 3
     assert not any(name.upper() in TERMINAL_VALUES for name in os.environ)
 
 
@@ -56,3 +59,17 @@ def test_a_dot_env_file_never_reaches_the_tests(tmp_path, monkeypatch):
     assert settings.demo_mode
     assert settings.judge_models == Settings.model_fields["judge_models"].default
     assert not settings.check_catalog
+
+
+def test_max_running_hearings_defaults_to_3_and_is_at_least_1():
+    assert Settings(_env_file=None).max_running_hearings == 3
+    assert Settings(_env_file=None, max_running_hearings=1).max_running_hearings == 1
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, max_running_hearings=0)
+
+
+def test_max_running_hearings_set_to_0_in_the_environment_is_refused(monkeypatch):
+    monkeypatch.setenv("MAX_RUNNING_HEARINGS", "0")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
