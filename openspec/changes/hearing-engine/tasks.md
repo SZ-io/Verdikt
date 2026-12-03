@@ -33,7 +33,7 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-engine --strict`; all pass, offline, with the prompt fingerprint test unchanged
+- [x] 7.1 Run `uv run ruff check . && uv run ruff format --check . && uv run pytest` unpiped, and `openspec validate hearing-engine --strict`; all pass, offline, with the prompt fingerprint test unchanged
 
 ## Workflow follow-up
 
