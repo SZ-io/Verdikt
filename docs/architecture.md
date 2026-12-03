@@ -76,7 +76,7 @@ Notes on the diagram:
 | Only `case.py` names the case and its people | The case stays swappable and word for word from the pack | `test_no_names_or_banned_words_in_our_source` in [`tests/test_prompts.py`](../tests/test_prompts.py) (case spec: "Only the case module names the case and its people") |
 | Import from a package, not its files | The files inside a package can move without breaking callers | Each `__init__.py` re-exports its public names; [`tests/test_packages.py`](../tests/test_packages.py) checks them |
 
-The two architecture checks read the source with `ast` and never import it, so no setting is
+The tests for these two rules read the source with `ast` and never import it, so no setting is
 read. They count every import, including those under `if TYPE_CHECKING:` and inside functions,
 which is stricter than Python. Each check also runs on a small bad example (a fake cycle, a fake
 httpx import outside `llm/`) and must fail on it, so a broken check cannot pass silently.

@@ -4,8 +4,8 @@
 (PR #48), and decision records for eight key decisions in `docs/adr/`, replacing the early
 decision notes (PR #49), and this verification evidence for every finished piece of work
 (PR #50). Then, after step 8 and the refactor, `docs/architecture.md`: the engineer's map of the
-code and its tests, with two new tests for the import rules it states (PR #65). Docs only, apart
-from that one test file.
+code and its tests, with seven new tests for the two import rules it states (PR #65). Docs only,
+apart from that one test file.
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |

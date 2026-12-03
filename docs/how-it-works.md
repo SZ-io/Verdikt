@@ -860,8 +860,8 @@ the demos print exactly what they printed before, and the case text and prompts 
 The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md)
 and [`docs/verification/refactor-2-packages.md`](verification/refactor-2-packages.md).
 
-Two automatic tests keep this layout tidy: no two folders may depend on each other in a circle,
-and only the folder that talks to the AI models may make web requests. A diagram of which folder
+Two rules, checked by seven automatic tests, keep this layout tidy: no two folders may depend on
+each other in a circle, and only the folder that talks to the AI models may make web requests. A diagram of which folder
 uses which is in [`architecture.md`](architecture.md#1-packages-and-what-depends-on-what).
 
 ## How work is planned (OpenSpec)
