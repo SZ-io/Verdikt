@@ -162,7 +162,10 @@ flowchart TD
   Q -- yes --> P{"Answer readable?"}
   P -- yes --> OK["Given"]
   P -- no --> R["One repair request,<br/>same model"]
-  R --> P2{"Readable now?"}
+  R --> Q2{"Repair call worked?"}
+  Q2 -- "no: auth or credit" --> STOP
+  Q2 -- "no: any other kind" --> SP
+  Q2 -- yes --> P2{"Readable now?"}
   P2 -- yes --> OK
   P2 -- no --> SP{"Fewer than 2 models used,<br/>and a spare left?"}
   SP -- yes --> S2["Switch to the spare,<br/>start from the original messages"] --> S
