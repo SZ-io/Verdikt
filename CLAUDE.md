@@ -73,15 +73,26 @@ src/verdikt/
   case.py        canonical case file, character and judge profiles
   prompts.py     all prompts, version controlled
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
-  llm.py         the ONLY module that talks to OpenRouter (streaming, retries, usage/cost)
-  lineup.py      choose seven distinct models per hearing
-  hearing.py     the hearing engine: run one hearing, report events through a callback, return its record
+  llm/           the ONLY package that talks to OpenRouter (streaming, retries, usage/cost)
+    types.py       messages, usage, failure kinds, the client interface
+    fake.py        the fake client (demo mode and tests)
+    openrouter.py  the real OpenRouter client
+    catalog.py     OpenRouter's live list of models, and its cache (ModelCatalog)
+  lineup/        choose seven distinct models per hearing
+    types.py       the lineup, its spares and swaps
+    draw.py        the seeded draws (multi-model and single-model)
+    from_settings.py   drawing from settings, checked against the catalog
+  hearing/       the hearing engine: run one hearing, report events through a callback, return its record
+    records.py     the hearing record
+    events.py      the events reported while it runs
+    engine.py      run_hearing
   answers.py     read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
   runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
   fake_demo.py, lineup_demo.py, prompts_demo.py, hearing_demo.py   offline demo scripts (python -m verdikt.<name>)
+  Each package's __init__.py re-exports its public names: import from the package, not its files.
   static/, templates/
 tests/
 docs/            short intent, spec, architecture notes

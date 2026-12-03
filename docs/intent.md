@@ -66,21 +66,21 @@ A finished Verdikt:
 | Requirement | Source | Met by | Status |
 |---|---|---|---|
 | The agreed facts are canonical, copied word for word | Case pack, Asset 01 | `case.py` and its fidelity tests (step 3, PR #5; case pack PRs #33, #36, #37) | Built |
-| Advocates argue separately from the same charge sheet; judges rule separately and never see another ruling | Case pack, "Sequence" | Prompts (`prompts.py`, step 6, PR #12; case pack flow, PR #36); running the flow: hearing engine (`hearing.py`, step 8, PR #57) | Built |
+| Advocates argue separately from the same charge sheet; judges rule separately and never see another ruling | Case pack, "Sequence" | Prompts (`prompts.py`, step 6, PR #12; case pack flow, PR #36); running the flow: hearing engine (`hearing/`, step 8, PR #57) | Built |
 | The advocate and judge output formats | Case pack, "Required advocate output" and "Required judge output" | `outputs.py` (case pack PR #36) and `answers.py` (step 7, PR #41); the repair turn runs in the hearing engine (step 8, PR #57) | Built |
 | Separate rulings, never merged; only a count | Case pack, "Purpose"; CLAUDE.md | `count_verdicts` in `answers.py` (step 7, PR #41); shown on the hearing page (step 10, issue #28) | Count built; page planned |
 | The evidence rules (agreed facts and the HBO series only; guesses labeled; judged by what Jon could know) | Case pack, "What counts as evidence" and "Rules for using evidence" | Stated in every advocate and judge prompt (`prompts.py`; case pack PRs #33, #36) | Built |
 | Judges follow a profile and do not pretend to be the thinker | Case pack, "About the judges" | Judge prompts (`prompts.py`; case pack PR #33) | Built |
-| Multi-model mode: a different model per speaker, drawn with a recorded seed | CLAUDE.md, Models | `lineup.py` (step 5, PR #9); used by the hearing engine (step 8, PR #57) | Built |
-| Single-model mode: all seven on one model | Lecturer requirement; CLAUDE.md and [#34](https://github.com/SZ-io/Verdikt/issues/34) | `lineup.py` (step 8, PR #56); run by the hearing engine (PR #57) | Built |
-| Tokens, cost and latency tracked per call and in total | CLAUDE.md, Cost and abuse protection | Per call: `llm.py` (step 4, PR #7); in the UI: step 10 | Per call built; UI planned |
+| Multi-model mode: a different model per speaker, drawn with a recorded seed | CLAUDE.md, Models | `lineup/` (step 5, PR #9); used by the hearing engine (step 8, PR #57) | Built |
+| Single-model mode: all seven on one model | Lecturer requirement; CLAUDE.md and [#34](https://github.com/SZ-io/Verdikt/issues/34) | `lineup/` (step 8, PR #56); run by the hearing engine (PR #57) | Built |
+| Tokens, cost and latency tracked per call and in total | CLAUDE.md, Cost and abuse protection | Per call: `llm/` (step 4, PR #7); in the UI: step 10 | Per call built; UI planned |
 | Cost ceiling per hearing, per-visitor limit, daily cap; credit limit on the key | CLAUDE.md, Cost and abuse protection | Step 11 ([#29](https://github.com/SZ-io/Verdikt/issues/29)); credit limit: step 13 ([#31](https://github.com/SZ-io/Verdikt/issues/31)) | Planned |
 | Every finished hearing saved and reopened without re-running | CLAUDE.md, Memory rules | Step 9 ([#27](https://github.com/SZ-io/Verdikt/issues/27)) | Planned |
 | A live site that works on the first try, with no setup and no key | CLAUDE.md, Definition of done | Live and auto-deployed since step 2 (PR #3); the hearing page: step 10 | Site live; hearing planned |
 
 ## Assumptions
 
-- All models are reached through OpenRouter, from one module (`llm.py`). Model ids live only in
+- All models are reached through OpenRouter, from one package (`llm/`). Model ids live only in
   settings.
 - The site is hosted on Render's free plan, so the first load after a quiet spell is slow.
 - No model credits are spent before step 13. Until then the app runs in demo mode with a fake

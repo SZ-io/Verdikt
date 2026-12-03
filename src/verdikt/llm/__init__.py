@@ -1,0 +1,56 @@
+"""The only package that talks to a language model provider.
+
+The rest of the app asks for a reply through one interface, LLMClient, and gets text back piece
+by piece, followed by one Usage record (tokens, cost, time taken). Two clients fill that role:
+
+- OpenRouterClient sends the request to OpenRouter over the internet. It costs money.
+- FakeClient makes up a simulated reply on the spot. It is offline, free and always gives the
+  same answer to the same question. It is used in demo mode (no API key) and in every test.
+  Given a script, it can also reply, fail or wait on cue for each model, so every failure the
+  hearing must handle can be tested offline.
+
+Model names always come in as arguments. This package never picks a model.
+
+The package is split by job:
+
+- types.py: messages, Usage, FailureKind, LLMError and the LLMClient interface.
+- fake.py: FakeClient and the script steps (Answer, Reply, Fail, Hold).
+- openrouter.py: OpenRouterClient.
+- catalog.py: OpenRouter's live list of model ids (fetch_model_ids) and its cache (ModelCatalog).
+
+Import from the package (`from verdikt.llm import FakeClient`); the files are details.
+"""
+
+from verdikt.config import Settings
+from verdikt.llm.catalog import OPENROUTER_MODELS_URL, ModelCatalog, fetch_model_ids
+from verdikt.llm.fake import SIMULATED_MARKER, Answer, Fail, FakeClient, Hold, Reply, Step
+from verdikt.llm.openrouter import OPENROUTER_URL, OpenRouterClient
+from verdikt.llm.types import FailureKind, LLMClient, LLMError, Message, Usage
+
+__all__ = [
+    "OPENROUTER_MODELS_URL",
+    "OPENROUTER_URL",
+    "SIMULATED_MARKER",
+    "Answer",
+    "Fail",
+    "FailureKind",
+    "FakeClient",
+    "Hold",
+    "LLMClient",
+    "LLMError",
+    "Message",
+    "ModelCatalog",
+    "OpenRouterClient",
+    "Reply",
+    "Step",
+    "Usage",
+    "fetch_model_ids",
+    "get_client",
+]
+
+
+def get_client(settings: Settings) -> LLMClient:
+    """The real client when a key is configured, otherwise the fake one (demo mode)."""
+    if settings.demo_mode:
+        return FakeClient()
+    return OpenRouterClient(settings.openrouter_api_key.get_secret_value())

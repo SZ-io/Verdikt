@@ -7,7 +7,7 @@ context: |
   Judges' verdicts are never merged into one; only a plain count computed in code.
   A hearing runs in one of two modes: multi-model (each of the seven speakers uses a
   different model) or single-model (all seven use one model from SINGLE_MODELS).
-  llm.py is the only module that talks to OpenRouter. Tests run offline with a fake client.
+  The llm package (src/verdikt/llm/) is the only code that talks to OpenRouter. Tests run offline with a fake client.
   No real API calls or spending until step 13. No API key on Render before step 11.
   Prompt text changes require a PROMPT_VERSION bump.
   Tooling: ruff, pytest, GitHub Actions CI, Docker, deployed on Render.

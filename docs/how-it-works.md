@@ -23,7 +23,9 @@ When someone needs to speak to the outside world, they hand their message to the
 the operator places the call, waits for the answer, writes down how long the call took and what
 it cost, and passes the answer back.
 
-The code lives in [`src/verdikt/llm.py`](../src/verdikt/llm.py).
+The code lives in the [`src/verdikt/llm/`](../src/verdikt/llm/) folder: the shared terms of a
+call (`types.py`), the fake client (`fake.py`), the real OpenRouter client (`openrouter.py`) and
+the list of models OpenRouter offers (`catalog.py`).
 
 ### Why only one part of the code talks to the AI
 
@@ -222,7 +224,8 @@ hat to decide who plays which part. The stronger actors are kept in their own ha
 three judge parts, and the others go in the second hat for the four character parts. Everyone
 not drawn waits backstage as an understudy.
 
-The code lives in [`src/verdikt/lineup.py`](../src/verdikt/lineup.py).
+The code lives in the [`src/verdikt/lineup/`](../src/verdikt/lineup/) folder: what a lineup is
+(`types.py`), the draw itself (`draw.py`) and drawing from the settings (`from_settings.py`).
 
 ### Two pools
 
@@ -678,8 +681,9 @@ of the rulings.
 The hearing engine runs one whole hearing. It takes the lineup (which model speaks for whom)
 and the connection to the models, and runs the case pack's sequence: the four characters
 each write one argument, then the three judges each read all four arguments and write one
-ruling. At the end it hands back a full record of what happened. The code is in
-[`src/verdikt/hearing.py`](../src/verdikt/hearing.py).
+ruling. At the end it hands back a full record of what happened. The code is in the
+[`src/verdikt/hearing/`](../src/verdikt/hearing/) folder: the record (`records.py`), the
+progress reports (`events.py`) and the engine itself (`engine.py`).
 
 ### The order, and who sees what
 
@@ -837,6 +841,17 @@ the app stops, it closes them again, after the hearings have stopped.
 - The web addresses and the page to start and follow a hearing (step 10).
 - Saving hearings, so they survive a restart (step 9).
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
+
+## How the code is organized (folders by job)
+
+The three biggest parts of the code (the connection to the models, the lineup and the hearing
+engine) each started as one long file that did several jobs. Each is now a folder, with one
+file per job, like a filing cabinet with one drawer per topic instead of one overfull drawer.
+
+Nothing the app does changed. The rest of the code still asks each folder for what it needs by
+the same names as before, so no other part had to change. To prove it, every test still passes,
+the demos print exactly what they printed before, and the case text and prompts are unchanged.
+The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md).
 
 ## How work is planned (OpenSpec)
 

@@ -8,8 +8,6 @@ from pydantic import SecretStr
 
 from verdikt.config import Settings
 from verdikt.llm import (
-    _FAKE_JUDGE_SENTENCES,
-    _FAKE_SPEECH_SENTENCES,
     SIMULATED_MARKER,
     Answer,
     Fail,
@@ -21,6 +19,7 @@ from verdikt.llm import (
     Usage,
     get_client,
 )
+from verdikt.llm.fake import _FAKE_JUDGE_SENTENCES, _FAKE_SPEECH_SENTENCES
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
 MESSAGES = [{"role": "user", "content": "Write your argument."}]

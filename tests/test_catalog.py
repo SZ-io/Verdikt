@@ -306,8 +306,19 @@ async def test_catalog_check_off_needs_no_catalog(mode):
 
 def test_there_is_no_catalog_shared_at_module_level():
     import verdikt.lineup
+    import verdikt.lineup.draw
+    import verdikt.lineup.from_settings
+    import verdikt.lineup.types
+    import verdikt.llm.catalog
 
-    assert not any(isinstance(v, ModelCatalog) for v in vars(verdikt.lineup).values())
+    for module in (
+        verdikt.llm.catalog,
+        verdikt.lineup,
+        verdikt.lineup.types,
+        verdikt.lineup.draw,
+        verdikt.lineup.from_settings,
+    ):
+        assert not any(isinstance(v, ModelCatalog) for v in vars(module).values())
 
 
 class HeldFetch:

@@ -587,7 +587,9 @@ def test_name_parts_are_real_names_only():
 
 
 # Every module except case.py, which is the one place allowed to name people.
-OUR_MODULES = sorted(path.name for path in SRC.glob("*.py") if path.name != "case.py")
+OUR_MODULES = sorted(
+    path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") if path.name != "case.py"
+)
 
 
 @pytest.mark.parametrize("module", OUR_MODULES)
