@@ -1,21 +1,74 @@
-"""FastAPI app and routes."""
+"""FastAPI app and routes.
 
+Besides the home page, two routes start a hearing and follow it live (step 10):
+
+- POST /hearings with {"mode": "multi" | "single"} starts one and replies 201 with its id and
+  the URL of its page.
+- GET /hearings/{id}/events sends its events as Server-Sent Events: each event's id is its
+  index, its event name its type, and its data the event's JSON exactly as the runner holds it.
+  A Last-Event-ID header picks up after the last event a browser got.
+
+Every status code of the stream (400, 404, 204) is decided in open_stream, before the stream's
+200 is sent. The runner and the engine do not change for this.
+
+The stream is our own small Server-Sent Events response, not FastAPI's fastapi.sse: in FastAPI
+0.148 a client that left while events were still queued made fastapi.sse log "Exception in ASGI
+application" (a BrokenResourceError) every time (design D6 of the hearing-stream change).
+"""
+
+import asyncio
+import logging
+import re
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, ConfigDict
 
 from verdikt.case import CASE
-from verdikt.config import Settings
-from verdikt.lineup import ModelCatalog
+from verdikt.config import HearingMode, Settings
+from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
-from verdikt.runner import HearingRunner
+from verdikt.runner import (
+    HearingRunner,
+    RunnerBusy,
+    RunnerClosed,
+    RunnerEvent,
+    RunState,
+    UnknownHearing,
+)
+
+log = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).parent
+
+# How long a refused start is told to wait (the Retry-After header). A demo hearing ends in
+# milliseconds; a real one takes minutes. Revisit at step 13, with real models.
+RETRY_AFTER_S = 30
+
+DEMO_ONLY_MESSAGE = (
+    "Hearings can only be started in demo mode until the step 11 limits are in place."
+)
+SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."
+NOT_FOUND_MESSAGE = (
+    "No hearing with that id. Hearings are kept in memory only, so it may have been dropped "
+    "or lost when the site restarted."
+)
+# A comment line sent after this many seconds without an event, so a proxy or browser does not
+# drop a quiet stream (a judge can think for minutes). Tests make it short.
+KEEPALIVE_S = 15.0
+KEEPALIVE_COMMENT = b": ping\n\n"
+# no-cache: never store the stream. X-Accel-Buffering: tell a proxy (nginx) not to hold events.
+SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
+BAD_LAST_EVENT_ID_MESSAGE = "Last-Event-ID must be a whole number of 0 or more."
+_WHOLE_NUMBER = re.compile(r"[0-9]+")
 
 
 @asynccontextmanager
@@ -51,3 +104,171 @@ def index(request: Request) -> HTMLResponse:
 def healthz() -> dict[str, str]:
     """Liveness check. CI calls it after starting the container; the image has no HEALTHCHECK."""
     return {"status": "ok"}
+
+
+# --- Starting a hearing ------------------------------------------------------------------------
+
+
+class StartRequest(BaseModel):
+    """What a visitor sends: the mode only. Any other field (a model, a seed) is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: HearingMode  # required: no fallback to HEARING_MODE
+
+
+class StartReply(BaseModel):
+    id: str
+    url: str  # the hearing's page
+
+
+def require_demo_mode(request: Request) -> None:
+    """Refuse to start hearings while a real key is set, until step 11's limits exist."""
+    if not request.app.state.settings.demo_mode:
+        raise HTTPException(403, DEMO_ONLY_MESSAGE)
+
+
+@app.post("/hearings", status_code=201, dependencies=[Depends(require_demo_mode)])
+async def start_hearing(body: StartRequest, request: Request, response: Response) -> StartReply:
+    try:
+        hearing_id = await request.app.state.runner.start(mode=body.mode)
+    except (RunnerBusy, RunnerClosed) as exc:
+        headers = {"Retry-After": str(RETRY_AFTER_S)}
+        raise HTTPException(503, str(exc), headers=headers) from None
+    except (LineupError, ValueError):  # the settings are wrong, not the request
+        log.exception("A hearing could not be set up")
+        raise HTTPException(500, SETUP_FAILED_MESSAGE) from None
+    url = f"/hearings/{hearing_id}"
+    response.headers["Location"] = url
+    return StartReply(id=hearing_id, url=url)
+
+
+# --- Following a hearing -----------------------------------------------------------------------
+
+
+@dataclass
+class _Stream:
+    events: AsyncIterator[RunnerEvent]  # the hearing's reader, from index `start`
+    start: int
+    first: RunnerEvent | None = None  # an event already read while checking for 204
+
+
+async def open_stream(
+    hearing_id: str,
+    request: Request,
+    last_event_id: Annotated[str | None, Header()] = None,
+) -> _Stream:
+    """Decide the reply before any stream starts: 400, then 404, then 204; else a reader.
+
+    The header is checked before a reader is opened. Once one is open, any early exit (the
+    204, or an error) closes it; after this returns, the event stream owns it and closes it.
+    """
+    start = 0
+    if last_event_id is not None:
+        if not _WHOLE_NUMBER.fullmatch(last_event_id):
+            raise HTTPException(400, BAD_LAST_EVENT_ID_MESSAGE)
+        start = int(last_event_id) + 1
+
+    runner: HearingRunner = request.app.state.runner
+    try:
+        events = runner.follow(hearing_id, start=start)  # looks the id up at once
+    except UnknownHearing:
+        raise HTTPException(404, NOT_FOUND_MESSAGE) from None
+
+    try:
+        first = None
+        # An ended hearing's reader never waits: it gives what is left and stops. Nothing left
+        # means the browser already has every event, and 204 tells it to stop reconnecting.
+        if runner.status(hearing_id) is not RunState.RUNNING:
+            first = await anext(events, None)
+            if first is None:
+                raise HTTPException(204)
+    except BaseException:
+        await events.aclose()
+        raise
+    return _Stream(events=events, start=start, first=first)
+
+
+def sse_bytes(index: int, event: RunnerEvent) -> bytes:
+    """One event in the Server-Sent Events format. The JSON is compact, so it has no line breaks
+    and fits on one data line, unchanged."""
+    return (f"id: {index}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n").encode()
+
+
+_END = None  # put on the queue when the follower has no more events
+
+
+async def _read_into(events: AsyncIterator[RunnerEvent], queue: asyncio.Queue) -> None:
+    """The reader task: move each event from the follower to the queue, then _END.
+
+    Only this task touches the follower, and it closes it however it ends (cancelled included).
+    """
+    try:
+        async with aclosing(events):
+            async for event in events:
+                queue.put_nowait(event)
+    finally:
+        queue.put_nowait(_END)
+
+
+async def _event_stream(stream: _Stream) -> AsyncIterator[bytes]:
+    """The events from `stream.start`, with a keep-alive comment after each quiet KEEPALIVE_S.
+
+    A reader task fills a queue and this waits on the queue, never on the follower itself, so a
+    quiet spell cannot cut the follower off mid-read. Ending in any way (the last event, the
+    client leaving, a shutdown) cancels the reader task, which closes the follower.
+    """
+    queue: asyncio.Queue = asyncio.Queue()
+    if stream.first is not None:
+        queue.put_nowait(stream.first)
+    reader = asyncio.create_task(_read_into(stream.events, queue))
+    index = stream.start
+    try:
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=KEEPALIVE_S)
+            except TimeoutError:
+                yield KEEPALIVE_COMMENT
+                continue
+            if event is _END:
+                break
+            yield sse_bytes(index, event)
+            index += 1
+    finally:
+        reader.cancel()
+        # Wait for it to close the follower. If this wait is itself cancelled (the server
+        # cancels again at every await once a client has left), the task still finishes alone.
+        await asyncio.wait({reader})
+    if not reader.cancelled() and reader.exception() is not None:
+        raise reader.exception()
+
+
+class EventStreamResponse(StreamingResponse):
+    """A text/event-stream reply that always closes its event stream when it ends.
+
+    Starlette stops reading the body when the client leaves but does not close it; closing it
+    here ends the reader at once instead of whenever the garbage collector gets to it.
+    """
+
+    media_type = "text/event-stream"
+
+    def __init__(self, stream: _Stream):
+        super().__init__(_event_stream(stream), headers=SSE_HEADERS)
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.body_iterator.aclose()
+
+
+# Not response_class=EventStreamResponse: FastAPI 0.148 cannot build /openapi.json from a
+# response class whose __init__ takes no content. The 200 reply is described here instead.
+@app.get(
+    "/hearings/{hearing_id}/events",
+    responses={200: {"description": "The hearing's events", "content": {"text/event-stream": {}}}},
+)
+async def hearing_events(stream: Annotated[_Stream, Depends(open_stream)]) -> EventStreamResponse:
+    """The hearing's events, then the stream ends. A client leaving closes the reader; the
+    hearing keeps running."""
+    return EventStreamResponse(stream)
