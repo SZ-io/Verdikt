@@ -1,23 +1,29 @@
 # Step 10: Hearing page
 
-**What it delivered:** step 10 is three pull requests. So far, the design mockup of the hearing
-page (#66): a static HTML mockup with its labels fixed to the case pack, desktop and phone
-screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes and
-live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events), with
-fixes for B12, B87 and B91. Still to come: the page itself (#68).
+**What it delivered:** step 10 is six pull requests (#28). So far, the design mockup of the
+hearing page (#66): a static HTML mockup with its labels fixed to the case pack, desktop and
+phone screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes
+and live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events),
+with fixes for B12, B87 and B91. Then the demo pace (#71): the fake client pauses between pieces
+of text (`DEMO_PACE_S`, 0.1 s in the Docker image), so a demo hearing visibly streams. Still to
+come: the page foundations (#72), the page itself (#68) and the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
 |---|---|---|---|
 | [#69](https://github.com/SZ-io/Verdikt/pull/69) | [#66](https://github.com/SZ-io/Verdikt/issues/66) Hearing page mockup | Step 10: Hearing page | None (design and docs only) |
 | [#70](https://github.com/SZ-io/Verdikt/pull/70) | [#67](https://github.com/SZ-io/Verdikt/issues/67) Hearing routes and live stream | Step 10: Hearing page | `hearing-stream` |
+| [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
+| To come | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | To come | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` (planned) |
+| To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
 |---|---|---|---|
 | #69 (mockup) | `docs/hearing-page-mockup` | Merge: see PR #69 | See PR #69 |
 | #70 (routes and live stream) | `feat/hearing-stream` | Merge: see PR #70 | See PR #70 |
+| #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -66,10 +72,68 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
   there is no `OPENROUTER_API_KEY` (demo mode, so starting hearings is allowed). Also checked by
   the owner: Render's Docker Command field is empty, so Render runs the Dockerfile's `CMD`, with
   `--timeout-graceful-shutdown 10`; Auto-Deploy is "On Commit".
-- Post-merge (Render deploys from main): `curl -N` the live site. `POST /hearings` should give
-  201, and `GET /hearings/<id>/events` should show `text/event-stream`, `Cache-Control:
-  no-cache` and `X-Accel-Buffering: no`, with the events arriving one by one. To be recorded
-  here in a follow-up. The true 15 s keep-alive check on the live site moved to step 13.
+- Live check of PR #70 after merge (3 Dec, on the live site, recorded in PR #74): `POST
+  /hearings` returned 201 with a `Location` header and a body of exactly `{"id", "url"}`.
+  `curl -N` on its events streamed ids 0 to 494 and ended with `hearing_finished`. The count's
+  label was correct ("Count of rulings (not the court's verdict)"), and `client_attempts` was
+  present in the usage. The headers seen at Render's edge were `content-type: text/event-stream`
+  and `cache-control: no-cache`. `x-accel-buffering` was not shown, most likely consumed by
+  Render's proxy. Unbuffered delivery was still unproven, because a demo hearing ended in
+  milliseconds, so every event arrived at once whatever the proxy did; the demo pace (#71) was
+  added to check it. The true 15 s keep-alive check on the live site moved to step 13.
+
+### Demo pace (#71, PR #74)
+- 777 tests pass offline (754 on main), with `ruff check`, `ruff format --check` and
+  `openspec validate demo-pace --strict`. CI at merge: see PR #74. With CI's nine junk values
+  exported, all 777 pass; with `DEMO_PACE_S` taken out of the `conftest.py` fixture (a scratch
+  edit, reverted), 158 fail, so CI notices if the fixture stops clearing it. `PROMPT_VERSION` is
+  unchanged (no prompt text changed). `git diff main` is empty for `src/verdikt/runner.py`,
+  `src/verdikt/hearing/`, `src/verdikt/llm/openrouter.py` and `src/verdikt/prompts/`.
+- No test measures time. A recording sleep counts the pauses; the shutdown test uses a sleep
+  that never returns until cancelled, inside the hang guard, with a wait limit far beyond it.
+- Tests per requirement (OpenSpec change `demo-pace`):
+  - The fake client can pace its pieces: `tests/test_llm_fake.py` (N pieces give N - 1 calls of
+    0.1; none at pace 0; a scripted `Reply` and a `Fail` with text before it are paced, and the
+    failure keeps its kind; -1, `inf` and `nan` refused).
+  - `DEMO_PACE_S` sets the demo pace: `tests/test_app.py` (default 0; 0, 0.1 and 1 accepted;
+    `junk`, `-0.1`, `nan`, `inf` and `1.5` refused; the app does not start with -1; demo mode's
+    client has pace 0.1; with a key, the real client and no pace; the `Dockerfile`'s `ENV
+    DEMO_PACE_S` line loads as 0.1, and a scratch edit to 1.5 failed it, reverted),
+    `tests/test_offline_settings.py` (a terminal value never reaches the tests).
+  - Without a script, the fake client is unchanged: `tests/test_llm_fake.py` (the same pieces
+    and usage apart from latency at pace 0.1; the unscripted fingerprint still matches).
+  - Shutdown during a pause: `tests/test_runner.py` (multi and single; every advocate mid-pause;
+    the hearing is "stopped", the reader's last event is `hearing_stopped` with reason shutdown,
+    all four running attempts are cancelled, no task left running).
+- Timeouts and limits, in both modes: reviewed in the change's design.md ("What was checked").
+  Nothing times out a 14 s demo hearing: the real client's 120 s deadline is not on this path,
+  the engine has no timeout around a call, events arrive every 0.1 s so the 15 s keep-alive never
+  fires, a hearing holds one of three running slots for about 14 s (`Retry-After: 30` is
+  longer), and the runner's shutdown cancels a pause at once (tested). uvicorn's 10 s graceful
+  shutdown can now cut the stream of a hearing started in the last few seconds before a
+  redeploy (the documented trade-off). CI's docker job is unchanged: it starts the image, whose
+  `DEMO_PACE_S=0.1` applies, and `/healthz` answers only if the app accepted it; it runs no
+  hearing (decided with the owner: a paced hearing there would add about 15 s to every run).
+- Render: no environment variables and an empty Docker Command (checked by the owner on 3 Dec,
+  above), so the image's `ENV DEMO_PACE_S=0.1` and its `CMD` apply on the live site.
+- Local paced run before merge (`DEMO_PACE_S=0.1 uv run uvicorn verdikt.main:app`, then
+  `POST /hearings` and `curl -N` on the events, each line stamped on arrival with
+  `perl -MTime::HiRes=time -ne 'printf "%.3f %s", time, $_'`): both starts gave 201 with
+  `Location` and `{"id", "url"}`; the stream had `text/event-stream`, `cache-control: no-cache`
+  and `x-accel-buffering: no`.
+
+  | Mode | Events | First to last | Largest gap | Arguments done | Last ruling |
+  |---|---|---|---|---|---|
+  | multi | 474 (ids 0-473) | 13.82 s | 0.104 s | +6.24 to +6.55 s | +13.82 s |
+  | single | 470 (ids 0-469) | 13.84 s | 0.103 s | +6.05 to +6.76 s | +13.84 s |
+
+  Events arrived in every one of the 14 seconds (13 to 49 a second), each run ending with
+  `hearing_finished`. Locally there is no proxy, so this shows the app sends the pieces over
+  time; whether Render passes them on one by one is the live check below.
+- Live paced check: it can only run after merge (Render deploys from main), so its result is
+  recorded in #72's PR.
+- Bugs: B101 found during the build (the mockup's "Too busy" state hard-codes "about 60
+  seconds"; the app sends `Retry-After: 30`), logged for #68. Nothing in this change.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -106,6 +170,11 @@ fixes for B12, B87 and B91. Still to come: the page itself (#68).
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
-- The live-site `curl -N` check of PR #70: after merge.
+- The live-site `curl -N` check of PR #70: done on 3 Dec (above); unbuffered delivery still to
+  be shown by the live paced check.
+- PR #74: independent review, then the OpenSpec archive as the last commit.
+- The live paced check (events one by one through Render): after PR #74 merges, recorded in
+  #72's PR.
+- B101 (the mockup's fixed 60-second wait): #68.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): after #68.
