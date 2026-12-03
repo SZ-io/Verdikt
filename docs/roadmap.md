@@ -39,7 +39,7 @@ Steps 9 and 10 swapped places: the hearing page (step 10) comes before saving he
 | — | Project intent | One page on why the project exists, who it is for, its goals and principles, where each course requirement is met, what is out of scope and how we will know it is done. | ✅ Done | [#48](https://github.com/SZ-io/Verdikt/pull/48) |
 | — | Decision records | One short record per key decision (why it was made, what else was considered, what it costs), replacing the early decision notes. | ✅ Done | [#49](https://github.com/SZ-io/Verdikt/pull/49) |
 | — | Verification evidence | One short file per finished piece of work: how it was planned, which checks passed and what each review found. | ✅ Done | [#50](https://github.com/SZ-io/Verdikt/pull/50) |
-| 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. Built in five pull requests: wording fixes, model failures, single-model mode, the engine itself, and running hearings safely in the app. | 🚧 In progress | [#54](https://github.com/SZ-io/Verdikt/pull/54) (prep); [#55](https://github.com/SZ-io/Verdikt/pull/55) (model failures, #52, done); [#56](https://github.com/SZ-io/Verdikt/pull/56) (single-model mode, #34, done); [#57](https://github.com/SZ-io/Verdikt/pull/57) (hearing engine, #26, done) |
+| 8 | Hearing engine | A full hearing run in order: each advocate argues on their own, then each judge reads all four arguments and rules. Built in five pull requests: wording fixes, model failures, single-model mode, the engine itself, and running hearings safely in the app. | 🚧 In progress | [#54](https://github.com/SZ-io/Verdikt/pull/54) (prep); [#55](https://github.com/SZ-io/Verdikt/pull/55) (model failures, #52, done); [#56](https://github.com/SZ-io/Verdikt/pull/56) (single-model mode, #34, done); [#57](https://github.com/SZ-io/Verdikt/pull/57) (hearing engine, #26, done); docs: pip install steps and stale lines (#58) |
 | 10 | Hearing page | A web page where you watch the speeches appear live and read the rulings. Comes before step 9, so the site gets a real hearing page sooner; it runs in demo mode until step 13. | ⏭️ Next | |
 | 9 | Saving hearings | Every finished hearing is stored, so it can be reopened without running it again. | ⬜ Planned | |
 | 11 | Limits | A cost ceiling for each hearing, a limit per visitor and a daily cap. | ⬜ Planned | |
@@ -48,15 +48,21 @@ Steps 9 and 10 swapped places: the hearing page (step 10) comes before saving he
 
 ## Try it yourself
 
-You need [uv](https://docs.astral.sh/uv/). Run `uv sync` once, then any of these. They work
-offline and cost nothing, because they use simulated answers instead of real models.
+Set up once, with pip (a virtual environment and `pip install -e . --group dev`) or with
+[uv](https://docs.astral.sh/uv/) (`uv sync`), as the README's
+["Run it locally"](../README.md#run-it-locally) shows. Then run any of these; with uv, put
+`uv run` in front. They work offline and cost nothing, because they use simulated answers
+instead of real models.
 
-- `uv run python -m verdikt.fake_demo`: one simulated argument and three simulated rulings,
+- `python -m verdikt.hearing_demo`: a full hearing, with the lineup, the four arguments, the
+  three rulings and the count of rulings. Add `--failures` to see a repair request and a switch
+  to a spare model.
+- `python -m verdikt.fake_demo`: one simulated argument and three simulated rulings,
   each followed by a small receipt (length, cost, time) and checked against its format, then
   the count of rulings.
-- `uv run python -m verdikt.lineup_demo`: which model is drawn for each speaker, how the same
+- `python -m verdikt.lineup_demo`: which model is drawn for each speaker, how the same
   draw can be repeated, and how a spare takes over when a model fails.
-- `uv run python -m verdikt.prompts_demo`: the full instructions every character and judge
+- `python -m verdikt.prompts_demo`: the full instructions every character and judge
   receives.
 
 ## How this project is built
