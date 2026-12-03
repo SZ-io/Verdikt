@@ -297,7 +297,9 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
   in it). The code was right; the scenario now says a judge never sees another judge's ruling
   or verdict, and that a repair call may carry the judge's own earlier reply. Added
   `test_a_repaired_judge_sees_only_its_own_earlier_reply`. Fixed in this PR.
-- Second re-check: pending.
+- The second re-check confirmed B76 and logged B77: the judge isolation tests catch only a
+  ruling copied whole, not part of one. It is a test gap, not an engine bug (the engine has no
+  path for a leak); fix at PR 4 (#53). Result: ready to merge.
 
 ### Open items carried forward
 - B11 and the lifespan half of B46 (settings, one client and one catalog created and closed with
@@ -306,5 +308,6 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
 - B45 (the engine's plan for each kind): fixed in this PR, confirmed by the review.
 - B71 (British spelling in two prompt words and one helper name): the next PR that changes
   prompt text.
+- B77 (judge isolation tests check whole rulings only): PR 4 (#53).
 - An overall time or cost limit for a hearing: step 11 (`budget.py`).
 
