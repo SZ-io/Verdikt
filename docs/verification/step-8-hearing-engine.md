@@ -227,6 +227,9 @@ prompt template changed: `PROMPT_VERSION` stays v6 and the fingerprints are unch
   check, ruff format --check and `openspec validate --all --strict` pass. The prompt fingerprint
   test passes unchanged, with `PROMPT_VERSION` still v6.
 - Every failure path uses the scripted fake client; the suite still blocks the network.
+- CI's first run of the `test` job failed while loading `tests/test_hearing.py`: one test drew its
+  lineups at import time, before the offline settings applied (B72). Fixed in this PR; the suite
+  also passes locally with CI's junk settings exported.
 - New tests, by requirement (`tests/test_hearing.py` unless noted):
   - Advocates, then judges, each speaker isolated: `test_advocates_get_only_their_own_messages`,
     `test_judges_come_after_every_argument`, `test_advocates_run_at_the_same_time`,

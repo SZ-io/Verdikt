@@ -664,11 +664,11 @@ async def test_running_speakers_are_cancelled_and_finished_answers_kept():
 # --- The record ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "lineup", [multi_lineup(seed=4), single_lineup(seed=4)], ids=["multi", "single"]
-)
-async def test_a_finished_hearing_record(lineup):
-    lineup = copy.deepcopy(lineup)  # each run gets a fresh lineup
+# Built inside the test, not at import: the fixture that clears model settings (conftest.py)
+# runs only once the test starts.
+@pytest.mark.parametrize("mode", [HearingMode.MULTI, HearingMode.SINGLE])
+async def test_a_finished_hearing_record(mode):
+    lineup = multi_lineup(seed=4) if mode == HearingMode.MULTI else single_lineup(seed=4)
 
     result, _ = await hear(FakeClient(), lineup)
 

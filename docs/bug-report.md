@@ -296,3 +296,8 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" and the judge prompt says "favours either" (src/verdikt/prompts.py); the helper that makes tag-like text harmless is named `_neutralise`, and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
+- [ ] **B72. A hearing test drew its lineups when the test file was loaded, before the offline settings applied.**
+  Found: CI on PR #57 (the first run of the `test` job). Fixed in: PR #57, awaiting review.
+  Problem: `test_a_finished_hearing_record` in tests/test_hearing.py built its two lineups inside `@pytest.mark.parametrize`, which runs when pytest loads the file. The fixture in tests/conftest.py that clears model settings only runs once a test starts, so CI's deliberate junk settings (`JUDGE_MODELS='["junk/judge"]'`) reached the draw and the whole file failed to load with "The judge pool has 1 models". Locally, with no such settings, it passed.
+  Fix: parametrize on the mode and draw the lineup inside the test; checked by running the suite with CI's environment variables set.
+
