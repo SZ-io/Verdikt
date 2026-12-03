@@ -130,6 +130,13 @@ Events for live speeches (step 10).
 
 ## Run it locally
 
+Get the project first:
+
+```sh
+git clone https://github.com/SZ-io/Verdikt.git
+cd Verdikt
+```
+
 You need Python 3.12 or newer; check with `python3 --version`.
 
 With pip, from the project folder:
