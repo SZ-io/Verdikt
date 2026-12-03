@@ -10,8 +10,8 @@
 
 ## 3. One speaker's turn
 
-- [ ] 3.1 Implement one attempt (design D5): stream inside `contextlib.aclosing`, emit `attempt_started`, `text` (tagged with the attempt number), then `attempt_finished` or `attempt_failed`; discard a failed call's text and keep its usage, or `None`; record a cancelled attempt and re-raise; verify with tests for "Text from a failed call is discarded", "No usage reported", and that a test client's stream is closed when its attempt fails and when it is cancelled
-- [ ] 3.2 Implement the speaker loop (design D4): one repair on the same model, then a spare from the original messages, at most two models, `LineupError` treated as the cap, `auth`/`credit` raise a stop; verify with tests (scripted `FakeClient`) for "Repair succeeds", "Repair fails, the spare succeeds", "A call error goes straight to a spare", "Never a third model", "Warnings need no repair", "Auth or credit stops the hearing", "Every other kind allows a spare" (each of the four kinds) and "No spare left"
+- [x] 3.1 Implement one attempt (design D5): stream inside `contextlib.aclosing`, emit `attempt_started`, `text` (tagged with the attempt number), then `attempt_finished` or `attempt_failed`; discard a failed call's text and keep its usage, or `None`; record a cancelled attempt and re-raise; verify with tests for "Text from a failed call is discarded", "No usage reported", and that a test client's stream is closed when its attempt fails and when it is cancelled
+- [x] 3.2 Implement the speaker loop (design D4): one repair on the same model, then a spare from the original messages, at most two models, `LineupError` treated as the cap, `auth`/`credit` raise a stop; verify with tests (scripted `FakeClient`) for "Repair succeeds", "Repair fails, the spare succeeds", "A call error goes straight to a spare", "Never a third model", "Warnings need no repair", "Auth or credit stops the hearing", "Every other kind allows a spare" (each of the four kinds) and "No spare left"
 
 ## 4. The hearing
 
