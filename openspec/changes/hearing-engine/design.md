@@ -87,6 +87,10 @@ async with contextlib.aclosing(client.stream(model, messages, max_tokens=..., ma
         text pieces -> buffer + emit(TextEvent(speaker, attempt, piece))
         Usage -> keep
 ```
+Two details added while building (B74):
+- **A reply that ends without a usage record is an `incomplete` failure.** The client promises one Usage record after the text, and the llm spec already calls a reply that reports no token counts and cost `incomplete`. So the engine raises that `LLMError` itself, and the speaker moves on as for any other `incomplete` failure: the text is discarded, the usage is unknown, and a spare is tried.
+- **The engine measures each attempt's own time** (`AttemptRecord.latency_s`, from the call to its end, including any wait for the first text). It is recorded beside the client's `Usage.latency_s`, so an attempt has a time even when its usage is unknown: failed, cancelled, or without usage.
+
 On an `LLMError` the buffer is discarded, `e.usage` (possibly `None`) is recorded, and `attempt_failed` is emitted. On `CancelledError` the attempt is recorded as `cancelled` with usage `None`, `attempt_failed` (cancelled) is emitted and the error is re-raised. `aclosing` closes the generator in both cases, and that runs the real client's `finally: await resp.aclose()`.
 
 Only the engine reads streams, so this closes every stream it opens (the engine's half of B46). The lifespan half is PR 4.

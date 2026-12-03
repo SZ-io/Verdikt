@@ -5,6 +5,7 @@ Every model failure is scripted with the fake client; nothing here reaches the n
 
 import asyncio
 import copy
+import dataclasses
 import json
 import re
 
@@ -22,6 +23,7 @@ from verdikt.hearing import (
     MAX_MODELS_PER_SPEAKER,
     UNREADABLE_AFTER_REPAIR,
     AttemptRecord,
+    AttemptStarted,
     FailureReason,
     HearingEvent,
     HearingResult,
@@ -262,6 +264,79 @@ async def test_a_cancelled_stream_is_closed():
     assert watcher.closed == watcher.opened
 
 
+class UsageChanger:
+    """Wraps the fake client and changes the usage record of every call to one model.
+
+    drop=True streams the text but no usage at all; otherwise the usage's own latency is set to
+    0, so it can be told apart from the time the engine measures.
+    """
+
+    def __init__(self, inner, model, *, drop):
+        self.inner = inner
+        self.model = model
+        self.drop = drop
+
+    async def stream(self, model, *args, **kwargs):
+        async for item in self.inner.stream(model, *args, **kwargs):
+            if isinstance(item, Usage) and model == self.model:
+                if self.drop:
+                    continue
+                item = dataclasses.replace(item, latency_s=0.0)
+            yield item
+
+    async def aclose(self):
+        await self.inner.aclose()
+
+
+async def test_a_reply_without_usage_is_an_incomplete_failure():
+    lineup = multi_lineup()
+    judge = JUDGES[0]
+    model, spare = lineup.model_for(judge), next_spare(lineup, judge)
+    client = UsageChanger(FakeClient(), model, drop=True)
+
+    result, events = await hear(client, lineup)
+
+    record = result.speaker(judge)
+    failed = record.attempts[0]
+    assert failed.outcome is Outcome.CALL_FAILED
+    assert failed.failure_kind is FailureKind.INCOMPLETE
+    assert failed.usage is None
+    assert failed.text is None  # the streamed text is discarded
+    assert "without usage" in failed.error
+    assert [(s.speaker_key, s.reason) for s in result.switches] == [(judge, "incomplete")]
+    assert record.status is SpeakerStatus.GIVEN
+    assert record.final_model == spare
+    assert record.raw_text == record.attempts[1].text
+    assert not result.cost_complete
+    streamed = [e for e in events if e.type == "text" and e.speaker_key == judge and e.attempt == 1]
+    assert streamed  # text did arrive before the failure
+    assert result.status is HearingStatus.FINISHED
+
+
+HOLD_S = 0.2  # how long one model is held before it answers
+LATENCY_FLOOR_S = 0.15  # a safe margin below HOLD_S; no upper bound, so a slow runner passes
+
+
+async def test_latency_is_measured_by_the_engine_for_each_attempt():
+    lineup = multi_lineup()
+    judge = JUDGES[1]
+    model = lineup.model_for(judge)
+    release = asyncio.Event()
+    client = UsageChanger(FakeClient({model: [Hold(release)]}), model, drop=False)
+
+    def emit(event):
+        if isinstance(event, AttemptStarted) and event.speaker_key == judge:
+            asyncio.get_running_loop().call_later(HOLD_S, release.set)
+
+    async with asyncio.timeout(HANG_GUARD_S):
+        result = await run_hearing(client, lineup, emit=emit)
+
+    (attempt,) = result.speaker(judge).attempts
+    assert attempt.latency_s >= LATENCY_FLOOR_S
+    assert attempt.usage.latency_s == 0.0  # the client's own figure, recorded apart
+    assert all(a.latency_s >= 0 for record in result.speakers for a in record.attempts)
+
+
 # --- One speaker's turn --------------------------------------------------------------------
 
 
@@ -391,6 +466,26 @@ async def test_every_other_kind_allows_a_spare(kind):
     assert [(s.speaker_key, s.reason) for s in result.switches] == [(rep, kind.value)]
     assert result.speaker(rep).status is SpeakerStatus.GIVEN
     assert result.status is HearingStatus.FINISHED
+
+
+async def test_two_speakers_failing_at_once_get_different_spares():
+    lineup = multi_lineup()
+    first, second = ADVOCATES[0], ADVOCATES[1]
+    starting = {a.model for a in lineup.assignments}
+    client = FakeClient(
+        {
+            lineup.model_for(first): [Fail(FailureKind.PROVIDER)],
+            lineup.model_for(second): [Fail(FailureKind.PROVIDER)],
+        }
+    )
+
+    result, _ = await hear(client, lineup)
+
+    new_models = {s.speaker_key: s.new_model for s in result.switches}
+    assert set(new_models) == {first, second}
+    assert new_models[first] != new_models[second]
+    assert not set(new_models.values()) & starting
+    assert result.speaker(first).status is result.speaker(second).status is SpeakerStatus.GIVEN
 
 
 async def test_no_spare_left_counts_as_not_given():
