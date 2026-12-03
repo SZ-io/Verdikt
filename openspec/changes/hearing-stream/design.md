@@ -6,7 +6,8 @@ See proposal.md (Why). What this change builds on, unchanged unless a decision s
 
 - `runner.py`: `HearingRunner.start(*, mode, model, seed) -> str` raises `RunnerBusy`, `RunnerClosed`, or a `LineupError` (or the catalog's `ValueError`). `follow(id, *, start=0)` is a plain `def`: it calls `self._get(id)` first, which raises `UnknownHearing` at the call, and only then returns the async generator `_follow`. `status(id) -> RunState`; every state but `RUNNING` means the hearing has ended, and an ended hearing never runs again. A reader of a hearing that is then dropped from memory still gets all of its events (runner spec).
 - `main.py`: the lifespan puts `settings` and the runner on `app.state`; routes `/` and `/healthz`.
-- FastAPI 0.148 (pinned in `uv.lock`) has `fastapi.sse`. A path operation with `response_class=EventSourceResponse` that yields `ServerSentEvent(raw_data=…, event=…, id=…)` is sent as SSE. FastAPI reads the generator in its own task, inserts `KEEPALIVE_COMMENT` (`: ping`) after `fastapi.routing._PING_INTERVAL` (15.0 s) with no data, and sets `Cache-Control: no-cache` and `X-Accel-Buffering: no`. The generator only runs after the 200 has started, so anything that must change the status code has to happen in a dependency. A dependency that raises `HTTPException(204)` gets an empty-body reply.
+- FastAPI 0.148 (pinned in `uv.lock`) has `fastapi.sse`, which this change first used and then dropped (D6). Whatever sends the stream, its body only starts after the 200 has gone out, so anything that must change the status code has to happen in a dependency. A dependency that raises `HTTPException(204)` gets an empty-body reply.
+- Starlette 1.9's `StreamingResponse`: under uvicorn (ASGI spec 2.3) it listens for the client's disconnect and then cancels the task sending the body, through an anyio cancel scope that cancels again at every later `await` in that task. It never closes the body iterator itself.
 - `llm/openrouter.py`: `stream()` sets `start = time.monotonic()` once, before its retry loop, and `_usage_from(model, reported, start)` measures `latency_s` from there (B12). The client already takes `sleep=` for tests.
 - `config.py` imports nothing from the app (an import rule checked by `tests/test_architecture.py`). `lineup/types.py` has `MIN_SPARES = 1` and `MIN_SINGLE_MODELS = 1 + MIN_SPARES`.
 
@@ -38,8 +39,8 @@ class StartReply(BaseModel):
 @app.post("/hearings", status_code=201, dependencies=[Depends(require_demo_mode)])
 async def start_hearing(body: StartRequest, request: Request, response: Response) -> StartReply
 
-@app.get("/hearings/{hearing_id}/events", response_class=EventSourceResponse)
-async def hearing_events(stream: Annotated[_Stream, Depends(open_stream)]) -> AsyncIterator[ServerSentEvent]
+@app.get("/hearings/{hearing_id}/events", responses={200: {"content": {"text/event-stream": {}}, …}})
+async def hearing_events(stream: Annotated[_Stream, Depends(open_stream)]) -> EventStreamResponse
 ```
 `start_hearing` calls `runner.start(mode=body.mode)`; it never passes `model` or `seed`. It sets `Location` to `url`. `RunnerBusy` and `RunnerClosed` become `HTTPException(503, message, headers={"Retry-After": str(RETRY_AFTER_S)})`. A `LineupError` or the catalog's `ValueError` is logged and becomes a 500 with a plain message: it means the settings are wrong, not the request.
 
@@ -63,20 +64,28 @@ async def open_stream(hearing_id: str, request: Request,
 2. `events = runner.follow(hearing_id, start=start)`. `follow` is a plain `def` that looks the id up before it returns the generator, so `UnknownHearing` is raised here, at the call, and becomes a 404 JSON reply (fix A checked: it is not an async generator function). No runner change is needed.
 3. 204: only when the hearing has ended, checked with the public `runner.status(id)`. An ended hearing's reader never waits: it yields what is left from `start` and returns. So the dependency reads one event, `await anext(events, None)`. `None` means `start` is at or past the number of events: `HTTPException(204)`. Otherwise that event is kept in `first`, and the route sends it before the rest. A running hearing is never read here, so the dependency never waits.
 
-The order is fixed: the header is parsed before any reader is opened (so a 400 opens nothing), then the reader is opened (404), then the peek (204). From the moment the reader is opened until the dependency returns, any exit, the 204 or an error, closes it (`await events.aclose()` in an `except BaseException` block that re-raises). After the dependency returns, the route's `aclosing` owns it.
+The order is fixed: the header is parsed before any reader is opened (so a 400 opens nothing), then the reader is opened (404), then the peek (204). From the moment the reader is opened until the dependency returns, any exit, the 204 or an error, closes it (`await events.aclose()` in an `except BaseException` block that re-raises). After the dependency returns, the event stream owns it (D6).
 
-The route then does, inside `async with contextlib.aclosing(stream.events)`: send `first` if any, then each event from `stream.events`, with `id = start + i`, `event = event.type`, `raw_data = event.model_dump_json()`. `raw_data` sends the JSON unchanged (plain `data=` would JSON-encode it a second time). `model_dump_json()` writes no raw newline, so each event is one `data:` line.
+The route returns `EventStreamResponse(stream)`, which sends `first` if any, then each event from `stream.events`, as `id: <start + i>`, `event: <event.type>` and `data: <event.model_dump_json()>`, the JSON unchanged. `model_dump_json()` writes no raw newline, so each event is one `data:` line.
 
 *Alternative:* a new runner method such as `event_count(id)`. Not needed: `status()` plus one non-waiting read gives the same answer for an ended hearing, and the runner stays unchanged as #67 requires.
 
 ### D4. A client leaving
-When the client disconnects, Starlette ends the response and FastAPI cancels the task that reads our generator. The cancellation arrives at the reader's `await run.changed.wait()`; `aclosing` closes the reader; the request's tasks end. The hearing's own task is untouched, so it runs on (runner spec: "A reader leaving does not stop the hearing").
+When the client disconnects, Starlette cancels the task sending the body, and `EventStreamResponse` closes its body generator in any case. Either way the generator's `finally` cancels its reader task; the cancellation arrives at the follower's `await run.changed.wait()`, and the reader task's `aclosing` closes the follower. The generator then waits for the reader task, but if that wait is cancelled again (anyio's cancel scope), the reader task still finishes on its own, so the test polls for the follower to be closed rather than checking at once. The request's tasks end. The hearing's own task is untouched, so it runs on (runner spec: "A reader leaving does not stop the hearing").
 
 ### D5. A hearing dropped while a client follows it
 Nothing to do: the reader holds the hearing's record, so it gets every event to the end (runner spec, "A reader of a dropped hearing finishes"). Only a new request, such as a reconnect, gets 404. #68's page closes its `EventSource` on the last event, so it does not reconnect; the 204 rule is the backstop if it forgets.
 
-### D6. Keep-alive and proxy headers
-FastAPI's own: `: ping` after 15 s without data, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. Nothing is added. The live-site check in this PR is `curl -N` against the deployed site: the headers arrive, and the events of a demo hearing arrive one by one rather than all at the end. A demo hearing ends in milliseconds, so it is never quiet for 15 s; the true keep-alive check on the live site moves to step 13 (owner's decision 3), noted in the roadmap and the verification file.
+### D6. Our own SSE response, keep-alive and proxy headers
+The first build used FastAPI's `fastapi.sse` (owner's decision 1). It was dropped during the build: in FastAPI 0.148, when a client disconnects while events are still queued, `fastapi.sse` closes its internal memory stream (the `receive_keepalive` end) before it cancels its own task group, so the `_keepalive_inserter` task, blocked sending into that stream, raises `anyio.BrokenResourceError`. It escapes as an `ExceptionGroup`, and uvicorn logs "Exception in ASGI application" with a traceback. Reproduced under real uvicorn: 10 early `curl -N … | head -c 300` disconnects gave 12 tracebacks; the stream tests also failed at random. The hearing was not harmed, but every visitor leaving mid-stream would log a server error. The owner chose our own response over a guard that hides the error, an upgrade, or accepting the logs. It is FastAPI's bug in code we no longer use, so it has no entry in `docs/bug-report.md`.
+
+`main.py` now has:
+- `EventStreamResponse(StreamingResponse)`: media type `text/event-stream`, headers `Cache-Control: no-cache` (never store the stream) and `X-Accel-Buffering: no` (nginx-style proxies must not hold events back). Its `__call__` always closes the body generator in a `finally`, because Starlette does not.
+- `sse_bytes(index, event)`: `id: …\nevent: …\ndata: <model_dump_json()>\n\n`, the wire format planned for `fastapi.sse`.
+- `KEEPALIVE_S = 15.0` and `KEEPALIVE_COMMENT = b": ping\n\n"`, our own named constants.
+- A reader task plus a queue: the reader task alone touches the follower, inside `aclosing`, and puts each event on an `asyncio.Queue`, then an end marker. The body generator waits on `queue.get()` with `asyncio.wait_for(…, KEEPALIVE_S)`; a timeout cancels only that `get`, never a read of the follower, and sends `KEEPALIVE_COMMENT`. On any exit the generator cancels the reader task (D4). An error in the reader task is raised again, not swallowed.
+
+The live-site check in this PR is `curl -N` against the deployed site: the headers arrive, and the events of a demo hearing arrive one by one rather than all at the end. A demo hearing ends in milliseconds, so it is never quiet for 15 s; the true keep-alive check on the live site moves to step 13 (owner's decision 3), noted in the roadmap and the verification file.
 
 ### D7. Testing streams: a small ASGI helper
 `TestClient` and httpx's `ASGITransport` both read the whole body before returning, so they cannot follow a stream that is still open. `tests/test_stream.py` gets a helper (about 40 lines) that calls the ASGI app directly:
@@ -86,7 +95,8 @@ FastAPI's own: `: ping` after 15 s without data, `Cache-Control: no-cache`, `X-A
 
 Each test puts a fresh runner and settings on `app.state` through a fixture that restores the old values. Hearings are held with the fake client's `Hold` and released by the test, never by a sleep. Finished-hearing tests that need no live stream can use `TestClient`.
 
-- **Keep-alive:** `monkeypatch.setattr("fastapi.routing._PING_INTERVAL", 0.05)` with `raising` left on, so a rename in a later FastAPI fails the test loudly. A comment says `uv.lock` pins the version. The test holds the hearing and waits, inside the hang guard, for a chunk that is the comment line. The "interval is 15 s" scenario reads `fastapi.routing._PING_INTERVAL`.
+- **Keep-alive:** `monkeypatch.setattr("verdikt.main.KEEPALIVE_S", 0.05)`, our own constant. The test holds the hearing and waits, inside the hang guard, for a block that is the comment line. The "interval is 15 s" scenario reads `main.KEEPALIVE_S`.
+- **Early disconnects:** the uvicorn reproduction, made permanent: 20 requests to a finished hearing, each reading one event and leaving with the rest queued. No error is raised to the helper, `caplog` has no ERROR record and no traceback, every follower is closed and the task count is polled back to its start, inside the hang guard.
 - **Disconnect:** take `len(asyncio.all_tasks())` after the held hearing has started and before the request; read a few events; disconnect; poll (a `wait_until` loop with `asyncio.sleep(0)` steps, inside the hang guard) until the count is back to that number. No fixed sleeps. That the reader was closed is checked by wrapping `runner.follow` in the test so the returned generator's `aclose` is recorded.
 - **404:** the reply's first message has status 404 and a JSON content type; no `text/event-stream` header and no `data:` line is ever sent.
 
@@ -100,7 +110,7 @@ When check 2 fails, its message prints the new paths, so a deliberate addition u
 
 ### D9. B12: latency per attempt, and the number of attempts
 - `llm/types.py`: `Usage` gains `attempts: int = 1`, how many times the client sent the request for this call; the `latency_s` comment says "from the start of the attempt that produced this reply; retry waits are left out". The client's `attempts` are not the engine's attempts (`AttemptRecord`, one per call the engine makes): one engine attempt can hold several client attempts.
-- `llm/openrouter.py`: `OpenRouterClient(..., clock: Callable[[], float] = time.monotonic)`. Inside the retry loop each attempt sets `attempt_start = self._clock()`, and `_usage_from` and `_AttemptState.usage` take `attempt_start` and the attempt number. The call's overall deadline (`loop.time()`) does not change.
+- `llm/openrouter.py`: `OpenRouterClient(..., clock: Callable[[], float] = time.monotonic)`. Inside the retry loop each attempt makes its own `_AttemptState(number, clock, start=self._clock())`, and its `usage(model)` passes that attempt's latency and number to `_usage_from`. The call's overall deadline (`loop.time()`) does not change.
 - `hearing/records.py`: `UsageRecord` gains `attempts: int = 1`, and `UsageRecord.of` copies it. Old data without the field reads back with 1.
 - `AttemptRecord.latency_s` (the engine's own measure, from the call to its end, retry waits included) does not change, and the engine's code does not change. `docs/architecture.md` section 5 says which latency is which; the page (#66 contract) shows the usage one.
 - Test: a fake clock and a fake `sleep(d)` that moves it forward by `d`, through `httpx.MockTransport`: a 503 with `Retry-After: 5`, then a good reply. Exact numbers, no real waiting.
@@ -120,7 +130,7 @@ B83, B84 and B85 move, unchanged, from "Open" to the end of "Fixed" in `docs/bug
 
 ## Risks / Trade-offs
 
-- [The keep-alive test patches a private FastAPI name] → `raising` stays on, so a rename fails loudly; `uv.lock` pins the version; the comment says so.
+- [Our own SSE response is code we now maintain] → about 60 lines, every path tested (events, keep-alive, resume, disconnect, many early disconnects), and checked by hand under uvicorn: 10 early disconnects, no error logged.
 - [A public start route before step 11] → demo mode only (403 otherwise), `MAX_RUNNING_HEARINGS` caps the work, the last 20 hearings cap the memory. Open streams are not capped until step 11; each costs little.
 - [B87 can stop the deployed app from starting] → pre-merge check of Render's environment: `SINGLE_MODELS` is unset or has at least two distinct ids.
 - [A redeploy cuts open streams] → D11; acceptable while hearings live in memory.

@@ -129,3 +129,7 @@ When a client disconnects, its reader of the hearing SHALL be closed and every t
 #### Scenario: Disconnect mid-hearing
 - **WHEN** a client reads a held hearing's first events and then disconnects
 - **THEN** its reader is closed, the number of running tasks goes back to what it was before the request, and after the hold is released the hearing finishes and its events can be requested in full
+
+#### Scenario: Many early disconnects log no error
+- **WHEN** 20 clients each read the first event of a finished hearing and disconnect with the rest still queued
+- **THEN** no error is logged, every reader is closed, and the number of running tasks goes back to what it was before the requests
