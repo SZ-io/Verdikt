@@ -137,7 +137,7 @@ git clone https://github.com/SZ-io/Verdikt.git
 cd Verdikt
 ```
 
-You need Python 3.12 or newer; check with `python3 --version`.
+You need Python 3.12 or newer; check with `python3 --version` (Windows: `py --version`).
 
 With pip, from the project folder:
 
@@ -151,7 +151,8 @@ uvicorn verdikt.main:app --reload
 
 The pip upgrade matters: `--group dev` (the test and lint tools) needs pip 25.1 or newer. pip
 installs the newest versions that fit `pyproject.toml`. The commands further down need the
-virtual environment active; in a new terminal, run the `source` line again.
+virtual environment active; in a new terminal, run the activate line again
+(`source .venv/bin/activate`, or on Windows `.venv\Scripts\activate`).
 
 With [uv](https://docs.astral.sh/uv/), which installs the exact versions in `uv.lock`:
 
