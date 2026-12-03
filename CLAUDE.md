@@ -95,7 +95,7 @@ src/verdikt/
   answers/       read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
     text.py        counting words and sentences, tidying a verdict
     results.py     the problem codes, the models built from the formats, ParseResult
-    parse.py       splitting an answer into sections and items, and parse()
+    parser.py      splitting an answer into sections and items, and parse()
     count.py       the plain count of the rulings
   runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once
   budget.py      cost ceilings and rate limits (planned)

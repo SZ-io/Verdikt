@@ -2,7 +2,7 @@
 
 **What it delivers:** the second and last refactor. `prompts.py` becomes `prompts/` (turns,
 shared, advocate, arguments, judge, repair), `answers.py` becomes `answers/` (text, results,
-parse, count), and the four demo scripts move into `demos/`, run as
+parser, count), and the four demo scripts move into `demos/`, run as
 `python -m verdikt.demos.<name>`. No behavior change: every existing import of prompts and
 answers still works through each package's `__init__.py`, and every definition moved word for
 word, prompt text included.
@@ -21,7 +21,8 @@ word, prompt text included.
 ## Branch, PR and merge
 - Branch `refactor/prompts-answers-demos`, PR [#64](https://github.com/SZ-io/Verdikt/pull/64).
 - Commits, in order: pure `git mv` of every moved file; the answers split; the prompts split; the
-  demos package; the tests; the docs.
+  demos package; the tests; the docs; then, before review, `answers/parse.py` renamed to
+  `answers/parser.py`.
 - Merge: see PR #64.
 
 ## Checks
@@ -53,16 +54,17 @@ word, prompt text included.
 - **Prompt text:** moved exactly as it was, British spellings included (B71 fixes them in the
   next PR that changes prompt text).
 - **Git history:** the first commit is six 100% renames (`prompts.py` to `prompts/__init__.py`,
-  `answers.py` to `answers/parse.py`, and each demo into `demos/`). `git log --follow` reaches
+  `answers.py` to `answers/parse.py`, renamed to `answers/parser.py` before review, and each
+  demo into `demos/`). `git log --follow` reaches
   each file's first commit:
   - 20 commits for `prompts/__init__.py`, back to 8adf2ae; every `PROMPT_VERSION` from v1 to v6
     shows in its history.
-  - 10 for `answers/parse.py`, back to 9555d36.
+  - 11 for `answers/parser.py` (through the rename from `answers/parse.py`), back to 9555d36.
   - 6 for `demos/fake.py`, 5 for `demos/lineup.py`, 5 for `demos/prompts.py` and 3 for
     `demos/hearing.py`, each back to the commit that added the demo.
 
   `git blame -C -C` credits 909 of the 983 lines in the nine non-`__init__` files of prompts and
-  answers to earlier commits. For example, `answers/parse.py` has 277 of 284 lines from earlier
+  answers to earlier commits. For example, `answers/parser.py` has 277 of 284 lines from earlier
   commits and `prompts/turns.py` 61 of 62. The other lines are new imports, module docstrings and
   blank lines.
 - **Packaging:** `uv build --wheel` lists `verdikt/prompts/`, `verdikt/answers/` and
@@ -72,10 +74,12 @@ word, prompt text included.
   `__init__.py` yet. From the answers split on, the app imports, but the four demo tests fail
   until the test commit, which is the first fully green one. Bisecting inside this PR should
   start from the test commit.
-- **A note on names:** the file `answers/parse.py` holds the function `parse`. The package
-  re-exports the function, so `verdikt.answers.parse` is the function, as it was before.
-  `from verdikt.answers import parse` works as always; only `import verdikt.answers.parse as x`
-  would give the function rather than the file, and nothing does that.
+- **The file name `parser.py`:** the reading code was first moved to `answers/parse.py`. That
+  file shared its name with the function `parse`, which the package re-exports, so
+  `verdikt.answers.parse` was the function and the file was hidden behind it (a later
+  `mock.patch("verdikt.answers.parse....")` would have broken). Before review the file was
+  renamed to `answers/parser.py` with `git mv`, so its history follows. `from verdikt.answers
+  import parse` works exactly as before.
 
 ## Docs
 - Updated: CLAUDE.md (layout), README (demo commands, where `PROMPT_VERSION` lives),

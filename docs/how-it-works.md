@@ -594,7 +594,7 @@ Position, the three points, the Verdict and so on, each in its own place. Only c
 used afterwards. The check follows the same single description of each format as the prompts
 (`src/verdikt/outputs.py`), so the two can never disagree. The code is in the
 [`src/verdikt/answers/`](../src/verdikt/answers/) folder: counting words and sentences
-(`text.py`), what a checked answer is (`results.py`), reading one answer (`parse.py`) and the
+(`text.py`), what a checked answer is (`results.py`), reading one answer (`parser.py`) and the
 count of the rulings (`count.py`).
 
 ### What is forgiven

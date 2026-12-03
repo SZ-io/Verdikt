@@ -21,7 +21,7 @@ The package is split by job:
 
 - text.py: counting words and sentences, and tidying a verdict.
 - results.py: the problem codes, the models built from the formats, and ParseResult.
-- parse.py: splitting an answer into sections and items, and parse().
+- parser.py: splitting an answer into sections and items, and parse().
 - count.py: the plain count of the rulings (VerdictCount, count_verdicts).
 
 Import from the package (`from verdikt.answers import parse`); the files are details.
@@ -32,7 +32,7 @@ from verdikt.answers.count import (
     VerdictCount,
     count_verdicts,
 )
-from verdikt.answers.parse import parse
+from verdikt.answers.parser import parse
 from verdikt.answers.results import (
     ARGUMENT_MODEL,
     ERROR_CODES,
