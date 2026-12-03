@@ -6,6 +6,7 @@ from markupsafe import escape
 from pydantic import ValidationError
 
 from verdikt.case import CASE
+from verdikt.config import Settings
 from verdikt.lineup import ModelCatalog
 from verdikt.llm import FakeClient, OpenRouterClient
 from verdikt.main import app
@@ -129,3 +130,53 @@ def test_pages_still_work_with_the_lifespan():
     with TestClient(app) as started:
         assert started.get("/").status_code == 200
         assert started.get("/healthz").json() == {"status": "ok"}
+
+
+# --- DEMO_PACE_S: the demo pace (demo-pace) ---------------------------------------------------
+
+
+def test_demo_pace_defaults_to_0():
+    assert Settings(_env_file=None).demo_pace_s == 0
+
+
+@pytest.mark.parametrize(("value", "pace"), [("0", 0), ("0.1", 0.1), ("1", 1)])
+def test_demo_pace_accepts_0_to_1(monkeypatch, value, pace):
+    monkeypatch.setenv("DEMO_PACE_S", value)
+
+    assert Settings(_env_file=None).demo_pace_s == pace
+
+
+@pytest.mark.parametrize("value", ["junk", "-0.1", "nan", "inf", "1.5"])
+def test_demo_pace_refuses_bad_values(monkeypatch, value):
+    monkeypatch.setenv("DEMO_PACE_S", value)
+
+    with pytest.raises(ValidationError, match="demo_pace_s"):
+        Settings(_env_file=None)
+
+
+def test_the_app_does_not_start_with_a_bad_demo_pace(monkeypatch):
+    monkeypatch.setenv("DEMO_PACE_S", "-1")
+
+    with pytest.raises(ValidationError, match="demo_pace_s"):
+        with TestClient(app):
+            pass
+
+
+def test_demo_mode_uses_the_pace(monkeypatch):
+    monkeypatch.setenv("DEMO_PACE_S", "0.1")
+
+    with TestClient(app):
+        client = app.state.runner._client
+        assert isinstance(client, FakeClient)
+        assert client._pace_s == 0.1
+
+
+def test_the_real_client_is_not_paced(monkeypatch):
+    # Any request would fail the test: conftest.py blocks the network.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
+    monkeypatch.setenv("DEMO_PACE_S", "0.1")
+
+    with TestClient(app):
+        client = app.state.runner._client
+        assert isinstance(client, OpenRouterClient)
+        assert not hasattr(client, "_pace_s")

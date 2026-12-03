@@ -51,7 +51,8 @@ __all__ = [
 
 
 def get_client(settings: Settings) -> LLMClient:
-    """The real client when a key is configured, otherwise the fake one (demo mode)."""
+    """The real client when a key is configured, otherwise the fake one (demo mode), paced by
+    DEMO_PACE_S. The real client is never paced."""
     if settings.demo_mode:
-        return FakeClient()
+        return FakeClient(pace_s=settings.demo_pace_s)
     return OpenRouterClient(settings.openrouter_api_key.get_secret_value())

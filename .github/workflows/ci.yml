@@ -37,6 +37,7 @@ jobs:
           HEARING_MODE: junk-mode
           SINGLE_MODELS: junk
           MAX_RUNNING_HEARINGS: junk
+          DEMO_PACE_S: junk
 
   secrets:
     # Scans every commit in the history for keys and passwords, not only the latest files:
