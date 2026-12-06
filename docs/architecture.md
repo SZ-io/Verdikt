@@ -8,8 +8,8 @@ How the code fits together and how it is tested, for an engineer reading or chan
 - The specs in [`openspec/specs/`](../openspec/specs/) state the agreed behavior, one folder per
   area.
 
-Everything below describes the code as it is. Planned work is in the last section and is marked
-as planned.
+Everything below describes the code as it is. Planned work is in section 7 and is marked as
+planned.
 
 ## 1. Packages and what depends on what
 
@@ -28,6 +28,7 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
+| `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
 Which part imports which. Dashed nodes are planned (section 7).
@@ -50,6 +51,7 @@ flowchart TD
   subgraph base["Imported by any part; imports nothing above it"]
     outputs["outputs.py"] --> case["case.py"]
     config["config.py"]
+    labels["labels.py"]
   end
   runner -.-> db["db.py, models.py<br/>step 9, planned"]
   runner -.-> budget["budget.py<br/>step 11, planned"]
@@ -60,7 +62,8 @@ flowchart TD
 
 Notes on the diagram:
 
-- `case.py` and `config.py` import nothing from the app. `outputs.py` imports only `case.py`.
+- `case.py`, `config.py` and `labels.py` import nothing from the app; only `main.py` imports
+  `labels.py`. `outputs.py` imports only `case.py`.
 - `llm/` imports `config.py` (for `get_client`) and `outputs.py`, the latter only under
   `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
   `case.py`.
@@ -360,7 +363,8 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. Fi
 are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 - **Step 10, the hearing page (live, in demo mode).** The routes and the live stream are built
-  (section 4), with no change to the engine or the runner. Still to come: the page at
+  (section 4), with no change to the engine or the runner, and so are the page foundations
+  (section 8: templates, tokens, labels and their checks). Still to come: the page at
   `/hearings/<id>` and its start form (#68), which open the stream with the browser's
   `EventSource` and fill the page by the event-to-page contract in
   [`docs/design/hearing-page.md`](design/hearing-page.md).
@@ -372,3 +376,34 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
   checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
   a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or
   cost limit for a hearing yet.
+
+## 8. Front end
+
+The start of this section: the foundations from #72. The hearing page (#68) adds the renderer,
+the event-to-page contract and the page's rules here.
+
+- **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
+  and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block). `partials/` holds one
+  file per page part: `case_header.html` and `charge_sheet.html` so far. A page extends the base
+  and includes partials; `index.html` is the home page.
+- **Data in:** a route passes `case` (from `case.py`) and `labels` (`LABELS` from `labels.py`).
+  Names, the title and the facts come only from `case.py`; the page words only from
+  `labels.py`, which holds words and nothing else. #68 adds a page-data builder in its own
+  module and section headings from `outputs.py`.
+- **Look:** `static/tokens.css` defines every color, font family (system stacks only), font size,
+  spacing value and radius as a CSS variable; dark theme only. `static/page.css` uses only those
+  variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
+  where variables do not work.
+- **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
+
+| Rule | Enforced by |
+|---|---|
+| The page files name no character, no case title and no speaker id (whole words); every file in `templates/` and `static/` is known text (and checked) or a known image or font type | `test_no_names_ids_or_banned_words_in_the_pages` and `test_every_page_file_is_known_text_or_a_known_binary_type` in [`tests/test_prompts.py`](../tests/test_prompts.py) |
+| No `style=` in templates, no `.style` in JS | [`tests/test_page_style.py`](../tests/test_page_style.py) |
+| No color values or font families outside `tokens.css` (`.css`, `.html`, `.js`; `static/avatars/` excluded, as images) | the same file |
+| No px, rem, em, vh or vw lengths outside `tokens.css`, except `1px` and `@media` conditions | the same file |
+| Each declared text/background pair meets WCAG AA (4.5:1 text, 3:1 focus ring), and every text color `page.css` uses has a declared text pair | the same file |
+
+Each check runs on the real files and on a bad sample it must catch, like the rules in
+section 1.
+

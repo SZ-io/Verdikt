@@ -463,6 +463,10 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B103. The README and the verification index still show step 10 as of the mockup or the demo pace in progress.**
+  Found: build of PR #75 (#72). Fix at: PR #75.
+  Problem: README.md's "What's built and what's next" row for step 10 says "demo pace in progress", though PR #74 merged on 6 Dec. docs/verification/README.md's step 10 row lists only PR #69 (the mockup), though PRs #70 and #74 also belong to step 10.
+  Fix: the README row says the demo pace is done; the verification index row lists #69, #70, #74 and #75.
 - [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
   Found: build of PR #74 (#71). Fix at: #68 (hearing page).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.

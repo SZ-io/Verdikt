@@ -101,9 +101,11 @@ src/verdikt/
   budget.py      cost ceilings and rate limits (planned)
   db.py, models.py   persistence (planned)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
+  labels.py      the words on the pages (titles, headings, status texts); words only
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
-  static/, templates/
+  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page
+  static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens)
 tests/
 docs/            short intent, spec, architecture notes
 ```
