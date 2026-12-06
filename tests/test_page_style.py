@@ -2,6 +2,8 @@
 
 - No inline styles: no style= in templates and no .style in JS. The JS (from #68) changes only
   text and classes; CSS decides the look.
+- No CSS or JS written inside a template: no <style> element, and a <script> only loads a file
+  (src) or holds JSON data for the page (type="application/json").
 - No color values (hex, rgb() and the other color functions, named colors) and no font
   families outside tokens.css.
 - No literal lengths outside tokens.css (px, rem, em, vh, vw), except 1px hairlines and the
@@ -145,6 +147,28 @@ def inline_styles_in_js(js: str) -> list[str]:
     return re.findall(r"\.style\b", js)
 
 
+SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL)
+JSON_TYPE = re.compile(r"""\btype\s*=\s*["']application/json["']""", re.IGNORECASE)
+SRC_ATTRIBUTE = re.compile(r"\bsrc\s*=", re.IGNORECASE)
+
+
+def style_and_script_blocks_in_html(html: str) -> list[str]:
+    """CSS or JS written inside a template, which would escape the checks on static/ (B105).
+
+    No <style> element at all. A <script> must load a file from static/ (src, with nothing
+    inside) or hold data for the page (type="application/json", #68), never code.
+    """
+    found = ["<style>" for _ in re.finditer(r"<style\b", html, flags=re.IGNORECASE)]
+    for attributes, body in SCRIPT.findall(html):
+        if JSON_TYPE.search(attributes):
+            continue
+        if SRC_ATTRIBUTE.search(attributes) and not body.strip():
+            continue
+        found.append("inline <script>")
+        found += inline_styles_in_js(body)
+    return found
+
+
 # --- The rules, on the real files ------------------------------------------------------------
 
 
@@ -156,6 +180,7 @@ def test_the_files_are_found():
 @pytest.mark.parametrize("path", HTML_FILES)
 def test_no_inline_styles_in_templates(path):
     assert inline_styles_in_html(read(path)) == []
+    assert style_and_script_blocks_in_html(read(path)) == []
 
 
 @pytest.mark.parametrize("path", CSS_FILES_BUT_TOKENS)
@@ -198,6 +223,27 @@ def test_inline_style_checks_catch_bad_samples():
     assert inline_styles_in_html('<p class="status" data-style-note="x">') == []
     assert inline_styles_in_js("card.style.color = x;") == [".style"]
     assert inline_styles_in_js("card.classList.add('done');") == []
+
+
+def test_template_block_check_catches_bad_samples():
+    assert style_and_script_blocks_in_html("<style>p { padding: 12px }</style>") == ["<style>"]
+    assert style_and_script_blocks_in_html("<STYLE media='screen'></STYLE>") == ["<style>"]
+    assert style_and_script_blocks_in_html("<script>start();</script>") == ["inline <script>"]
+    assert style_and_script_blocks_in_html(
+        '<script type="module">\n  el.style.color = x;\n</script>'
+    ) == ["inline <script>", ".style"]
+    assert style_and_script_blocks_in_html('<script src="/a.js">go();</script>') == [
+        "inline <script>"
+    ]
+
+
+def test_template_block_check_lets_files_and_json_data_through():
+    good = (
+        "<script src=\"{{ url_for('static', path='page.js') }}\" defer></script>\n"
+        '<script type="application/json" id="page-data">{"labels": {"done": "Done"}}</script>'
+    )
+
+    assert style_and_script_blocks_in_html(good) == []
 
 
 def test_color_check_catches_bad_samples():

@@ -400,6 +400,7 @@ the event-to-page contract and the page's rules here.
 |---|---|
 | The page files name no character, no case title and no speaker id (whole words); every file in `templates/` and `static/` is known text (and checked) or a known image or font type | `test_no_names_ids_or_banned_words_in_the_pages` and `test_every_page_file_is_known_text_or_a_known_binary_type` in [`tests/test_prompts.py`](../tests/test_prompts.py) |
 | No `style=` in templates, no `.style` in JS | [`tests/test_page_style.py`](../tests/test_page_style.py) |
+| No CSS or JS inside a template: no `<style>` element; a `<script>` only with `src` (and nothing inside) or `type="application/json"` (data for the page, #68), so every style and every line of code lives in `static/` and gets its checks | the same file |
 | No color values or font families outside `tokens.css` (`.css`, `.html`, `.js`; `static/avatars/` excluded, as images) | the same file |
 | No px, rem, em, vh or vw lengths outside `tokens.css`, except `1px` and `@media` conditions | the same file |
 | Each declared text/background pair meets WCAG AA (4.5:1 text, 3:1 focus ring), and every text color `page.css` uses has a declared text pair | the same file |
