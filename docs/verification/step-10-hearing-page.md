@@ -171,8 +171,8 @@ come: the page foundations (#72), the page itself (#68) and the speaker filter (
   only: the roadmap's step 10 row did not link PR #74, and B101's "Found" line named issue #71 as
   the PR). Fixed in PR #74 (8b359a3): the row now links PR #74 like the others, and B101 says
   "build of PR #74 (#71)".
-- Re-check of PR #74: passed (ready to merge), no new findings. B102 confirmed fixed and ticked in
-  `docs/bug-report.md`.
+- Re-check of PR #74: passed (ready to merge), no new findings. B102 confirmed fixed and moved to
+  "Fixed" in `docs/bug-report.md`.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
