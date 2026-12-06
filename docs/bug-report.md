@@ -441,6 +441,11 @@ Bugs we found and how we fixed them.
   Fix: say "not a whole number of 0 or more in at most 18 digits" in proposal.md:12.
   Note: fixed in this PR (#70), awaiting re-check. openspec/changes/hearing-stream/proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec and design D3 do.
   Re-check (PR #70): confirmed. Fixed: PR #70 (14a4615). proposal.md:12 now says "`400` for a `Last-Event-ID` that is not a whole number of 0 or more in at most 18 digits, checked before the id is looked up", as the stream spec delta (spec.md:78) and design D3 (design.md:63) do. Commits 74e5960, 14a4615 and 896ffdb change only docs/bug-report.md, proposal.md and docs/verification/step-10-hearing-page.md; `git diff b4b64bf HEAD -- src tests` is empty. pytest: 754 passed; ruff check, ruff format --check and openspec validate hearing-stream --strict pass.
+- [x] **B102. The roadmap's step 10 row does not link PR #74, and B101 names issue #71 as the PR.**
+  Found: review of PR #74. Fix at: PR #74 (before merge).
+  Problem: docs/roadmap.md:45 lists the demo pace as "demo pace (#71, in progress, OpenSpec change `demo-pace`)". Every other in-progress or done entry in that column leads with its PR as a link and then the issue, e.g. "[#70](https://github.com/SZ-io/Verdikt/pull/70) (routes and live stream, #67, done)", and step 8's row while in progress read "[#60](...) (hearing runner, #53, in progress)". After merge the row will not lead to PR #74 at all. Likewise B101 (docs/bug-report.md:462) says "Found: build of the demo-pace PR (#71)": #71 is the issue; the PR is #74, and other entries say "build of PR #57".
+  Fix: change the roadmap entry to "[#74](https://github.com/SZ-io/Verdikt/pull/74) (demo pace, #71, in progress)" (done at merge), and B101's Found line to "build of PR #74 (#71)".
+  Re-check (PR #74): confirmed. Fixed: PR #74 (8b359a3). docs/roadmap.md:45 now reads "[#74](https://github.com/SZ-io/Verdikt/pull/74) (demo pace, #71, in progress)", the same link format as #69 and #70 in that row. The words "OpenSpec change `demo-pace`" were dropped; no other row names its OpenSpec change (step 8's #57 and #60 rows don't, though both had one), so the row now matches the rest, and the change stays in openspec/changes/demo-pace. B101's Found line (docs/bug-report.md:462) reads "build of PR #74 (#71)", and nothing else in B101 changed. The diff 902b5b0..8b359a3 touches only these lines and the B102 entry.
 
 ## Open
 
@@ -458,6 +463,10 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: before step 9.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
+- [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
+  Found: build of PR #74 (#71). Fix at: #68 (hearing page).
+  Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.
+  Fix: the page shows the wait from the `Retry-After` header, never a fixed number; correct or note the mockup text in the same PR.
 - [ ] **B71. Some prompt text and code names use British spelling.**
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.

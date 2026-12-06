@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     # once with a clear message; there is no queue (runner.py).
     max_running_hearings: int = Field(default=3, ge=1)
 
+    # Demo mode only: seconds the fake client waits between the pieces of text it hands out, so
+    # a demo hearing can be watched as it streams. 0 (no pause) by default, so tests and local
+    # runs stay instant; the Docker image sets 0.1 (a hearing of about 14 s). The real client is
+    # never paced. At most 1 s: slower is a typo, and a hearing holds a running slot throughout.
+    # allow_inf_nan=False: "nan" would pass ge and le, since every comparison with it is false.
+    demo_pace_s: float = Field(default=0.0, ge=0, le=1, allow_inf_nan=False)
+
     @field_validator("single_models")
     @classmethod
     def _enough_different_single_models(cls, value: list[str]) -> list[str]:

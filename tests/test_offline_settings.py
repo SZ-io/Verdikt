@@ -17,6 +17,7 @@ TERMINAL_VALUES = {
     "HEARING_MODE": "single",
     "SINGLE_MODELS": '["real/single-1", "real/single-2"]',
     "MAX_RUNNING_HEARINGS": "bogus",
+    "DEMO_PACE_S": "0.5",
 }
 
 
@@ -46,6 +47,7 @@ def test_terminal_settings_never_reach_the_tests(terminal_settings):
     assert settings.hearing_mode is HearingMode.MULTI
     assert settings.single_models == Settings.model_fields["single_models"].default
     assert settings.max_running_hearings == 3
+    assert settings.demo_pace_s == 0
     assert not any(name.upper() in TERMINAL_VALUES for name in os.environ)
 
 

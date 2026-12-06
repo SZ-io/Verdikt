@@ -2,16 +2,19 @@
 
 It is used in demo mode (no API key) and in every test. Given a script, it can also reply, fail
 or wait on cue for each model, so every failure the hearing must handle can be tested offline.
+Given a pace, it pauses between the pieces of text it hands out, so a demo hearing can be watched
+as it streams (DEMO_PACE_S in settings; 0 by default, so tests never wait).
 """
 
 import asyncio
 import copy
 import hashlib
 import json
+import math
 import random
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -94,11 +97,26 @@ class FakeClient:
     takes that model's next step, and gets the normal answer once its steps run out. A scripted
     client records every call in `calls` as (model, a copy of the messages). An unscripted one
     records nothing: in demo mode it serves every visitor, so a record would only grow.
+
+    A pace above 0 makes it wait pace_s seconds between one piece of text and the next (never
+    before the first or after the last), through the sleep function it is given. Tests pass a
+    sleep that records its calls, so they count the pauses instead of timing them. The pace
+    changes when the pieces arrive and the usage's latency, nothing else.
     """
 
-    def __init__(self, script: Mapping[str, Sequence[Step]] | None = None):
+    def __init__(
+        self,
+        script: Mapping[str, Sequence[Step]] | None = None,
+        *,
+        pace_s: float = 0.0,
+        sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
+    ):
+        if not math.isfinite(pace_s) or pace_s < 0:
+            raise ValueError(f"pace_s must be a finite number of 0 or more, not {pace_s!r}")
         self._steps = {model: deque(steps) for model, steps in (script or {}).items()}
         self._recording = script is not None
+        self._pace_s = pace_s
+        self._sleep = sleep
         self.calls: list[tuple[str, list[Message]]] = []
 
     async def stream(
@@ -120,7 +138,7 @@ class FakeClient:
             await step.event.wait()
             step = step.then
         if isinstance(step, Fail):
-            for piece in _split_into_pieces(step.after_text):
+            async for piece in self._hand_out(step.after_text):
                 yield piece
             raise LLMError(
                 f"{model}: scripted {step.kind} failure",
@@ -137,8 +155,7 @@ class FakeClient:
             else:
                 text = _fake_speech(messages, rng)
 
-        # Hand the text out in small pieces, the way a real streaming reply arrives.
-        for piece in _split_into_pieces(text):
+        async for piece in self._hand_out(text):
             yield piece
 
         yield Usage(
@@ -149,6 +166,14 @@ class FakeClient:
             latency_s=time.monotonic() - start,
             simulated=True,
         )
+
+    async def _hand_out(self, text: str) -> AsyncIterator[str]:
+        """The text in small pieces, the way a real streaming reply arrives, with the pace
+        waited between one piece and the next."""
+        for index, piece in enumerate(_split_into_pieces(text)):
+            if index and self._pace_s > 0:
+                await self._sleep(self._pace_s)
+            yield piece
 
     async def aclose(self) -> None:
         pass
