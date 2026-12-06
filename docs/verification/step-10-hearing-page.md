@@ -298,7 +298,12 @@ the page itself (#68) and the speaker filter (#73).
   (a `<style>` or inline `<script>` in a template escaped the style checks), B106 (this file
   said no bugs were found in the build, and "First to last" measured to the end of the stream),
   B107 (the after phone shot was cut off, and the method was not written down) and B108 (a
-  `.DS_Store` failed the page file test on a Mac). All five fixed in PR #75, awaiting re-check.
+  `.DS_Store` failed the page file test on a Mac). All five fixed in PR #75 (652d06f..abc935f).
+- Re-check of PR #75: passed (ready to merge), 817 tests. B103-B108 confirmed fixed and moved to
+  "Fixed" in `docs/bug-report.md`. One new finding, B109 (an inline event-handler attribute such
+  as `onclick=`, or a `javascript:` URL, in a template still escapes the template script and
+  `.style` checks): no template has one today, so it is deferred to #68, where the page's
+  controls and script arrive.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -307,7 +312,9 @@ the page itself (#68) and the speaker filter (#73).
 - B102 (the roadmap link and B101's wording): fixed in PR #74, confirmed by the re-check.
 - The live paced check (events one by one through Render): done on 6 Dec, recorded in PR #75
   (above).
-- PR #75: re-check of B103-B108.
+- B103-B108: fixed in PR #75, confirmed by the re-check.
+- B109 (inline event handlers and `javascript:` URLs in templates must fail the template
+  checks): #68.
 - B101 (the mockup's fixed 60-second wait): #68.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): after #68.

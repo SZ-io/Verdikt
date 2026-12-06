@@ -114,7 +114,7 @@ on the live site takes about 14 seconds.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace done; page foundations in progress) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations done; hearing page next) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
