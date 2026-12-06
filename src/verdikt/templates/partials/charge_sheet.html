@@ -1,0 +1,27 @@
+{# The charge sheet, the agreed facts and the question, from case.py. #}
+{% set sheet = case.charge_sheet %}
+<section class="panel">
+  <h2>{{ labels.charge_sheet }}</h2>
+  <dl class="charge-sheet">
+    <dt>{{ labels.defendant }}</dt>
+    <dd>{{ sheet.defendant }}</dd>
+    <dt>{{ labels.deceased }}</dt>
+    <dd>{{ sheet.deceased }}</dd>
+    <dt>{{ labels.what_happened }}</dt>
+    <dd>{{ sheet.what_happened }}</dd>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>{{ labels.agreed_facts }}</h2>
+  <ol class="facts">
+    {% for fact in case.agreed_facts %}
+    <li>{{ fact }}</li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="panel">
+  <h2>{{ labels.question }}</h2>
+  <p class="question">{{ sheet.question }}</p>
+</section>

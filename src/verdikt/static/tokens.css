@@ -1,0 +1,46 @@
+/* Design tokens: every color, font family, font size, spacing value and radius the pages use.
+   Dark theme only; the colors come from the hearing page mockup (docs/design/hearing-page.html).
+   page.css uses only these variables. tests/test_page_style.py keeps colors and font families
+   in this file and checks the text/background pairs for WCAG AA contrast. */
+:root {
+  color-scheme: dark;
+
+  /* Colors */
+  --color-bg: #14100d;
+  --color-panel: #1f1914;
+  --color-line: #3b3128;
+  --color-ink: #f0e7d8;
+  --color-muted: #b9ab96;
+  --color-brass: #d6b04f;
+
+  /* Font families: system fonts only, nothing is downloaded */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+
+  /* Font sizes and line heights */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.1875rem;
+  --text-h2: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem);
+  --text-h1: clamp(2rem, 1.4rem + 2.6vw, 2.875rem);
+  --leading: 1.6;
+  --leading-tight: 1.15;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --measure: 44rem; /* the widest a column of text gets */
+
+  /* Radius */
+  --radius: 12px;
+
+  /* Focus ring */
+  --focus-color: var(--color-brass);
+  --focus-width: 3px;
+  --focus-offset: 2px;
+}

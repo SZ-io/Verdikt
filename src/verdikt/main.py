@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict
 
 from verdikt.case import CASE
 from verdikt.config import HearingMode, Settings
+from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
 from verdikt.runner import (
@@ -100,7 +101,7 @@ templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "index.html", {"case": CASE})
+    return templates.TemplateResponse(request, "index.html", {"case": CASE, "labels": LABELS})
 
 
 @app.get("/healthz")

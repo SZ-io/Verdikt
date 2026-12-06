@@ -1,0 +1,124 @@
+/* Page styles. Every value comes from tokens.css; the only literal lengths allowed here are 1px
+   hairlines and the widths in @media conditions (tests/test_page_style.py). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading);
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.page {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-4);
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
+h1 {
+  margin-block: var(--space-2) var(--space-4);
+  font-size: var(--text-h1);
+}
+
+h2 {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-h2);
+}
+
+p {
+  margin: 0;
+}
+
+/* The case header: case number, title, about the judges */
+.case-header {
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.case-number,
+.note,
+.status {
+  color: var(--color-muted);
+}
+
+.case-number {
+  font-size: var(--text-sm);
+}
+
+/* One block of the case file: charge sheet, agreed facts, question */
+.panel {
+  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.charge-sheet {
+  margin: 0;
+}
+
+.charge-sheet dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.charge-sheet dd {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+}
+
+.charge-sheet dd:last-child {
+  margin-bottom: 0;
+}
+
+.facts {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-family: var(--font-serif);
+}
+
+.facts li + li {
+  margin-top: var(--space-3);
+}
+
+.question {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+}
+
+.status {
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding-block: var(--space-5);
+  }
+
+  .panel {
+    padding: var(--space-4);
+  }
+}
