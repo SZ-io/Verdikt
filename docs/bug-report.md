@@ -467,6 +467,26 @@ Bugs we found and how we fixed them.
   Found: build of PR #75 (#72). Fix at: PR #75.
   Problem: README.md's "What's built and what's next" row for step 10 says "demo pace in progress", though PR #74 merged on 6 Dec. docs/verification/README.md's step 10 row lists only PR #69 (the mockup), though PRs #70 and #74 also belong to step 10.
   Fix: the README row says the demo pace is done; the verification index row lists #69, #70, #74 and #75.
+- [ ] **B104. The length check lets negative lengths through.**
+  Found: review of PR #75. Fix at: PR #75.
+  Problem: `LENGTH` in tests/test_page_style.py:125 has `-` in its lookbehind (`(?<![\w.#-])`, there so `--space-1` is not read as a length), so `margin: -12px`, `-0.5rem` or `-1px` in page.css pass `literal_lengths()` (checked on a sample: `[]`). The rule in the docstring (line 7), docs/architecture.md and the verification file says no literal px/rem/em/vh/vw lengths outside tokens.css; negative ones escape it. `11px`, `21px`, `.5rem` and `calc(100% - 12px)` are caught.
+  Fix: allow a `-` before the number when it is not part of a name (for example a lookbehind that refuses `[\w.#]` and `--`, or match an optional sign after a non-name character), and add `-12px` and `-0.5rem` to the bad sample in `test_length_check_catches_bad_samples`.
+- [ ] **B105. A `<style>` or `<script>` block in a template escapes the length, named-color and `.style` checks.**
+  Found: review of PR #75. Fix at: PR #75.
+  Problem: templates are checked only by `inline_styles_in_html` (`style=` attributes), `colors_in_html` (hex, color functions, named colors in `fill=`/`stroke=`-type attributes) and `font_families_in_html` (tests/test_page_style.py:96-137). A template with `<style>p { color: red; padding: 12px }</style><script>el.style.color = x</script>` passes all three (checked: `[] [] []`), so CSS in a template bypasses the "look stays in tokens.css" rule and JS in a template bypasses the `.style` rule.
+  Fix: refuse `<style` elements in templates (with a bad sample), and run `inline_styles_in_js` over `<script>` contents in templates, or refuse inline `<script>` bodies so all JS lives in static/.
+- [ ] **B106. Step 10's verification for PR #75 says no bugs were found during the build, and one live-check number measures the wrong end.**
+  Found: review of PR #75. Fix at: PR #75.
+  Problem: docs/verification/step-10-hearing-page.md, "Page foundations" ends "Bugs: none found during the build", but B103 is logged as "Found: build of PR #75 (#72)". In the PR #74 live-check table, "First to last 12.95 s" is the first event to the stream's close (the last stamped line in ~/verdikt-scratch/pr74-live-check/events_stamped.txt); the last event (`hearing_finished`) arrived at +12.92 s, the same as "Last ruling". Every other number (475 events, ids 0-474, largest gap 0.183 s, arguments done +5.80 to +6.40 s, events per second) matches the files.
+  Fix: say B103 was found and fixed during the build; give 12.92 s, or label 12.95 s as "to the end of the stream".
+- [ ] **B107. The "after" phone screenshot is cut off, and the doc does not record enough to reproduce the phone shots.**
+  Found: review of PR #75. Fix at: PR #75.
+  Problem: docs/verification/screenshots/home-after-phone.png is 375 x 2000 and ends mid-sentence in the Question panel; the end of the question and the "Hearings are not available yet." line are not in it (the "before" phone shots, 2300 px tall, show the whole page). So the PR shows no phone evidence for the bottom of the new page. The method in the verification file (iframe wrapper, then "crop to exactly 375 px") gives neither the window size nor the crop command, so #68 cannot reuse it as written, and the window height is what cut this shot.
+  Fix: retake the phone shot tall enough for the whole page, and write down the wrapper HTML (or its one-line shape), the Chrome window size and flags, and the crop command.
+- [ ] **B108. Any file without a known suffix in templates/ or static/, such as macOS's `.DS_Store`, fails the page name test locally.**
+  Found: review of PR #75. Fix at: PR #75.
+  Problem: `test_every_page_file_is_known_text_or_a_known_binary_type` (tests/test_prompts.py:643) lists every file under templates/ and static/; `.DS_Store` has suffix `""`, so opening src/verdikt/static in Finder makes `uv run pytest` fail on a Mac. CI never sees it (`.DS_Store` is in .gitignore), so it shows up only on the developer's machine.
+  Fix: skip files ignored by git (or at least `.DS_Store`) when listing page files, with a comment saying why.
 - [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
   Found: build of PR #74 (#71). Fix at: #68 (hearing page).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.
