@@ -109,6 +109,10 @@ An unexpected error inside a hearing SHALL be logged, mark it "crashed", and add
 - **WHEN** the runner shuts down while two hearings have their models held and a reader follows each
 - **THEN** both hearings are marked "stopped", each reader's last event is "hearing stopped" with reason shutdown, and the held attempts are recorded as cancelled in the engine's events
 
+#### Scenario: Shutdown during a pause
+- **WHEN** the runner shuts down while a hearing's paced fake client is in the middle of a pause between pieces, and a reader follows it
+- **THEN** the pause is cancelled at once, the hearing is marked "stopped", the reader's last event is "hearing stopped" with reason shutdown, every running attempt is recorded as cancelled, and shutdown returns without waiting out its wait limit
+
 #### Scenario: Shutdown does not wait for ever
 - **WHEN** the runner shuts down with a short wait limit and one hearing ignores its cancellation
 - **THEN** shutdown returns within the wait limit plus 2 s, and that hearing is marked "stopped" with its final event
