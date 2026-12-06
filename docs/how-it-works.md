@@ -874,8 +874,8 @@ the app stops, it closes them again, after the hearings have stopped.
 ### What it is
 
 Two web addresses let a browser use the runner. One starts a hearing; the other sends that
-hearing's events to the browser as they happen. The page that uses them is the next part of
-step 10. The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
+hearing's events to the browser as they happen. The page that uses them comes later in step
+10 (#68). The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
 
 ### Starting a hearing
 
@@ -940,6 +940,51 @@ before a new version goes live can be cut off this way.
 - Limits per visitor and a limit on open streams (step 11).
 - Checking the 15-second keep-alive on the live site, with real models whose judges think long
   enough (step 13).
+
+## How the pages get their look (page foundations)
+
+### What it is
+
+Before the hearing page is built, its groundwork is laid on the home page. The home page shows
+the same things as before (the case number, the title, the charge sheet, the agreed facts and
+the question), now in the dark theme of the hearing page's design. Nothing it does changed.
+
+### One file for the look
+
+Every color, typeface, text size, gap and corner on the pages is written down once, with a
+name, in one small file: [`static/tokens.css`](../src/verdikt/static/tokens.css). The rest of the
+styling, in [`static/page.css`](../src/verdikt/static/page.css), only uses those names, such as
+"the muted text color" or "the third gap size". Changing the look later, for example to try a
+lighter theme, means changing that one file, not hunting through every page. The pages use the
+fonts already on the visitor's device, so nothing has to download before the text appears.
+
+### One frame for every page
+
+Each page is built from the same frame: one base layout holds what every page shares (the
+title, the stylesheets, the settings that make it fit a phone screen). Inside it go small
+reusable pieces, called partials: one for the case header and one for the charge sheet, facts
+and question. The hearing page (#68) will reuse them and add its own. The words on the pages,
+such as "Charge sheet" or "Hearings are not available yet.", are kept together in one place,
+[`src/verdikt/labels.py`](../src/verdikt/labels.py).
+
+### Checks that keep it that way
+
+Automatic tests read the page files and fail when:
+
+- a page names a character, or uses a speaker's internal id (like the code name of a judge):
+  names come only from the case file, as everywhere else in the project;
+- a page sets a style directly on an element instead of in the stylesheet;
+- a color, a typeface or a size is written anywhere except the one file for the look (a thin
+  one-pixel line and the screen widths where the layout changes are the exceptions);
+- the text would be hard to read: each text color and its background must meet **WCAG AA**,
+  the usual standard for readable contrast (4.5 to 1 for text, 3 to 1 for the keyboard focus
+  outline).
+
+Each check is also run on a deliberately bad example, to prove it would catch the mistake.
+
+### Not built yet
+
+- The hearing page itself, with the start form (#68), and the speaker filter (#73).
 
 ## How the code is organized (folders by job)
 
@@ -1075,3 +1120,6 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
 - **Git history**: every saved version of every file in the project, kept forever by git.
 - **Secret scanning**: an automatic check that searches the code and its whole history for
   secrets.
+- **WCAG AA**: the usual standard for readable text on the web (from the Web Content
+  Accessibility Guidelines): text must stand out from its background by a contrast of at least
+  4.5 to 1, and outlines such as the keyboard focus ring by at least 3 to 1.

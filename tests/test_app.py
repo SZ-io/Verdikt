@@ -49,10 +49,26 @@ def test_index_shows_the_question_and_status():
     assert "Hearings are not available yet." in response.text
 
 
-def test_stylesheet_is_served():
-    response = client.get("/static/style.css")
+@pytest.mark.parametrize("sheet", ["tokens.css", "page.css"])
+def test_stylesheet_is_served(sheet):
+    response = client.get(f"/static/{sheet}")
 
     assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/css")
+
+
+def test_index_uses_the_base_layout():
+    response = client.get("/")
+
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in response.text
+    assert '<meta name="color-scheme" content="dark">' in response.text
+    assert "/static/tokens.css" in response.text
+    assert "/static/page.css" in response.text
+    assert "<title>Verdikt</title>" in response.text
+
+
+def test_the_old_stylesheet_is_gone():
+    assert client.get("/static/style.css").status_code == 404
 
 
 # --- The lifespan: shared resources created and closed with the app (B11, B46) -------------

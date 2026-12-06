@@ -114,7 +114,7 @@ on the live site takes about 14 seconds.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream done; demo pace in progress) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations done; hearing page next) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -127,7 +127,7 @@ Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.m
 | Area | Choice |
 |---|---|
 | Language | Python 3.12+, managed with [uv](https://docs.astral.sh/uv/) (`uv.lock` committed) |
-| Web | FastAPI, server-rendered Jinja2 templates, no frontend framework |
+| Web | FastAPI, server-rendered Jinja2 templates (one base layout and partials), plain CSS with every color, font and size in one tokens file; no frontend framework, no build step |
 | Data and config | Pydantic v2 (every model answer is validated), pydantic-settings |
 | Models | OpenRouter through async httpx, in one package (`src/verdikt/llm/`) |
 | Tests and lint | pytest, pytest-asyncio, ruff |
@@ -239,6 +239,9 @@ With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check 
   - `secrets`: gitleaks scans the whole git history for keys and passwords.
 - **Branch protection:** `main` accepts changes only through a pull request with all three jobs
   green; force pushes and deleting the branch are blocked.
+- **Page checks:** the templates and stylesheets name no character and no speaker id, have no
+  inline styles, keep every color, font family and length in `static/tokens.css`, and their
+  text colors pass WCAG AA contrast ([`tests/test_page_style.py`](tests/test_page_style.py)).
 - **Testing strategy:** what keeps the tests offline and what each area's tests cover, in
   [`docs/architecture.md`](docs/architecture.md#6-testing-strategy).
 

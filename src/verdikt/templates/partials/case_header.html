@@ -1,0 +1,7 @@
+{# The case number, title and "About the judges" text, from case.py. #}
+{% set sheet = case.charge_sheet %}
+<header class="case-header">
+  <p class="case-number">{{ labels.case_number }} {{ sheet.case_id }}</p>
+  <h1>{{ sheet.title }}</h1>
+  <p class="note">{{ case.about_the_judges }}</p>
+</header>

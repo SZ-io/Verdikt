@@ -1,45 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Verdikt</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
-</head>
-<body>
-  {% set sheet = case.charge_sheet %}
-  <main>
-    <p class="case-number">Case {{ sheet.case_id }}</p>
-    <h1>{{ sheet.title }}</h1>
-    <p class="note">{{ case.about_the_judges }}</p>
+{% extends "base.html" %}
 
-    <section>
-      <h2>Charge sheet</h2>
-      <dl class="charge-sheet">
-        <dt>Defendant</dt>
-        <dd>{{ sheet.defendant }}</dd>
-        <dt>Deceased</dt>
-        <dd>{{ sheet.deceased }}</dd>
-        <dt>What happened</dt>
-        <dd>{{ sheet.what_happened }}</dd>
-      </dl>
-    </section>
-
-    <section>
-      <h2>Agreed factual record</h2>
-      <ol class="facts">
-        {% for fact in case.agreed_facts %}
-        <li>{{ fact }}</li>
-        {% endfor %}
-      </ol>
-    </section>
-
-    <section>
-      <h2>Question</h2>
-      <p class="question">{{ sheet.question }}</p>
-    </section>
-
-    <p class="status">Hearings are not available yet.</p>
-  </main>
-</body>
-</html>
+{% block content %}
+  {% include "partials/case_header.html" %}
+  {% include "partials/charge_sheet.html" %}
+  <p class="status">{{ labels.hearings_unavailable }}</p>
+{% endblock %}

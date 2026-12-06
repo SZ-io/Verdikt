@@ -608,6 +608,93 @@ def test_name_check_matches_whole_words_only():
     assert not re.search(r"\bJon\b", "Jonathan and Jones")
 
 
+# --- The same rule for the pages: templates/ and static/ ------------------------------------
+
+# Text files are read and checked. An SVG avatar is text too, so a <title> naming its character
+# fails the check: an avatar is decorative, and the name next to it comes from case.py through
+# the template. Every other file must be a known image or font type, so a new kind of text file
+# is never skipped by accident.
+PAGE_TEXT_SUFFIXES = {".html", ".css", ".js", ".svg", ".json", ".txt"}
+PAGE_BINARY_SUFFIXES = {".png", ".jpg", ".webp", ".ico", ".woff2"}
+PAGE_DIRS = (SRC / "templates", SRC / "static")
+# Files the operating system leaves in folders (Finder, Windows Explorer), skipped by name only
+# (B108). Other dotfiles are still listed, so an unknown file type still fails the test below.
+OS_JUNK_FILES = {".DS_Store", "Thumbs.db"}
+
+
+def page_files(folders=PAGE_DIRS) -> list[Path]:
+    return sorted(
+        path
+        for folder in folders
+        for path in folder.rglob("*")
+        if path.is_file() and path.name not in OS_JUNK_FILES
+    )
+
+
+def unknown_page_files(folders=PAGE_DIRS) -> list[str]:
+    """Files that are neither checked text nor a known image or font type."""
+    known = PAGE_TEXT_SUFFIXES | PAGE_BINARY_SUFFIXES
+    return [path.name for path in page_files(folders) if path.suffix.lower() not in known]
+
+
+PAGE_TEXT_FILES = sorted(
+    path.relative_to(SRC).as_posix()
+    for path in page_files()
+    if path.suffix.lower() in PAGE_TEXT_SUFFIXES
+)
+
+
+def speaker_ids() -> set[str]:
+    return {rep.key for rep in CASE.representatives} | {judge.key for judge in CASE.judges}
+
+
+def speaker_ids_in(text: str) -> list[str]:
+    """The speaker ids found in a text, as whole words only. "_" is a word character, so
+    "judge_ab" or "jon_snowfall" never match, and neither does a hyphenated "judge-a"."""
+    return sorted(key for key in speaker_ids() if re.search(rf"\b{re.escape(key)}\b", text))
+
+
+def test_every_page_file_is_known_text_or_a_known_binary_type():
+    assert unknown_page_files() == []
+    assert {"templates/base.html", "static/tokens.css", "static/page.css"} <= set(PAGE_TEXT_FILES)
+
+
+@pytest.mark.parametrize("path", PAGE_TEXT_FILES)
+def test_no_names_ids_or_banned_words_in_the_pages(path):
+    text = (SRC / path).read_text()
+
+    for part in name_parts():
+        assert not re.search(rf"\b{re.escape(part)}\b", text), f"{part!r} appears in {path}"
+    assert CASE.charge_sheet.title not in text
+    assert "tribunal" not in text.lower()
+    assert speaker_ids_in(text) == [], f"a speaker id appears in {path}"
+
+
+def test_os_junk_files_are_skipped_but_unknown_types_still_fail(tmp_path):
+    (tmp_path / "avatars").mkdir()
+    for name in (".DS_Store", "avatars/.DS_Store", "Thumbs.db", "page.css", "avatars/a.png"):
+        (tmp_path / name).write_bytes(b"\x00junk")
+
+    assert unknown_page_files([tmp_path]) == []
+    (tmp_path / "notes.md").write_text("x")
+    (tmp_path / ".hidden").write_text("x")
+    assert sorted(unknown_page_files([tmp_path])) == [".hidden", "notes.md"]
+
+
+def test_speaker_id_check_finds_ids_as_whole_words_only():
+    assert speaker_ids() >= {"judge_a", "judge_c"}
+    assert speaker_ids_in('<article data-speaker="judge_b">') == ["judge_b"]
+    assert speaker_ids_in("static/avatars/judge_a.svg") == ["judge_a"]
+    assert speaker_ids_in("judge_ab judge-a xjudge_c") == []
+
+
+def test_name_check_catches_a_name_in_an_svg_title():
+    name = CASE.representatives[0].name
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg"><title>{name}</title></svg>'
+
+    assert any(re.search(rf"\b{re.escape(part)}\b", svg) for part in name_parts())
+
+
 def model_ids() -> set[str]:
     settings = Settings(_env_file=None)
     sample = json.loads(

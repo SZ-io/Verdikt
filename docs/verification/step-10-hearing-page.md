@@ -5,8 +5,11 @@ hearing page (#66): a static HTML mockup with its labels fixed to the case pack,
 phone screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes
 and live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events),
 with fixes for B12, B87 and B91. Then the demo pace (#71): the fake client pauses between pieces
-of text (`DEMO_PACE_S`, 0.1 s in the Docker image), so a demo hearing visibly streams. Still to
-come: the page foundations (#72), the page itself (#68) and the speaker filter (#73).
+of text (`DEMO_PACE_S`, 0.1 s in the Docker image), so a demo hearing visibly streams. Then the
+page foundations (#72): design tokens (`static/tokens.css`), `static/page.css`, a base layout
+and partials, the home page on the dark theme with the same content, `labels.py`, and checks
+that keep names, speaker ids, colors, fonts and lengths out of the page files. Still to come:
+the page itself (#68) and the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -14,7 +17,7 @@ come: the page foundations (#72), the page itself (#68) and the speaker filter (
 | [#69](https://github.com/SZ-io/Verdikt/pull/69) | [#66](https://github.com/SZ-io/Verdikt/issues/66) Hearing page mockup | Step 10: Hearing page | None (design and docs only) |
 | [#70](https://github.com/SZ-io/Verdikt/pull/70) | [#67](https://github.com/SZ-io/Verdikt/issues/67) Hearing routes and live stream | Step 10: Hearing page | `hearing-stream` |
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
-| To come | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
+| [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | To come | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` (planned) |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
@@ -24,6 +27,7 @@ come: the page foundations (#72), the page itself (#68) and the speaker filter (
 | #69 (mockup) | `docs/hearing-page-mockup` | Merge: see PR #69 | See PR #69 |
 | #70 (routes and live stream) | `feat/hearing-stream` | Merge: see PR #70 | See PR #70 |
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
+| #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -131,9 +135,126 @@ come: the page foundations (#72), the page itself (#68) and the speaker filter (
   `hearing_finished`. Locally there is no proxy, so this shows the app sends the pieces over
   time; whether Render passes them on one by one is the live check below.
 - Live paced check: it can only run after merge (Render deploys from main), so its result is
-  recorded in #72's PR.
+  recorded in #72's PR (below, under "Page foundations").
 - Bugs: B101 found during the build (the mockup's "Too busy" state hard-codes "about 60
   seconds"; the app sends `Retry-After: 30`), logged for #68. Nothing in this change.
+
+### Page foundations (#72, PR #75)
+- 817 tests pass offline (777 on main), with `ruff check` and `ruff format --check`. CI at
+  merge: see PR #75. No OpenSpec change (the look changes, the behavior does not), and
+  `PROMPT_VERSION` is unchanged (no prompt text changed). `git diff main` touches no Python
+  module except `main.py` (one import, and `labels` passed to the home template) and the new
+  `labels.py`.
+- The home page keeps its content: the existing home page tests in `tests/test_app.py` are
+  unchanged in what they check, including "Hearings are not available yet." (it stays until
+  #68), and the case spec's home page requirement still holds. `test_stylesheet_is_served` now
+  runs for `tokens.css` and `page.css`, each with status 200 and a `text/css` content type; a
+  new test checks the old `style.css` gives 404, and another that the page links both sheets and
+  has the viewport and `color-scheme` tags.
+- Viewport tag: today's `index.html` already had `<meta name="viewport"
+  content="width=device-width, initial-scale=1">`; `base.html` keeps it, with a test.
+- Checks, each run on the real files and on a bad sample it must catch
+  (`tests/test_prompts.py`, `tests/test_page_style.py`):
+  - Names and speaker ids: every text file in `templates/` and `static/` (`.html`, `.css`, `.js`,
+    `.svg`, `.json`, `.txt`) is checked for the case's names, its title, the banned words and
+    the seven speaker ids as whole words. Any other file must be a known image or font type, so a
+    new kind of text file cannot be skipped. An SVG avatar's `<title>` naming its character
+    would fail (tested), so avatars stay decorative and the name comes from the template.
+  - Every file in `templates/` and `static/` is listed except `.DS_Store` and `Thumbs.db`, which
+    the operating system leaves in folders; they are skipped by name, so any other unknown file
+    (a dotfile included) still fails (B108, tested with a scratch folder).
+  - No `style=` in templates and no `.style` in JS (no JS files yet; the check is ready).
+  - No CSS or JS inside a template (B105): no `<style>` element, and a `<script>` only with `src`
+    and nothing inside, or with `type="application/json"` (data for #68). Bad samples: a
+    `<style>` block, an inline script with code, `el.style` inside an inline script, a `src`
+    script with code inside; a JSON data block passes.
+  - No color values (hex, `rgb()` and the other color functions, the 148 named colors in
+    `tests/data/css_named_colors.txt`) and no font families outside `tokens.css`, in `.css`,
+    `.html` and `.js` files. `static/avatars/` (from #68) is left out on purpose: avatars are
+    images, not styles.
+  - No lengths in px, rem, em, vh or vw outside `tokens.css`, except `1px` and the widths in
+    `@media` conditions; 0, % and plain numbers are allowed. Custom property names are removed
+    before the scan, so a minus sign is always read: `-12px`, `-0.5rem` and `-1px` are caught
+    (B104; only a positive `1px` is a hairline).
+  - WCAG AA contrast, read from `tokens.css`: ink and muted text on the page background and on
+    panels at 4.5:1 (lowest 7.73, muted on panel), the brass focus ring on both at 3:1 (lowest
+    8.43). Every text color `page.css` uses must have a declared 4.5:1 pair, so brass used as
+    text would fail until it gets one. A bad pair (2.31) is caught.
+- UI checks:
+  - Phone layout at 375 px: headless Chrome on macOS lays narrow windows out at 500 px at least
+    (`innerWidth` reported 500 for a 375 px window), so the phone shots load the page in a 375
+    px wide iframe (whose `innerWidth` and `(max-width: 375px)` media query were checked first),
+    then crop the image to exactly 375 px (the exact method is below). Every phone PNG is 375 px
+    wide. The text wraps inside the column with no sideways scroll, and the 600 px breakpoint's
+    smaller padding applies.
+  - Contrast: the test above.
+  - Keyboard focus: the `:focus-visible` rule (3 px brass ring) is in `page.css`, but the home
+    page has nothing that takes focus yet (no links, buttons or fields), so there is nothing to
+    tab to. The real-browser keyboard check comes with #68's controls.
+  - No layout jumps: system fonts only (nothing downloaded to swap in), no images, and the page
+    is rendered on the server, so nothing moves after the first paint.
+  - Reduced motion: the page has no animation or transition. The `prefers-reduced-motion` rule
+    comes with #68's live caret.
+- Screenshots. Before: today's page followed the system theme, so both themes are shown. After:
+  dark only. Each shot shows the whole page, down to the status line: a script that finds the
+  last row differing from the background color gives 86 px of background below the content in
+  the after phone shot, 245 px in both before phone shots, and 65 to 69 px in the desktop shots.
+
+  How they were taken, so #68 can repeat it (the app running on `127.0.0.1:8765`; `C` is
+  `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`; scheme `0` is dark, `1` is
+  light, and must be given because headless Chrome follows the Mac's own theme):
+
+  ```sh
+  # Desktop: a 1280 px window, tall enough for the whole page (1500 before, 1680 after).
+  "$C" --headless=new --hide-scrollbars --blink-settings=preferredColorScheme=0 \
+    --window-size=1280,1680 --screenshot=desktop.png http://127.0.0.1:8765/
+
+  # Phone: headless Chrome lays out at least 500 px wide, so the page goes in a 375 px iframe,
+  # 63 px from the left of a 501 px window. H is the height (2300 before, 2200 after); the
+  # iframe is H tall too, or the page scrolls inside it and the shot is cut.
+  H=2200
+  printf '<!doctype html><html><body style="margin:0;padding-left:63px"><iframe src="http://127.0.0.1:8765/" width="375" height="%s" style="border:0;display:block"></iframe></body></html>' $H > phone.html
+  "$C" --headless=new --hide-scrollbars --blink-settings=preferredColorScheme=0 \
+    --window-size=501,$H --screenshot=phone-raw.png "file://$PWD/phone.html"
+  # sips always crops from the center (it ignores --cropOffset): (501 - 375) / 2 = 63.
+  sips -c $H 375 phone-raw.png --out phone.png
+  sips -g pixelWidth phone.png   # must say 375
+  ```
+
+  The wrapper page is a scratch file outside the repo, so its `style=` is not under the page
+  checks.
+
+  | | Desktop (1280 px) | Phone (375 px) |
+  |---|---|---|
+  | Before, light | ![Home page before, light theme, desktop](screenshots/home-before-light-desktop.png) | ![Home page before, light theme, phone](screenshots/home-before-light-phone.png) |
+  | Before, dark | ![Home page before, dark theme, desktop](screenshots/home-before-dark-desktop.png) | ![Home page before, dark theme, phone](screenshots/home-before-dark-phone.png) |
+  | After | ![Home page after, dark theme with panels, desktop](screenshots/home-after-desktop.png) | ![Home page after, dark theme with panels, phone](screenshots/home-after-phone.png) |
+
+- Live paced check of PR #74 (6 Dec, after its merge commit `166841b` showed as Live on Render,
+  confirmed by the owner). `GET /` answered 200 in 0.30 s (already awake, no wait). `POST
+  /hearings {"mode":"multi"}` returned 201 with `location: /hearings/<id>` and a body of
+  exactly `{"id", "url"}`. `curl -N` on its events, each line stamped on arrival in
+  milliseconds by a `python3` one-liner reading stdin: 200 with `content-type:
+  text/event-stream; charset=utf-8` and `cache-control: no-cache` (`x-accel-buffering` again
+  not shown at Render's edge).
+
+  | Mode | Events | First to last | Largest gap | Arguments done | Last ruling |
+  |---|---|---|---|---|---|
+  | multi (live) | 475 (ids 0-474) | 12.92 s | 0.183 s | +5.80 to +6.40 s | +12.92 s |
+
+  Each event is timed by its `id:` line, from event 0. "First to last" is event 0 to event 474
+  (`hearing_finished`), whose `id:` line arrived at +12.92 s, just after the count; its large
+  `data:` line (the whole record) finished arriving at +12.95 s, and the stream closed at once.
+  All numbers were rechecked against the stamped lines in the scratch copy kept outside the
+  repo.
+
+  Events per second, in order: 61, 44, 40, 40, 40, 37, 38, 30, 30, 30, 30, 30, 25. They arrived
+  spread over the whole run, not in one burst at the end: Render passes the events on
+  unbuffered. The stream ended with `count` (2 justified, 1 not justified, 0 not given, under
+  "Count of rulings (not the court's verdict)") and `hearing_finished`. No real model was
+  called (the live site runs in demo mode).
+- Bugs: B103 was found during the build (the README's step 10 row and the verification index
+  were still as of PR #74's start) and fixed in this PR.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -173,15 +294,27 @@ come: the page foundations (#72), the page itself (#68) and the speaker filter (
   "build of PR #74 (#71)".
 - Re-check of PR #74: passed (ready to merge), no new findings. B102 confirmed fixed and moved to
   "Fixed" in `docs/bug-report.md`.
+- Independent review of PR #75: found B104 (the length check let negative lengths through), B105
+  (a `<style>` or inline `<script>` in a template escaped the style checks), B106 (this file
+  said no bugs were found in the build, and "First to last" measured to the end of the stream),
+  B107 (the after phone shot was cut off, and the method was not written down) and B108 (a
+  `.DS_Store` failed the page file test on a Mac). All five fixed in PR #75 (652d06f..abc935f).
+- Re-check of PR #75: passed (ready to merge), 817 tests. B103-B108 confirmed fixed and moved to
+  "Fixed" in `docs/bug-report.md`. One new finding, B109 (an inline event-handler attribute such
+  as `onclick=`, or a `javascript:` URL, in a template still escapes the template script and
+  `.style` checks): no template has one today, so it is deferred to #68, where the page's
+  controls and script arrive.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
 - The live-site `curl -N` check of PR #70: done on 3 Dec (above); unbuffered delivery still to
   be shown by the live paced check.
 - B102 (the roadmap link and B101's wording): fixed in PR #74, confirmed by the re-check.
-- PR #74: the OpenSpec archive as the last commit.
-- The live paced check (events one by one through Render): after PR #74 merges, recorded in
-  #72's PR.
+- The live paced check (events one by one through Render): done on 6 Dec, recorded in PR #75
+  (above).
+- B103-B108: fixed in PR #75, confirmed by the re-check.
+- B109 (inline event handlers and `javascript:` URLs in templates must fail the template
+  checks): #68.
 - B101 (the mockup's fixed 60-second wait): #68.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): after #68.
