@@ -240,7 +240,7 @@ The page SHALL have exactly one `aria-live="polite"` region. It SHALL announce e
 - **THEN** the announcements equal those from applying it once
 
 ### Requirement: Templates hold no inline code
-Templates SHALL NOT contain an event-handler attribute (any attribute named `on` followed by letters, such as `onclick`), a `javascript:` URL, a `style=` attribute, a `<style>` element, or a `<script>` other than one with `src` and no body or one of type `application/json`. The checks SHALL run on every template and SHALL catch bad samples, and removing a check SHALL make a test fail.
+Templates SHALL NOT contain an event-handler attribute (any attribute named `on` followed by letters, such as `onclick`), a `javascript:` URL, a `style=` attribute, a `<style>` element, or a `<script>` other than one with `src` and no body or one of type `application/json`. The checks SHALL run on every template, in every subfolder, and SHALL catch bad samples, and removing a check SHALL make a test fail.
 
 #### Scenario: Event handlers and javascript: URLs are refused
 - **WHEN** the template checks run on samples holding `onclick="go()"`, `ONLOAD = 'x'`, `href="javascript:go()"` and `href=" JavaScript:go()"`
@@ -251,15 +251,19 @@ Templates SHALL NOT contain an event-handler attribute (any attribute named `on`
 - **THEN** none is reported
 
 #### Scenario: The real templates pass
-- **WHEN** the checks run on every file in the templates folder
+- **WHEN** the checks run on every file in the templates folder and its subfolders
 - **THEN** nothing is reported
+
+#### Scenario: A bad template in a subfolder is found
+- **WHEN** a template holding `onclick="go()"` is placed in a subfolder of a scanned folder
+- **THEN** the check reports it
 
 #### Scenario: A removed check fails a test
 - **WHEN** any template check is replaced by one that reports nothing
 - **THEN** a test fails
 
 ### Requirement: The page's scripts write no HTML and run no strings as code
-Scripts in the static folder SHALL NOT use `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`. Model text SHALL enter the page only as text. The check SHALL catch bad samples, and removing it SHALL make a test fail.
+Scripts in the static folder and any of its subfolders SHALL NOT use `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`. Model text SHALL enter the page only as text. The check SHALL catch bad samples, and removing it SHALL make a test fail.
 
 #### Scenario: Unsafe calls are refused
 - **WHEN** the check runs on samples using `el.innerHTML = t`, `el.outerHTML=t`, `el.insertAdjacentHTML('beforeend', t)`, `document.write(t)`, `eval(t)` and `new Function(t)`
@@ -270,8 +274,12 @@ Scripts in the static folder SHALL NOT use `innerHTML`, `outerHTML`, `insertAdja
 - **THEN** nothing is reported
 
 #### Scenario: The real scripts pass
-- **WHEN** the check runs on every `.js` file in the static folder
+- **WHEN** the check runs on every `.js` file in the static folder and its subfolders
 - **THEN** nothing is reported
+
+#### Scenario: A bad script in a subfolder is found
+- **WHEN** a script using `innerHTML`, a color value, `.style` and a speaker id is placed two folders deep in a scanned folder
+- **THEN** the JS safety check, the color check, the inline-style check and the speaker-id check each report it
 
 #### Scenario: A removed check fails a test
 - **WHEN** the check is replaced by one that reports nothing

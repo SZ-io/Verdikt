@@ -14,33 +14,45 @@ See proposal.md for why. What exists today:
   - `tests/test_prompts.py`: no names or speaker ids in `templates/` and `static/`.
 - **The mockup.** `docs/design/hearing-page.html` and `.md` define the look, the seven card states and the event-to-page contract. The mockup's fonts are replaced by the system stacks decided at #72.
 - **The fake client** can be scripted per model (`Answer`, `Reply`, `Fail`, `Hold`), and `runner.start` takes a `seed`. Latency comes from `time.monotonic()` in `hearing/engine.py` and `llm/fake.py`.
-- **Local tools:** Node 26.13.1 is installed. CI has no Node yet.
+- **The layout.** The app is split into packages by job (`answers/`, `llm/`, `lineup/`, `hearing/`, `prompts/`). Each package's `__init__.py` re-exports its public names, and callers import from the package. Every route is in `main.py`. `tests/test_architecture.py` builds the import graph per top-level part of `src/verdikt/` (`package_of`) and fails on a cycle, so a new `page/` package is covered without changes.
+- **The page-file checks.** They already walk folders recursively: `style_files` uses `rglob` over `static/` and `templates/`, and `page_files` uses `rglob` over both. Neither has a test that proves a file in a subfolder is checked.
+- **Local tools:** Node 26.13.1 is installed. CI has no Node yet. `node --test tests/js/` finds `*.test.js` files in subfolders, and ES module files import each other with relative paths with no `package.json` (both tried locally).
 - **Constraints:** no framework and no build step; names and ids only from `case.py`; headings from `outputs.py`; words from `labels.py`; no inline styles; and the rule that rulings are never merged.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- **Every page decision is in one pure module that Node can test.** That covers states, text, models, usage, rulings, count, banners, connection lost and announcements. The browser-only part is a thin writer.
+- **Every page decision is in pure modules that Node can test** (`state.js`, `handlers.js`, `reducer.js`, `view.js`). That covers states, text, models, usage, rulings, count, banners, connection lost and announcements. Only `stream.js` and `render.js` touch the browser, and they decide nothing.
 - **Replay equals live by construction,** so step 9 reopens saved hearings through the same reducer.
 - **A real contract test between the runner and the reducer:** the fixtures come from real hearings, and a regeneration check catches drift.
 - **A restyle stays a change of files:** tokens, partials and state classes.
 
 **Non-Goals:**
 - The start form and its banners (#76), the speaker filter (#73), saving and reopening hearings (step 9), limits (step 11).
-- A DOM test harness in Node (jsdom or similar). `page.js` is checked in a real browser instead.
-- A Content-Security-Policy header. It is worth adding with step 11's hardening; the template and JS checks cover inline code now.
+- A DOM test harness in Node (jsdom or similar). `stream.js`, `render.js` and `main.js` are checked in a real browser instead.
+- A Content-Security-Policy header. It goes into the step 11 issue (#29) as an item, by a task here; the template and JS checks cover inline code now.
 - Restyling the home page beyond what the shared partials need.
 
 ## Decisions
 
 ### D1. Two routes for the page; API 404s untouched
-- `GET /hearings/{hearing_id}` returns `HTMLResponse`. It looks the id up with `runner.status(id)`.
+- `GET /hearings/{hearing_id}` lives in `main.py` with the other routes and stays thin, like `index()`: it looks the id up with `runner.status(id)`, calls `verdikt.page.build_page_data(...)`, and renders `hearing.html`.
 - An `UnknownHearing` is answered inside the route with `templates.TemplateResponse(..., status_code=404)` and `not_found.html`. It is not an app-wide 404 handler, so the events route's `HTTPException(404)` and Starlette's unmatched-path 404 stay JSON.
 - The two paths cannot clash: `/hearings/{id}` and `/hearings/{id}/events` differ in segment count.
 - **Alternative:** a global exception handler that picks HTML or JSON from the `Accept` header. Rejected: it changes existing replies and couples the API to the page.
 
-### D2. `page_data.py` builds one plain dict
-`build_page_data(case, settings, hearing_id, avatars_dir) -> dict` (and `build_not_found_data`) returns:
+### D2. The `page` package builds the page data
+A new package, `src/verdikt/page/`, laid out like the others:
+
+| File | Holds |
+|---|---|
+| `__init__.py` | Re-exports only: `build_page_data`, `build_not_found_data`, `find_avatar`, `initials_for` |
+| `data.py` | `build_page_data(case, settings, hearing_id, avatars_dir=AVATARS_DIR) -> dict` and `build_not_found_data()` |
+| `avatars.py` | `find_avatar(key, avatars_dir) -> str \| None` (SVG before PNG, the static URL) and `initials_for(...)` |
+
+`labels.py` stays at the top level, shared with the home page and #76. The `page` package imports `case`, `outputs`, `answers` (for `COUNT_LABEL`), `labels` and `config`, and nothing imports `page` except `main`. The import-cycle check covers it by itself; a task adds an edge assertion (`{"case", "outputs", "answers", "labels"} <= graph["page"]` and `"page" in graph["main"]`) so the graph is known to include it.
+
+`build_page_data` returns:
 - `speakers`: a list of `{key, name, side, role_line, initials, avatar}` in roster order. Advocates are grouped by `CASE.seats()` order, then the judges.
   - A judge's `role_line` is `labels.judge_subtitle` plus the judge's `thinker`, for example "Judge profile based on" + the thinker from `case.py`.
   - `side` is the seat value, or `"judge"`.
@@ -52,37 +64,45 @@ See proposal.md for why. What exists today:
 
 The template gets the same dict (so the server-rendered cards and the JSON block can't disagree) and writes `{{ data | tojson }}` into `<script type="application/json" id="page-data">`. Jinja's `tojson` escapes `<`, `>`, `&` and `'`, so `</script>` inside a string cannot end the block.
 
-**Initials:**
+**Initials** (`avatars.py`):
 - Advocates: the first letters of the name's first and last words, uppercase.
 - Judges: the label's letter, the word after the first word, taken from the part before the dash.
 
 All of this comes from `case.py` data; nothing is hard-coded.
 
-**Avatars:** `avatars_dir` defaults to `static/avatars/`. The lookup checks `<key>.svg`, then `<key>.png`, and returns the static URL or `None`. Tests pass a `tmp_path`. The folder is not created in this change, because an empty folder would hold a `.gitkeep`, which the "known file type" check refuses.
+**Avatars:** `AVATARS_DIR` is `static/avatars/`. The lookup checks `<key>.svg`, then `<key>.png`, and returns the static URL or `None`. Tests pass a `tmp_path`. The folder is not created in this change, because an empty folder would hold a `.gitkeep`, which the "known file type" check refuses.
 
-**Alternative:** words in a second JSON block, or inline `data-*` attributes. Rejected: one block keeps a single source.
+**Alternative:** one `page_data.py` module, as first proposed. Replaced by the package so the layout matches the rest of the app and avatars can grow (step 9's past-hearings page will reuse them) without touching the data builder.
 
-### D3. The reducer: pure state, one table
-`static/js/reducer.js` is an ES module with no DOM access. It exports:
-- `initialState(pageData)`
-- `apply(state, index, event)`, which returns the state and mutates it in place for speed; tests compare with `deepStrictEqual`
-- `streamClosed(state)`
-- `cardView(state, key)`
-- `pageView(state)`
-- `HANDLERS`, exported so the test can compare its keys with the 13 types
+### D3. The JS modules: pure state, one table
+`src/verdikt/static/js/hearing/` holds ES modules that import each other with relative paths. `hearing.html` loads only `main.js`, with `type="module"`.
 
-**State shape:**
+| File | Pure? | Holds |
+|---|---|---|
+| `state.js` | yes | `initialState(pageData)`: the starting state, every card "waiting" |
+| `handlers.js` | yes | `HANDLERS`: the event-type-to-handler table (13 entries) and the helpers the handlers share |
+| `reducer.js` | yes | `apply(state, index, event)`: the index rule, then dispatch through `HANDLERS`; `streamClosed(state)` |
+| `view.js` | yes | `cardView(state, key)`, `pageView(state)` (status line, banner, count, totals, `connectionLost`) and `announcements(state)` |
+| `stream.js` | browser | `openStream(url, types, {onEvent, onClosed})`: the `EventSource` wrapper. It closes on a final event and reports a stream closed for good |
+| `render.js` | browser | DOM writes from the views, with `textContent`, `className`, `hidden` and `createElement` only |
+| `main.js` | browser (wiring) | Reads `#page-data`, makes the state, and connects `stream.js` to `reducer.js`, `view.js` and `render.js` |
+
+The pure modules never touch `window`, `document` or `EventSource`. A task adds a test that imports each pure module in Node (where no DOM exists) and greps them for `document`, `window` and `EventSource`.
+
+**State shape** (`state.js`):
 - The hearing: `lastIndex` (-1), `mode`, `seed`, `promptVersion`, `phase` (`waiting | arguments | rulings | finished | failed | stopped`), `ended`, `connectionLost`, `banner` (`null | {kind, message?}`), `count`, `totals`.
-- `announcements`: an append-only list of strings.
+- `announced`: an append-only list of announcement strings.
 - `speakers[key]`:
   - `state`, `attempt`, `text`, `discarded` (`[{attempt, text}]`)
   - `model` and `switchedFrom`
   - `note` (`null | "repair" | "switched" | "cancelled" | "failed"`)
   - `usage` (`{input, output, cost, latency, calls, incomplete}`)
   - `verdict`, `sections` (`null | [{label, text | items}]`)
-  - `announced` (a set of the announcement kinds already made)
+  - `announcedKinds` (the announcement kinds already made for this card)
 
-**Applying an event:** `if (index <= state.lastIndex) return state; state.lastIndex = index; HANDLERS[event.type]?.(state, event); return state;`. An unknown type only moves `lastIndex`. A gap is applied.
+**Applying an event** (`reducer.js`): `if (index <= state.lastIndex) return state; state.lastIndex = index; HANDLERS[event.type]?.(state, event); return state;`. It mutates in place for speed; tests compare with `deepStrictEqual`. An unknown type only moves `lastIndex`. A gap is applied.
+
+**The table** (`handlers.js`):
 
 | Event | Handler |
 |---|---|
@@ -100,25 +120,26 @@ All of this comes from `case.py` data; nothing is hard-coded.
 | `hearing_failed` | `banner = {kind: "failed", reason}`. The failure's speaker gives `failed`. `result.speakers` with status `cancelled` or `not_run` give `stopped`. Any card still `speaking`, `retrying` or `waiting` gives `stopped`. `totals`; `phase = failed`; `ended = true`. Announce |
 | `hearing_stopped` | `banner = {kind: "stopped", message}`. Every card not `done`, `failed` or `not_given` gives `stopped`. `phase = stopped`; `ended = true`. Announce |
 
-- **`streamClosed(state)`:** `if (!state.ended && !state.connectionLost) { state.connectionLost = true; announce once; }`. This is the reducer's own input, not an event, so it never touches `lastIndex`.
-- **Announcements** are pushed only by the handlers above, guarded by `card.announced` and `state.ended`, so repeats and replays add nothing. The words come from `words` (for example "{name}: argument done"), filled in with the name or label and the verdict.
-- **The "simulated" label:** `cardView` and `pageView` add it to cost when `pageData.demo` is true. This is the decided demo flag; in demo mode it agrees with `usage.simulated`.
-- **`cardView(state, key)`** returns everything `page.js` writes, already decided:
+- **`streamClosed(state)`** (`reducer.js`): `if (!state.ended && !state.connectionLost) { state.connectionLost = true; announce once; }`. This is the reducer's own input, not an event, so it never touches `lastIndex`.
+- **Announcements** are pushed only by the handlers above and by `streamClosed`, guarded by `announcedKinds` and `state.ended`, so repeats and replays add nothing. The words come from `words` (for example "{name}: argument done"), filled in with the name or label and the verdict. `view.js`'s `announcements(state)` returns the list.
+- **The "simulated" label:** `view.js` adds it to cost when `pageData.demo` is true. This is the decided demo flag; in demo mode it agrees with `usage.simulated`.
+- **`cardView(state, key)`** returns everything `render.js` writes, already decided:
   - `{stateClass, label, modelText, usageText, noteText, discarded[], verdictText, text, sections, caret, showMore}`.
   - All the strings are built from `words`.
-- **`pageView(state)`** returns `{statusText, modeText, seedText, banner: {kind, title, body, actions[]} | null, count, totalsText, announcements}`.
+- **`pageView(state)`** returns `{statusText, modeText, seedText, banner: {kind, title, body, actions[]} | null, connectionLost, count, totalsText}`.
 
-**Alternative:** a classic script with a global object. Rejected: ES modules let Node import the file with no shim, and `<script type="module" src>` is allowed by the template check.
+**Alternative:** one `reducer.js` and one `page.js`, as first proposed. Split so each file has one job, and the browser-only code is two small files.
 
-### D4. `page.js` writes; it does not decide
-`page.js` does five things:
-1. Reads `#page-data` and calls `initialState`.
-2. Opens `new EventSource(data.events_url)`. One listener per type in `HANDLERS` (named SSE events do not reach `onmessage`) parses `e.data`, calls `apply(state, Number(e.lastEventId), event)`, then `render()`.
-3. After `apply`, if `state.ended`, it calls `source.close()`. On `error`, if `source.readyState === EventSource.CLOSED`, it calls `streamClosed(state)` and `render()`. While the state is `CONNECTING`, the browser retries by itself and the reducer skips any repeats.
-4. `render()` writes each `cardView` into its card through `textContent`, `className` (state classes) and `hidden`. A text box that grew is updated by appending a text node for the new tail when the old text is its prefix, and replaced otherwise. Announcements are written to the single live region one by one; `page.js` remembers only how many it has written.
-5. Presentation only: the text box follows new text when it was scrolled to the bottom before the write, and stays put otherwise. "Show all" toggles a class. These are DOM concerns with no effect on the state.
-
-`render()` uses no `innerHTML` (the JS check enforces this). Sections and discarded attempts are built with `createElement` and `textContent`.
+### D4. The browser files write; they do not decide
+- **`stream.js`.** `openStream` makes `new EventSource(url)` with one listener per type in `HANDLERS` (named SSE events do not reach `onmessage`). Each listener parses `e.data` and calls `onEvent(Number(e.lastEventId), event)`. `main.js` passes an `isFinal` callback (it reads `state.ended`), and `stream.js` calls `source.close()` once it is true. On `error` with `source.readyState === EventSource.CLOSED`, it calls `onClosed()`. While the state is `CONNECTING`, the browser retries by itself and the reducer skips any repeats.
+- **`render.js`.**
+  - It writes each `cardView` into its card through `textContent`, `className` (state classes) and `hidden`, and touches only cards whose view changed since the last write.
+  - Text that grew is appended as a text node for the new tail when the old text is its prefix, and replaced otherwise.
+  - Sections and discarded attempts are built with `createElement` and `textContent`.
+  - New announcements are written one by one into the single live region; it remembers only how many it has written.
+  - Presentation only: a text box follows new text when it was scrolled to the bottom before the write, and stays put otherwise. "Show all" toggles a class. The reload button gets its listener here (no `onclick` in templates).
+  - No `innerHTML`; the JS safety check enforces this.
+- **`main.js`** connects the pieces: `onEvent` calls `apply`, then `render`; `onClosed` calls `streamClosed`, then `render`. It holds no rules of its own.
 
 ### D5. Templates and partials
 - **`hearing.html`** extends `base.html`. It holds:
@@ -130,10 +151,10 @@ All of this comes from `case.py` data; nothing is hard-coded.
   - a "Rulings" section with three judge cards;
   - `partials/count.html` (hidden until `count`) and the totals;
   - `partials/noscript.html`, and the one live region;
-  - `<script type="module" src=".../js/page.js">`.
+  - `<script type="module" src=".../js/hearing/main.js">`, the only script the page loads.
 - **`partials/ruling_sections.html`** is the empty `<dl>` the JS fills; its headings come from the data.
 - **`not_found.html`** extends `base.html` and uses `partials/empty_state.html`: heading, explanation, link home.
-- **The connection-lost banner** carries a reload button (`page.js` attaches the listener; no `onclick`) and a home link.
+- **The connection-lost banner** carries a reload button (`render.js` attaches the listener; no `onclick`) and a home link.
 - **Headings and focus order:**
   - Headings: h1 is the case title (in `case_header`), h2 is Arguments, Rulings and the count, h3 is each speaker's name.
   - Focus order follows the document: the banner's actions, then each card's text box (`tabindex="0"`, `aria-label` from words plus the name, so long text can be scrolled from the keyboard), then "Show all", then the details of discarded attempts.
@@ -148,7 +169,7 @@ All of this comes from `case.py` data; nothing is hard-coded.
   - Sizes: `--text-md` (spoken text), `--box-height` and `--box-height-judge`, `--avatar-size`, `--caret-width`.
 - **Text box:** fixed height (`--box-height`), `overflow-y: auto`, so streaming text never moves the layout. When the speaker is done, "Show all" removes the height limit. The judge's box is taller, as in the mockup.
 - **State classes:** `.s-waiting`, `.s-speaking`, `.s-retrying`, `.s-done`, `.s-failed`, `.s-not-given`, `.s-stopped` on the card. CSS decides the look, and every state also shows its text label.
-- **Motion:** the caret blinks with a CSS animation. One rule at the end of `page.css`, `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }`. `page.js` scrolls with `scrollTop` (no smooth option), so the rule covers everything.
+- **Motion:** the caret blinks with a CSS animation. One rule at the end of `page.css`, `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }`. `render.js` scrolls with `scrollTop` (no smooth option), so the rule covers everything.
 - **Mobile:** the mockup's breakpoints. The two advocate columns become one at the narrow width, and the three judges stack at the middle width.
 
 ### D7. Checks
@@ -162,13 +183,16 @@ These are added to `tests/test_page_style.py`; the regexes are given in the test
   - The count of `prefers-reduced-motion` rules per CSS file: exactly 1 in `page.css` and 0 elsewhere.
   - The rule's body sets `animation` and `transition` to `none` and `scroll-behavior` to `auto`.
 - **Proving each check works:** each check is a function, called by a real-files test and a bad-samples test. The removal test monkeypatches the function to `lambda *_: []` and asserts that the bad-samples assertion fails, inside `pytest.raises(AssertionError)`. The tests in #75 do the same.
-- **JS files:** `JS_FILES` already exists and picks up the new `.js` files, so the existing color and `.style` checks and the name and id checks cover them.
+- **Subfolders:** `JS_FILES`, `style_files` and `page_files` already walk folders with `rglob`, so the new `static/js/hearing/*.js` files get the color, `.style`, name and speaker-id checks, plus the JS safety check. To prove it, the walkers take the folder as an argument (the default is the real one), and a test writes a bad sample into `tmp_path/js/hearing/bad.js` (an `innerHTML`, a color, a `.style`, a speaker id) and into `tmp_path/partials/sub/bad.html` (an `onclick`), then asserts each check reports it.
 
 ### D8. Fixtures and the contract test
 - **The generator:** `tests/make_event_fixtures.py`, run as `uv run python tests/make_event_fixtures.py`.
   - It starts a `HearingRunner` with a scripted `FakeClient`, pace 0 and fixed seeds, reads each hearing's events with `follow`, and writes `tests/data/events/<name>.json`, one list of event dicts per file.
-  - Determinism: `time.monotonic` is patched in `hearing.engine` and `llm.fake` with a counter clock (each call +0.25 s), so latencies are real event output and fixed. The interleaving of parallel speakers is fixed on one event loop at pace 0.
   - The settings come from a fixed `Settings(...)` built in the generator, not from the environment.
+  - The interleaving of parallel speakers is fixed on one event loop at pace 0.
+- **Latency: fixed in the output, not by patching a clock.** Latency is the only value in the events that depends on the wall clock: `latency_s` in each usage, at any depth. The generator runs the hearings with the real clock, then sets every `latency_s` key in the event dicts to a fixed `1.0` before writing (`fix_latencies`, a small recursive walk).
+  - **Why not a clock patch:** patching `time.monotonic` globally would also drive asyncio's loop clock, so timeouts could fire wrongly. Patching only the `time` names inside `hearing/engine.py` and `llm/fake.py` would work, but its output shifts whenever a clock call is added anywhere. Fixing the field is simpler and doesn't depend on how the code measures time.
+  - **It stays honest:** the regeneration test runs real hearings and applies the same `fix_latencies`. A test also checks that `fix_latencies` changes nothing but `latency_s` values (the before and after dicts are equal once every `latency_s` is removed from both), so it cannot hide any other drift. The fixed value still validates as `RunnerEvent`.
 - **The fixtures:**
   - `finished-multi`: no script.
   - `finished-single-repair`: single mode; one advocate's first reply is unreadable (repair), and one judge fails a call and moves to the next model.
@@ -177,13 +201,15 @@ These are added to `tests/test_page_style.py`; the regexes are given in the test
   - `auth-failed`: one call fails with `auth`.
   - `stopped`: a `Hold` step, then `runner.aclose()`, which gives `hearing_stopped` with reason `shutdown`.
   - Together these cover all 13 types.
+  - The generator also writes `tests/data/events/page-data.json` from `verdikt.page.build_page_data` for a fixed id, so the Node tests use the real cast, headings and words.
 - **The pytest checks** (`tests/test_event_fixtures.py`):
   1. Regenerate into `tmp_path` and compare with the committed files byte for byte.
   2. Every event validates as `RunnerEvent` (a `TypeAdapter`).
   3. The union of types equals the 13 types in the runner's union.
+  4. `fix_latencies` touches only `latency_s`.
 
   If an event changes, check 1 fails, and the fix is to rerun the generator and review the diff in the PR.
-- **The node tests** (`tests/js/reducer.test.js`) read the same files with `fs` and `JSON.parse`, plus a page-data fixture written by the generator from `build_page_data`, so the JS tests use the real cast, headings and words.
+- **The Node tests** (`tests/js/hearing/*.test.js`, mirroring the modules: `state.test.js`, `handlers.test.js`, `reducer.test.js`, `view.test.js`, plus `pure.test.js` for the no-browser rule) read the same files with `fs` and `JSON.parse`.
 
 ### D9. Node and CI
 - `.node-version` holds `26.13.1`.
@@ -196,7 +222,7 @@ These are added to `tests/test_page_style.py`; the regexes are given in the test
     run: node --test tests/js/
   ```
   `actions/setup-node@v7` runs on Node 24, so it gives no Node 20 warning. `actions/checkout@v4` stays for its own chore.
-- No `package.json`: Node 26 detects ES module syntax by itself. `tests/js/*.test.js` import `../../src/verdikt/static/js/reducer.js`.
+- No `package.json`: Node 26 detects ES module syntax by itself. `tests/js/hearing/*.test.js` import `../../../src/verdikt/static/js/hearing/<module>.js`. `node --test tests/js/` finds test files in subfolders.
 - Node is never in the Docker image.
 - The local check before a commit gains `&& node --test tests/js/`.
 
@@ -218,10 +244,10 @@ The not-found body reuses the meaning of `NOT_FOUND_MESSAGE` in `main.py`; that 
 
 ## Risks / Trade-offs
 
-- **[`page.js` has no automated test]** → It holds no decisions (D4). The browser checks cover each state on desktop and phone, keyboard focus and no layout jumps, and its size is kept small. If it grows logic, that logic moves into the reducer.
+- **[`stream.js`, `render.js` and `main.js` have no automated test]** → They hold no decisions (D4). The browser checks cover each state on desktop and phone, keyboard focus and no layout jumps, and they are kept small. If one grows logic, that logic moves into a pure module.
 - **[The regex checks can be fooled, for example `el["inner" + "HTML"]`]** → They guard against mistakes, not attackers; the review checks the JS too.
 - **[Fixtures become a chore when events grow]** → Regeneration is one command, and the diff is the review record, which the "Events only grow" rule wants anyway.
-- **[A patched clock in the generator]** → Only the generator patches it, in its own process. The app and the other tests never see it.
+- **[Fixed latencies hide real latency values in the fixtures]** → The fixtures test the page, not timing. A test proves `fix_latencies` changes nothing else, and the real latency path is covered by the existing engine and fake-client tests.
 - **[A long hearing re-renders often]** → `render()` touches only cards whose view changed, compared with the last written view per card. Text is appended, not rewritten.
 - **[The page cannot be reached from the home page until #76]** → The verification starts hearings with `curl -X POST /hearings` and opens the URL. The home page's words don't change here.
 - **[An EventSource reconnect after a 404 or a dropped hearing]** → The browser closes the stream on a non-200 reply, which gives `CLOSED`, which shows "connection lost". That is correct: the page can't know why.
