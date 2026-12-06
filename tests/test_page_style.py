@@ -120,14 +120,18 @@ def font_families_in_html(html: str) -> list[str]:
     return re.findall(r"font-family|<font\b|\bface\s*=", html, flags=re.IGNORECASE)
 
 
-# The number may not follow a letter, digit, ".", "-" or "#", so "--space-1" or "#1e1e1e" are not
-# lengths. \b after the unit, so "1pxs" is not one either.
-LENGTH = re.compile(r"(?<![\w.#-])(\d*\.?\d+)(px|rem|em|vh|vw)\b", re.IGNORECASE)
+# An optional minus sign, then the number. Custom property names ("--space-1") are removed
+# first, so a "-" here is always a sign (B104). The match may not start after a letter, digit,
+# ".", "-" or "#", so "#1e1e1e" is not a length and "-12px" is read once, sign included. \b after
+# the unit, so "1pxs" is not one either.
+LENGTH = re.compile(r"(?<![\w.#-])(-?\d*\.?\d+)(px|rem|em|vh|vw)\b", re.IGNORECASE)
 
 
 def literal_lengths(css: str) -> list[str]:
-    """Lengths with px, rem, em, vh or vw, except 1px and those inside @media conditions."""
+    """Lengths with px, rem, em, vh or vw, except 1px and those inside @media conditions.
+    Only a positive 1px is a hairline: -1px is refused like any other length."""
     css = re.sub(r"@media[^{]*", "@media", without_comments(css))
+    css = CUSTOM_PROPERTY.sub(" ", css)
     return [
         number + unit for number, unit in LENGTH.findall(css) if (number + unit).lower() != "1px"
     ]
@@ -233,6 +237,13 @@ def test_length_check_catches_bad_samples():
     )
     assert literal_lengths(good) == []
     assert literal_lengths("@media (max-width: 600px) { .a { gap: 8px; } }") == ["8px"]
+
+
+def test_length_check_catches_negative_lengths():
+    bad = ".a { margin: -12px; text-indent: -0.5rem; margin-top: -1px; top: calc(1rem - 2px); }"
+
+    assert literal_lengths(bad) == ["-12px", "-0.5rem", "-1px", "1rem", "2px"]
+    assert literal_lengths(".a { margin: calc(-1 * var(--space-2)); --x-1px: 0; }") == []
 
 
 # --- Contrast (WCAG AA) ----------------------------------------------------------------------
