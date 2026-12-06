@@ -1,0 +1,332 @@
+"""Style rules for the pages, so the look stays in tokens.css and a restyle is a change of files.
+
+- No inline styles: no style= in templates and no .style in JS. The JS (from #68) changes only
+  text and classes; CSS decides the look.
+- No color values (hex, rgb() and the other color functions, named colors) and no font
+  families outside tokens.css.
+- No literal lengths outside tokens.css (px, rem, em, vh, vw), except 1px hairlines and the
+  widths in @media conditions, where CSS variables do not work. 0, % and plain numbers are fine.
+- Every declared text/background pair in tokens.css meets WCAG AA.
+
+Each check is a function that returns what it found, run once on the real files and once on a
+bad sample it must catch, so a broken check cannot pass silently.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).parents[1] / "src" / "verdikt"
+STATIC = SRC / "static"
+TEMPLATES = SRC / "templates"
+TOKENS = STATIC / "tokens.css"
+NAMED_COLORS = {
+    line.strip()
+    for line in (Path(__file__).parent / "data" / "css_named_colors.txt").read_text().splitlines()
+    if line.strip() and not line.startswith("#")
+}
+
+
+def style_files(suffix: str) -> list[str]:
+    """The page files with this suffix, as paths under src/verdikt.
+
+    Avatars (static/avatars/, from #68) are left out on purpose: they are images, not styles,
+    and an SVG avatar may carry its own fill colors. The name and speaker-id checks in
+    test_prompts.py still read every .svg file.
+    """
+    folder = TEMPLATES if suffix == ".html" else STATIC
+    return sorted(
+        path.relative_to(SRC).as_posix()
+        for path in folder.rglob(f"*{suffix}")
+        if (STATIC / "avatars") not in path.parents
+    )
+
+
+CSS_FILES = style_files(".css")
+CSS_FILES_BUT_TOKENS = [path for path in CSS_FILES if path != "static/tokens.css"]
+HTML_FILES = style_files(".html")
+JS_FILES = style_files(".js")  # none until #68; the checks are ready for them
+
+
+def read(path: str) -> str:
+    return (SRC / path).read_text()
+
+
+# --- Reading CSS -----------------------------------------------------------------------------
+
+
+def without_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+
+
+def declarations(css: str) -> list[tuple[str, str]]:
+    """Every (property, value) pair inside a rule's braces, comments removed. Selectors and
+    @media conditions are never read as values."""
+    pairs = []
+    for block in re.findall(r"\{([^{}]*)\}", without_comments(css)):
+        for item in block.split(";"):
+            prop, colon, value = item.partition(":")
+            if colon:
+                pairs.append((prop.strip().lower(), value.strip()))
+    return pairs
+
+
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+COLOR_FUNCTION = re.compile(r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.IGNORECASE)
+CUSTOM_PROPERTY = re.compile(r"--[\w-]+")
+COLOR_ATTRIBUTE = re.compile(
+    r"\b(?:fill|stroke|color|bgcolor|stop-color)\s*=\s*[\"']([^\"']*)[\"']", re.IGNORECASE
+)
+
+
+def named_colors_in(value: str) -> list[str]:
+    value = CUSTOM_PROPERTY.sub(" ", value)  # var(--color-ink): "ink" is a token name, not a color
+    return [word for word in re.findall(r"[a-zA-Z]+", value) if word.lower() in NAMED_COLORS]
+
+
+def colors_in_css(css: str) -> list[str]:
+    found = []
+    for _, value in declarations(css):
+        found += HEX_COLOR.findall(value) + COLOR_FUNCTION.findall(value)
+        found += named_colors_in(value)
+    return found
+
+
+def colors_in_html(html: str) -> list[str]:
+    found = HEX_COLOR.findall(html) + COLOR_FUNCTION.findall(html)
+    for value in COLOR_ATTRIBUTE.findall(html):
+        found += named_colors_in(value)
+    return found
+
+
+def colors_in_js(js: str) -> list[str]:
+    return HEX_COLOR.findall(js) + COLOR_FUNCTION.findall(js)
+
+
+FONT_TOKEN = re.compile(r"var\(--font-[\w-]+\)")
+
+
+def font_families_in_css(css: str) -> list[str]:
+    """A font-family that is not one font token, or any font shorthand (it names a family)."""
+    return [
+        f"{prop}: {value}"
+        for prop, value in declarations(css)
+        if (prop == "font-family" and not FONT_TOKEN.fullmatch(value)) or prop == "font"
+    ]
+
+
+def font_families_in_html(html: str) -> list[str]:
+    return re.findall(r"font-family|<font\b|\bface\s*=", html, flags=re.IGNORECASE)
+
+
+# The number may not follow a letter, digit, ".", "-" or "#", so "--space-1" or "#1e1e1e" are not
+# lengths. \b after the unit, so "1pxs" is not one either.
+LENGTH = re.compile(r"(?<![\w.#-])(\d*\.?\d+)(px|rem|em|vh|vw)\b", re.IGNORECASE)
+
+
+def literal_lengths(css: str) -> list[str]:
+    """Lengths with px, rem, em, vh or vw, except 1px and those inside @media conditions."""
+    css = re.sub(r"@media[^{]*", "@media", without_comments(css))
+    return [
+        number + unit for number, unit in LENGTH.findall(css) if (number + unit).lower() != "1px"
+    ]
+
+
+def inline_styles_in_html(html: str) -> list[str]:
+    return re.findall(r"\sstyle\s*=", html, flags=re.IGNORECASE)
+
+
+def inline_styles_in_js(js: str) -> list[str]:
+    return re.findall(r"\.style\b", js)
+
+
+# --- The rules, on the real files ------------------------------------------------------------
+
+
+def test_the_files_are_found():
+    assert {"static/tokens.css", "static/page.css"} <= set(CSS_FILES)
+    assert "templates/base.html" in HTML_FILES
+
+
+@pytest.mark.parametrize("path", HTML_FILES)
+def test_no_inline_styles_in_templates(path):
+    assert inline_styles_in_html(read(path)) == []
+
+
+@pytest.mark.parametrize("path", CSS_FILES_BUT_TOKENS)
+def test_no_colors_fonts_or_lengths_in_css_outside_tokens(path):
+    css = read(path)
+
+    assert colors_in_css(css) == []
+    assert font_families_in_css(css) == []
+    assert literal_lengths(css) == []
+
+
+@pytest.mark.parametrize("path", HTML_FILES)
+def test_no_colors_or_fonts_in_templates(path):
+    html = read(path)
+
+    assert colors_in_html(html) == []
+    assert font_families_in_html(html) == []
+
+
+def test_no_inline_styles_or_colors_in_js():
+    # A loop, not a parametrized test: there are no JS files until #68, and an empty
+    # parametrize would show as a skip.
+    for path in JS_FILES:
+        assert inline_styles_in_js(read(path)) == [], path
+        assert colors_in_js(read(path)) == [], path
+
+
+def test_tokens_hold_the_colors_and_fonts():
+    css = TOKENS.read_text()
+
+    assert colors_in_css(css)  # the check reads tokens.css; it is only exempt from the rule
+    assert any(prop == "--font-ui" for prop, _ in declarations(css))
+
+
+# --- The checks catch bad samples ------------------------------------------------------------
+
+
+def test_inline_style_checks_catch_bad_samples():
+    assert inline_styles_in_html('<p style="color: red">') == [" style="]
+    assert inline_styles_in_html('<p class="status" data-style-note="x">') == []
+    assert inline_styles_in_js("card.style.color = x;") == [".style"]
+    assert inline_styles_in_js("card.classList.add('done');") == []
+
+
+def test_color_check_catches_bad_samples():
+    bad = ".a { color: #fff; background: rgb(0 0 0); border-color: Red; --tint: hsl(0 0% 0%); }"
+
+    assert colors_in_css(bad) == ["#fff", "rgb(", "Red", "hsl("]
+    good = ".a { color: var(--color-ink); white-space: nowrap; border: 1px solid transparent; }"
+    assert colors_in_css(good) == []
+    assert colors_in_css(".tan:hover { color: var(--color-red-note); }") == []
+
+
+def test_color_check_catches_bad_samples_in_html_and_js():
+    assert colors_in_html('<svg><circle fill="#d6b04f"/><rect stroke="navy"/></svg>') == [
+        "#d6b04f",
+        "navy",
+    ]
+    assert colors_in_html("<p>A red sky and a white flag.</p>") == []  # words in text are fine
+    assert colors_in_js("const c = 'rgba(0,0,0,.5)';") == ["rgba("]
+
+
+def test_font_check_catches_bad_samples():
+    bad = ".a { font-family: Georgia, serif; } .b { font: 600 1rem var(--font-ui); }"
+
+    assert len(font_families_in_css(bad)) == 2
+    assert font_families_in_css(".a { font-family: var(--font-serif); font-size: 1rem; }") == []
+    assert font_families_in_html('<font face="Arial">x</font>') == ["<font", "face="]
+
+
+def test_length_check_catches_bad_samples():
+    bad = ".a { padding: 12px 1.5rem; margin: 2em 0; height: 50vh; width: 10vw; }"
+
+    assert literal_lengths(bad) == ["12px", "1.5rem", "2em", "50vh", "10vw"]
+    good = (
+        "/* 24px in a comment */ .a { border: 1px solid var(--color-line); margin: 0;"
+        " width: 100%; line-height: 1.6; padding: var(--space-1); }"
+        " @media (max-width: 600px) { .a { padding: var(--space-4); } }"
+    )
+    assert literal_lengths(good) == []
+    assert literal_lengths("@media (max-width: 600px) { .a { gap: 8px; } }") == ["8px"]
+
+
+# --- Contrast (WCAG AA) ----------------------------------------------------------------------
+
+TEXT = 4.5  # normal-size text
+NON_TEXT = 3.0  # the focus ring and other parts of the interface
+
+# Every text color the pages use, on every background they use it on, and the focus ring on
+# every background it can sit on (panels from #68). A text color brass would need 4.5, not 3.
+PAIRS = [
+    ("color-ink", "color-bg", TEXT),
+    ("color-muted", "color-bg", TEXT),
+    ("color-ink", "color-panel", TEXT),
+    ("color-muted", "color-panel", TEXT),
+    ("focus-color", "color-bg", NON_TEXT),
+    ("focus-color", "color-panel", NON_TEXT),
+]
+TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
+
+
+def tokens(css: str) -> dict[str, str]:
+    """The custom properties in a tokens sheet, by name without "--", with var() resolved."""
+    values = {prop[2:]: value for prop, value in declarations(css) if prop.startswith("--")}
+
+    def resolve(value: str) -> str:
+        found = re.fullmatch(r"var\(--([\w-]+)\)", value)
+        return resolve(values[found.group(1)]) if found else value
+
+    return {name: resolve(value) for name, value in values.items()}
+
+
+def luminance(hex_color: str) -> float:
+    digits = hex_color.lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(d * 2 for d in digits)
+    channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(first: str, second: str) -> float:
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def contrast_failures(css: str, pairs) -> list[str]:
+    values = tokens(css)
+    return [
+        f"{fg} on {bg}: {contrast(values[fg], values[bg]):.2f} < {minimum}"
+        for fg, bg, minimum in pairs
+        if contrast(values[fg], values[bg]) < minimum
+    ]
+
+
+def text_colors_in(css: str) -> set[str]:
+    """The tokens used as a text color (the color property)."""
+    return {
+        name
+        for prop, value in declarations(css)
+        if prop == "color"
+        for name in re.findall(r"var\(--([\w-]+)\)", value)
+    }
+
+
+def test_declared_pairs_meet_wcag_aa():
+    assert contrast_failures(TOKENS.read_text(), PAIRS) == []
+
+
+def test_every_text_color_in_the_pages_has_a_declared_text_pair():
+    used = set().union(*(text_colors_in(read(path)) for path in CSS_FILES_BUT_TOKENS))
+
+    assert used  # the check sees real color declarations
+    assert used <= TEXT_COLORS
+
+
+def test_the_focus_ring_is_brass():
+    assert tokens(TOKENS.read_text())["focus-color"] == tokens(TOKENS.read_text())["color-brass"]
+
+
+def test_contrast_matches_known_values():
+    assert contrast("#000", "#fff") == pytest.approx(21)
+    assert contrast("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)
+
+
+def test_contrast_check_catches_a_bad_pair():
+    bad = ":root { --color-bg: #14100d; --dim: #5a4d3e; --alias: var(--dim); }"
+
+    assert contrast_failures(bad, [("alias", "color-bg", TEXT)]) == [
+        "alias on color-bg: 2.31 < 4.5"
+    ]
+    assert contrast_failures(bad, [("alias", "color-bg", 2.0)]) == []
+
+
+def test_text_color_check_catches_an_undeclared_text_color():
+    css = ".a { color: var(--color-brass); } .b { color: var(--color-ink); }"
+
+    assert text_colors_in(css) - TEXT_COLORS == {"color-brass"}
