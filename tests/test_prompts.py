@@ -617,10 +617,24 @@ def test_name_check_matches_whole_words_only():
 PAGE_TEXT_SUFFIXES = {".html", ".css", ".js", ".svg", ".json", ".txt"}
 PAGE_BINARY_SUFFIXES = {".png", ".jpg", ".webp", ".ico", ".woff2"}
 PAGE_DIRS = (SRC / "templates", SRC / "static")
+# Files the operating system leaves in folders (Finder, Windows Explorer), skipped by name only
+# (B108). Other dotfiles are still listed, so an unknown file type still fails the test below.
+OS_JUNK_FILES = {".DS_Store", "Thumbs.db"}
 
 
-def page_files() -> list[Path]:
-    return sorted(path for folder in PAGE_DIRS for path in folder.rglob("*") if path.is_file())
+def page_files(folders=PAGE_DIRS) -> list[Path]:
+    return sorted(
+        path
+        for folder in folders
+        for path in folder.rglob("*")
+        if path.is_file() and path.name not in OS_JUNK_FILES
+    )
+
+
+def unknown_page_files(folders=PAGE_DIRS) -> list[str]:
+    """Files that are neither checked text nor a known image or font type."""
+    known = PAGE_TEXT_SUFFIXES | PAGE_BINARY_SUFFIXES
+    return [path.name for path in page_files(folders) if path.suffix.lower() not in known]
 
 
 PAGE_TEXT_FILES = sorted(
@@ -641,13 +655,7 @@ def speaker_ids_in(text: str) -> list[str]:
 
 
 def test_every_page_file_is_known_text_or_a_known_binary_type():
-    unknown = [
-        path.relative_to(SRC).as_posix()
-        for path in page_files()
-        if path.suffix.lower() not in PAGE_TEXT_SUFFIXES | PAGE_BINARY_SUFFIXES
-    ]
-
-    assert unknown == []
+    assert unknown_page_files() == []
     assert {"templates/base.html", "static/tokens.css", "static/page.css"} <= set(PAGE_TEXT_FILES)
 
 
@@ -660,6 +668,17 @@ def test_no_names_ids_or_banned_words_in_the_pages(path):
     assert CASE.charge_sheet.title not in text
     assert "tribunal" not in text.lower()
     assert speaker_ids_in(text) == [], f"a speaker id appears in {path}"
+
+
+def test_os_junk_files_are_skipped_but_unknown_types_still_fail(tmp_path):
+    (tmp_path / "avatars").mkdir()
+    for name in (".DS_Store", "avatars/.DS_Store", "Thumbs.db", "page.css", "avatars/a.png"):
+        (tmp_path / name).write_bytes(b"\x00junk")
+
+    assert unknown_page_files([tmp_path]) == []
+    (tmp_path / "notes.md").write_text("x")
+    (tmp_path / ".hidden").write_text("x")
+    assert sorted(unknown_page_files([tmp_path])) == [".hidden", "notes.md"]
 
 
 def test_speaker_id_check_finds_ids_as_whole_words_only():
