@@ -459,7 +459,7 @@ Bugs we found and how we fixed them.
   Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
   Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
-  Found: build of the demo-pace PR (#71). Fix at: #68 (hearing page).
+  Found: build of PR #74 (#71). Fix at: #68 (hearing page).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.
   Fix: the page shows the wait from the `Retry-After` header, never a fixed number; correct or note the mockup text in the same PR.
 - [ ] **B102. The roadmap's step 10 row does not link PR #74, and B101 names issue #71 as the PR.**
