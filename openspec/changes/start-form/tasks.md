@@ -61,8 +61,8 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
 
 ## 3. The pure module
 
-- [ ] 3.1 Write `static/js/start/reply.js` (D1), with every export from the D1 table, no browser globals, and words only from the `words` argument. Verify: `node --test tests/js/` runs it, and a test asserts the file does not mention `document`, `window`, `fetch` or `location`, the same way the hearing page's pure-module test does.
-- [ ] 3.2 Write `tests/js/start/reply.test.js`, with words from `tests/data/events/page-data.json`. There is one test or test table per scenario:
+- [x] 3.1 Write `static/js/start/reply.js` (D1), with every export from the D1 table, no browser globals, and words only from the `words` argument. Verify: `node --test tests/js/` runs it, and a test asserts the file does not mention `document`, `window`, `fetch` or `location`, the same way the hearing page's pure-module test does.
+- [x] 3.2 Write `tests/js/start/reply.test.js`, with words from `tests/data/events/page-data.json`. There is one test or test table per scenario:
   - "A second submit is refused";
   - "The in-flight view";
   - "A good reply";
