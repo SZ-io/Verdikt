@@ -1,5 +1,5 @@
 // reply.js: the start form's rules (page spec, #76). Pure, so no fake page is needed; the words
-// are the real ones, from the page data fixture (made from labels.py).
+// are the real ones, from the start data fixture (made from labels.py).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,7 +21,7 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = join(HERE, "..", "..", "..", "src", "verdikt", "static", "js", "start", "reply.js");
-const DATA = join(HERE, "..", "..", "data", "events", "page-data.json");
+const DATA = join(HERE, "..", "..", "data", "events", "start-data.json");
 const words = JSON.parse(readFileSync(DATA, "utf8")).words;
 
 const HEX = "0123456789abcdef0123456789abcdef";
