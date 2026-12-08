@@ -110,18 +110,18 @@ It goes in a new module, not `data.py`, because `data.py` is the hearing page's 
 ### D5. Words (`labels.py`)
 `hearings_unavailable` is removed. New fields, in a "The start form (#76)" group:
 
-| Field | Text (draft; the final wording is decided in the build) |
+| Field | Text (approved by the owner after Half A) |
 |---|---|
 | `start_heading` | "Start a hearing" |
-| `mode_multi_hint` | "Each of the seven speakers uses a different model." |
-| `mode_single_hint` | "All seven speakers use the same model." |
+| `mode_multi_hint` | "Each of the seven speakers starts on a different model." |
+| `mode_single_hint` | "All seven speakers start on the same model." |
 | `start_button` | "Start the hearing" |
 | `starting` | "Starting…" |
 | `noscript_start` | "Starting a hearing needs JavaScript. Turn it on and reload the page." |
-| `start_busy` | "Too busy: the most hearings the site runs at once are already running. Try again in {seconds} seconds." |
-| `start_busy_one` | Same as `start_busy`, ending "…in 1 second." |
-| `start_busy_soon` | Same, ending "…Try again in a moment." |
-| `start_demo_only` | "Hearings can only be started in demo mode for now." |
+| `start_busy` | "The site can't start a new hearing right now. Try again in {seconds} seconds." |
+| `start_busy_one` | "The site can't start a new hearing right now. Try again in 1 second." |
+| `start_busy_soon` | "The site can't start a new hearing right now. Try again in a moment." |
+| `start_demo_only` | "Starting hearings is turned off on this site for now." |
 | `start_setup_failed` | "The hearing could not be set up. Try again later." |
 | `start_network` | "The site could not be reached. Check your connection and try again." |
 | `start_error` | "The hearing could not be started. Try again." |

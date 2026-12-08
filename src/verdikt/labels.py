@@ -27,26 +27,19 @@ class Labels:
     # The mode's legend and the two mode names are shared with the hearing page's status line
     # (mode_label, mode_multi, mode_single, below).
     start_heading: str = "Start a hearing"
-    mode_multi_hint: str = "Each of the seven speakers uses a different model."
-    mode_single_hint: str = "All seven speakers use the same model."
+    mode_multi_hint: str = "Each of the seven speakers starts on a different model."
+    mode_single_hint: str = "All seven speakers start on the same model."
     start_button: str = "Start the hearing"
     starting: str = "Starting…"
     noscript_start: str = "Starting a hearing needs JavaScript. Turn it on and reload the page."
     # The busy banner: the wait comes from the reply's Retry-After header, never a fixed number
     # (B101). A separate sentence for 1 second, so the script needs no plural rule.
     start_busy: str = (
-        "Too busy: the most hearings the site runs at once are already running. "
-        "Try again in {seconds} seconds."
+        "The site can't start a new hearing right now. Try again in {seconds} seconds."
     )
-    start_busy_one: str = (
-        "Too busy: the most hearings the site runs at once are already running. "
-        "Try again in 1 second."
-    )
-    start_busy_soon: str = (
-        "Too busy: the most hearings the site runs at once are already running. "
-        "Try again in a moment."
-    )
-    start_demo_only: str = "Hearings can only be started in demo mode for now."
+    start_busy_one: str = "The site can't start a new hearing right now. Try again in 1 second."
+    start_busy_soon: str = "The site can't start a new hearing right now. Try again in a moment."
+    start_demo_only: str = "Starting hearings is turned off on this site for now."
     start_setup_failed: str = "The hearing could not be set up. Try again later."
     start_network: str = "The site could not be reached. Check your connection and try again."
     start_error: str = "The hearing could not be started. Try again."
