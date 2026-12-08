@@ -53,7 +53,7 @@ async def test_the_committed_fixtures_are_what_the_runner_makes_today():
     # review the diff of tests/data/events/ in the pull request.
     fresh = await make_fixtures()
 
-    assert sorted(fresh) == sorted([*EVENT_FILES, "page-data.json"])
+    assert sorted(fresh) == sorted([*EVENT_FILES, "page-data.json", "start-data.json"])
     for name, text in fresh.items():
         assert text == committed(name), f"{name} is out of date"
 

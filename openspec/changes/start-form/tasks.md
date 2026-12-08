@@ -86,7 +86,7 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
 
 ## 4. Wiring and look
 
-- [ ] 4.1 Write `static/js/start/main.js` (D1, D2, D7, D8):
+- [x] 4.1 Write `static/js/start/main.js` (D1, D2, D7, D8):
   - read `#page-data` and remove `js-reveal`;
   - on `submit`: `preventDefault`, `begin`, render, then `fetch` with `AbortSignal.timeout(START_TIMEOUT_MS)`, then `outcome` or `failed`, then render;
   - on `pageshow`: `pageShown`;
@@ -95,8 +95,8 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   - everything inside an exported `startForm({doc, win, request, assign, timeout})`, called with the real browser objects only when a `document` exists.
 
   Verify: the existing JS checks pass on it (no unsafe calls, no `.style`, no colors, no speaker ids), and `node --test tests/js/` and pytest pass.
-- [ ] 4.2 Write `tests/js/start/main.test.js` (design D9): a fake page, a fake request function and a fake timeout, with no real waiting. There is one test per scenario of "The page's script applies the start rules": one request for two submits, the page while in flight, the page after a banner, a new try clears the banner, the timeout, navigation only for a good page URL, Back and first load, and a late reply. There is also one test per scenario of "A failed start's banner is in view": it scrolls with `block: "nearest"` after the focus, and there is no scroll without a banner. Verify: all pass, and each test fails when its behavior is removed. Try each one by editing `main.js` or `reply.js` in turn, then revert, and list the results in the Half A report.
-- [ ] 4.3 Add `START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]` to `tests/test_page_style.py`, and rename `test_the_js_checks_read_the_hearing_modules` to `test_the_js_checks_read_the_page_modules`, asserting both lists. Verify:
+- [x] 4.2 Write `tests/js/start/main.test.js` (design D9): a fake page, a fake request function and a fake timeout, with no real waiting. There is one test per scenario of "The page's script applies the start rules": one request for two submits, the page while in flight, the page after a banner, a new try clears the banner, the timeout, navigation only for a good page URL, Back and first load, and a late reply. There is also one test per scenario of "A failed start's banner is in view": it scrolls with `block: "nearest"` after the focus, and there is no scroll without a banner. Verify: all pass, and each test fails when its behavior is removed. Try each one by editing `main.js` or `reply.js` in turn, then revert, and list the results in the Half A report.
+- [x] 4.3 Add `START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]` to `tests/test_page_style.py`, and rename `test_the_js_checks_read_the_hearing_modules` to `test_the_js_checks_read_the_page_modules`, asserting both lists. Verify:
   - it passes;
   - it fails if a start module is moved out of `static/` (try it);
   - this covers "The checks read the start scripts".
