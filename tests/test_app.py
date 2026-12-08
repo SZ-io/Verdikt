@@ -14,18 +14,23 @@ from verdikt.llm import FakeClient, OpenRouterClient
 from verdikt.main import app
 from verdikt.runner import HearingRunner, RunnerClosed, RunState
 
-client = TestClient(app)
+
+def get(path: str):
+    """GET a path from the app with its lifespan run, as the server always does: the home page
+    reads the settings from the app's state (#76)."""
+    with TestClient(app) as started:
+        return started.get(path)
 
 
 def test_healthz_reports_ok():
-    response = client.get("/healthz")
+    response = get("/healthz")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
 def test_index_shows_the_charge_sheet():
-    response = client.get("/")
+    response = get("/")
     sheet = CASE.charge_sheet
 
     assert response.status_code == 200
@@ -35,30 +40,31 @@ def test_index_shows_the_charge_sheet():
 
 
 def test_index_shows_every_agreed_fact():
-    response = client.get("/")
+    response = get("/")
 
     assert len(CASE.agreed_facts) == 8
     for fact in CASE.agreed_facts:
         assert escape(fact) in response.text
 
 
-def test_index_shows_the_question_and_status():
-    response = client.get("/")
+def test_index_shows_the_question_and_the_start_form():
+    response = get("/")
 
     assert escape(CASE.charge_sheet.question) in response.text
-    assert "Hearings are not available yet." in response.text
+    assert '<form class="start-form"' in response.text
+    assert "Hearings are not available yet." not in response.text
 
 
 @pytest.mark.parametrize("sheet", ["tokens.css", "page.css"])
 def test_stylesheet_is_served(sheet):
-    response = client.get(f"/static/{sheet}")
+    response = get(f"/static/{sheet}")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/css")
 
 
 def test_index_uses_the_base_layout():
-    response = client.get("/")
+    response = get("/")
 
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in response.text
     assert '<meta name="color-scheme" content="dark">' in response.text
@@ -68,7 +74,7 @@ def test_index_uses_the_base_layout():
 
 
 def test_the_old_stylesheet_is_gone():
-    assert client.get("/static/style.css").status_code == 404
+    assert get("/static/style.css").status_code == 404
 
 
 # --- The lifespan: shared resources created and closed with the app (B11, B46) -------------

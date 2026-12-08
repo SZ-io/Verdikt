@@ -5,7 +5,7 @@
 
 {% block content %}
   {% if data.demo %}<p class="notice notice-demo">{{ data.words.demo_notice }}</p>{% endif %}
-  {% include "partials/noscript.html" %}
+  {% with notice = data.words.noscript_notice %}{% include "partials/noscript.html" %}{% endwith %}
   {% include "partials/case_header.html" %}
   {% include "partials/status_line.html" %}
 

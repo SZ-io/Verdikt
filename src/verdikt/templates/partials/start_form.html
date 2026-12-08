@@ -1,0 +1,26 @@
+{# The start form (#76): the mode only, never a model. Its words come from labels.py and the
+   start data; the script in static/js/start/ sends the request and writes every message.
+   With JavaScript off the button stays invisible (js-reveal keeps its space) and the noscript
+   notice says why; a native submission (Enter on a radio) only reloads the home page. #}
+<section class="start" aria-labelledby="start-heading">
+  <h2 id="start-heading">{{ labels.start_heading }}</h2>
+  {% with notice = labels.noscript_start %}{% include "partials/noscript.html" %}{% endwith %}
+  <form class="start-form" action="/" method="get" data-field="form">
+    <fieldset class="modes">
+      <legend>{{ labels.mode_label }}</legend>
+      {% for mode in data.modes %}
+      <label class="mode">
+        <input type="radio" name="mode" value="{{ mode.value }}"{% if mode.value == data.default_mode %} checked{% endif %}>
+        <span class="mode-name">{{ mode.label }}</span>
+        <span class="mode-hint">{{ mode.hint }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="button start-button js-reveal" data-field="button">
+      <span class="start-label" data-field="idle">{{ labels.start_button }}</span>
+      <span class="start-label start-label-busy" data-field="busy">{{ labels.starting }}</span>
+    </button>
+    <div class="banner start-banner" role="alert" data-field="banner"></div>
+    <p class="sr-only" role="status" aria-live="polite" data-field="status"></p>
+  </form>
+</section>

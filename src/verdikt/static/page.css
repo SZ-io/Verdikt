@@ -534,6 +534,97 @@ p {
   text-align: center;
 }
 
+/* --- The start form on the home page (#76) ----------------------------------------------------
+   The script changes only text, the disabled flag and the is-busy class; the look is here. */
+
+.start {
+  margin-top: var(--space-6);
+}
+
+.modes {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 0;
+}
+
+.modes legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* One row per mode at every width (so a phone needs no breakpoint); the whole row is the
+   tap target. */
+.mode {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.mode input {
+  margin: 0;
+  accent-color: var(--color-brass);
+}
+
+.mode-name {
+  font-weight: 600;
+}
+
+.mode-hint {
+  grid-column: 2;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* The button holds both labels in one grid cell, so it is as wide as the longer one in every
+   state and "Starting…" never changes its size. The label not in use is invisible, which also
+   leaves it out of the button's accessible name. */
+.start-button {
+  display: inline-grid;
+}
+
+.start-label {
+  grid-area: 1 / 1;
+}
+
+.start-label-busy,
+.start-button.is-busy .start-label:not(.start-label-busy) {
+  visibility: hidden;
+}
+
+.start-button.is-busy .start-label-busy {
+  visibility: visible;
+}
+
+.start-button:disabled {
+  cursor: progress;
+}
+
+/* Hidden until the start script runs: visibility, not display, so the button keeps its space
+   and showing it moves nothing. With JavaScript off it cannot be focused or heard either. */
+.js-reveal {
+  visibility: hidden;
+}
+
+/* The banner region sits right under the button and is empty until a start fails. */
+.start-banner {
+  margin: var(--space-4) 0 0;
+}
+
+.start-banner:empty {
+  display: none;
+}
+
 /* Read by screen readers only: the one live region */
 .sr-only {
   position: absolute;

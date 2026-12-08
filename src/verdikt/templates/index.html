@@ -3,5 +3,7 @@
 {% block content %}
   {% include "partials/case_header.html" %}
   {% include "partials/charge_sheet.html" %}
-  <p class="status">{{ labels.hearings_unavailable }}</p>
+  {% include "partials/start_form.html" %}
+  <script type="application/json" id="page-data">{{ data | tojson }}</script>
+  <script type="module" src="{{ url_for('static', path='js/start/main.js') }}"></script>
 {% endblock %}

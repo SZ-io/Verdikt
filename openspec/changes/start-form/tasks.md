@@ -8,7 +8,7 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
 
 ## 1. Issue wording and words
 
-- [ ] 1.1 Update #76's body with `gh issue edit 76`:
+- [x] 1.1 Update #76's body with `gh issue edit 76`:
   - "`static/js/start.js`" becomes "`static/js/start/reply.js` (pure) and `static/js/start/main.js` (thin)";
   - add the 60 s timeout (a timeout shows the network banner);
   - add "Starting…" (announced, same size);
@@ -17,7 +17,7 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   - name the spec deltas (`page`, `case`).
 
   Verify: `gh issue view 76` shows the new wording, and no line still says `start.js`.
-- [ ] 1.2 Update `labels.py` (design D5):
+- [x] 1.2 Update `labels.py` (design D5):
   - remove `hearings_unavailable`;
   - add the "The start form (#76)" group: `start_heading`, `mode_multi_hint`, `mode_single_hint`, `start_button`, `starting`, `noscript_start`, `start_busy` (with `{seconds}`), `start_busy_one`, `start_busy_soon`, `start_demo_only`, `start_setup_failed`, `start_network`, `start_error`.
 
@@ -25,18 +25,18 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   - `grep -rn hearings_unavailable src tests` finds nothing;
   - a test in `tests/test_start_form.py` checks that only `start_busy` holds `{seconds}`, and that no start word contains a digit (B101);
   - the name and speaker-id checks in `tests/test_prompts.py` pass.
-- [ ] 1.3 Regenerate `tests/data/events/page-data.json` with `uv run python tests/make_event_fixtures.py`. Verify: `tests/test_event_fixtures.py` passes, and `git diff` on the fixture shows only the `words` changes.
+- [x] 1.3 Regenerate `tests/data/events/page-data.json` with `uv run python tests/make_event_fixtures.py`. Verify: `tests/test_event_fixtures.py` passes, and `git diff` on the fixture shows only the `words` changes.
 
 ## 2. Start data and templates
 
-- [ ] 2.1 Write `src/verdikt/page/start.py` with `build_start_data(settings, *, labels=LABELS)` (D3), and re-export it from `page/__init__.py`. Verify, with unit tests in `tests/test_start_form.py`:
+- [x] 2.1 Write `src/verdikt/page/start.py` with `build_start_data(settings, *, labels=LABELS)` (D3), and re-export it from `page/__init__.py`. Verify, with unit tests in `tests/test_start_form.py`:
   - the modes are `multi` then `single`, with labels and hints from the words;
   - `default_mode` follows `HEARING_MODE` for both values;
   - `start_url` is `/hearings`;
   - `words` equals `asdict(LABELS)`;
   - `from verdikt.page import build_start_data` works;
   - `tests/test_architecture.py` passes, with no cycle.
-- [ ] 2.2 Templates (D4):
+- [x] 2.2 Templates (D4):
   - `partials/noscript.html` takes `notice`, and `hearing.html` passes `data.words.noscript_notice`;
   - new `partials/start_form.html`: fieldset and legend, two radios with `checked` on the default, the button with two label spans and `js-reveal`, the `role="status"` region, the empty `role="alert"` region last;
   - `index.html` includes it after `charge_sheet`, plus the `#page-data` JSON (`tojson`) and the one module script `js/start/main.js`;
@@ -45,7 +45,7 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   Verify:
   - `tests/test_hearing_page.py` passes unchanged (the hearing page's noscript notice is the same);
   - `test_no_inline_styles_in_templates` passes on the new partial.
-- [ ] 2.3 Write the home-page tests in `tests/test_start_form.py` and `tests/test_app.py`. Each spec scenario gets a test:
+- [x] 2.3 Write the home-page tests in `tests/test_start_form.py` and `tests/test_app.py`. Each spec scenario gets a test:
   - "The default mode is checked": both `HEARING_MODE` values, through `monkeypatch.setenv` and a fresh `TestClient(app)`;
   - "Mode only": the only `<input>`s are the two `mode` radios, and no configured model id from `Settings()` (pools and `SINGLE_MODELS`) is in the HTML;
   - "A native submission goes home": `action="/"` and `method="get"`;
@@ -100,7 +100,7 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   - it passes;
   - it fails if a start module is moved out of `static/` (try it);
   - this covers "The checks read the start scripts".
-- [ ] 4.4 Styles in `page.css` (D6):
+- [x] 4.4 Styles in `page.css` (D6):
   - `.js-reveal`;
   - the inline-grid button with stacked labels and `.is-busy`;
   - `cursor: progress`;
