@@ -144,7 +144,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 8. Node in CI
 
-- [ ] 8.1 Add `.node-version` (`26.13.1`) and, in `.github/workflows/ci.yml`'s test job, `actions/setup-node@v7` with `node-version-file: .node-version`, then `node --test tests/js/`. Verify: CI's test job runs the JS tests (in `tests/js/hearing/`) and is green on the PR.
+- [x] 8.1 Add `.node-version` (`26.13.1`) and, in `.github/workflows/ci.yml`'s test job, `actions/setup-node@v7` with `node-version-file: .node-version`, then `node --test tests/js/`. Verify: CI's test job runs the JS tests (in `tests/js/hearing/`) and is green on the PR.
 - [x] 8.2 Update the saved pre-commit command (memory) and the README's "Run the tests" section with `node --test tests/js/` and the Node version. Verify: the README command runs locally.
 
 ## 9. UI checks in a real browser
