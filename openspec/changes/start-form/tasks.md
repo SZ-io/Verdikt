@@ -128,7 +128,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
 
 ## 5. UI checks in a real browser
 
-- [ ] 5.1 Write a scratch launcher in `~/verdikt-scratch/start-states/`, outside the repo. It runs the real app with a small middleware that answers `POST /hearings`, chosen by an environment variable, with:
+- [x] 5.1 Write a scratch launcher in `~/verdikt-scratch/start-states/`, outside the repo. It runs the real app with a small middleware that answers `POST /hearings`, chosen by an environment variable, with:
   - 503 + `Retry-After: 30`;
   - 503 + `Retry-After: 0`;
   - 503 with no `Retry-After`;
@@ -138,15 +138,15 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
   - a reply held for 65 s (the timeout).
 
   Otherwise it passes the request to the real route. Network failure: stop the server after the page loads. No real model calls. Verify: each case can be reached with `curl -i -X POST`.
-- [ ] 5.2 Screenshots with the written method (headless Chrome; desktop at 1280 px; phone at 375 px through the iframe and `sips` crop; `~/verdikt-scratch/shoot.sh`), saved in `docs/verification/screenshots/`:
+- [x] 5.2 Screenshots with the written method (headless Chrome; desktop at 1280 px; phone at 375 px through the iframe and `sips` crop; `~/verdikt-scratch/shoot.sh`), saved in `docs/verification/screenshots/`:
   - the home page before the script runs (JS off) and after;
   - "Starting…";
   - each banner: busy with seconds, busy "in a moment", demo only, set-up failed, network, generic error.
 
   Verify: each file is 1280 or 375 px wide (`sips -g pixelWidth`), and the 375 px shots show no horizontal scrolling (scroll width equals client width, read in the browser).
-- [ ] 5.3 No layout jumps, in Chrome: read the button's `getBoundingClientRect()` with JS off, after load, while it reads "Starting…" (held reply) and after a banner. Verify: the four boxes are equal, and the banner's top is below the button's bottom. Note this in the verification file.
-- [ ] 5.4 The banner is in view on a phone ("Visible on a phone"): at 375 px wide, in Chrome with the iframe method and in Safari's responsive mode, scroll so the button is at the bottom of the window, then trigger a 503. Verify: the banner's `getBoundingClientRect().bottom` is at most the window height, and a screenshot shows the whole banner.
-- [ ] 5.5 Keyboard, in Chrome:
+- [x] 5.3 No layout jumps, in Chrome: read the button's `getBoundingClientRect()` with JS off, after load, while it reads "Starting…" (held reply) and after a banner. Verify: the four boxes are equal, and the banner's top is below the button's bottom. Note this in the verification file.
+- [x] 5.4 The banner is in view on a phone ("Visible on a phone"): at 375 px wide, in Chrome with the iframe method and in Safari's responsive mode, scroll so the button is at the bottom of the window, then trigger a 503. Verify: the banner's `getBoundingClientRect().bottom` is at most the window height, and a screenshot shows the whole banner.
+- [x] 5.5 Keyboard, in Chrome:
   - Tab to the radios, arrow keys switch them, Enter on a radio starts;
   - double Enter sends one request (the server log shows one POST);
   - after a banner, focus is on the button with the brass ring.
