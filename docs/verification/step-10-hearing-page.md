@@ -338,10 +338,18 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   | ![A 300-character word wrapping in every card, desktop](screenshots/hearing-long-word-desktop.png) | ![A 300-character word wrapping in every card, phone](screenshots/hearing-long-word-phone.png) |
 - Reduced motion: with `prefers-reduced-motion: reduce` emulated, the speaking card's cursor
   has `animation-name: none`; without it, `caret-blink` 1 s.
+- Manual Safari check by the owner (macOS Safari, local demo mode with `DEMO_PACE_S=0.1`):
+  the text streamed live; at phone width in Responsive Design Mode the page had no sideways
+  scroll; Tab showed the focus ring on the text boxes and on "Show all" / "Show less".
+- Known look, not a bug: a finished advocate argument shows as plain lines with the labels
+  inline ("Position:", "Argument:"), while a finished ruling gets labeled sections. Showing the
+  arguments in labeled parts is a planned follow-up ("Advocate arguments in labeled parts"),
+  not part of this PR.
 - Bugs found during the build and fixed in this PR: B110 (`display: grid` beat `hidden`), B111
   (cards moved while others were writing), B112 (a finished ruling showed its verdict twice) and
-  B113 (stale words after a speaker or the hearing ended). B109 is fixed here too. All are
-  under "Open" in `docs/bug-report.md` as fixed in this PR, awaiting review.
+  B113 (stale words after a speaker or the hearing ended). B109 is fixed here too. The review
+  and its two re-checks found B114-B118, also fixed here. All are under "Fixed" in
+  `docs/bug-report.md`, confirmed by the re-checks.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -391,13 +399,20 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   as `onclick=`, or a `javascript:` URL, in a template still escapes the template script and
   `.style` checks): no template has one today, so it is deferred to #68, where the page's
   controls and script arrive.
-- Independent review of PR #77: not ready, three minor findings, all fixed in PR #77 and
-  awaiting the re-check: B114 (no test for a card still Waiting turning Stopped when a hearing
+- Independent review of PR #77: not ready, three minor findings, all fixed in PR #77: B114 (no test for a card still Waiting turning Stopped when a hearing
   ends early, nor for the finished-card guards), B115 (the page also took a speaker's model
   from `attempt_started`, which the spec does not allow; removed after checking that the engine
   runs every attempt on the model it last announced for that speaker, now a pytest over the
   fixtures and two extra hearings) and B116 (docs still called the page's count and usage
   planned).
+- Re-check of PR #77: B109-B116 confirmed fixed and moved to "Fixed" in `docs/bug-report.md`.
+  It checked reconnecting live through a proxy (above) and found two more: B117 (medium: a
+  300-character word in a judge's finished ruling made the page scroll sideways; now
+  `overflow-wrap: anywhere` is on `.card`, so every piece of model text inherits it) and B118
+  (minor, docs: the mockup's copy of the contract table still said `attempt_started` sets the
+  model line). Both fixed in PR #77.
+- Second re-check of PR #77: passed (ready to merge), no new findings. B117 and B118 confirmed
+  fixed and moved to "Fixed" in `docs/bug-report.md`. 908 pytest and 67 Node tests.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -408,9 +423,13 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   (above).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
-  checks): fixed in PR #77, awaiting review.
+  checks): fixed in PR #77, confirmed by the re-check.
 - B101 (the mockup's fixed 60-second wait): #76, the start form, where a refused start is shown.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
-- B110-B113: fixed in PR #77, awaiting review.
+- B110-B118: fixed in PR #77, confirmed by the re-checks.
+- PR #77's live check (the hearing page on the live site, `/hearings/nope` included): recorded
+  in #76's PR.
+- A finished advocate argument in labeled parts, like the rulings: the planned follow-up
+  "Advocate arguments in labeled parts".

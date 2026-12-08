@@ -178,7 +178,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
   Verify: every screenshot link resolves.
 - [x] 10.4 Add "Content-Security-Policy header" to the step 11 issue's body (#29, "Step 11: Limits"): a CSP that allows only same-origin scripts and styles, now that the page's JS is in static files only. Verify: `gh issue view 29` shows the item.
 - [x] 10.5 docs/bug-report.md: log any bug found during the build with "Fix at"; B109 is marked fixed (4.5). Verify: the entries are present.
-- [ ] 10.6 Independent fresh-session review, with the review prompt from status.md. Fix the findings, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
+- [x] 10.6 Independent fresh-session review, with the review prompt from status.md. Fix the findings, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
 
 ## Workflow follow-up
 
