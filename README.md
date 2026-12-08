@@ -225,16 +225,19 @@ How the key is kept on the server, and how to report a security problem:
 ```sh
 pytest
 ruff check . && ruff format --check .
+node --test tests/js/
 ```
 
-With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check .`.
+With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check .`. The last
+line tests the hearing page's scripts with Node's own test runner (Node 26.13.1, the version in
+[`.node-version`](.node-version); no `npm install`, there are no packages).
 
 - **Every test runs offline**: they use the fake model client and clear any model settings first,
   so they never spend credits. Fidelity tests check that the case data and prompts match the case
   pack word for word.
 - **CI** ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and every
   push to `main`:
-  - `test`: lint, format check and the test suite;
+  - `test`: lint, format check, the test suite and the page scripts' Node tests;
   - `docker`: builds the image, starts it and checks `/healthz`;
   - `secrets`: gitleaks scans the whole git history for keys and passwords.
 - **Branch protection:** `main` accepts changes only through a pull request with all three jobs
@@ -242,6 +245,10 @@ With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check 
 - **Page checks:** the templates and stylesheets name no character and no speaker id, have no
   inline styles, keep every color, font family and length in `static/tokens.css`, and their
   text colors pass WCAG AA contrast ([`tests/test_page_style.py`](tests/test_page_style.py)).
+  The page's scripts never use `innerHTML` or `eval`, and the templates hold no `on…=` handlers.
+- **Hearing page scripts:** the modules that decide what the page shows touch no browser
+  object, so Node tests replay real recorded hearings through them
+  ([`tests/js/hearing/`](tests/js/hearing/)).
 - **Testing strategy:** what keeps the tests offline and what each area's tests cover, in
   [`docs/architecture.md`](docs/architecture.md#6-testing-strategy).
 
