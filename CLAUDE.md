@@ -102,11 +102,24 @@ src/verdikt/
   db.py, models.py   persistence (planned)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
   labels.py      the words on the pages (titles, headings, status texts); words only
+  page/          the hearing page's data, built on the server (no routes; main.py renders it)
+    data.py        build_page_data: the cast, headings, count label, words, demo flag, events URL
+    avatars.py     a speaker's avatar file (SVG before PNG) or the initials shown instead
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
   templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page
   static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens)
-tests/
+    js/hearing/    the hearing page's ES modules, no framework, no build step:
+      state.js       the starting state, from the page data            (pure)
+      handlers.js    the event-type -> handler table                   (pure)
+      reducer.js     apply(state, index, event): skip seen indexes, dispatch (pure)
+      view.js        what each card and the page show, announcements    (pure)
+      stream.js      the EventSource: open, close on a final event, report a closed stream
+      render.js      writes the views into the page, textContent only
+      main.js        wires them together; the only script the page loads
+tests/           pytest, flat: test_<topic>.py
+  js/hearing/    node --test tests for the pure modules, one file per module
+  data/events/   event fixtures from real offline hearings, made by tests/make_event_fixtures.py
 docs/            short intent, spec, architecture notes
 ```
 

@@ -637,11 +637,12 @@ def unknown_page_files(folders=PAGE_DIRS) -> list[str]:
     return [path.name for path in page_files(folders) if path.suffix.lower() not in known]
 
 
-PAGE_TEXT_FILES = sorted(
-    path.relative_to(SRC).as_posix()
-    for path in page_files()
-    if path.suffix.lower() in PAGE_TEXT_SUFFIXES
-)
+def page_text_files(folders=PAGE_DIRS) -> list[Path]:
+    """The page files that are read as text, in every subfolder (static/js/hearing/, #68)."""
+    return [path for path in page_files(folders) if path.suffix.lower() in PAGE_TEXT_SUFFIXES]
+
+
+PAGE_TEXT_FILES = sorted(path.relative_to(SRC).as_posix() for path in page_text_files())
 
 
 def speaker_ids() -> set[str]:
@@ -657,17 +658,46 @@ def speaker_ids_in(text: str) -> list[str]:
 def test_every_page_file_is_known_text_or_a_known_binary_type():
     assert unknown_page_files() == []
     assert {"templates/base.html", "static/tokens.css", "static/page.css"} <= set(PAGE_TEXT_FILES)
+    # The hearing page's modules, in a subfolder (#68), are read by the name and id check too.
+    from test_page_style import HEARING_MODULES
+
+    hearing_js = {f"static/js/hearing/{n}.js" for n in HEARING_MODULES}
+    assert hearing_js <= set(PAGE_TEXT_FILES)
+
+
+def name_and_id_problems(text: str) -> list[str]:
+    """A name part, the case title, "tribunal" or a speaker id in a page file's text."""
+    problems = [
+        f"a name: {part}" for part in name_parts() if re.search(rf"\b{re.escape(part)}\b", text)
+    ]
+    if CASE.charge_sheet.title in text:
+        problems.append("the case title")
+    if "tribunal" in text.lower():
+        problems.append("tribunal")
+    return problems + [f"a speaker id: {key}" for key in speaker_ids_in(text)]
 
 
 @pytest.mark.parametrize("path", PAGE_TEXT_FILES)
 def test_no_names_ids_or_banned_words_in_the_pages(path):
-    text = (SRC / path).read_text()
+    assert name_and_id_problems((SRC / path).read_text()) == [], path
 
-    for part in name_parts():
-        assert not re.search(rf"\b{re.escape(part)}\b", text), f"{part!r} appears in {path}"
-    assert CASE.charge_sheet.title not in text
-    assert "tribunal" not in text.lower()
-    assert speaker_ids_in(text) == [], f"a speaker id appears in {path}"
+
+def assert_page_name_check_catches_bad_samples(check) -> None:
+    name = CASE.representatives[0].name
+    assert set(check(f"<h3>{name}</h3>")) == {f"a name: {part}" for part in name.split()}
+    assert "the case title" in check(CASE.charge_sheet.title)
+    assert check("A Tribunal page") == ["tribunal"]
+    assert check('data-key="judge_c"') == ["a speaker id: judge_c"]
+    assert check("<p>Judge A</p> judge_ab") == []
+
+
+def test_the_page_name_check_catches_bad_samples():
+    assert_page_name_check_catches_bad_samples(name_and_id_problems)
+
+
+def test_a_removed_page_name_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_page_name_check_catches_bad_samples(lambda text: [])
 
 
 def test_os_junk_files_are_skipped_but_unknown_types_still_fail(tmp_path):

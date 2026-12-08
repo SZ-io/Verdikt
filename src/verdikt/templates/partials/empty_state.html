@@ -1,0 +1,7 @@
+{# A page with nothing to show: a heading, why, and the way home. Expects `data` with title,
+   body and home_url. #}
+<section class="empty-state">
+  <h1>{{ data.title }}</h1>
+  <p>{{ data.body }}</p>
+  <p><a class="button" href="{{ data.home_url }}">{{ labels.home }}</a></p>
+</section>

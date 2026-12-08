@@ -1,0 +1,13 @@
+{# One banner, hidden until the page's scripts show it. Expects `kind`: failed, stopped or
+   connection. Its words come from labels.py; the stopped banner's body is the event's message. #}
+{% set words = data.words %}
+<section class="banner banner-{{ kind }}" data-banner="{{ kind }}" hidden>
+  <h2 class="banner-title">{{ words['banner_' ~ kind ~ '_title'] }}</h2>
+  <p class="banner-body" data-field="body">{% if kind == "connection" %}{{ words.banner_connection_body }}{% endif %}</p>
+  {% if kind == "connection" %}
+  <p class="banner-actions">
+    <button type="button" class="button" data-action="reload">{{ words.reload }}</button>
+    <a class="button button-quiet" href="/">{{ words.home }}</a>
+  </p>
+  {% endif %}
+</section>

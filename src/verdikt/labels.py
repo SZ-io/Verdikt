@@ -1,8 +1,11 @@
 """The words on the pages: titles, headings and status texts, in one place.
 
 Words only. The case's own text (title, facts, names) comes from case.py, and the answer
-sections' headings will come from outputs.py. Only the texts the pages use now are here; the
-hearing page (#68) adds its own.
+sections' headings come from outputs.py. A word in braces, such as {name}, is filled in by the
+page with a value from the case data or an event; the text around it stays as written here.
+
+The hearing page (#68) gets every field through the page data (verdikt.page), so its scripts
+hold no words of their own.
 """
 
 from dataclasses import dataclass
@@ -10,6 +13,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Labels:
+    # --- The home page and the shared case header (#72) ---
     site_name: str = "Verdikt"
     case_number: str = "Case"  # shown before the case id: "Case TRB-JS-001"
     charge_sheet: str = "Charge sheet"
@@ -19,6 +23,95 @@ class Labels:
     agreed_facts: str = "Agreed factual record"
     question: str = "Question"
     hearings_unavailable: str = "Hearings are not available yet."
+
+    # --- The hearing page (#68): notices ---
+    hearing_title: str = "Hearing"  # the browser tab's title on a hearing page
+    demo_notice: str = (
+        "Demo mode. Answers come from a simulated client, not real AI models. Nothing is charged."
+    )
+    noscript_notice: str = (
+        "The live hearing needs JavaScript. Turn it on and reload the page to watch it."
+    )
+
+    # --- Sections and the status line ---
+    arguments_heading: str = "Arguments"
+    rulings_heading: str = "Rulings"
+    judges_wait: str = "The judges read all four arguments before they rule."
+    judge_subtitle: str = "Judge profile based on"  # followed by the profile's thinker
+    status_waiting: str = "Waiting for the hearing to start"
+    status_arguments: str = "Arguments: {done} of {total} done"
+    status_rulings: str = "Rulings: {done} of {total} done"
+    status_finished: str = "Finished"
+    status_failed: str = "Hearing failed"
+    status_stopped: str = "Hearing stopped"
+    status_connection_lost: str = "Connection lost"
+    mode_label: str = "Mode"
+    mode_multi: str = "Multi-model"
+    mode_single: str = "Single-model"
+    seed_label: str = "Seed {seed} · prompts {prompt_version}"
+
+    # --- The seven card states ---
+    state_waiting: str = "Waiting"
+    state_speaking: str = "Speaking"
+    state_retrying: str = "Retrying"
+    state_done: str = "Done"
+    state_failed: str = "Failed"
+    state_not_given: str = "Not given"
+    state_stopped: str = "Stopped"
+
+    # --- On each card ---
+    model_label: str = "Model"
+    model_none: str = "not chosen yet"
+    usage_line: str = "{input} in · {output} out · {cost} · {latency} s"
+    usage_calls: str = "{calls} calls"
+    usage_simulated: str = "simulated"
+    usage_incomplete: str = "cost incomplete: a call reported no usage"
+    text_box: str = "Text of {name}"  # the scrolling text box's accessible name
+    show_all: str = "Show all"
+    show_less: str = "Show less"
+    discarded_attempt: str = "Discarded attempt {attempt} (not used)"
+    verdict_pending: str = "The full ruling appears when the hearing ends."
+    note_repair: str = "The answer could not be read. Asking the same model again."
+    note_switched: str = "Switched to a spare model."
+    note_cancelled: str = "Stopped: the hearing ended while this speaker was writing."
+    note_failed: str = "This speaker gave no answer, so the hearing could not go on."
+
+    # --- The count and the totals ---
+    count_not_given: str = "not given"
+    totals: str = "Hearing total: {input} in · {output} out · {cost}"
+
+    # --- Banners ---
+    banner_failed_title: str = "The hearing failed"
+    banner_failed_advocate: str = (
+        "An advocate gave no argument, so the judges could not rule. No count is shown."
+    )
+    banner_failed_auth: str = "The model service refused the key, so the hearing stopped."
+    banner_failed_credit: str = "The model service has no credit left, so the hearing stopped."
+    banner_stopped_title: str = "The hearing stopped"
+    banner_connection_title: str = "Connection lost"
+    banner_connection_body: str = (
+        "The page lost its connection to this hearing and cannot follow it any more. "
+        "Reload the page to try again."
+    )
+    reload: str = "Reload the page"
+    home: str = "Back to the case"
+
+    # --- Announcements (the one live region) ---
+    announce_argument_done: str = "{name}: argument done."
+    announce_argument_failed: str = "{name}: no argument."
+    announce_ruling_done: str = "{name}: ruling {verdict}."
+    announce_ruling_not_given: str = "{name}: ruling not given."
+    announce_finished: str = "The hearing is finished."
+    announce_failed: str = "The hearing failed."
+    announce_stopped: str = "The hearing stopped."
+    announce_connection_lost: str = "Connection lost."
+
+    # --- The not-found page (and the API's 404 message) ---
+    not_found_title: str = "Hearing not found"
+    not_found_body: str = (
+        "No hearing with that id. Hearings are kept in memory only, so it may have been "
+        "dropped or lost when the site restarted."
+    )
 
 
 LABELS = Labels()

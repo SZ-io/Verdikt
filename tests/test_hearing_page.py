@@ -1,0 +1,243 @@
+"""The hearing page route and its HTML (page spec, #68). Fake client only, no network.
+
+The page is plain HTML, read whole; the requests reuse the stream tests' helper, so the
+runner's hearings and the requests share one event loop.
+"""
+
+import asyncio
+import json
+from html.parser import HTMLParser
+
+import pytest
+from test_stream import (
+    Request,
+    finished,
+    held_judges,
+    serve,  # noqa: F401 (a fixture, used through app_runner below)
+    start,
+)
+
+from verdikt.case import CASE
+from verdikt.labels import LABELS
+from verdikt.main import app, templates
+from verdikt.page import build_page_data
+from verdikt.runner import KEEP_FINISHED_HEARINGS
+
+# The API's 404 message before #68, word for word: moving it into labels.py changed nothing.
+OLD_NOT_FOUND_DETAIL = (
+    "No hearing with that id. Hearings are kept in memory only, so it may have been dropped "
+    "or lost when the site restarted."
+)
+
+
+@pytest.fixture
+def app_runner(serve):  # noqa: F811 (the stream tests' fixture: a fresh runner on the app)
+    return serve
+
+
+class Page(HTMLParser):
+    """The parts of a page the tests look at: cards, labels, live regions, scripts, links."""
+
+    def __init__(self, html: str):
+        super().__init__()
+        self.cards: list[dict] = []  # each: key, classes, label, name, role
+        self.live: list[str] = []  # aria-live values
+        self.scripts: list[dict] = []  # attrs of every <script>
+        self.links: list[str] = []
+        self.noscript = ""
+        self.data_text = ""
+        self._field = None
+        self._in = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "article" and "data-key" in a:
+            self.cards.append({"key": a["data-key"], "classes": a["class"].split()})
+        if "aria-live" in a:
+            self.live.append(a["aria-live"])
+        if tag == "script":
+            self.scripts.append(a)
+            self._in = "data" if a.get("id") == "page-data" else None
+        if tag == "a":
+            self.links.append(a.get("href", ""))
+        if tag == "noscript":
+            self._in = "noscript"
+        if self.cards and a.get("data-field") == "label":
+            self._field = "label"
+        if self.cards and tag == "h3":
+            self._field = "name"
+        if self.cards and a.get("class") == "role":
+            self._field = "role"
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "noscript"):
+            self._in = None
+
+    def handle_data(self, data):
+        if self._in == "data":
+            self.data_text += data
+        elif self._in == "noscript":
+            self.noscript += data
+        if self._field and data.strip():
+            self.cards[-1][self._field] = data.strip()
+            self._field = None
+
+
+async def get(path: str) -> tuple[int, str, str]:
+    async with Request("GET", path) as reply:
+        body = (await reply.body_bytes()).decode()
+    return reply.status, reply.headers["content-type"], body
+
+
+def expected_cast() -> list[dict]:
+    advocates = [rep for seat in CASE.seats for rep in CASE.representatives_for(seat)]
+    return [{"key": r.key, "name": r.name, "role": r.role_line} for r in advocates] + [
+        {"key": j.key, "name": j.label, "role": f"{LABELS.judge_subtitle} {j.thinker}"}
+        for j in CASE.judges
+    ]
+
+
+def assert_waiting_page(html: str) -> Page:
+    page = Page(html)
+    assert [{k: c[k] for k in ("key", "name", "role")} for c in page.cards] == expected_cast()
+    for card in page.cards:
+        assert card["label"] == LABELS.state_waiting
+        assert "s-waiting" in card["classes"]
+    assert CASE.charge_sheet.case_id in html
+    return page
+
+
+# --- A known hearing has its own page ----------------------------------------------------------
+
+
+async def test_a_running_hearings_page(app_runner):
+    release = asyncio.Event()
+    app_runner(held_judges(release))
+    hearing_id = await start()
+
+    status, content_type, html = await get(f"/hearings/{hearing_id}")
+    release.set()
+
+    assert status == 200 and content_type.startswith("text/html")
+    assert_waiting_page(html)
+
+
+async def test_an_ended_hearings_page(app_runner):
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    status, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert status == 200
+    assert_waiting_page(html)
+
+
+async def test_no_model_id_in_the_page(app_runner):
+    runner = app_runner()
+    hearing_id, events = await finished(runner)
+    s = app.state.settings
+    models = set(events[0].models.values()) | {
+        *s.judge_models,
+        *s.representative_models,
+        *s.single_models,
+    }
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert models and not [model for model in models if model in html]
+
+
+async def test_javascript_off_and_demo_notices(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+    page = Page(html)
+
+    assert page.noscript.strip() == LABELS.noscript_notice
+    assert LABELS.demo_notice in html
+
+
+async def test_one_polite_live_region(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert Page(html).live == ["polite"]
+
+
+async def test_the_data_block_equals_the_page_data(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    data = json.loads(Page(html).data_text)
+    assert data == build_page_data(hearing_id, app.state.settings)
+    assert data["events_url"] == f"/hearings/{hearing_id}/events"
+
+
+async def test_the_page_loads_only_the_entry_module(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    with_src = [s for s in Page(html).scripts if "src" in s]
+    assert len(with_src) == 1
+    assert with_src[0]["src"].endswith("/static/js/hearing/main.js")
+    assert with_src[0].get("type") == "module"
+
+
+def test_the_data_block_cannot_end_early():
+    text = "</script><b>&'"
+    html = templates.env.from_string("{{ data | tojson }}").render(data={"x": text})
+
+    assert "</script>" not in html and "<b>" not in html
+    assert json.loads(html) == {"x": text}
+
+
+# --- An unknown hearing gets an HTML not-found page; the API's 404s do not change -------------
+
+
+def assert_not_found_page(status: int, content_type: str, html: str) -> None:
+    assert status == 404 and content_type.startswith("text/html")
+    assert f"<h1>{LABELS.not_found_title}</h1>" in html
+    assert LABELS.not_found_body in html
+    assert "/" in Page(html).links
+    assert "data-key" not in html
+
+
+async def test_an_id_that_was_never_started_gets_the_not_found_page(app_runner):
+    app_runner()
+
+    assert_not_found_page(*await get("/hearings/does-not-exist"))
+
+
+async def test_a_dropped_hearing_gets_the_not_found_page(app_runner):
+    runner = app_runner()
+    first_id, _ = await finished(runner)
+    for _ in range(KEEP_FINISHED_HEARINGS):
+        await finished(runner)
+
+    assert_not_found_page(*await get(f"/hearings/{first_id}"))
+
+
+async def test_the_events_route_keeps_its_json_404(app_runner):
+    app_runner()
+
+    status, content_type, body = await get("/hearings/does-not-exist/events")
+
+    assert status == 404 and content_type == "application/json"
+    assert json.loads(body) == {"detail": OLD_NOT_FOUND_DETAIL}
+
+
+async def test_an_unknown_path_keeps_its_json_404(app_runner):
+    app_runner()
+
+    status, content_type, body = await get("/no-such-page")
+
+    assert status == 404 and content_type == "application/json"
+    assert "detail" in json.loads(body)

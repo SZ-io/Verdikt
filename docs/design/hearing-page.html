@@ -273,7 +273,7 @@ const VIEWS=[['start','Start'],['waiting','Waiting'],['args','Arguments live'],[
 const ROWS=[
  ['page load','The template draws the cast from case.py (keys, names, sides, role lines, judge labels, initials or avatar file), the labels and section headings, and the demo-mode flag. Every card shows "Waiting".'],
  ['hearing_started','The mode chip (mode), the seed chip (seed, prompt_version), and each card\'s model line (models: each speaker\'s starting model).'],
- ['attempt_started','That card shows "Speaking" and its model line shows model. A repair (purpose "repair") keeps the repair note.'],
+ ['attempt_started','That card shows "Speaking". Its model line keeps the model from hearing_started or the last substitution: the engine runs every attempt on that model, so the event\'s model is the same. A repair (purpose "repair") keeps the repair note.'],
  ['text','Added to that speaker\'s text for that attempt, for advocates and judges alike. Text tagged with an older attempt is ignored.'],
  ['attempt_finished','The card\'s usage line adds usage: tokens in and out, cost, latency, marked "simulated" when usage.simulated is true (demo mode).'],
  ['attempt_failed','Outcome call_failed or unreadable: that attempt\'s text is dropped (kept folded and struck through), the card shows "Retrying", and the failed call\'s usage, if any, is added to the usage line. Outcome cancelled: the text is dropped and the card shows "Stopped".'],

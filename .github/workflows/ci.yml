@@ -39,6 +39,15 @@ jobs:
           MAX_RUNNING_HEARINGS: junk
           DEMO_PACE_S: junk
 
+      # The hearing page's pure modules (#68), tested with Node's own test runner: no
+      # package.json and no dependencies. The version is the one in .node-version.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Test the hearing page's scripts
+        run: node --test tests/js/
+
   secrets:
     # Scans every commit in the history for keys and passwords, not only the latest files:
     # a key that was committed and later deleted is still in the history.

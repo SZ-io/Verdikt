@@ -11,16 +11,40 @@
   --color-line: #3b3128;
   --color-ink: #f0e7d8;
   --color-muted: #b9ab96;
-  --color-brass: #d6b04f;
+  --color-brass: #d6b04f; /* the focus ring, the verdict, "Show all", the judges' accent, buttons */
+  --color-bg-2: #1a1511; /* the count band */
+  --color-text: #eadfcd; /* spoken text: arguments and rulings */
+
+  /* The hearing page (#68): sides, states, notes and banners */
+  --color-defense: #8db4d6;
+  --color-prosecution: #d9798a;
+  --color-avatar-ink: #120e0b; /* initials on a side color, and text on a brass button */
+  --color-ok: #9cc59a;
+  --color-ok-line: #4c6b4a;
+  --color-warn: #e9b44c;
+  --color-warn-line: #6b5420;
+  --color-fail: #ff8a75;
+  --color-fail-line: #6e2e24;
+  --color-fail-bg: #2c1512;
+  --color-fail-ink: #ffd2c8;
+  --color-note-bg: #2a2211;
+  --color-note-ink: #f3dca4;
+  --color-note-line: #5a4a22;
+  --color-demo-bg: #2a2108;
+  --color-demo-ink: #f6dea0;
+  --color-demo-line: #5c4813;
 
   /* Font families: system fonts only, nothing is downloaded */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 
   /* Font sizes and line heights */
+  --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
+  --text-md: 1.0625rem; /* spoken text */
   --text-lg: 1.1875rem;
+  --text-verdict: 1.625rem;
   --text-h2: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem);
   --text-h1: clamp(2rem, 1.4rem + 2.6vw, 2.875rem);
   --leading: 1.6;
@@ -35,9 +59,20 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --measure: 44rem; /* the widest a column of text gets */
+  --measure-wide: 77.5rem; /* the hearing page, with its columns of cards */
+  --box-height: 12.5rem; /* an argument's text box: fixed, so streaming text never moves the page */
+  --box-height-judge: 15rem;
+  --avatar-size: 2.75rem;
+  --caret-width: 2px;
+  --caret-height: 1em;
+  --pill-width: 6.5rem; /* fits the longest state label, so a label change never moves text */
+  --one-line: 1lh; /* the height of one line of the element's own text */
+  --accent-width: 3px; /* the side color along a card's top */
 
   /* Radius */
   --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
 
   /* Focus ring */
   --focus-color: var(--color-brass);

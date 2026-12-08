@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ labels.hearing_title }} · {{ labels.site_name }}{% endblock %}
+{% block page_class %} page-wide{% endblock %}
+
+{% block content %}
+  {% if data.demo %}<p class="notice notice-demo">{{ data.words.demo_notice }}</p>{% endif %}
+  {% include "partials/noscript.html" %}
+  {% include "partials/case_header.html" %}
+  {% include "partials/status_line.html" %}
+
+  {% for kind in ("failed", "stopped", "connection") %}
+    {% include "partials/banner.html" %}
+  {% endfor %}
+
+  <section class="hearing-part" aria-labelledby="arguments-heading">
+    <h2 id="arguments-heading">{{ data.words.arguments_heading }}</h2>
+    <div class="sides">
+      {% for seat in data.seats %}
+      <div class="side">
+        {% for speaker in data.speakers if speaker.side == seat %}
+          {% include "partials/speaker_card.html" %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="hearing-part" aria-labelledby="rulings-heading">
+    <h2 id="rulings-heading">{{ data.words.rulings_heading }}</h2>
+    <p class="part-note">{{ data.words.judges_wait }}</p>
+    <div class="judges">
+      {% for speaker in data.speakers if speaker.side not in data.seats %}
+        {% include "partials/speaker_card.html" %}
+      {% endfor %}
+    </div>
+  </section>
+
+  {% include "partials/count.html" %}
+  <p class="totals" data-field="totals" hidden></p>
+
+  <p class="sr-only" data-field="announce" aria-live="polite"></p>
+  <script type="application/json" id="page-data">{{ data | tojson }}</script>
+  <script type="module" src="{{ url_for('static', path='js/hearing/main.js') }}"></script>
+{% endblock %}
