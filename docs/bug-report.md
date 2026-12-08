@@ -497,27 +497,27 @@ Bugs we found and how we fixed them.
   Found: re-check of PR #75 (minor, tests). Fix at: #68 (the hearing page, the first PR with JS).
   Problem: docs/architecture.md section 8 says no JS is written inside a template, "so every style and every line of code lives in `static/` and gets its checks". `style_and_script_blocks_in_html` (tests/test_page_style.py:155) looks only at `<script>` elements, and `inline_styles_in_html` only at ` style=`. A template with `<button onclick="this.style.color='red'">` or `<a href="javascript:go()">` passes both (checked: `[] []`). No template has one today.
   Fix: refuse `on*=` attributes and `javascript:` URLs in templates, with bad samples in `test_template_block_check_catches_bad_samples`.
-  Fixed in PR A (#68), awaiting review. `inline_code_in_html` (tests/test_page_style.py) finds an `on<letters>=` attribute inside a tag and a `javascript:` URL in `href`, `src`, `action`, `formaction` or `xlink:href`, in any case and with spaces around `=`. `test_no_inline_styles_in_templates` runs it on every template, subfolders included (`test_every_check_reads_files_in_subfolders`). The bad samples sit in their own test, `test_the_inline_code_check_catches_bad_samples` (`onclick="go()"`, `ONLOAD = 'x'`, `href="javascript:go()"`, `href=" JavaScript:go()"`; `data-on`, `class="online"` and `/hearings/1` pass), not in `test_template_block_check_catches_bad_samples` as first suggested: it is a separate check. `test_a_removed_inline_code_check_fails_the_test` fails if the check finds nothing. The re-check reviewer moves it to "Fixed".
+  Fixed in PR #77 (#68), awaiting review. `inline_code_in_html` (tests/test_page_style.py) finds an `on<letters>=` attribute inside a tag and a `javascript:` URL in `href`, `src`, `action`, `formaction` or `xlink:href`, in any case and with spaces around `=`. `test_no_inline_styles_in_templates` runs it on every template, subfolders included (`test_every_check_reads_files_in_subfolders`). The bad samples sit in their own test, `test_the_inline_code_check_catches_bad_samples` (`onclick="go()"`, `ONLOAD = 'x'`, `href="javascript:go()"`, `href=" JavaScript:go()"`; `data-on`, `class="online"` and `/hearings/1` pass), not in `test_template_block_check_catches_bad_samples` as first suggested: it is a separate check. `test_a_removed_inline_code_check_fails_the_test` fails if the check finds nothing. The re-check reviewer moves it to "Fixed".
 - [ ] **B110. A part the page's script hides could still show: `display: grid` beat the `hidden` attribute.**
-  Found: build of PR A (#68). Fix at: PR A (#68).
+  Found: build of PR #77 (#68). Fix at: PR #77 (#68).
   Problem: `.discarded` and `.sections` set `display: grid`, and an author `display` rule overrides the browser's own `[hidden] { display: none }`, so a judge's empty sections list and an empty discarded-attempts box would take space and show their borders while hidden.
   Fix: one `[hidden] { display: none !important; }` rule in static/page.css.
-  Fixed in PR A (#68), awaiting review.
+  Fixed in PR #77 (#68), awaiting review.
 - [ ] **B111. Cards moved while other speakers were still writing.**
-  Found: build of PR A (#68), the browser checks (task 9.4). Fix at: PR A (#68).
+  Found: build of PR #77 (#68), the browser checks (task 9.4). Fix at: PR #77 (#68).
   Problem: the plan held that fixed-height text boxes keep the layout still. Reading every card's position four times a second through a paced hearing in Chrome showed otherwise: when an advocate finished, its usage line and "Show all" appeared (+69 px), and a state label wider than "Waiting" rewrapped the role line beside it, so the cards below it and the whole judges row moved while others were writing. On a phone, where the judges are stacked, a judge's verdict pushed the next judge down.
   Fix: those parts keep their space while hidden (`.keep-space`: `visibility: hidden`, one line's height); a judge's verdict and its note are reserved while the verdict can still arrive (`reserveVerdict` in view.js, tested in Node); the state label has a fixed width (`--pill-width`), and on a phone it sits under the name. Rechecked: 0 cards moved or resized at 1280 px and at 375 px.
-  Fixed in PR A (#68), awaiting review.
+  Fixed in PR #77 (#68), awaiting review.
 - [ ] **B112. A finished ruling showed its verdict twice.**
-  Found: build of PR A (#68), the screenshots (task 9.2). Fix at: PR A (#68).
+  Found: build of PR #77 (#68), the screenshots (task 9.2). Fix at: PR #77 (#68).
   Problem: the large verdict line stayed above the five sections, whose first one is the verdict again.
   Fix: the verdict line shows from `ruling_done` until the full ruling arrives; then the ruling's own Verdict section carries it, in the verdict's style.
-  Fixed in PR A (#68), awaiting review.
+  Fixed in PR #77 (#68), awaiting review.
 - [ ] **B113. Stale words after a speaker or the hearing ended.**
-  Found: build of PR A (#68), the screenshots (task 9.2). Fix at: PR A (#68).
+  Found: build of PR #77 (#68), the screenshots (task 9.2). Fix at: PR #77 (#68).
   Problem: a ruling not given kept the note "Asking the same model again"; after a stopped or failed hearing, a judge's verdict still promised "The full ruling appears when the hearing ends"; after a lost connection, the caret kept blinking as if text were still arriving.
   Fix: the note is cleared when a ruling is not given; the promise shows only while the hearing runs; the caret stops when the connection is lost (the label keeps the last state known). Each has a Node test.
-  Fixed in PR A (#68), awaiting review.
+  Fixed in PR #77 (#68), awaiting review.
 - [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
   Found: build of PR #74 (#71). Fix at: #76 (the start form, where a refused start is shown; it moved out of #68 when the page was split).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.

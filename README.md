@@ -17,7 +17,7 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 ![A finished demo hearing: four arguments, three separate rulings and the plain count of rulings](docs/verification/screenshots/hearing-finished-desktop.png)
 
 A finished hearing in demo mode (simulated answers). The pages of every other state, on desktop
-and phone, are in [the verification notes](docs/verification/step-10-hearing-page.md#hearing-page-68-pr-PR_A).
+and phone, are in [the verification notes](docs/verification/step-10-hearing-page.md#hearing-page-68-pr-77).
 
 ## Contents
 

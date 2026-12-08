@@ -21,7 +21,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | [#70](https://github.com/SZ-io/Verdikt/pull/70) | [#67](https://github.com/SZ-io/Verdikt/issues/67) Hearing routes and live stream | Step 10: Hearing page | `hearing-stream` |
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
-| [#PR_A](https://github.com/SZ-io/Verdikt/pull/PR_A) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
+| [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
 | To come | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` (planned) |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
@@ -32,7 +32,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | #70 (routes and live stream) | `feat/hearing-stream` | Merge: see PR #70 | See PR #70 |
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
-| #PR_A (hearing page) | `feat/hearing-page` | Merge: see PR #PR_A | See PR #PR_A |
+| #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -262,10 +262,10 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 - Bugs: B103 was found during the build (the README's step 10 row and the verification index
   were still as of PR #74's start) and fixed in this PR.
 
-### Hearing page (#68, PR #PR_A)
+### Hearing page (#68, PR #77)
 - 903 Python tests pass offline (817 on main), and 55 Node tests (`node --test tests/js/`,
   Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`. CI at merge:
-  see PR #PR_A; its test job now also runs the Node tests. `PROMPT_VERSION` is unchanged (no
+  see PR #77; its test job now also runs the Node tests. `PROMPT_VERSION` is unchanged (no
   prompt text changed). The engine and the runner are unchanged; `main.py` gains the page route.
 - The PR #75 live check, run before this build (6 Dec, 13:22 UTC, Render Live commit 8b4ca90,
   confirmed by the owner): `GET /` 200 `text/html`, linking `tokens.css` and `page.css`, with
@@ -385,9 +385,9 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   (above).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
-  checks): fixed in PR #PR_A, awaiting review.
+  checks): fixed in PR #77, awaiting review.
 - B101 (the mockup's fixed 60-second wait): #76, the start form, where a refused start is shown.
 - The 15 s keep-alive check on the live site: step 13.
-- The screenshot of a real hearing for the README (B41): added in PR #PR_A (a finished demo
+- The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
-- B110-B113: fixed in PR #PR_A, awaiting review.
+- B110-B113: fixed in PR #77, awaiting review.
