@@ -45,7 +45,7 @@ the list of models OpenRouter offers (`catalog.py`).
 2. It sets a limit on how long the answer may be (a cap on **tokens**), including the hidden
    "thinking" some models do before they answer. This keeps each call cheap.
 3. It receives the answer by **streaming**: word by word, as it is written, not all at once at
-   the end. Later this lets the website show an argument appearing live.
+   the end. This is what lets the hearing page show an argument appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
    The time covers only the attempt that gave the answer, so waiting between retries (see the
    next point) is left out, and the receipt says which attempt that was (1 when there was no
