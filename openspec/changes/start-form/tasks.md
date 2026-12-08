@@ -110,8 +110,8 @@ The work is in two halves. **Half A** builds the code and its tests. **Half B** 
   Add tokens only if a new value is needed. Add a pytest in `tests/test_start_form.py` for "The hiding class keeps the space": the `.js-reveal` rule has `visibility: hidden` and no `display: none`. Verify:
   - `tests/test_page_style.py` passes (no literal lengths or colors, the contrast pairs unchanged or declared);
   - the new test passes.
-- [ ] 4.5 Update the CLAUDE.md Layout: `page/start.py` (`build_start_data`: the home page's start data), `static/js/start/` (`reply.js` pure, `main.js` wiring) and `tests/js/start/`. Verify: the names appear in the Layout block.
-- [ ] 4.6 docs/bug-report.md: log any bug found while building Half A, with "Fix at". Verify: each entry has Found, Fix at, Problem and Fix lines.
+- [x] 4.5 Update the CLAUDE.md Layout: `page/start.py` (`build_start_data`: the home page's start data), `static/js/start/` (`reply.js` pure, `main.js` wiring) and `tests/js/start/`. Verify: the names appear in the Layout block.
+- [x] 4.6 docs/bug-report.md: log any bug found while building Half A, with "Fix at". Verify: each entry has Found, Fix at, Problem and Fix lines.
 
 ## STOP: report Half A
 

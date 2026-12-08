@@ -102,8 +102,9 @@ src/verdikt/
   db.py, models.py   persistence (planned)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
   labels.py      the words on the pages (titles, headings, status texts); words only
-  page/          the hearing page's data, built on the server (no routes; main.py renders it)
+  page/          the pages' data, built on the server (no routes; main.py renders it)
     data.py        build_page_data: the cast, headings, count label, words, demo flag, events URL
+    start.py       build_start_data: the home page's start form (modes, default mode, start URL, words)
     avatars.py     a speaker's avatar file (SVG before PNG) or the initials shown instead
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
@@ -117,9 +118,13 @@ src/verdikt/
       stream.js      the EventSource: open, close on a final event, report a closed stream
       render.js      writes the views into the page, textContent only
       main.js        wires them together; the only script the page loads
+    js/start/      the home page's start form (#76):
+      reply.js       one request at a time, the reply, the banners, the reset after Back (pure)
+      main.js        wires the form, fetch and pageshow to reply.js; the only script the home page loads
 tests/           pytest, flat: test_<topic>.py
   js/hearing/    node --test tests for the pure modules, one file per module
-  data/events/   event fixtures from real offline hearings, made by tests/make_event_fixtures.py
+  js/start/      node --test tests for reply.js, and for main.js with a fake page, fetch and timeout
+  data/events/   event fixtures from real offline hearings, plus the two pages' data, made by tests/make_event_fixtures.py
 docs/            short intent, spec, architecture notes
 ```
 
