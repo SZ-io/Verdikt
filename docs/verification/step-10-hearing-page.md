@@ -320,6 +320,15 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   paced hearing (`DEMO_PACE_S` 0.1, started with `curl -X POST /hearings`), at 1280 px (55
   samples over 14.2 s) and at 375 px (51 samples over 13.2 s): no card's top or left moved and no
   card changed size while text streamed. The first run did not pass: see B111.
+- Long words (B117, found by the re-check): a finished hearing with a 300-character word in
+  every place model text lands (an accepted text, a discarded attempt, opened, two model lines,
+  three judges' sections), measured inside a 1280 px and a 375 px iframe: `scrollWidth` 1280 =
+  `clientWidth` 1280, and 375 = 375; no card is wider than its box. Before the fix: 5871 and
+  5035.
+
+  | Desktop | Phone |
+  |---|---|
+  | ![A 300-character word wrapping in every card, desktop](screenshots/hearing-long-word-desktop.png) | ![A 300-character word wrapping in every card, phone](screenshots/hearing-long-word-phone.png) |
 - Reduced motion: with `prefers-reduced-motion: reduce` emulated, the speaking card's cursor
   has `animation-name: none`; without it, `caret-blink` 1 s.
 - Bugs found during the build and fixed in this PR: B110 (`display: grid` beat `hidden`), B111

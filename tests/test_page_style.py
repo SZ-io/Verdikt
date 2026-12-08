@@ -615,3 +615,48 @@ def test_text_color_check_catches_an_undeclared_text_color():
     css = ".a { color: var(--color-defense); } .b { color: var(--color-ink); }"
 
     assert text_colors_in(css) - TEXT_COLORS == {"color-defense"}
+
+
+# --- Long words wrap inside a card (B117) ----------------------------------------------------
+
+CARD_RULE = re.compile(r"(?:^|\})\s*\.card\s*\{([^{}]*)\}")
+
+
+def card_wrap_problems(css: str) -> list[str]:
+    """The .card rule must set overflow-wrap: anywhere, which every piece of model text in a card
+    inherits; no rule may turn wrapping back off."""
+    css = without_comments(css)
+    problems = []
+    cards = CARD_RULE.findall(css)
+    if not any(("overflow-wrap", "anywhere") in declarations("{" + body + "}") for body in cards):
+        problems.append(".card does not set overflow-wrap: anywhere")
+    for prop, value in declarations(css):
+        if prop in ("overflow-wrap", "word-wrap") and value != "anywhere":
+            problems.append(f"{prop}: {value}")
+        if prop == "word-break" and value == "keep-all":
+            problems.append(f"{prop}: {value}")
+    return problems
+
+
+def assert_card_wrap_check_catches_bad_samples(check) -> None:
+    good = ".card {\n  display: grid;\n  overflow-wrap: anywhere;\n}\n.text-box { color: x; }"
+    assert check(good) == []
+    assert check(".card { display: grid; }") == [".card does not set overflow-wrap: anywhere"]
+    assert check(".card-head { overflow-wrap: anywhere; }") == [
+        ".card does not set overflow-wrap: anywhere"
+    ]
+    assert check(good + "\n.sections dd { overflow-wrap: normal; }") == ["overflow-wrap: normal"]
+    assert check(good + "\n.meta { word-break: keep-all; }") == ["word-break: keep-all"]
+
+
+def test_long_words_wrap_inside_every_card():
+    assert card_wrap_problems(read("static/page.css")) == []
+
+
+def test_the_card_wrap_check_catches_bad_samples():
+    assert_card_wrap_check_catches_bad_samples(card_wrap_problems)
+
+
+def test_a_removed_card_wrap_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_card_wrap_check_catches_bad_samples(lambda css: [])
