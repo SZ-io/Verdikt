@@ -42,6 +42,18 @@ test("the caret shows only while speaking or retrying; Show all only when done w
   }
 });
 
+test("the caret stops when the connection is lost; the label keeps the last state", () => {
+  const list = events("finished-multi");
+  const state = replay(list.slice(0, 100));
+  const key = list[99].speaker_key;
+  assert.equal(cardView(state, key).caret, true);
+
+  streamClosed(state);
+
+  assert.equal(cardView(state, key).caret, false);
+  assert.equal(cardView(state, key).label, words.state_speaking);
+});
+
 test("a card's model line, before and after a switch", () => {
   const list = events("finished-single-repair");
   const swap = list.find((e) => e.type === "substitution");
@@ -86,9 +98,37 @@ test("a verdict shows with the 'full ruling later' note until the sections arriv
   assert.equal(during.verdictText, ruling.verdict);
   assert.equal(during.verdictNote, words.verdict_pending);
   assert.equal(during.showText, true);
+  assert.equal(after.verdictText, ""); // the Verdict section holds it now, not shown twice
   assert.equal(after.verdictNote, "");
+  assert.equal(after.sections[0].key, "verdict");
+  assert.equal(after.sections[0].text, ruling.verdict);
   assert.equal(after.showText, false);
   assert.equal(after.sections.length, pageData().headings.ruling.length);
+});
+
+test("a hearing that stopped promises no full ruling; its verdicts still show", () => {
+  const state = replay(events("stopped"));
+  const given = state.judges.filter((key) => state.speakers[key].verdict);
+
+  assert.ok(given.length > 0);
+  for (const key of given) {
+    assert.equal(cardView(state, key).verdictText, state.speakers[key].verdict);
+    assert.equal(cardView(state, key).verdictNote, "");
+  }
+});
+
+test("a judge's verdict keeps its space until the full ruling or the end; an advocate's never", () => {
+  const list = events("finished-multi");
+  const start = replay(list.slice(0, 1));
+  const ruling = list.find((e) => e.type === "ruling_done");
+  const during = replay(list.slice(0, list.indexOf(ruling) + 1));
+
+  for (const key of start.judges) assert.equal(cardView(start, key).reserveVerdict, true, key);
+  for (const key of start.advocates) assert.equal(cardView(start, key).reserveVerdict, false, key);
+  assert.equal(cardView(during, ruling.speaker_key).reserveVerdict, true);
+  for (const key of start.judges) assert.equal(cardView(replay(list), key).reserveVerdict, false, key);
+  const stopped = replay(events("stopped"));
+  for (const key of stopped.judges) assert.equal(cardView(stopped, key).reserveVerdict, false, key);
 });
 
 test("the status line follows the phases", () => {

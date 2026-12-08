@@ -35,7 +35,9 @@ export function cardView(state, key) {
   const card = state.speakers[key];
   const words = state.page.words;
   const model = card.model ?? words.model_none;
-  const live = card.state === "speaking" || card.state === "retrying";
+  // The caret says "text is arriving": not once the connection is lost (the label keeps the
+  // last state known, since the page cannot know what happened after it).
+  const live = (card.state === "speaking" || card.state === "retrying") && !state.connectionLost;
   return {
     stateClass: `s-${card.state.replace("_", "-")}`,
     label: words[`state_${card.state}`],
@@ -46,8 +48,15 @@ export function cardView(state, key) {
       summary: fill(words.discarded_attempt, { attempt: d.attempt }),
       text: d.text,
     })),
-    verdictText: card.state === "done" && card.verdict ? card.verdict : "",
-    verdictNote: card.state === "done" && card.verdict && !card.sections ? words.verdict_pending : "",
+    // The verdict line shows from ruling_done until the full ruling arrives; then the ruling's
+    // own Verdict section holds it (render.js gives that section the verdict's look).
+    verdictText: card.state === "done" && card.verdict && !card.sections ? card.verdict : "",
+    // "The full ruling appears when the hearing ends": only while that can still happen.
+    verdictNote:
+      card.state === "done" && card.verdict && !card.sections && !state.ended ? words.verdict_pending : "",
+    // A judge's verdict line and its note keep their space until the verdict can no longer
+    // arrive, so a judge who rules never moves the cards below (on a phone they are stacked).
+    reserveVerdict: card.judge && card.sections === null && !state.ended,
     text: card.text,
     showText: card.sections === null,
     sections: card.sections,

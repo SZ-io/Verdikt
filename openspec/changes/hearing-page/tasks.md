@@ -149,11 +149,11 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 9. UI checks in a real browser
 
-- [ ] 9.1 Write a scratch launcher outside the repo (`~/verdikt-scratch/hearing-states/`) that runs the real app with a scripted `FakeClient` and `DEMO_PACE_S` to produce each state, and starts hearings with `curl -X POST`. Verify: each state below can be reached on demand.
-- [ ] 9.2 Screenshots with the written method (headless Chrome; desktop at 1280 px; phone at 375 px through the iframe and `sips` crop), saved in `docs/verification/screenshots/`. States: Waiting, Speaking, Retrying (with the discarded attempt), Done/finished with rulings and count, Failed (advocate), Not given, Stopped, the failed, stopped and connection-lost banners, and the 404 page. Verify: each file is 1280 or 375 px wide, as `sips` reports.
-- [ ] 9.3 Keyboard focus in real Chrome: tab through the banner actions, the text boxes, "Show all" and the discarded-attempt details. Verify: the brass ring is visible on each, a text box scrolls with the arrow keys, and this is noted in the verification file with a screenshot of the ring.
-- [ ] 9.4 No layout jumps during a paced hearing: the cards' positions stay fixed while text streams (the fixed-height boxes), checked in Chrome through a full paced hearing (about 13 s). Verify: noted in the verification file, with the card positions read at the start and the end of streaming.
-- [ ] 9.5 Reduced motion: with `prefers-reduced-motion: reduce` emulated, the caret does not blink. Verify: noted in the verification file.
+- [x] 9.1 Write a scratch launcher outside the repo (`~/verdikt-scratch/hearing-states/`) that runs the real app with a scripted `FakeClient` and `DEMO_PACE_S` to produce each state, and starts hearings with `curl -X POST`. Verify: each state below can be reached on demand.
+- [x] 9.2 Screenshots with the written method (headless Chrome; desktop at 1280 px; phone at 375 px through the iframe and `sips` crop), saved in `docs/verification/screenshots/`. States: Waiting, Speaking, Retrying (with the discarded attempt), Done/finished with rulings and count, Failed (advocate), Not given, Stopped, the failed, stopped and connection-lost banners, and the 404 page. Verify: each file is 1280 or 375 px wide, as `sips` reports.
+- [x] 9.3 Keyboard focus in real Chrome: tab through the banner actions, the text boxes, "Show all" and the discarded-attempt details. Verify: the brass ring is visible on each, a text box scrolls with the arrow keys, and this is noted in the verification file with a screenshot of the ring.
+- [x] 9.4 No layout jumps during a paced hearing: the cards' positions stay fixed while text streams (the fixed-height boxes), checked in Chrome through a full paced hearing (about 13 s). Verify: noted in the verification file, with the card positions read at the start and the end of streaming.
+- [x] 9.5 Reduced motion: with `prefers-reduced-motion: reduce` emulated, the caret does not blink. Verify: noted in the verification file.
 
 ## 10. Docs, verification, follow-ups and review
 

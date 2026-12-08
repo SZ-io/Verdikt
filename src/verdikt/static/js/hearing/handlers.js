@@ -132,6 +132,7 @@ export const HANDLERS = {
     if (!card) return;
     card.verdict = event.verdict;
     card.state = event.verdict === null ? "not_given" : "done";
+    if (event.verdict === null) card.note = null; // "asking again" is over; the label says the rest
     announce(state, event.verdict === null ? "ruling_not_given" : "ruling_done", card, event.verdict);
   },
 
@@ -151,8 +152,8 @@ export const HANDLERS = {
       if (!card || !card.judge || !answer) continue;
       card.sections = headings.map((heading) =>
         heading.is_list
-          ? { label: heading.label, items: [...answer[heading.key]] }
-          : { label: heading.label, text: answer[heading.key] },
+          ? { key: heading.key, label: heading.label, items: [...answer[heading.key]] }
+          : { key: heading.key, label: heading.label, text: answer[heading.key] },
       );
       card.text = "";
     }

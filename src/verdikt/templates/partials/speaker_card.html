@@ -13,12 +13,13 @@
     <span class="pill" data-field="label">{{ words.state_waiting }}</span>
   </div>
   <p class="meta" data-field="model">{{ words.model_label }}: {{ words.model_none }}</p>
-  <p class="meta" data-field="usage" hidden></p>
+  <p class="meta keep-space" data-field="usage" hidden></p>
   <p class="card-note" data-field="note" hidden></p>
   <div class="discarded" data-field="discarded" hidden></div>
   <p class="verdict" data-field="verdict" hidden></p>
+  {% if speaker.side not in data.seats %}<p class="verdict-note" data-field="verdict-note" hidden></p>{% endif %}
   {% if speaker.side not in data.seats %}{% include "partials/ruling_sections.html" %}{% endif %}
   <div class="text-box" data-field="text" tabindex="0" role="region"
        aria-label="{{ words.text_box | replace('{name}', speaker.name) }}"></div>
-  <button type="button" class="show-more" data-field="more" hidden>{{ words.show_all }}</button>
+  <button type="button" class="show-more keep-space" data-field="more" hidden>{{ words.show_all }}</button>
 </article>

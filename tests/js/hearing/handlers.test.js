@@ -104,6 +104,7 @@ test("a ruling not given stays not given, with no sections", () => {
 
   assert.equal(card.state, "not_given");
   assert.equal(card.sections, null);
+  assert.equal(card.note, null); // no stale "asking the same model again"
 });
 
 test("an advocate failing the hearing: failed, stopped, the banner, no count", () => {
@@ -164,7 +165,9 @@ test("rulings: each given ruling's text is replaced by the five sections in orde
     assert.deepEqual(
       card.sections,
       headings.map((h) =>
-        h.is_list ? { label: h.label, items: answer[h.key] } : { label: h.label, text: answer[h.key] },
+        h.is_list
+          ? { key: h.key, label: h.label, items: answer[h.key] }
+          : { key: h.key, label: h.label, text: answer[h.key] },
       ),
     );
     assert.ok(card.sections.find((s) => s.items).items.length >= 2); // the reasons, as a list

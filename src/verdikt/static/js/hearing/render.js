@@ -26,6 +26,7 @@ function setupCard(element, words) {
     note: field(element, "note"),
     discarded: field(element, "discarded"),
     verdict: field(element, "verdict"),
+    verdictNote: field(element, "verdict-note"),
     sections: field(element, "sections"),
     text: field(element, "text"),
     more: field(element, "more"),
@@ -122,6 +123,7 @@ function writeSections(card, sections) {
       } else {
         value.textContent = section.text;
       }
+      if (section.key === "verdict") value.className = "verdict";
       return [term, value];
     }),
   );
@@ -129,16 +131,13 @@ function writeSections(card, sections) {
 }
 
 function writeVerdict(card, view) {
-  const doc = card.element.ownerDocument;
-  const parts = [view.verdictText];
-  if (view.verdictNote) {
-    const note = doc.createElement("span");
-    note.className = "verdict-note";
-    note.textContent = view.verdictNote;
-    parts.push(" ", note);
-  }
-  card.verdict.replaceChildren(...parts);
+  setText(card.verdict, view.verdictText);
   show(card.verdict, view.verdictText !== "");
+  card.verdict.classList.toggle("keep-space", view.reserveVerdict);
+  if (!card.verdictNote) return; // advocates have no verdict note
+  setText(card.verdictNote, view.verdictNote);
+  show(card.verdictNote, view.verdictNote !== "");
+  card.verdictNote.classList.toggle("keep-space", view.reserveVerdict);
 }
 
 function writeCard(card, view) {
@@ -153,14 +152,18 @@ function writeCard(card, view) {
   if (JSON.stringify(last.discarded) !== JSON.stringify(view.discarded)) {
     writeDiscarded(card, view.discarded);
   }
-  if (last.verdictText !== view.verdictText || last.verdictNote !== view.verdictNote) {
-    writeVerdict(card, view);
-  }
+  writeVerdict(card, view);
   if (JSON.stringify(last.sections) !== JSON.stringify(view.sections)) {
     writeSections(card, view.sections);
   }
   writeText(card, view.text);
+  // A finished speech is read from its start: the box goes back to the top once, when the
+  // card turns Done (it followed the end while the text streamed in).
+  if (view.stateClass === "s-done" && last.stateClass !== "s-done") card.text.scrollTop = 0;
   show(card.text, view.showText);
+  // A box is a tab stop only when it holds text to scroll through: an empty one is noise.
+  if (view.text) card.text.setAttribute("tabindex", "0");
+  else card.text.removeAttribute("tabindex");
   card.text.classList.toggle("is-live", view.caret);
   show(card.more, view.showMore);
 }
