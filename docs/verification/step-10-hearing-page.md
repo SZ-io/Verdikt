@@ -263,7 +263,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   were still as of PR #74's start) and fixed in this PR.
 
 ### Hearing page (#68, PR #77)
-- 903 Python tests pass offline (817 on main), and 55 Node tests (`node --test tests/js/`,
+- 905 Python tests pass offline (817 on main), and 63 Node tests (`node --test tests/js/`,
   Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`. CI at merge:
   see PR #77; its test job now also runs the Node tests. `PROMPT_VERSION` is unchanged (no
   prompt text changed). The engine and the runner are unchanged; `main.py` gains the page route.
@@ -375,6 +375,13 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   as `onclick=`, or a `javascript:` URL, in a template still escapes the template script and
   `.style` checks): no template has one today, so it is deferred to #68, where the page's
   controls and script arrive.
+- Independent review of PR #77: not ready, three minor findings, all fixed in PR #77 and
+  awaiting the re-check: B114 (no test for a card still Waiting turning Stopped when a hearing
+  ends early, nor for the finished-card guards), B115 (the page also took a speaker's model
+  from `attempt_started`, which the spec does not allow; removed after checking that the engine
+  runs every attempt on the model it last announced for that speaker, now a pytest over the
+  fixtures and two extra hearings) and B116 (docs still called the page's count and usage
+  planned).
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
