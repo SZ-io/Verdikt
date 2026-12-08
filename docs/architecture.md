@@ -28,10 +28,12 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
+| `page/` | The hearing page's data, built on the server: the cast from `case.py`, headings from `outputs.py`, the words, avatars or initials | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
-Which part imports which. Dashed nodes are planned (section 7).
+Which part imports which. Dashed nodes are planned (section 7); the dashed arrow to
+`static/js/hearing/` is not an import: the page loads those scripts in the browser (section 8).
 
 ```mermaid
 flowchart TD
@@ -55,20 +57,24 @@ flowchart TD
   end
   runner -.-> db["db.py, models.py<br/>step 9, planned"]
   runner -.-> budget["budget.py<br/>step 11, planned"]
-  main -.-> page["hearing page<br/>step 10, planned<br/>design: docs/design/hearing-page.md"]
+  main --> page["page/"]
+  page --> answers
+  page -.-> js["static/js/hearing/<br/>the page's scripts, in the browser"]
   classDef planned stroke-dasharray: 5 5
-  class db,budget,page planned
+  class db,budget planned
 ```
 
 Notes on the diagram:
 
-- `case.py`, `config.py` and `labels.py` import nothing from the app; only `main.py` imports
-  `labels.py`. `outputs.py` imports only `case.py`.
+- `case.py`, `config.py` and `labels.py` import nothing from the app; only `main.py` and
+  `page/` import `labels.py`. `page/` also imports `case.py`, `outputs.py`, `config.py` and
+  `answers/` (for the count label); only `main.py` imports `page/`. `outputs.py` imports only `case.py`.
 - `llm/` imports `config.py` (for `get_client`) and `outputs.py`, the latter only under
   `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
   `case.py`.
 - `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`. Its
-  routes (`POST /hearings`, `GET /hearings/{id}/events`) use only the runner's public methods.
+  routes (`POST /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`) use only the
+  runner's public methods.
 - `demos/` imports most parts; nothing imports `demos/`, so it is left out of the diagram.
 
 ### The rules that keep it this way
@@ -379,17 +385,28 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 ## 8. Front end
 
-The start of this section: the foundations from #72. The hearing page (#68) adds the renderer,
-the event-to-page contract and the page's rules here.
+The foundations come from #72; the hearing page from #68.
 
+- **Routes** (all in `main.py`): `GET /` is the home page. `GET /hearings/{id}` is a hearing's
+  page, thin like `index()`: it looks the id up in the runner, calls
+  `verdikt.page.build_page_data` and renders `hearing.html`. An unknown or dropped id gets
+  `not_found.html` with status 404 from inside that route, not from an app-wide handler, so the
+  API's 404s (`/hearings/{id}/events`, unknown paths) stay JSON.
 - **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
-  and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block). `partials/` holds one
-  file per page part: `case_header.html` and `charge_sheet.html` so far. A page extends the base
-  and includes partials; `index.html` is the home page.
-- **Data in:** a route passes `case` (from `case.py`) and `labels` (`LABELS` from `labels.py`).
-  Names, the title and the facts come only from `case.py`; the page words only from
-  `labels.py`, which holds words and nothing else. #68 adds a page-data builder in its own
-  module and section headings from `outputs.py`.
+  and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
+  for a wider page). `partials/` holds one file per page part: `case_header.html`,
+  `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
+  `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` and
+  `empty_state.html`. A page extends the base and includes partials: `index.html` is the home
+  page, `hearing.html` a hearing's page, `not_found.html` the not-found page.
+- **Data in:** the home page gets `case` (from `case.py`) and `labels` (`LABELS` from
+  `labels.py`). A hearing's page also gets `data`, from the `page/` package: the cast in the
+  case's order (key, name, side, role line, initials, avatar file), the section headings from
+  `outputs.py`, the count label, every word from `labels.py`, the demo flag and the events URL.
+  The template draws the cards from `data`, and the same dict goes into the page as one
+  `<script type="application/json" id="page-data">` block (Jinja's `tojson`, which escapes `<`,
+  `>` and `&`), so the cards and the scripts cannot disagree. Names, the title and the facts come
+  only from `case.py`, and the words only from `labels.py`.
 - **Look:** `static/tokens.css` defines every color, font family (system stacks only), font size,
   spacing value and radius as a CSS variable; dark theme only. `static/page.css` uses only those
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,

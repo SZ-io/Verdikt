@@ -1,0 +1,24 @@
+{# One speaker's card. Expects `speaker` (from the page data) and `data`. Every card starts
+   "Waiting"; the page's scripts change only its text and state classes from the events. #}
+{% set words = data.words %}
+<article class="card side-{{ speaker.side }} s-waiting" id="card-{{ speaker.key }}" data-key="{{ speaker.key }}">
+  <div class="card-head">
+    <span class="avatar" aria-hidden="true">
+      {%- if speaker.avatar %}<img src="{{ speaker.avatar }}" alt="">{% else %}{{ speaker.initials }}{% endif -%}
+    </span>
+    <div class="who">
+      <h3>{{ speaker.name }}</h3>
+      <p class="role">{{ speaker.role_line }}</p>
+    </div>
+    <span class="pill" data-field="label">{{ words.state_waiting }}</span>
+  </div>
+  <p class="meta" data-field="model">{{ words.model_label }}: {{ words.model_none }}</p>
+  <p class="meta" data-field="usage" hidden></p>
+  <p class="card-note" data-field="note" hidden></p>
+  <div class="discarded" data-field="discarded" hidden></div>
+  <p class="verdict" data-field="verdict" hidden></p>
+  {% if speaker.side not in data.seats %}{% include "partials/ruling_sections.html" %}{% endif %}
+  <div class="text-box" data-field="text" tabindex="0" role="region"
+       aria-label="{{ words.text_box | replace('{name}', speaker.name) }}"></div>
+  <button type="button" class="show-more" data-field="more" hidden>{{ words.show_all }}</button>
+</article>

@@ -1,6 +1,10 @@
 """FastAPI app and routes.
 
-Besides the home page, two routes start a hearing and follow it live (step 10):
+Besides the home page, a hearing has its own page, and two routes start a hearing and follow it
+live (step 10):
+
+- GET /hearings/{id} is the hearing's page (#68), drawn from verdikt.page's data. An unknown id
+  gets an HTML not-found page from inside that route; every other 404 stays JSON.
 
 - POST /hearings with {"mode": "multi" | "single"} starts one and replies 201 with its id and
   the URL of its page.
@@ -36,6 +40,7 @@ from verdikt.config import HearingMode, Settings
 from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
+from verdikt.page import build_not_found_data, build_page_data
 from verdikt.runner import (
     HearingRunner,
     RunnerBusy,
@@ -143,6 +148,24 @@ async def start_hearing(body: StartRequest, request: Request, response: Response
     url = f"/hearings/{hearing_id}"
     response.headers["Location"] = url
     return StartReply(id=hearing_id, url=url)
+
+
+# --- A hearing's page --------------------------------------------------------------------------
+
+
+@app.get("/hearings/{hearing_id}", response_class=HTMLResponse)
+def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
+    """The hearing's page: the cast from case.py, every card waiting; the page's scripts fill it
+    from the event stream. An unknown or dropped id gets the HTML not-found page, answered here
+    rather than by an app-wide handler, so the API's JSON 404s stay as they are."""
+    try:
+        request.app.state.runner.status(hearing_id)
+    except UnknownHearing:
+        context = {"labels": LABELS, "data": build_not_found_data()}
+        return templates.TemplateResponse(request, "not_found.html", context, status_code=404)
+    data = build_page_data(hearing_id, request.app.state.settings)
+    context = {"case": CASE, "labels": LABELS, "data": data}
+    return templates.TemplateResponse(request, "hearing.html", context)
 
 
 # --- Following a hearing -----------------------------------------------------------------------

@@ -25,14 +25,14 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 2. Templates and the route
 
-- [ ] 2.1 Add the partials `speaker_card.html`, `ruling_sections.html`, `count.html`, `banner.html`, `status_line.html`, `empty_state.html`, `noscript.html`, and the pages `hearing.html` and `not_found.html` (D5):
+- [x] 2.1 Add the partials `speaker_card.html`, `ruling_sections.html`, `count.html`, `banner.html`, `status_line.html`, `empty_state.html`, `noscript.html`, and the pages `hearing.html` and `not_found.html` (D5):
   - every word comes from `labels`/`data`, and every name from `case.py`;
   - the JSON block uses `tojson`;
   - there is one `aria-live="polite"` region;
   - the only script is `<script type="module" src=".../js/hearing/main.js">`.
 
   Verify: the existing template, name and style checks pass on the new files.
-- [ ] 2.2 Add `GET /hearings/{hearing_id}` to `main.py`, thin like `index()`: look the id up, call `verdikt.page.build_page_data`, render `hearing.html`; for `UnknownHearing`, render a 404 `not_found.html` from inside the route (D1). Verify, in `tests/test_hearing_page.py`:
+- [x] 2.2 Add `GET /hearings/{hearing_id}` to `main.py`, thin like `index()`: look the id up, call `verdikt.page.build_page_data`, render `hearing.html`; for `UnknownHearing`, render a 404 `not_found.html` from inside the route (D1). Verify, in `tests/test_hearing_page.py`:
   - running and finished hearings give 200 `text/html` with seven cards in order, each labeled "Waiting";
   - the case id and title are shown;
   - no lineup or configured model id is in the HTML;
@@ -42,7 +42,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
   - `tojson` escapes a `</script>` sample;
   - an unknown id and a dropped id (beyond `KEEP_FINISHED_HEARINGS`) give 404 `text/html` with the heading, the explanation and a link to `/`;
   - `/hearings/x/events` still gives 404 `application/json` with the old `detail`, and `/no-such-page` gives 404 `application/json`.
-- [ ] 2.3 docs/architecture.md:
+- [x] 2.3 docs/architecture.md:
   - section 8 gets the templates and partials list, the data-in line (the `page` package, headings from `outputs.py`), and the route;
   - section 1 adds the `page` package to the package table and diagram, plus the static JS.
 

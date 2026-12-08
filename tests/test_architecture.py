@@ -102,6 +102,7 @@ def test_the_import_graph_is_read_from_the_real_source():
     assert graph["case"] == set()
     # The hearing page's package (#68) is in the graph, so the cycle check covers it.
     assert {"case", "outputs", "answers", "labels"} <= graph["page"]
+    assert "page" in graph["main"]
 
 
 def test_no_import_cycles_between_packages():
