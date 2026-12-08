@@ -283,3 +283,89 @@ test("the totals come from the final event's result", () => {
     complete: result.cost_complete,
   });
 });
+
+// --- Cards still waiting when the hearing ends early (B114) -----------------------------------
+
+// The arguments are under way: one advocate is done, one is speaking, the other two and the
+// three judges are still waiting.
+function duringTheArguments() {
+  const state = initialState(pageData());
+  const [done, speaking] = state.advocates;
+  const list = [
+    { type: "hearing_started", mode: "multi", seed: 1, prompt_version: "v6", models: {} },
+    { type: "attempt_started", speaker_key: done, attempt: 1, model: "m/a", purpose: "first" },
+    { type: "text", speaker_key: done, attempt: 1, text: "An argument." },
+    { type: "argument_done", speaker_key: done, given: true },
+    { type: "attempt_started", speaker_key: speaking, attempt: 1, model: "m/b", purpose: "first" },
+    { type: "text", speaker_key: speaking, attempt: 1, text: "Half an argu" },
+  ];
+  list.forEach((event, index) => apply(state, index, event));
+  return { state, next: list.length, done };
+}
+
+// Every way a hearing can end early. The failed endings carry no "not run" records, so only the
+// rule "nothing may stay waiting" can stop the waiting cards.
+const result = { ...events("auth-failed").at(-1).result, speakers: [] };
+const EARLY_ENDINGS = {
+  "hearing stopped": () => ({ type: "hearing_stopped", reason: "shutdown", message: "Shut down." }),
+  ...Object.fromEntries(
+    ["advocate_without_argument", "auth", "credit"].map((reason) => [
+      `hearing failed (${reason})`,
+      () => ({ type: "hearing_failed", failure: { reason, speaker_key: null, message: "x" }, result }),
+    ]),
+  ),
+};
+
+for (const [name, ending] of Object.entries(EARLY_ENDINGS)) {
+  test(`${name} during the arguments: every waiting or speaking card is Stopped`, () => {
+    const { state, next, done } = duringTheArguments();
+    const waiting = state.order.filter((key) => state.speakers[key].state === "waiting");
+    assert.equal(waiting.length, 5); // two advocates and the three judges
+
+    apply(state, next, ending());
+
+    for (const key of state.order) {
+      const expected = key === done ? "done" : "stopped";
+      assert.equal(state.speakers[key].state, expected, key);
+    }
+  });
+}
+
+test("the stopped fixture: every card that was not Done, Failed or Not given ends Stopped", () => {
+  const list = events("stopped");
+  const before = replay(list.slice(0, -1));
+  const after = replay(list);
+
+  for (const key of after.order) {
+    const was = before.speakers[key].state;
+    const kept = ["done", "failed", "not_given"].includes(was);
+    assert.equal(after.speakers[key].state, kept ? was : "stopped", `${key} was ${was}`);
+  }
+});
+
+test("attempt_started for a finished card changes nothing", () => {
+  const { state, next, done } = duringTheArguments();
+  const before = structuredClone(state.speakers[done]);
+
+  apply(state, next, { type: "attempt_started", speaker_key: done, attempt: 2, model: "m/x", purpose: "repair" });
+
+  assert.deepEqual(state.speakers[done], before);
+});
+
+test("attempt_failed for a finished card does not make it Retrying or Stopped", () => {
+  for (const outcome of ["unreadable", "call_failed", "cancelled"]) {
+    const { state, next, done } = duringTheArguments();
+    apply(state, next, {
+      type: "attempt_failed",
+      speaker_key: done,
+      attempt: 2,
+      outcome,
+      failure_kind: null,
+      problems: [],
+      usage: null,
+    });
+    assert.equal(state.speakers[done].state, "done", outcome);
+    assert.equal(state.speakers[done].note, null, outcome);
+    assert.equal(state.speakers[done].text, "An argument.", outcome);
+  }
+});
