@@ -197,9 +197,10 @@ These are added to `tests/test_page_style.py`; the regexes are given in the test
   - `finished-multi`: no script.
   - `finished-single-repair`: single mode; one advocate's first reply is unreadable (repair), and one judge fails a call and moves to the next model.
   - `ruling-not-given`: one judge unreadable on both models.
-  - `advocate-failed`: one advocate has no argument, which gives `hearing_failed` with `advocate_without_argument`, the others cancelled and the judges not run.
-  - `auth-failed`: one call fails with `auth`.
-  - `stopped`: a `Hold` step, then `runner.aclose()`, which gives `hearing_stopped` with reason `shutdown`.
+  - `advocate-failed`: one advocate has no argument, which gives `hearing_failed` with `advocate_without_argument`. One other advocate is held, so it is cancelled, and the judges are not run.
+  - `auth-failed`: one judge's call is held, then fails with `auth` once the other two judges have ruled.
+  - `stopped`: one judge is held; once the other two have ruled, `runner.aclose()` gives `hearing_stopped` with reason `shutdown`.
+  - **One speaker cancelled at a time** (found while building): when two or more speakers are cancelled at the same moment, their `attempt_failed` (`cancelled`) events come out in no fixed order, so the regenerated file can differ from run to run. Each scenario keeps at most one speaker running when the hearing ends. That is normal engine behavior, not a bug: parallel speakers' events interleave. Checked: 30 regenerations in a row give identical files.
   - Together these cover all 13 types.
   - The generator also writes `tests/data/events/page-data.json` from `verdikt.page.build_page_data` for a fixed id, so the Node tests use the real cast, headings and words.
 - **The pytest checks** (`tests/test_event_fixtures.py`):

@@ -342,6 +342,21 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   runner tests use `Hold` steps instead of sleeps. A slow CI runner cannot fail them.
 - **The name check.** No module except `case.py` may contain any word of a person's name from
   the case, the case title, or banned words (section 1).
+- **The event fixtures** (#68): the contract between the runner and the hearing page.
+  `tests/make_event_fixtures.py` runs six real offline hearings (the runner, the engine and a
+  scripted fake client, with fixed settings, fixed seeds and no pace): finished in multi-model
+  mode, finished in single-model mode with a repair and a switch, a ruling not given, an
+  advocate with no argument, a refused key, and a shutdown. It saves each one's events in
+  `tests/data/events/`, one JSON event per line, plus the page data of a hearing's page. The
+  page's JS tests replay these files. `tests/test_event_fixtures.py` runs the generator again
+  and fails if any file differs, checks that every event parses as a runner event, and that the
+  files together use all 13 event types. When an event changes on purpose, run
+  `uv run python tests/make_event_fixtures.py` and review the diff in the pull request.
+  Two choices keep the files identical from run to run. Every `latency_s` is set to 1.0 after
+  the run, because latency is measured on the wall clock; no clock is patched, since patching
+  `time.monotonic` would also drive asyncio's loop clock, and a test proves the step changes
+  nothing but latencies. And no fixture has two speakers cancelled at the same moment: such
+  "cancelled" events can come in either order, so the scenarios hold one speaker at a time.
 
 ### What each area's tests cover
 
@@ -354,6 +369,7 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
+| page | `test_page_data.py`, `test_hearing_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the event fixtures; the page-file checks |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
 | architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |

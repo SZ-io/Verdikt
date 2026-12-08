@@ -84,18 +84,18 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 5. Event fixtures and the contract test
 
-- [ ] 5.1 Write `tests/make_event_fixtures.py` (D8). It uses a fixed `Settings`, a scripted `FakeClient`, pace 0, fixed seeds and the real clock, and reads the events with `follow`. `fix_latencies` sets every `latency_s` key, at any depth, to `1.0` before writing. No clock is patched. It writes:
+- [x] 5.1 Write `tests/make_event_fixtures.py` (D8). It uses a fixed `Settings`, a scripted `FakeClient`, pace 0, fixed seeds and the real clock, and reads the events with `follow`. `fix_latencies` sets every `latency_s` key, at any depth, to `1.0` before writing. No clock is patched. It writes:
   - `tests/data/events/{finished-multi,finished-single-repair,ruling-not-given,advocate-failed,auth-failed,stopped}.json`;
   - `tests/data/events/page-data.json` (from `verdikt.page.build_page_data`, for a fixed id).
 
   Verify: running it twice gives identical files (`git diff --exit-code`).
-- [ ] 5.2 Write `tests/test_event_fixtures.py`. Verify:
+- [x] 5.2 Write `tests/test_event_fixtures.py`. Verify:
   - regenerating into `tmp_path` matches the committed files byte for byte;
   - every event validates as `RunnerEvent`;
   - the union of types across the files is exactly the 13 types of the runner's union;
   - each fixture's last event is a final event of the expected kind;
   - `fix_latencies` changes nothing but `latency_s` values (the before and after dicts are equal once every `latency_s` is removed from both).
-- [ ] 5.3 docs/architecture.md section 6 (testing): the fixtures are the runner-to-page contract; how to regenerate them; why latency is fixed in the output and no clock is patched. Verify: the command in the doc runs.
+- [x] 5.3 docs/architecture.md section 6 (testing): the fixtures are the runner-to-page contract; how to regenerate them; why latency is fixed in the output and no clock is patched. Verify: the command in the doc runs.
 
 ## 6. The pure JS modules (`static/js/hearing/`) and their Node tests (`tests/js/hearing/`)
 
