@@ -1,0 +1,146 @@
+// What the page shows, worked out from the state: one view per card and one for the page.
+// Pure: no browser objects. Every word comes from the page data's words (labels.py); render.js
+// only writes these views into the page and decides nothing.
+
+import { TERMINAL_STATES } from "./state.js";
+
+// "{name}: argument done." with { name: "..." } -> the words with the values put in.
+export function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (whole, name) =>
+    Object.hasOwn(values, name) ? String(values[name]) : whole,
+  );
+}
+
+const number = (n) => n.toLocaleString("en-US");
+const money = (usd) => `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
+
+function usageText(card, words, demo) {
+  const u = card.usage;
+  if (u.calls === 0) return "";
+  const parts = [
+    fill(words.usage_line, {
+      input: number(u.input),
+      output: number(u.output),
+      cost: money(u.cost),
+      latency: u.latency.toFixed(1),
+    }),
+  ];
+  if (u.calls > 1) parts.push(fill(words.usage_calls, { calls: u.calls }));
+  if (demo) parts.push(words.usage_simulated);
+  if (u.incomplete) parts.push(words.usage_incomplete);
+  return parts.join(" · ");
+}
+
+export function cardView(state, key) {
+  const card = state.speakers[key];
+  const words = state.page.words;
+  const model = card.model ?? words.model_none;
+  const live = card.state === "speaking" || card.state === "retrying";
+  return {
+    stateClass: `s-${card.state.replace("_", "-")}`,
+    label: words[`state_${card.state}`],
+    modelText: `${words.model_label}: ${card.switchedFrom ? `${card.switchedFrom} → ${model}` : model}`,
+    usageText: usageText(card, words, state.page.demo),
+    noteText: card.note ? words[`note_${card.note}`] : "",
+    discarded: card.discarded.map((d) => ({
+      summary: fill(words.discarded_attempt, { attempt: d.attempt }),
+      text: d.text,
+    })),
+    verdictText: card.state === "done" && card.verdict ? card.verdict : "",
+    verdictNote: card.state === "done" && card.verdict && !card.sections ? words.verdict_pending : "",
+    text: card.text,
+    showText: card.sections === null,
+    sections: card.sections,
+    caret: live,
+    showMore: card.state === "done" && card.text !== "",
+  };
+}
+
+const finishedCount = (state, keys) =>
+  keys.filter((key) => TERMINAL_STATES.includes(state.speakers[key].state)).length;
+
+function statusText(state, words) {
+  if (state.connectionLost) return words.status_connection_lost;
+  switch (state.phase) {
+    case "arguments":
+      return fill(words.status_arguments, {
+        done: finishedCount(state, state.advocates),
+        total: state.advocates.length,
+      });
+    case "rulings":
+      return fill(words.status_rulings, {
+        done: finishedCount(state, state.judges),
+        total: state.judges.length,
+      });
+    case "finished":
+      return words.status_finished;
+    case "failed":
+      return words.status_failed;
+    case "stopped":
+      return words.status_stopped;
+    default:
+      return words.status_waiting;
+  }
+}
+
+const FAILURE_WORDS = {
+  advocate_without_argument: "banner_failed_advocate",
+  auth: "banner_failed_auth",
+  credit: "banner_failed_credit",
+};
+
+function bannerView(state, words) {
+  if (state.connectionLost) {
+    return {
+      kind: "connection",
+      title: words.banner_connection_title,
+      body: words.banner_connection_body,
+      actions: ["reload", "home"],
+    };
+  }
+  if (!state.banner) return null;
+  if (state.banner.kind === "failed") {
+    const body = words[FAILURE_WORDS[state.banner.reason]] ?? "";
+    return { kind: "failed", title: words.banner_failed_title, body, actions: [] };
+  }
+  return { kind: "stopped", title: words.banner_stopped_title, body: state.banner.message, actions: [] };
+}
+
+function countView(state, words) {
+  if (!state.count) return null;
+  const parts = state.count.rows.map(([verdict, n]) => `${n} ${verdict.toLowerCase()}`);
+  parts.push(`${state.count.notGiven} ${words.count_not_given}`);
+  return { label: state.count.label, text: parts.join(", ") };
+}
+
+function totalsText(state, words) {
+  const t = state.totals;
+  if (!t) return "";
+  const parts = [fill(words.totals, { input: number(t.input), output: number(t.output), cost: money(t.cost) })];
+  if (state.page.demo) parts.push(words.usage_simulated);
+  if (!t.complete) parts.push(words.usage_incomplete);
+  return parts.join(" · ");
+}
+
+export function pageView(state) {
+  const words = state.page.words;
+  return {
+    statusText: statusText(state, words),
+    modeText: state.mode ? `${words.mode_label}: ${words[`mode_${state.mode}`]}` : "",
+    seedText:
+      state.seed === null ? "" : fill(words.seed_label, { seed: state.seed, prompt_version: state.promptVersion }),
+    banner: bannerView(state, words),
+    connectionLost: state.connectionLost,
+    count: countView(state, words),
+    totalsText: totalsText(state, words),
+  };
+}
+
+// The announcements so far, as the words the one live region reads out.
+export function announcements(state) {
+  const words = state.page.words;
+  return state.announcements.map((a) => {
+    const name = a.key ? state.speakers[a.key].name : "";
+    return fill(words[`announce_${a.kind}`], { name, verdict: a.verdict ?? "" });
+  });
+}

@@ -53,7 +53,9 @@ def style_files(suffix: str, folder: Path | None = None) -> list[str]:
 CSS_FILES = style_files(".css")
 CSS_FILES_BUT_TOKENS = [path for path in CSS_FILES if path != "static/tokens.css"]
 HTML_FILES = style_files(".html")
-JS_FILES = style_files(".js")  # none until #68; the checks are ready for them
+JS_FILES = style_files(".js")
+# The hearing page's modules (#68): the checks must read them, in their subfolder.
+HEARING_JS = [f"static/js/hearing/{name}.js" for name in ("state", "handlers", "reducer", "view")]
 
 
 def read(path: str) -> str:
@@ -244,9 +246,11 @@ def test_no_colors_or_fonts_in_templates(path):
     assert font_families_in_html(html) == []
 
 
+def test_the_js_checks_read_the_hearing_modules():
+    assert set(HEARING_JS) <= set(JS_FILES)
+
+
 def test_no_inline_styles_or_colors_in_js():
-    # A loop, not a parametrized test: there are no JS files until #68, and an empty
-    # parametrize would show as a skip.
     for path in JS_FILES:
         assert inline_styles_in_js(read(path)) == [], path
         assert colors_in_js(read(path)) == [], path

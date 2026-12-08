@@ -61,7 +61,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 4. Checks on the page files
 
-- [ ] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
+- [x] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
   - `tmp_path/js/hearing/bad.js` holds an `innerHTML`, a color, a `.style` and a speaker id;
   - `tmp_path/partials/sub/bad.html` holds an `onclick`;
   - each check reports its sample.
@@ -99,11 +99,11 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 6. The pure JS modules (`static/js/hearing/`) and their Node tests (`tests/js/hearing/`)
 
-- [ ] 6.1 `state.js` (`initialState`), `reducer.js` (`apply` with the index rule, `streamClosed`) and `handlers.js` (`HANDLERS` for all 13 types, D3). Verify:
+- [x] 6.1 `state.js` (`initialState`), `reducer.js` (`apply` with the index rule, `streamClosed`) and `handlers.js` (`HANDLERS` for all 13 types, D3). Verify:
   - `state.test.js`: every card starts "waiting", in the page data's order;
   - `handlers.test.js`: `HANDLERS` has exactly the 13 type names (read from the fixtures' types);
   - `reducer.test.js`: an unknown type only moves `lastIndex`, a repeated index is a no-op, and a gap is applied.
-- [ ] 6.2 The speaker states (`handlers.js`). `handlers.test.js` covers:
+- [x] 6.2 The speaker states (`handlers.js`). `handlers.test.js` covers:
   - Waiting → Speaking → Done;
   - `attempt_failed` `unreadable` and `call_failed` give Retrying, with the text moved to `discarded`;
   - text from an older attempt is ignored;
@@ -111,7 +111,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
   - `argument_done` with `given: false` gives Failed;
   - `ruling_done` null gives Not given;
   - with `advocate-failed`, `auth-failed` and `stopped`, the right speakers are Failed or Stopped, the banners are right, there is no count, and no card is Speaking or Retrying after a final event, for every fixture.
-- [ ] 6.3 Rulings, count, models, seed and usage (`handlers.js`, `view.js`). The `handlers.test.js` and `view.test.js` tests cover:
+- [x] 6.3 Rulings, count, models, seed and usage (`handlers.js`, `view.js`). The `handlers.test.js` and `view.test.js` tests cover:
   - after `finished-multi`, each judge's `sections` are the five headings in order, with reasons as items and the text empty, and each advocate's text equals its accepted attempt's joined `text` pieces;
   - a verdict shows before the end;
   - with `ruling-not-given`, that judge stays Not given with no sections;
@@ -121,20 +121,20 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
   - `usage: null` is marked incomplete;
   - the totals equal the result's;
   - with demo true, every cost and the total say "simulated"; with demo false, they don't.
-- [ ] 6.4 Replay equals live. `reducer.test.js`: for every fixture, applying it in one go, one by one, with each event twice, and with seeded random resumes from earlier indexes gives `deepStrictEqual` states.
-- [ ] 6.5 Connection lost and announcements (`reducer.js`, `view.js`). The `reducer.test.js` and `view.test.js` tests cover:
+- [x] 6.4 Replay equals live. `reducer.test.js`: for every fixture, applying it in one go, one by one, with each event twice, and with seeded random resumes from earlier indexes gives `deepStrictEqual` states.
+- [x] 6.5 Connection lost and announcements (`reducer.js`, `view.js`). The `reducer.test.js` and `view.test.js` tests cover:
   - `streamClosed` before a final event makes `pageView(...).connectionLost` true, and the banner view has the reload and home actions;
   - after a final event it does nothing;
   - `finished-multi` announces exactly four arguments, then three rulings, then the end;
   - `attempt_started` and `text` add none;
   - repeats add none;
   - the connection-lost announcement is made once.
-- [ ] 6.6 `cardView` and `pageView` (`view.js`). `view.test.js` covers:
+- [x] 6.6 `cardView` and `pageView` (`view.js`). `view.test.js` covers:
   - each of the seven states gives a distinct label from the words and a state class;
   - the caret shows only while Speaking or Retrying;
   - "Show all" shows only when Done;
   - the status-line texts per phase.
-- [ ] 6.7 The pure modules touch no browser API. `pure.test.js` imports `state.js`, `handlers.js`, `reducer.js` and `view.js` in Node (no DOM exists there) and reads their source: no `document`, `window`, `EventSource` or `localStorage`. Verify: the test passes, and fails on a sample module that uses `document`.
+- [x] 6.7 The pure modules touch no browser API. `pure.test.js` imports `state.js`, `handlers.js`, `reducer.js` and `view.js` in Node (no DOM exists there) and reads their source: no `document`, `window`, `EventSource` or `localStorage`. Verify: the test passes, and fails on a sample module that uses `document`.
 
 ## 7. The browser modules (`static/js/hearing/`)
 
