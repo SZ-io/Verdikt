@@ -263,7 +263,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   were still as of PR #74's start) and fixed in this PR.
 
 ### Hearing page (#68, PR #77)
-- 905 Python tests pass offline (817 on main), and 63 Node tests (`node --test tests/js/`,
+- 908 Python tests pass offline (817 on main), and 67 Node tests (`node --test tests/js/`,
   Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`. CI at merge:
   see PR #77; its test job now also runs the Node tests. `PROMPT_VERSION` is unchanged (no
   prompt text changed). The engine and the runner are unchanged; `main.py` gains the page route.
@@ -280,7 +280,10 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   random earlier indexes, all `deepEqual`); two speakers cancelled at the same moment, in both
   orders, then `hearing_stopped` or `hearing_failed`, give equal states (a temporary
   order-dependent handler made both fail); connection lost; the views and the announcements;
-  and that the deciding modules name no browser object.
+  and that the deciding modules name no browser object. `stream.test.js` runs `stream.js`
+  against a fake `EventSource` on `globalThis` (no change to `stream.js`): an error while the
+  browser is reconnecting (`CONNECTING`) is not a lost connection, an error once it has given up
+  (`CLOSED`) is; with the `readyState` check removed, the first test fails.
 - New page-file checks, each with bad samples and a test that fails if the check is emptied: no
   `on…=` handler or `javascript:` URL in a template (B109), no `innerHTML`, `outerHTML`,
   `insertAdjacentHTML`, `document.write`, `eval` or `new Function` in a script, one
@@ -320,6 +323,10 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   paced hearing (`DEMO_PACE_S` 0.1, started with `curl -X POST /hearings`), at 1280 px (55
   samples over 14.2 s) and at 375 px (51 samples over 13.2 s): no card's top or left moved and no
   card changed size while text streamed. The first run did not pass: see B111.
+- Reconnecting, checked live by the re-check of PR #77 through a proxy in front of the app: the
+  proxy cut the stream after 6000 bytes; the browser reconnected with `Last-Event-ID`, the
+  page picked up where it was with no repeated text, and no "connection lost" showed. When the
+  proxy answered the reconnect with 502, the page showed "connection lost".
 - Long words (B117, found by the re-check): a finished hearing with a 300-character word in
   every place model text lands (an accepted text, a discarded attempt, opened, two model lines,
   three judges' sections), measured inside a 1280 px and a 375 px iframe: `scrollWidth` 1280 =
