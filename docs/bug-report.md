@@ -550,6 +550,7 @@ Bugs we found and how we fixed them.
   Found: re-check of PR #77 (minor, docs). Fix at: PR #77 (#68).
   Problem: the B115 fix changed the `attempt_started` row of the contract table in docs/design/hearing-page.md:98 and design D3, but docs/design/hearing-page.html:276 (the same table, shown in the mockup) still says "That card shows "Speaking" and its model line shows model." The two copies of the contract now disagree, and the HTML one disagrees with the page spec.
   Fix: give the HTML row the same words as hearing-page.md:98.
+  Fixed in PR #77 (#68), awaiting review. docs/design/hearing-page.html:276 now has the same words as docs/design/hearing-page.md:98: the card shows "Speaking", and its model line keeps the model from `hearing_started` or the last `substitution`, as design D3 and the page spec say.
 - [ ] **B101. The mockup's "Too busy" state says "about 60 seconds"; the app sends `Retry-After: 30`.**
   Found: build of PR #74 (#71). Fix at: #76 (the start form, where a refused start is shown; it moved out of #68 when the page was split).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.
