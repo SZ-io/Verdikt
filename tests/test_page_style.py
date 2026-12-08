@@ -292,6 +292,85 @@ def test_length_check_catches_negative_lengths():
     assert literal_lengths(".a { margin: calc(-1 * var(--space-2)); --x-1px: 0; }") == []
 
 
+# --- Reduced motion: one global rule in page.css (#68) --------------------------------------
+
+REDUCED_MOTION = re.compile(r"@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{")
+# What the one rule must turn off, everywhere: (property, the values that count as off).
+MOTION_OFF = {
+    "animation": ("none",),
+    "transition": ("none",),
+    "scroll-behavior": ("auto",),
+}
+
+
+def reduced_motion_rules(css: str) -> list[str]:
+    """The body of every prefers-reduced-motion rule, found by counting braces."""
+    css = without_comments(css)
+    bodies = []
+    for found in REDUCED_MOTION.finditer(css):
+        depth, end = 1, found.end()
+        while depth and end < len(css):
+            depth += {"{": 1, "}": -1}.get(css[end], 0)
+            end += 1
+        bodies.append(css[found.end() : end - 1])
+    return bodies
+
+
+def reduced_motion_problems(sheets: dict[str, str]) -> list[str]:
+    """Exactly one reduced-motion rule, in page.css, turning every kind of motion off."""
+    problems = []
+    for path, css in sheets.items():
+        rules = reduced_motion_rules(css)
+        if path != "static/page.css" and rules:
+            problems.append(f"{path}: a reduced-motion rule outside page.css")
+        if path == "static/page.css" and len(rules) != 1:
+            problems.append(f"{path}: {len(rules)} reduced-motion rules, not 1")
+        for body in rules if path == "static/page.css" else ():
+            pairs = declarations(body)  # the rule's own blocks, such as "*, *::after { ... }"
+            set_to = {prop: value.replace("!important", "").strip() for prop, value in pairs}
+            for prop, off in MOTION_OFF.items():
+                if set_to.get(prop) not in off:
+                    problems.append(f"{path}: the reduced-motion rule does not turn {prop} off")
+    return problems
+
+
+def test_one_reduced_motion_rule_turns_all_motion_off():
+    assert reduced_motion_problems({path: read(path) for path in CSS_FILES}) == []
+
+
+GOOD_MOTION = (
+    ".a { animation: spin 1s; }\n"
+    "@media (prefers-reduced-motion: reduce) {\n"
+    "  *, *::after { animation: none !important; transition: none !important;"
+    " scroll-behavior: auto !important; }\n}"
+)
+
+
+def assert_motion_check_catches_bad_samples(check) -> None:
+    page = "static/page.css"
+    assert check({page: GOOD_MOTION}) == []
+    assert check({page: ".a { color: var(--color-ink); }"}) == [
+        f"{page}: 0 reduced-motion rules, not 1"
+    ]
+    no_animation = GOOD_MOTION.replace("animation: none !important;", "")
+    assert check({page: no_animation}) == [
+        f"{page}: the reduced-motion rule does not turn animation off"
+    ]
+    assert check({page: GOOD_MOTION, "static/other.css": GOOD_MOTION}) == [
+        "static/other.css: a reduced-motion rule outside page.css"
+    ]
+    assert check({page: GOOD_MOTION + GOOD_MOTION}) == [f"{page}: 2 reduced-motion rules, not 1"]
+
+
+def test_the_motion_check_catches_bad_samples():
+    assert_motion_check_catches_bad_samples(reduced_motion_problems)
+
+
+def test_a_removed_motion_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_motion_check_catches_bad_samples(lambda sheets: [])
+
+
 # --- Contrast (WCAG AA) ----------------------------------------------------------------------
 
 TEXT = 4.5  # normal-size text
@@ -306,6 +385,28 @@ PAIRS = [
     ("color-muted", "color-panel", TEXT),
     ("focus-color", "color-bg", NON_TEXT),
     ("focus-color", "color-panel", NON_TEXT),
+    # The hearing page (#68). Spoken text, the state labels and the verdict on a card:
+    ("color-text", "color-panel", TEXT),
+    ("color-ok", "color-panel", TEXT),
+    ("color-warn", "color-panel", TEXT),
+    ("color-fail", "color-panel", TEXT),
+    ("color-brass", "color-panel", TEXT),  # the verdict and "Show all" are text, so 4.5
+    # Notes, banners and notices, on their own backgrounds (the quiet button is ink):
+    ("color-note-ink", "color-note-bg", TEXT),
+    ("color-ink", "color-note-bg", TEXT),
+    ("color-fail-ink", "color-fail-bg", TEXT),
+    ("color-demo-ink", "color-demo-bg", TEXT),
+    # Initials on each side's color, and a brass button's text:
+    ("color-avatar-ink", "color-defense", TEXT),
+    ("color-avatar-ink", "color-prosecution", TEXT),
+    ("color-avatar-ink", "color-brass", TEXT),
+    # The count band:
+    ("color-ink", "color-bg-2", TEXT),
+    ("color-muted", "color-bg-2", TEXT),
+    # The focus ring on every background something focusable sits on:
+    ("focus-color", "color-note-bg", NON_TEXT),
+    ("focus-color", "color-fail-bg", NON_TEXT),
+    ("focus-color", "color-bg-2", NON_TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 
@@ -384,6 +485,8 @@ def test_contrast_check_catches_a_bad_pair():
 
 
 def test_text_color_check_catches_an_undeclared_text_color():
-    css = ".a { color: var(--color-brass); } .b { color: var(--color-ink); }"
+    # The defense color is only ever a background (a card's top line, the initials circle), so
+    # it has no declared text pair. (This sample used brass until #68 declared brass as text.)
+    css = ".a { color: var(--color-defense); } .b { color: var(--color-ink); }"
 
-    assert text_colors_in(css) - TEXT_COLORS == {"color-brass"}
+    assert text_colors_in(css) - TEXT_COLORS == {"color-defense"}

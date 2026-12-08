@@ -50,9 +50,9 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 3. Look
 
-- [ ] 3.1 Add the tokens from D6 to `tokens.css` and the page's styles to `page.css`, using variables only: cards, the seven state classes, the fixed-height text box and "Show all", the caret, verdict, sections, count band, banners, demo notice, status line, avatars and initials, and the mockup's breakpoints. Verify: `tests/test_page_style.py` passes, with no colors, fonts or lengths outside the tokens.
-- [ ] 3.2 Add every new text/background pair and the focus ring on the new backgrounds to `PAIRS`. Verify: `test_declared_pairs_meet_wcag_aa` and `test_every_text_color_in_the_pages_has_a_declared_text_pair` pass, and the ratios match D6.
-- [ ] 3.3 Add the one global `prefers-reduced-motion` rule at the end of `page.css` (D6), with:
+- [x] 3.1 Add the tokens from D6 to `tokens.css` and the page's styles to `page.css`, using variables only: cards, the seven state classes, the fixed-height text box and "Show all", the caret, verdict, sections, count band, banners, demo notice, status line, avatars and initials, and the mockup's breakpoints. Verify: `tests/test_page_style.py` passes, with no colors, fonts or lengths outside the tokens.
+- [x] 3.2 Add every new text/background pair and the focus ring on the new backgrounds to `PAIRS`. Verify: `test_declared_pairs_meet_wcag_aa` and `test_every_text_color_in_the_pages_has_a_declared_text_pair` pass, and the ratios match D6.
+- [x] 3.3 Add the one global `prefers-reduced-motion` rule at the end of `page.css` (D6), with:
   - its check;
   - a bad-sample test (the rule missing, the rule without its animation part, a second rule in another file);
   - a removal test that fails when the check is stubbed.
