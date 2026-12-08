@@ -117,6 +117,11 @@ p {
    The scripts change only text, state classes and the hidden attribute; everything a state
    looks like is decided here. */
 
+/* A part the page's scripts hide stays hidden, even where a class sets display: grid. */
+[hidden] {
+  display: none !important;
+}
+
 .page-wide {
   max-width: var(--measure-wide);
 }

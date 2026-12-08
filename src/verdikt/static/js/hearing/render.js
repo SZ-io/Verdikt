@@ -1,0 +1,213 @@
+// Writes the views (view.js) into the page. It decides nothing about the hearing: it only finds
+// the page's parts, writes text with textContent, switches classes and the hidden flag, and
+// builds the few repeated parts with createElement. Never innerHTML (a test checks this).
+
+import { announcements, cardView, pageView } from "./view.js";
+
+const field = (root, name) => root.querySelector(`[data-field="${name}"]`);
+
+// A text box counts as "at the bottom" within this many pixels, so it keeps following new text.
+const FOLLOW_SLACK_PX = 4;
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function show(element, visible) {
+  element.hidden = !visible;
+}
+
+function setupCard(element, words) {
+  const card = {
+    element,
+    label: field(element, "label"),
+    model: field(element, "model"),
+    usage: field(element, "usage"),
+    note: field(element, "note"),
+    discarded: field(element, "discarded"),
+    verdict: field(element, "verdict"),
+    sections: field(element, "sections"),
+    text: field(element, "text"),
+    more: field(element, "more"),
+    baseClass: [...element.classList].filter((name) => !name.startsWith("s-")).join(" "),
+    shownText: "",
+    last: null,
+    lastText: null,
+  };
+  // "Show all" opens the box to its full height and back: presentation only.
+  card.more.setAttribute("aria-expanded", "false");
+  card.more.addEventListener("click", () => {
+    const open = card.text.classList.toggle("is-open");
+    card.more.setAttribute("aria-expanded", String(open));
+    setText(card.more, open ? words.show_less : words.show_all);
+  });
+  return card;
+}
+
+// The page's parts, found once.
+export function setupPage(document, state) {
+  const words = state.page.words;
+  const cards = {};
+  for (const key of state.order) {
+    cards[key] = setupCard(document.getElementById(`card-${key}`), words);
+  }
+  const banners = {};
+  for (const element of document.querySelectorAll("[data-banner]")) {
+    banners[element.dataset.banner] = element;
+  }
+  const reload = document.querySelector('[data-action="reload"]');
+  if (reload) reload.addEventListener("click", () => document.location.reload());
+  return {
+    cards,
+    banners,
+    status: field(document, "status"),
+    mode: field(document, "mode"),
+    seed: field(document, "seed"),
+    count: field(document, "count"),
+    countText: field(document, "count-text"),
+    totals: field(document, "totals"),
+    announce: field(document, "announce"),
+    announced: 0,
+    lastPage: null,
+  };
+}
+
+// Text that grew is added as its new tail, so a long speech is never rewritten whole.
+function writeText(card, text) {
+  const box = card.text;
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight <= FOLLOW_SLACK_PX;
+  if (text.startsWith(card.shownText)) {
+    if (text.length > card.shownText.length) {
+      box.append(box.ownerDocument.createTextNode(text.slice(card.shownText.length)));
+    }
+  } else {
+    box.textContent = text;
+  }
+  card.shownText = text;
+  if (atBottom) box.scrollTop = box.scrollHeight; // follow, unless the reader scrolled up
+}
+
+function writeDiscarded(card, discarded) {
+  const doc = card.element.ownerDocument;
+  card.discarded.replaceChildren(
+    ...discarded.map((attempt) => {
+      const details = doc.createElement("details");
+      const summary = doc.createElement("summary");
+      const text = doc.createElement("p");
+      summary.textContent = attempt.summary;
+      text.textContent = attempt.text;
+      details.append(summary, text);
+      return details;
+    }),
+  );
+  show(card.discarded, discarded.length > 0);
+}
+
+function writeSections(card, sections) {
+  if (!card.sections) return;
+  const doc = card.element.ownerDocument;
+  card.sections.replaceChildren(
+    ...(sections ?? []).flatMap((section) => {
+      const term = doc.createElement("dt");
+      const value = doc.createElement("dd");
+      term.textContent = section.label;
+      if (section.items) {
+        const list = doc.createElement("ol");
+        for (const item of section.items) {
+          const entry = doc.createElement("li");
+          entry.textContent = item;
+          list.append(entry);
+        }
+        value.append(list);
+      } else {
+        value.textContent = section.text;
+      }
+      return [term, value];
+    }),
+  );
+  show(card.sections, Boolean(sections));
+}
+
+function writeVerdict(card, view) {
+  const doc = card.element.ownerDocument;
+  const parts = [view.verdictText];
+  if (view.verdictNote) {
+    const note = doc.createElement("span");
+    note.className = "verdict-note";
+    note.textContent = view.verdictNote;
+    parts.push(" ", note);
+  }
+  card.verdict.replaceChildren(...parts);
+  show(card.verdict, view.verdictText !== "");
+}
+
+function writeCard(card, view) {
+  const last = card.last ?? {};
+  card.element.className = `${card.baseClass} ${view.stateClass}`;
+  setText(card.label, view.label);
+  setText(card.model, view.modelText);
+  setText(card.usage, view.usageText);
+  show(card.usage, view.usageText !== "");
+  setText(card.note, view.noteText);
+  show(card.note, view.noteText !== "");
+  if (JSON.stringify(last.discarded) !== JSON.stringify(view.discarded)) {
+    writeDiscarded(card, view.discarded);
+  }
+  if (last.verdictText !== view.verdictText || last.verdictNote !== view.verdictNote) {
+    writeVerdict(card, view);
+  }
+  if (JSON.stringify(last.sections) !== JSON.stringify(view.sections)) {
+    writeSections(card, view.sections);
+  }
+  writeText(card, view.text);
+  show(card.text, view.showText);
+  card.text.classList.toggle("is-live", view.caret);
+  show(card.more, view.showMore);
+}
+
+function writePage(page, view) {
+  setText(page.status, view.statusText);
+  setText(page.mode, view.modeText);
+  show(page.mode, view.modeText !== "");
+  setText(page.seed, view.seedText);
+  show(page.seed, view.seedText !== "");
+  for (const [kind, element] of Object.entries(page.banners)) {
+    const shown = view.banner !== null && view.banner.kind === kind;
+    if (shown) setText(field(element, "body"), view.banner.body);
+    show(element, shown);
+  }
+  show(page.count, view.count !== null);
+  if (view.count) setText(page.countText, view.count.text);
+  setText(page.totals, view.totalsText);
+  show(page.totals, view.totalsText !== "");
+}
+
+// New announcements go into the one live region one by one, each as its own line.
+function writeAnnouncements(page, said) {
+  for (const line of said.slice(page.announced)) {
+    const entry = page.announce.ownerDocument.createElement("span");
+    entry.textContent = `${line} `;
+    page.announce.append(entry);
+  }
+  page.announced = said.length;
+}
+
+// Write the state into the page, touching only the cards whose view changed.
+export function render(page, state) {
+  for (const key of state.order) {
+    const card = page.cards[key];
+    const view = cardView(state, key);
+    const text = JSON.stringify(view);
+    if (text === card.lastText) continue;
+    writeCard(card, view);
+    card.last = view;
+    card.lastText = text;
+  }
+  const view = pageView(state);
+  const text = JSON.stringify(view);
+  if (text !== page.lastPage) {
+    writePage(page, view);
+    page.lastPage = text;
+  }
+  writeAnnouncements(page, announcements(state));
+}

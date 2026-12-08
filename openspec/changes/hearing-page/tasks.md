@@ -138,9 +138,9 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 7. The browser modules (`static/js/hearing/`)
 
-- [ ] 7.1 `stream.js` (D4): `openStream(url, types, {onEvent, onClosed, isFinal})` with one listener per type. It closes the stream once `isFinal()` is true, and calls `onClosed` on `error` with `CLOSED`. Verify: the JS safety, style, color and name checks pass; manually, a local paced hearing streams, and stopping the server mid-hearing shows "connection lost" (section 9).
-- [ ] 7.2 `render.js` (D4): it writes `cardView`/`pageView` through `textContent`, `className`, `hidden` and `createElement` only; it touches only cards that changed; it appends text as a tail; it writes announcements one by one into the live region; the box follows new text unless scrolled up; it attaches the reload listener. Verify: the checks pass; manually, every state renders (section 9).
-- [ ] 7.3 `main.js`: it reads `#page-data`, makes the state, and wires `stream.js` → `reducer.js` → `view.js` → `render.js`; it holds no rules. `hearing.html` loads only this file, as `type="module"`. Verify: a test in `tests/test_hearing_page.py` asserts that the page has exactly one `<script src>`, it is `js/hearing/main.js`, and it is `type="module"`.
+- [x] 7.1 `stream.js` (D4): `openStream(url, types, {onEvent, onClosed, isFinal})` with one listener per type. It closes the stream once `isFinal()` is true, and calls `onClosed` on `error` with `CLOSED`. Verify: the JS safety, style, color and name checks pass; manually, a local paced hearing streams, and stopping the server mid-hearing shows "connection lost" (section 9).
+- [x] 7.2 `render.js` (D4): it writes `cardView`/`pageView` through `textContent`, `className`, `hidden` and `createElement` only; it touches only cards that changed; it appends text as a tail; it writes announcements one by one into the live region; the box follows new text unless scrolled up; it attaches the reload listener. Verify: the checks pass; manually, every state renders (section 9).
+- [x] 7.3 `main.js`: it reads `#page-data`, makes the state, and wires `stream.js` → `reducer.js` → `view.js` → `render.js`; it holds no rules. `hearing.html` loads only this file, as `type="module"`. Verify: a test in `tests/test_hearing_page.py` asserts that the page has exactly one `<script src>`, it is `js/hearing/main.js`, and it is `type="module"`.
 
 ## 8. Node in CI
 

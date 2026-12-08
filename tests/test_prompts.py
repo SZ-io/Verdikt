@@ -659,7 +659,9 @@ def test_every_page_file_is_known_text_or_a_known_binary_type():
     assert unknown_page_files() == []
     assert {"templates/base.html", "static/tokens.css", "static/page.css"} <= set(PAGE_TEXT_FILES)
     # The hearing page's modules, in a subfolder (#68), are read by the name and id check too.
-    hearing_js = {f"static/js/hearing/{n}.js" for n in ("state", "handlers", "reducer", "view")}
+    from test_page_style import HEARING_MODULES
+
+    hearing_js = {f"static/js/hearing/{n}.js" for n in HEARING_MODULES}
     assert hearing_js <= set(PAGE_TEXT_FILES)
 
 
