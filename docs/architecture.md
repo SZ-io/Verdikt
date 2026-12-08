@@ -421,7 +421,13 @@ The foundations come from #72; the hearing page from #68.
 | No color values or font families outside `tokens.css` (`.css`, `.html`, `.js`; `static/avatars/` excluded, as images) | the same file |
 | No px, rem, em, vh or vw lengths outside `tokens.css`, except `1px` and `@media` conditions | the same file |
 | Each declared text/background pair meets WCAG AA (4.5:1 text, 3:1 focus ring), and every text color `page.css` uses has a declared text pair | the same file |
+| No code in a template's attributes: no event handler such as `onclick=` and no `javascript:` URL (B109) | `test_no_inline_styles_in_templates` and `test_the_inline_code_check_catches_bad_samples` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
+| No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
+| Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
+| Every check reads files in subfolders (`static/js/hearing/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` in the same file |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in
-section 1.
+section 1. The checks added with the hearing page (#68) also have a test that swaps the check for
+one that finds nothing and expects the bad-sample test to fail, so a check that stops working
+cannot pass unnoticed.
 

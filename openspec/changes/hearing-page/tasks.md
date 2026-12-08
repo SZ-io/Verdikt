@@ -61,26 +61,26 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 4. Checks on the page files
 
-- [ ] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
+- [x] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
   - `tmp_path/js/hearing/bad.js` holds an `innerHTML`, a color, a `.style` and a speaker id;
   - `tmp_path/partials/sub/bad.html` holds an `onclick`;
   - each check reports its sample.
 
   Verify: the tests pass, and the real `static/js/hearing/*.js` files appear in `JS_FILES` and `PAGE_TEXT_FILES` (asserted).
-- [ ] 4.2 B109: the event-handler attribute and `javascript:` URL checks over every template (D7).
+- [x] 4.2 B109: the event-handler attribute and `javascript:` URL checks over every template (D7).
   - Bad samples: `onclick="go()"`, `ONLOAD = 'x'`, `href="javascript:go()"`, `href=" JavaScript:go()"`.
   - Good samples: `data-on="x"`, `class="online"`, `/hearings/1`.
   - A removal test.
 
   Verify: the tests pass, the real templates pass, and the stubbed check fails the removal test.
-- [ ] 4.3 The JS safety check (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`) over every `static/**/*.js`, with comments removed.
+- [x] 4.3 The JS safety check (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`) over every `static/**/*.js`, with comments removed.
   - Bad samples as in the spec.
   - The good sample: `textContent` / `createElement`.
   - A removal test.
 
   Verify: the tests pass, the real JS passes, and the stubbed check fails the removal test.
-- [ ] 4.4 docs/architecture.md section 8's rules table: rows for B109, the JS safety check, the reduced-motion rule and the subfolder coverage, each naming its test. Verify: every row names a test that exists.
-- [ ] 4.5 docs/bug-report.md: B109 gets "Fixed: PR #<N>" with the test names (the tick waits for the independent review). Verify: the entry names the tests from 4.2.
+- [x] 4.4 docs/architecture.md section 8's rules table: rows for B109, the JS safety check, the reduced-motion rule and the subfolder coverage, each naming its test. Verify: every row names a test that exists.
+- [x] 4.5 docs/bug-report.md: B109 gets "Fixed: PR #<N>" with the test names (the tick waits for the independent review). Verify: the entry names the tests from 4.2.
 
 ## 5. Event fixtures and the contract test
 

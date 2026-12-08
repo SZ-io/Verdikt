@@ -30,18 +30,23 @@ NAMED_COLORS = {
 }
 
 
-def style_files(suffix: str) -> list[str]:
-    """The page files with this suffix, as paths under src/verdikt.
+def style_files(suffix: str, folder: Path | None = None) -> list[str]:
+    """The page files with this suffix, in every subfolder, as paths under `folder`'s parent.
+
+    By default the folder is templates/ for .html and static/ for the rest, and the paths are
+    under src/verdikt ("static/js/hearing/main.js"). A test passes its own folder to prove a
+    file two folders deep is found (#68).
 
     Avatars (static/avatars/, from #68) are left out on purpose: they are images, not styles,
     and an SVG avatar may carry its own fill colors. The name and speaker-id checks in
     test_prompts.py still read every .svg file.
     """
-    folder = TEMPLATES if suffix == ".html" else STATIC
+    if folder is None:
+        folder = TEMPLATES if suffix == ".html" else STATIC
     return sorted(
-        path.relative_to(SRC).as_posix()
+        path.relative_to(folder.parent).as_posix()
         for path in folder.rglob(f"*{suffix}")
-        if (STATIC / "avatars") not in path.parents
+        if (folder / "avatars") not in path.parents
     )
 
 
@@ -152,6 +157,44 @@ JSON_TYPE = re.compile(r"""\btype\s*=\s*["']application/json["']""", re.IGNORECA
 SRC_ATTRIBUTE = re.compile(r"\bsrc\s*=", re.IGNORECASE)
 
 
+# Code in an attribute (B109): an event handler such as onclick="...", inside a tag, or a
+# javascript: URL. Either would run code written in a template, outside static/ and its checks.
+EVENT_HANDLER = re.compile(r"<[^>]*?\s(on[a-z]+)\s*=", re.IGNORECASE)
+JAVASCRIPT_URL = re.compile(
+    r"""\b(?:href|src|action|formaction|xlink:href)\s*=\s*["']?\s*(javascript:)""",
+    re.IGNORECASE,
+)
+
+
+def inline_code_in_html(html: str) -> list[str]:
+    """Event-handler attributes and javascript: URLs in a template (B109)."""
+    found = [name.lower() + "=" for name in EVENT_HANDLER.findall(html)]
+    return found + [url.lower() for url in JAVASCRIPT_URL.findall(html)]
+
+
+# Ways a script could write HTML or run a string as code (#68). Model text must reach the page
+# only as text (textContent), never as markup.
+UNSAFE_JS = re.compile(
+    r"\.(innerHTML|outerHTML)\b|\b(insertAdjacentHTML)\b|\b(document\.write(?:ln)?)\b"
+    r"|\b(eval)\s*\(|\b(new\s+Function)\b"
+)
+
+
+def without_js_comments(js: str) -> str:
+    """Block comments and line comments removed. A // only starts a comment at the start of a
+    line or after a space, so a URL inside a string ("https://...") stays."""
+    js = re.sub(r"/\*.*?\*/", "", js, flags=re.DOTALL)
+    return re.sub(r"(^|\s)//.*", r"\1", js, flags=re.MULTILINE)
+
+
+def unsafe_js(js: str) -> list[str]:
+    """Every innerHTML, outerHTML, insertAdjacentHTML, document.write, eval( or new Function."""
+    return [
+        re.sub(r"\s+", " ", next(group for group in match if group))
+        for match in UNSAFE_JS.findall(without_js_comments(js))
+    ]
+
+
 def style_and_script_blocks_in_html(html: str) -> list[str]:
     """CSS or JS written inside a template, which would escape the checks on static/ (B105).
 
@@ -181,6 +224,7 @@ def test_the_files_are_found():
 def test_no_inline_styles_in_templates(path):
     assert inline_styles_in_html(read(path)) == []
     assert style_and_script_blocks_in_html(read(path)) == []
+    assert inline_code_in_html(read(path)) == []
 
 
 @pytest.mark.parametrize("path", CSS_FILES_BUT_TOKENS)
@@ -206,6 +250,7 @@ def test_no_inline_styles_or_colors_in_js():
     for path in JS_FILES:
         assert inline_styles_in_js(read(path)) == [], path
         assert colors_in_js(read(path)) == [], path
+        assert unsafe_js(read(path)) == [], path
 
 
 def test_tokens_hold_the_colors_and_fonts():
@@ -290,6 +335,81 @@ def test_length_check_catches_negative_lengths():
 
     assert literal_lengths(bad) == ["-12px", "-0.5rem", "-1px", "1rem", "2px"]
     assert literal_lengths(".a { margin: calc(-1 * var(--space-2)); --x-1px: 0; }") == []
+
+
+# --- Code in templates (B109) and unsafe calls in scripts (#68) ------------------------------
+
+
+def assert_inline_code_check_catches_bad_samples(check) -> None:
+    assert check('<button onclick="go()">') == ["onclick="]
+    assert check("<body ONLOAD = 'x'>") == ["onload="]
+    assert check('<a href="javascript:go()">') == ["javascript:"]
+    assert check('<a class="x" href=" JavaScript:go()">') == ["javascript:"]
+    assert check('<p data-on="x" class="online"><a href="/hearings/1">on = off</a></p>') == []
+
+
+def test_the_inline_code_check_catches_bad_samples():
+    assert_inline_code_check_catches_bad_samples(inline_code_in_html)
+
+
+def test_a_removed_inline_code_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_inline_code_check_catches_bad_samples(lambda html: [])
+
+
+def assert_unsafe_js_check_catches_bad_samples(check) -> None:
+    assert check("el.innerHTML = t;") == ["innerHTML"]
+    assert check("el.outerHTML=t;") == ["outerHTML"]
+    assert check("el.insertAdjacentHTML('beforeend', t);") == ["insertAdjacentHTML"]
+    assert check("document.write(t); document.writeln(t);") == [
+        "document.write",
+        "document.writeln",
+    ]
+    assert check("eval(t); eval (t);") == ["eval", "eval"]
+    assert check("const f = new  Function(t);") == ["new Function"]
+    good = (
+        "// el.innerHTML would be wrong here\n/* eval(x) */\n"
+        "const p = document.createElement('p');\np.textContent = t;\n"
+        "const url = 'https://example.org/a'; retrieval(x); medieval;\n"
+    )
+    assert check(good) == []
+
+
+def test_the_unsafe_js_check_catches_bad_samples():
+    assert_unsafe_js_check_catches_bad_samples(unsafe_js)
+
+
+def test_a_removed_unsafe_js_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_unsafe_js_check_catches_bad_samples(lambda js: [])
+
+
+def test_every_check_reads_files_in_subfolders(tmp_path):
+    # A bad script two folders deep in a static folder, and a bad template in a subfolder of a
+    # templates folder: every walker finds them, and every check reports them.
+    from test_prompts import name_and_id_problems, page_text_files
+
+    static = tmp_path / "static"
+    (static / "js" / "hearing").mkdir(parents=True)
+    (static / "js" / "hearing" / "bad.js").write_text(
+        'el.innerHTML = t; el.style.color = "#fff"; const who = "judge_a";'
+    )
+    templates = tmp_path / "templates"
+    (templates / "partials" / "sub").mkdir(parents=True)
+    (templates / "partials" / "sub" / "bad.html").write_text('<button onclick="go()">x</button>')
+
+    assert style_files(".js", static) == ["static/js/hearing/bad.js"]
+    assert style_files(".html", templates) == ["templates/partials/sub/bad.html"]
+    js = (static / "js" / "hearing" / "bad.js").read_text()
+    assert unsafe_js(js) == ["innerHTML"]
+    assert inline_styles_in_js(js) == [".style"]
+    assert colors_in_js(js) == ["#fff"]
+    html = (templates / "partials" / "sub" / "bad.html").read_text()
+    assert inline_code_in_html(html) == ["onclick="]
+
+    found = page_text_files([static, templates])
+    assert sorted(path.name for path in found) == ["bad.html", "bad.js"]
+    assert name_and_id_problems(js) == ["a speaker id: judge_a"]
 
 
 # --- Reduced motion: one global rule in page.css (#68) --------------------------------------
