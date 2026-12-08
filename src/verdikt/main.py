@@ -58,10 +58,8 @@ DEMO_ONLY_MESSAGE = (
     "Hearings can only be started in demo mode until the step 11 limits are in place."
 )
 SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."
-NOT_FOUND_MESSAGE = (
-    "No hearing with that id. Hearings are kept in memory only, so it may have been dropped "
-    "or lost when the site restarted."
-)
+# The same words as the hearing page's not-found page (labels.py), so the two never differ.
+NOT_FOUND_MESSAGE = LABELS.not_found_body
 # A comment line sent after this many seconds without an event, so a proxy or browser does not
 # drop a quiet stream (a judge can think for minutes). Tests make it short.
 KEEPALIVE_S = 15.0

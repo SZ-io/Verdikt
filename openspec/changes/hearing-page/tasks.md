@@ -4,8 +4,8 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 1. Page words and the `page` package
 
-- [ ] 1.1 Add the page's words to `labels.py` (it stays at the top level, shared with the home page and #76): state labels, section titles, judge subtitle prefix, status-line, model, usage, "simulated" and "incomplete" texts, notes, banner titles and bodies (failed per reason, stopped, connection lost with no "restart"), reload and home, announcement templates, noscript, demo and not-found texts. Move `NOT_FOUND_MESSAGE`'s text there; `main.py` reads it from there. Verify: `tests/test_stream.py` still passes with the same 404 `detail`, and a test asserts the connection-lost words contain no "restart".
-- [ ] 1.2 Create the package `src/verdikt/page/`:
+- [x] 1.1 Add the page's words to `labels.py` (it stays at the top level, shared with the home page and #76): state labels, section titles, judge subtitle prefix, status-line, model, usage, "simulated" and "incomplete" texts, notes, banner titles and bodies (failed per reason, stopped, connection lost with no "restart"), reload and home, announcement templates, noscript, demo and not-found texts. Move `NOT_FOUND_MESSAGE`'s text there; `main.py` reads it from there. Verify: `tests/test_stream.py` still passes with the same 404 `detail`, and a test asserts the connection-lost words contain no "restart".
+- [x] 1.2 Create the package `src/verdikt/page/`:
   - `__init__.py` holds re-exports only;
   - `data.py` holds `build_page_data` and `build_not_found_data` (D2).
 
@@ -16,12 +16,12 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
   - count label equal to `COUNT_LABEL`;
   - the demo flag, and events URL `/hearings/<id>/events`;
   - the public names import from `verdikt.page`.
-- [ ] 1.3 `src/verdikt/page/avatars.py`: `find_avatar` (`<key>.svg`, then `<key>.png`, else `None`) and `initials_for`. Verify, in `tests/test_page_data.py`:
+- [x] 1.3 `src/verdikt/page/avatars.py`: `find_avatar` (`<key>.svg`, then `<key>.png`, else `None`) and `initials_for`. Verify, in `tests/test_page_data.py`:
   - `tmp_path` tests for a missing file, an SVG, a PNG, and both files present (SVG wins);
   - two letters for each advocate and one for each judge, computed from `case.py`;
   - no `static/avatars/` folder is committed.
-- [ ] 1.4 In `tests/test_architecture.py`, assert the `page` package's edges in the real import graph: `{"case", "outputs", "answers", "labels"} <= graph["page"]` and `"page" in graph["main"]`. Verify: the cycle check passes with the package present, and the new assertion fails if `page/` is deleted.
-- [ ] 1.5 Update the CLAUDE.md Layout with the `page/` package (`__init__.py`, `data.py`, `avatars.py`), `static/js/hearing/` (its seven modules, one line each), `tests/js/hearing/` and `tests/data/events/`. Verify: the new names appear in the Layout block, and the `test_architecture.py` checks pass.
+- [x] 1.4 In `tests/test_architecture.py`, assert the `page` package's edges in the real import graph: `{"case", "outputs", "answers", "labels"} <= graph["page"]` and `"page" in graph["main"]`. Verify: the cycle check passes with the package present, and the new assertion fails if `page/` is deleted.
+- [x] 1.5 Update the CLAUDE.md Layout with the `page/` package (`__init__.py`, `data.py`, `avatars.py`), `static/js/hearing/` (its seven modules, one line each), `tests/js/hearing/` and `tests/data/events/`. Verify: the new names appear in the Layout block, and the `test_architecture.py` checks pass.
 
 ## 2. Templates and the route
 
