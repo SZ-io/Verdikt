@@ -107,7 +107,7 @@ The pure modules never touch `window`, `document` or `EventSource`. A task adds 
 | Event | Handler |
 |---|---|
 | `hearing_started` | `mode`, `seed`, `promptVersion`; `model` per speaker from `models`; `phase = arguments` |
-| `attempt_started` | Unless the card is terminal: `state = speaking`, `attempt = n`, `text = ""`, `model = event.model`. `purpose: "repair"` keeps `note = "repair"`. A judge's first start sets `phase = rulings` |
+| `attempt_started` | Unless the card is terminal: `state = speaking`, `attempt = n`, `text = ""`. The model is not read here (it comes only from `hearing_started` and `substitution`; the engine runs every attempt on the model last announced for that speaker, checked over the fixtures by `test_every_attempt_uses_the_model_announced_for_its_speaker`). `purpose: "repair"` keeps `note = "repair"`. A judge's first start sets `phase = rulings` |
 | `text` | `if (event.attempt === card.attempt && card.state is speaking) card.text += event.text` |
 | `attempt_finished` | Add `usage` (calls + 1); `usage: null` sets `usage.incomplete = true` and calls + 1 |
 | `attempt_failed` | Push `{attempt, text}` to `discarded` and empty `text`. Add usage if present. `cancelled` gives `state = stopped`, `note = "cancelled"`; otherwise `state = retrying` |

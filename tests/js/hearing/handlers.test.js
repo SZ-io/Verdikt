@@ -231,6 +231,16 @@ test("models come from hearing_started, and a switch shows old then new", () => 
   assert.equal(card.model, swap.new_model);
 });
 
+test("attempt_started never changes a card's model: only hearing_started and substitution do", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  apply(state, 0, { type: "hearing_started", mode: "multi", seed: 1, prompt_version: "v6", models: { [key]: "m/announced" } });
+  apply(state, 1, { type: "attempt_started", speaker_key: key, attempt: 1, model: "m/other", purpose: "first" });
+
+  assert.equal(state.speakers[key].model, "m/announced");
+  assert.equal(state.speakers[key].switchedFrom, null);
+});
+
 test("usage adds up the failed and the accepted attempts", () => {
   const state = initialState(pageData());
   const key = state.advocates[0];

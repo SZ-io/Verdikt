@@ -71,7 +71,9 @@ export const HANDLERS = {
     card.state = "speaking";
     card.attempt = event.attempt;
     card.text = "";
-    card.model = event.model;
+    // The model is not read here: it comes only from hearing_started and substitution (the
+    // page spec). The engine runs every attempt on the model it last announced for that
+    // speaker (tests/test_event_fixtures.py checks this), so the line never goes stale.
     if (event.purpose === "repair") card.note = "repair";
     if (card.judge && state.phase === "arguments") state.phase = "rulings";
   },
