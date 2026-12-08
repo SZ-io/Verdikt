@@ -8,13 +8,16 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 **Live site:** https://verdikt-r1dx.onrender.com/
 (on the free hosting plan, the first load after a quiet spell can take up to a minute)
 
-> **In progress.** The live site shows the case file today. It has no hearing page yet (that is
-> #68), but a hearing can already be started and followed over the API in demo mode, for example
-> with `curl`: see [Starting and following a hearing from the web](docs/how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream).
+> **In progress.** The live site shows the case file. Every hearing has its own live page, in demo
+> mode; the button that starts one from the home page comes next (#76). Until then a hearing is
+> started over the API, for example with `curl`, and watched at the address it returns: see
+> [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page).
 > See also [what's built and what's next](#whats-built-and-whats-next).
 
-Screenshot of a hearing: planned (step 10). The page's design is ready: see the
-[mockup and its screenshots](docs/design/hearing-page.md).
+![A finished demo hearing: four arguments, three separate rulings and the plain count of rulings](docs/verification/screenshots/hearing-finished-desktop.png)
+
+A finished hearing in demo mode (simulated answers). The pages of every other state, on desktop
+and phone, are in [the verification notes](docs/verification/step-10-hearing-page.md#hearing-page-68-pr-PR_A).
 
 ## Contents
 
@@ -44,8 +47,7 @@ count of them.
 
 This is the flow from the case pack. The hearing engine (step 8) runs it end to end, offline
 with simulated answers for now (`python -m verdikt.demos.hearing`, see
-[Run it locally](#run-it-locally)); the hearing page comes
-in step 10.
+[Run it locally](#run-it-locally)), and the hearing page shows it live in the browser.
 
 ```mermaid
 flowchart TD
@@ -114,7 +116,7 @@ on the live site takes about 14 seconds.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations done; hearing page next) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations and the hearing page done; the start form (#76) and the speaker filter (#73) next) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -181,7 +183,7 @@ docker run -p 8000:8000 verdikt
 ```
 
 Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
-the same as the live site; the hearing page arrives in step 10. The image paces demo answers
+the same as the live site; a hearing started over the API (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)) has its own page. The image paces demo answers
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 
@@ -282,7 +284,7 @@ flowchart LR
 | [`CLAUDE.md`](CLAUDE.md) | Project rules for AI-assisted development | Done |
 | [`docs/verification/`](docs/verification/) | How each finished step was planned, checked and reviewed | Done, grows each step |
 | [`docs/architecture.md`](docs/architecture.md) | For engineers: packages and their rules, one hearing step by step, failure handling, records and events, testing strategy | Done |
-| [`docs/design/`](docs/design/hearing-page.md) | The hearing page's design mockup: screenshots, speaker states, which event fills which part of the page | Done (current look; may be restyled) |
+| [`docs/design/`](docs/design/hearing-page.md) | The hearing page's design mockup: screenshots, speaker states, which event fills which part of the page (the page follows it; the built page's screenshots are in the verification notes) | Done |
 
 ## Security, course and license
 

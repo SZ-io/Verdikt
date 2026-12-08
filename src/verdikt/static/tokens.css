@@ -11,7 +11,7 @@
   --color-line: #3b3128;
   --color-ink: #f0e7d8;
   --color-muted: #b9ab96;
-  --color-brass: #d6b04f;
+  --color-brass: #d6b04f; /* the focus ring, the verdict, "Show all", the judges' accent, buttons */
   --color-bg-2: #1a1511; /* the count band */
   --color-text: #eadfcd; /* spoken text: arguments and rulings */
 

@@ -8,8 +8,11 @@ with fixes for B12, B87 and B91. Then the demo pace (#71): the fake client pause
 of text (`DEMO_PACE_S`, 0.1 s in the Docker image), so a demo hearing visibly streams. Then the
 page foundations (#72): design tokens (`static/tokens.css`), `static/page.css`, a base layout
 and partials, the home page on the dark theme with the same content, `labels.py`, and checks
-that keep names, speaker ids, colors, fonts and lengths out of the page files. Still to come:
-the page itself (#68) and the speaker filter (#73).
+that keep names, speaker ids, colors, fonts and lengths out of the page files. Then the hearing
+page itself (#68): `/hearings/{id}` with one card per speaker, live text, the seven states, the
+rulings in the pack's five parts, the plain count, banners for a failed, stopped or lost
+hearing, and an HTML not-found page; its script is split into pure modules tested in Node
+against recorded hearings. Still to come: the start form (#76) and the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -18,7 +21,8 @@ the page itself (#68) and the speaker filter (#73).
 | [#70](https://github.com/SZ-io/Verdikt/pull/70) | [#67](https://github.com/SZ-io/Verdikt/issues/67) Hearing routes and live stream | Step 10: Hearing page | `hearing-stream` |
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
-| To come | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` (planned) |
+| [#PR_A](https://github.com/SZ-io/Verdikt/pull/PR_A) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
+| To come | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` (planned) |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
@@ -28,6 +32,7 @@ the page itself (#68) and the speaker filter (#73).
 | #70 (routes and live stream) | `feat/hearing-stream` | Merge: see PR #70 | See PR #70 |
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
+| #PR_A (hearing page) | `feat/hearing-page` | Merge: see PR #PR_A | See PR #PR_A |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -179,7 +184,8 @@ the page itself (#68) and the speaker filter (#73).
   - WCAG AA contrast, read from `tokens.css`: ink and muted text on the page background and on
     panels at 4.5:1 (lowest 7.73, muted on panel), the brass focus ring on both at 3:1 (lowest
     8.43). Every text color `page.css` uses must have a declared 4.5:1 pair, so brass used as
-    text would fail until it gets one. A bad pair (2.31) is caught.
+    text would fail until it gets one. A bad pair (2.31) is caught. (Since #68 brass is also a
+    text color, the verdict and "Show all", with its own pair: 8.43:1 on a panel.)
 - UI checks:
   - Phone layout at 375 px: headless Chrome on macOS lays narrow windows out at 500 px at least
     (`innerWidth` reported 500 for a 375 px window), so the phone shots load the page in a 375
@@ -256,6 +262,71 @@ the page itself (#68) and the speaker filter (#73).
 - Bugs: B103 was found during the build (the README's step 10 row and the verification index
   were still as of PR #74's start) and fixed in this PR.
 
+### Hearing page (#68, PR #PR_A)
+- 903 Python tests pass offline (817 on main), and 55 Node tests (`node --test tests/js/`,
+  Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`. CI at merge:
+  see PR #PR_A; its test job now also runs the Node tests. `PROMPT_VERSION` is unchanged (no
+  prompt text changed). The engine and the runner are unchanged; `main.py` gains the page route.
+- The PR #75 live check, run before this build (6 Dec, 13:22 UTC, Render Live commit 8b4ca90,
+  confirmed by the owner): `GET /` 200 `text/html`, linking `tokens.css` and `page.css`, with
+  `<meta name="color-scheme" content="dark">` and no `style.css` reference; both stylesheets
+  200 `text/css` and byte-identical to `main`; `/static/style.css` 404. This PR's own live
+  check goes into #76's PR.
+- The contract: six real offline hearings, made by `tests/make_event_fixtures.py`, are the
+  events the page is tested against. `tests/test_event_fixtures.py` regenerates them byte for
+  byte (a changed byte fails it), validates every event and checks that all 13 types are used.
+- The Node tests replay them through the four pure modules: every event type's effect on the
+  cards; replay equals live (in one go, one by one, every event twice, and seeded resumes from
+  random earlier indexes, all `deepEqual`); two speakers cancelled at the same moment, in both
+  orders, then `hearing_stopped` or `hearing_failed`, give equal states (a temporary
+  order-dependent handler made both fail); connection lost; the views and the announcements;
+  and that the deciding modules name no browser object.
+- New page-file checks, each with bad samples and a test that fails if the check is emptied: no
+  `on…=` handler or `javascript:` URL in a template (B109), no `innerHTML`, `outerHTML`,
+  `insertAdjacentHTML`, `document.write`, `eval` or `new Function` in a script, one
+  reduced-motion rule, and every check reading subfolders.
+- Browser checks, all with the fake client, from a scratch launcher outside the repo that runs
+  the real app: its replay route serves a committed fixture's events up to a chosen index and
+  then holds the stream open, so each state can be shot; its live route and a plain
+  `curl -X POST /hearings` start paced hearings.
+- Screenshots, by the method above (desktop 1280 px; phone 375 px in a 501 px window and a
+  `sips` center crop). Headless Chrome shoots at the load event, which an open stream does not
+  delay, so each page was shown in a same-origin frame holding an image the server sends 2.5 s
+  late; each page's height was measured first. `sips` reports every desktop file 1280 px wide
+  and every phone file 375 px wide.
+
+| State | Desktop | Phone | What it shows |
+|---|---|---|---|
+| Waiting | ![Waiting, desktop](screenshots/hearing-waiting-desktop.png) | ![Waiting, phone](screenshots/hearing-waiting-phone.png) | Arguments about to start: every card Waiting, with its model |
+| Speaking | ![Speaking, desktop](screenshots/hearing-speaking-desktop.png) | ![Speaking, phone](screenshots/hearing-speaking-phone.png) | One argument done, the next arriving (the cursor at its end) |
+| Retrying | ![Retrying, desktop](screenshots/hearing-retrying-desktop.png) | ![Retrying, phone](screenshots/hearing-retrying-phone.png) | An unreadable first answer: Retrying, the note, the discarded attempt folded away |
+| Rulings live | ![Rulings live, desktop](screenshots/hearing-rulings-live-desktop.png) | ![Rulings live, phone](screenshots/hearing-rulings-live-phone.png) | A judge has ruled (the verdict shows at once); the next judge is speaking |
+| Finished | ![Finished, desktop](screenshots/hearing-finished-desktop.png) | ![Finished, phone](screenshots/hearing-finished-phone.png) | Every ruling in its five parts, and the count of rulings, not a verdict |
+| Failed (advocate) | ![Failed (advocate), desktop](screenshots/hearing-advocate-failed-desktop.png) | ![Failed (advocate), phone](screenshots/hearing-advocate-failed-phone.png) | An advocate gave no argument: Failed, the others Stopped, the failed banner, no count |
+| Failed (refused key) | ![Failed (refused key), desktop](screenshots/hearing-auth-failed-desktop.png) | ![Failed (refused key), phone](screenshots/hearing-auth-failed-phone.png) | The key was refused: that judge Failed, the failed banner with the reason |
+| Not given | ![Not given, desktop](screenshots/hearing-not-given-desktop.png) | ![Not given, phone](screenshots/hearing-not-given-phone.png) | A judge gave no ruling; the hearing finished and the count says 1 not given |
+| Stopped | ![Stopped, desktop](screenshots/hearing-stopped-desktop.png) | ![Stopped, phone](screenshots/hearing-stopped-phone.png) | The app shut down: the stopped banner, the writing judge Stopped, no count |
+| Connection lost | ![Connection lost, desktop](screenshots/hearing-connection-lost-desktop.png) | ![Connection lost, phone](screenshots/hearing-connection-lost-phone.png) | The stream ended and the hearing is gone: the banner with Reload and Back to the case |
+| Not found | ![Not found, desktop](screenshots/hearing-not-found-desktop.png) | ![Not found, phone](screenshots/hearing-not-found-phone.png) | An unknown hearing id: the HTML not-found page (the API's 404s stay JSON) |
+
+- Keyboard focus, in a visible Chrome window driven over the DevTools protocol (key events go
+  through Chrome's own input): Tab goes Reload, Back to the case, the discarded attempt, then
+  each text box and its "Show all", in reading order; every stop showed the 3 px brass ring
+  (`:focus-visible` true). An empty text box is no tab stop. The arrow keys scrolled a text box
+  (scrollTop 0 to 160). Enter on "Show all" opened the box and set `aria-expanded="true"`.
+
+  ![The brass focus ring on a text box](screenshots/hearing-focus-ring.png)
+- No layout jumps: every card's position and size read four times a second through a full
+  paced hearing (`DEMO_PACE_S` 0.1, started with `curl -X POST /hearings`), at 1280 px (55
+  samples over 14.2 s) and at 375 px (51 samples over 13.2 s): no card's top or left moved and no
+  card changed size while text streamed. The first run did not pass: see B111.
+- Reduced motion: with `prefers-reduced-motion: reduce` emulated, the speaking card's cursor
+  has `animation-name: none`; without it, `caret-blink` 1 s.
+- Bugs found during the build and fixed in this PR: B110 (`display: grid` beat `hidden`), B111
+  (cards moved while others were writing), B112 (a finished ruling showed its verdict twice) and
+  B113 (stale words after a speaker or the hearing ended). B109 is fixed here too. All are
+  under "Open" in `docs/bug-report.md` as fixed in this PR, awaiting review.
+
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
   `outputs.py`, `hearing/events.py`, the engine and the runner, and fixed every difference in
@@ -314,7 +385,9 @@ the page itself (#68) and the speaker filter (#73).
   (above).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
-  checks): #68.
-- B101 (the mockup's fixed 60-second wait): #68.
+  checks): fixed in PR #PR_A, awaiting review.
+- B101 (the mockup's fixed 60-second wait): #76, the start form, where a refused start is shown.
 - The 15 s keep-alive check on the live site: step 13.
-- The screenshot of a real hearing for the README (B41): after #68.
+- The screenshot of a real hearing for the README (B41): added in PR #PR_A (a finished demo
+  hearing).
+- B110-B113: fixed in PR #PR_A, awaiting review.

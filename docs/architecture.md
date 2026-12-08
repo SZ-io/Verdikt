@@ -246,8 +246,8 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
 ## 5. Records and events
 
 Both are frozen Pydantic models (`hearing/records.py`, `hearing/events.py`), so they convert to
-plain data and back. Step 9 will save them and step 10 will send them to the browser in that
-form.
+plain data and back. The stream sends the events to the browser in that form, and the hearing
+page draws them (section 8); step 9 will save them.
 
 **The record.** `run_hearing` returns one `HearingResult`:
 
@@ -267,7 +267,8 @@ that produced the reply, with the waits between the client's own retries left ou
 `UsageRecord.client_attempts` says which of the client's attempts that was (1 when it did not
 retry). These are the client's attempts within one call, not the engine's: each `AttemptRecord`
 is one call the engine made. `AttemptRecord.latency_s` is the engine's own measure of that whole
-call, retry waits included. The hearing page, planned for #68, will show the usage's.
+call, retry waits included. The hearing page shows the usage's, added up per speaker over
+every call (failed ones included), and marks the cost incomplete when a call reported none.
 
 The rulings stay separate in the record. The count is computed in code, never merged into a
 verdict ([ADR 0004](adr/0004-rulings-never-merged.md)).
@@ -370,13 +371,15 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
 | page | `test_page_data.py`, `test_hearing_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the event fixtures; the page-file checks |
+| page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
 | architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |
 | demos | `test_fake_demo.py`, `test_hearing_demo.py`, `test_lineup_demo.py`, `test_prompts_demo.py` | Each offline demo runs and prints what it should |
 
 CI ([`ci.yml`](../.github/workflows/ci.yml)) has three jobs: `test` (ruff lint, format check,
-pytest with junk settings), `docker` (build the image, start it, check `/healthz`) and
+pytest with junk settings, then `node --test tests/js/` on the Node version in `.node-version`),
+`docker` (build the image, start it, check `/healthz`) and
 `secrets` (gitleaks over the whole history).
 
 ## 7. Planned work and where it plugs in
@@ -384,12 +387,11 @@ pytest with junk settings), `docker` (build the image, start it, check `/healthz
 The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. File names below
 are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
-- **Step 10, the hearing page (live, in demo mode).** The routes and the live stream are built
-  (section 4), with no change to the engine or the runner, and so are the page foundations
-  (section 8: templates, tokens, labels and their checks). Still to come: the page at
-  `/hearings/<id>` and its start form (#68), which open the stream with the browser's
-  `EventSource` and fill the page by the event-to-page contract in
-  [`docs/design/hearing-page.md`](design/hearing-page.md).
+- **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
+  the hearing page at `/hearings/<id>` (section 8, #68) are built, with no change to the engine
+  or the runner. Still to come: the start form on the home page (#76), which posts to
+  `/hearings`, shows a refused start (503, with the wait from `Retry-After`) and opens the new
+  hearing's page; then a speaker filter (#73).
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without
@@ -426,7 +428,30 @@ The foundations come from #72; the hearing page from #68.
 - **Look:** `static/tokens.css` defines every color, font family (system stacks only), font size,
   spacing value and radius as a CSS variable; dark theme only. `static/page.css` uses only those
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
-  where variables do not work.
+  where variables do not work. Brass is the focus ring and also a text color: the verdict and
+  "Show all" (with its own contrast pair).
+- **The renderer** (`static/js/hearing/`, ES modules, no build step). Four pure modules decide
+  everything the page shows and touch no browser object: `state.js` (the starting state, from
+  the page data), `handlers.js` (one handler per event type, all 13), `reducer.js` (`apply`, and
+  `streamClosed` for a stream that ends before a final event) and `view.js` (each card's view,
+  the page's view and the announcements, every word from `labels.py`). Three browser modules only
+  carry out what those decide: `stream.js` opens the `EventSource` with one listener per event
+  type and closes it after the final event; `render.js` writes the views with `textContent`,
+  classes, `hidden` and `createElement`, appends new text as a tail and follows it unless the
+  reader scrolled up; `main.js` wires them and holds no rules. What each event does to a card is
+  the event-to-page contract in [`docs/design/hearing-page.md`](design/hearing-page.md).
+- **Replay equals live.** Each event is applied once, by its index (the stream's event id): an
+  index already applied changes nothing, an unknown event type changes nothing, and the state
+  is plain data. So a reconnect, a replay of an ended hearing and a live hearing give the same
+  page, and two speakers cancelled at the same moment give the same page in either order. The
+  Node tests check this against the event fixtures (section 6).
+- **Connection lost.** The browser reconnects by itself and sends the last index it saw. Only a
+  stream the browser closes for good (a non-200 answer, for example a 404 after a restart) shows
+  the connection-lost banner; the page cannot know why, so it says only that.
+- **No layout jumps.** The text boxes have a fixed height, and every part that appears while
+  others are still writing (the usage line, "Show all", a judge's verdict and its note) keeps
+  its space while hidden (`.keep-space`); the state label has a fixed width. A paced hearing in
+  Chrome moved no card at 1280 or 375 px (B111).
 - **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
 
 | Rule | Enforced by |
@@ -441,6 +466,7 @@ The foundations come from #72; the hearing page from #68.
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
 | Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
 | Every check reads files in subfolders (`static/js/hearing/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` in the same file |
+| The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in
 section 1. The checks added with the hearing page (#68) also have a test that swaps the check for

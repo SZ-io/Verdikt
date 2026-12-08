@@ -375,7 +375,7 @@ It works offline and costs nothing. It prints:
 
 - Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
   hearing.
-- Choosing the mode on the website's page (step 10, the hearing page). The web address that
+- Choosing the mode on the website's page (the start form, #76). The web address that
   starts a hearing already takes the mode (see "Starting and following a hearing from the web").
   A visitor cannot choose the single model.
 
@@ -776,8 +776,8 @@ done, the count, the end. Text is sent straight away, before it is checked, and 
 marked with its try number. If that try then fails, a reader simply drops its text. The engine
 never waits for whoever is listening, so a slow or broken page cannot hold up a hearing. These
 reports already reach a browser, one by one (see "Starting and following a hearing from the
-web"). The live page that shows them is the rest of step 10; its design, with pictures, is in
-[`design/hearing-page.md`](design/hearing-page.md).
+web"), and the hearing page draws them (see "Watching a hearing"); its design, with pictures, is
+in [`design/hearing-page.md`](design/hearing-page.md).
 
 ### Try it yourself
 
@@ -797,8 +797,9 @@ picks another seed.
 
 ### Not built yet
 
-- The live hearing page (step 10). Running a hearing in the background, and starting and
-  following it through web addresses, are built (see the next two sections).
+- Starting a hearing from the website (the start form, #76). Running a hearing in the
+  background, following it through web addresses and watching it on its own page are built
+  (see the next sections).
 - Saving hearings (step 9).
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
@@ -864,8 +865,8 @@ the app stops, it closes them again, after the hearings have stopped.
 
 ### Not built yet
 
-- The page to start and follow a hearing (step 10). The web addresses it uses are built (see
-  the next section).
+- A button to start a hearing from the website (the start form, #76). The web addresses and the
+  page that follows a hearing are built (see the next sections).
 - Saving hearings, so they survive a restart (step 9).
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
 
@@ -874,8 +875,8 @@ the app stops, it closes them again, after the hearings have stopped.
 ### What it is
 
 Two web addresses let a browser use the runner. One starts a hearing; the other sends that
-hearing's events to the browser as they happen. The page that uses them comes later in step
-10 (#68). The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
+hearing's events to the browser as they happen. The hearing page uses them (see "Watching a
+hearing"). The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
 
 ### Starting a hearing
 
@@ -936,7 +937,7 @@ before a new version goes live can be cut off this way.
 
 ### Not built yet
 
-- The hearing page with the start form (the rest of step 10).
+- The start form on the home page (#76), the last part of step 10 besides the speaker filter.
 - Limits per visitor and a limit on open streams (step 11).
 - Checking the 15-second keep-alive on the live site, with real models whose judges think long
   enough (step 13).
@@ -945,7 +946,7 @@ before a new version goes live can be cut off this way.
 
 ### What it is
 
-Before the hearing page is built, its groundwork is laid on the home page. The home page shows
+Before the hearing page was built, its groundwork was laid on the home page. The home page shows
 the same things as before (the case number, the title, the charge sheet, the agreed facts and
 the question), now in the dark theme of the hearing page's design. Nothing it does changed.
 
@@ -963,7 +964,7 @@ fonts already on the visitor's device, so nothing has to download before the tex
 Each page is built from the same frame: one base layout holds what every page shares (the
 title, the stylesheets, the settings that make it fit a phone screen). Inside it go small
 reusable pieces, called partials: one for the case header and one for the charge sheet, facts
-and question. The hearing page (#68) will reuse them and add its own. The words on the pages,
+and question. The hearing page reuses them and adds its own. The words on the pages,
 such as "Charge sheet" or "Hearings are not available yet.", are kept together in one place,
 [`src/verdikt/labels.py`](../src/verdikt/labels.py).
 
@@ -984,7 +985,98 @@ Each check is also run on a deliberately bad example, to prove it would catch th
 
 ### Not built yet
 
-- The hearing page itself, with the start form (#68), and the speaker filter (#73).
+- The start form (#76) and the speaker filter (#73).
+
+## Watching a hearing (the hearing page)
+
+### What it is
+
+Every hearing has its own page, at `/hearings/<id>`. It shows the hearing as it happens: the four
+characters write their arguments, then the three judges write their rulings, and the words appear
+on the page as the models produce them. The page is the case header, a status line, an
+"Arguments" section with one column per side, a "Rulings" section with the three judges, and, at
+the end, the count of the rulings. Nothing has to be installed and nothing is built in advance:
+the server sends the page with every card already in place, and a small script fills it in. The
+start button on the home page comes next (#76); until then a hearing is started through its web
+address.
+
+### One card per speaker
+
+Each speaker has a card with their name, their side and their role, the model that speaks for
+them, and the text they write. A card is always in one of seven states, and every state is
+written on the card as a word, not shown by color alone:
+
+- **Waiting**: their turn has not come (the judges wait for all four arguments).
+- **Speaking**: their words are arriving now, with a blinking cursor at the end.
+- **Retrying**: their answer could not be read, or the call failed; they are asked again, by the
+  same model or by a spare. The text that was not used is kept, folded away and struck through.
+- **Done**: an argument is in, or a judge has ruled; a judge's verdict shows at once.
+- **Failed**: the speaker gave no answer, and the hearing could not go on.
+- **Not given**: a judge gave no ruling. The hearing goes on without it.
+- **Stopped**: the hearing ended while this speaker was writing.
+
+Under each card's model is what that speaker used: the words read and written (tokens), the cost
+and the time taken, added up over every call, failed ones included. In demo mode the cost says
+"simulated". If a model was swapped, the card shows the old model and the new one.
+
+When the hearing finishes, each judge's ruling is laid out in the case pack's five parts: verdict,
+main principle, reasons, strongest objection and doubt. Below the rulings comes the **count of the
+rulings**, for example "1 justified, 2 not justified, 0 not given", under the heading "Count of
+rulings (not the court's verdict)". It is a plain count, computed in code. The three rulings are
+never merged into one verdict, and the page names no winner.
+
+### When things go wrong
+
+- **The hearing failed**: a red banner says why (an advocate gave no argument, or the model
+  service refused the key or ran out of credit), and there is no count.
+- **The hearing stopped**: the site shut down mid-hearing; a banner says so.
+- **Connection lost**: if the page loses the hearing for good, for example after the site
+  restarted, a banner says so and offers to reload the page. The page cannot know more than
+  that, so it does not guess. A short break is not a problem: the browser reconnects by itself
+  and the page carries on where it was.
+
+### Live or afterwards: the same page
+
+The page builds itself from the hearing's events, one by one, each with its number. An event it
+already has is skipped. So opening the page halfway through, reloading it, or opening it after the
+hearing ended all give exactly the same page as watching from the start; an ended hearing simply
+fills in at once. Tests check this against six real recorded hearings, including feeding every
+event twice and starting again from random earlier points.
+
+### Easy to use
+
+- **Keyboard:** every control can be reached with Tab, in reading order, and shows a clear brass
+  outline when it has the focus; a long text can be scrolled with the arrow keys.
+- **Screen readers** hear short announcements ("Jon Snow: argument done.", a judge's verdict, the
+  end), never the streaming text itself.
+- **Nothing jumps:** text arrives inside boxes of a fixed height, and every line that appears
+  later already has its space kept, so the cards never move while you read.
+- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking.
+- **Phones:** the columns stack into one.
+- **Without JavaScript** the page says it needs JavaScript to follow the hearing.
+
+### How the script is built
+
+The script is split into small files. Four of them decide everything the page shows and never
+touch the browser, so they can be tested with Node, a program that runs JavaScript outside the
+browser; three small files then write the result into the page. The script writes text only as
+text, never as HTML, so nothing a model writes can turn into part of the page. There is no
+framework and no build step. The details are in [`architecture.md`](architecture.md#8-front-end).
+
+### Try it yourself
+
+```sh
+uv run uvicorn verdikt.main:app --reload
+curl -s -X POST localhost:8000/hearings -H 'content-type: application/json' -d '{"mode":"multi"}'
+```
+
+Open the `url` from the reply (`/hearings/<id>`) in a browser. With `DEMO_PACE_S=0.1` set, the
+text arrives piece by piece, as on the live site.
+
+### Not built yet
+
+- The start form on the home page (#76) and the speaker filter (#73).
+- Reopening a hearing after the site restarts (step 9).
 
 ## How the code is organized (folders by job)
 

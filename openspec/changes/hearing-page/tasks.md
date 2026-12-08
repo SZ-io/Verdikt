@@ -157,27 +157,27 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 10. Docs, verification, follow-ups and review
 
-- [ ] 10.1 docs/architecture.md:
+- [x] 10.1 docs/architecture.md:
   - section 8 gets the renderer (the pure modules and the browser modules), the event-to-page contract (pointing to the design doc table) and replay equals live;
   - section 7 says the page is built and the start form is next (#76);
   - section 5's line "The hearing page, planned for #68" becomes present tense.
 
   Verify: no "planned" or "will" remains about what this PR built (`grep`).
-- [ ] 10.2 docs/how-it-works.md, docs/roadmap.md and the README:
+- [x] 10.2 docs/how-it-works.md, docs/roadmap.md and the README:
   - how-it-works gets a plain-language section on the hearing page: what a visitor sees, live and on replay, the states, and the count that is not a verdict;
   - the roadmap's step 10 row gets this PR, with #76 and #73 as next;
   - the README updates "What's built" and the JS tests.
 
   Verify: a stale-words search (`planned`, `next`, `will`, test counts) across README, docs and CLAUDE.md finds nothing stale.
-- [ ] 10.3 docs/verification/step-10-hearing-page.md gets a "Hearing page (#68, PR #<N>)" section, and the verification index row is updated. The section holds:
+- [x] 10.3 docs/verification/step-10-hearing-page.md gets a "Hearing page (#68, PR #<N>)" section, and the verification index row is updated. The section holds:
   - the PR #75 live check, from `~/verdikt-scratch/pr75-live-check/check.txt`: GET / 200 with both stylesheets and the dark color-scheme; both CSS files 200 `text/css` and byte-identical to main; `style.css` 404;
   - the test counts (Python and Node);
   - the screenshots, and the keyboard, layout and motion notes;
   - "Merge: see PR #<N>".
 
   Verify: every screenshot link resolves.
-- [ ] 10.4 Add "Content-Security-Policy header" to the step 11 issue's body (#29, "Step 11: Limits"): a CSP that allows only same-origin scripts and styles, now that the page's JS is in static files only. Verify: `gh issue view 29` shows the item.
-- [ ] 10.5 docs/bug-report.md: log any bug found during the build with "Fix at"; B109 is marked fixed (4.5). Verify: the entries are present.
+- [x] 10.4 Add "Content-Security-Policy header" to the step 11 issue's body (#29, "Step 11: Limits"): a CSP that allows only same-origin scripts and styles, now that the page's JS is in static files only. Verify: `gh issue view 29` shows the item.
+- [x] 10.5 docs/bug-report.md: log any bug found during the build with "Fix at"; B109 is marked fixed (4.5). Verify: the entries are present.
 - [ ] 10.6 Independent fresh-session review, with the review prompt from status.md. Fix the findings, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
 
 ## Workflow follow-up
