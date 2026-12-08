@@ -61,7 +61,7 @@ Before each commit: `uv run ruff check . && uv run ruff format --check . && uv r
 
 ## 4. Checks on the page files
 
-- [x] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
+- [ ] 4.1 Let the page-file walkers in `tests/test_page_style.py` (`style_files`) and `tests/test_prompts.py` (`page_files`, `PAGE_TEXT_FILES`) take the folder as an argument, defaulting to the real one. Add a subfolder test (D7):
   - `tmp_path/js/hearing/bad.js` holds an `innerHTML`, a color, a `.style` and a speaker id;
   - `tmp_path/partials/sub/bad.html` holds an `onclick`;
   - each check reports its sample.
