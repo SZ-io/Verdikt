@@ -39,10 +39,18 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   [step-10-hearing-page.md](step-10-hearing-page.md) ("Live checks"), with its two screenshots.
 
 ## Review
-- Independent review of PR #86: to do.
+- Independent review of PR #86: one finding, B132 (Low, docs only: PR #81's live-check entry
+  said more than its two screenshots show). B50 and B131 confirmed fixed; all four refused
+  states are also refused when loaded from JSON and inside a saved `hearing_finished` event.
+  B132 fixed in PR #86 (the entry says which parts are the owner's report, issue #82, and each
+  screenshot is captioned by what it shows).
+- Re-check of PR #86 (Sonnet): B132 confirmed fixed; no new findings. Ready to merge.
+- Safari check: not needed (no change to the pages in this PR).
 
 ## Open items carried forward
-- B50: fixed in PR #86; ticked only after the re-check confirms it.
+- B50: fixed in PR #86, confirmed by the review.
 - B131 (how-it-works still listed the checked answers and the count on the website as not
-  built): found in this PR's build and fixed in PR #86; ticked only after the re-check confirms it.
+  built): found in this PR's build, fixed in PR #86, confirmed by the review.
+- B132 (the live-check entry said more than its screenshots show): fixed in PR #86, confirmed by
+  the re-check.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
