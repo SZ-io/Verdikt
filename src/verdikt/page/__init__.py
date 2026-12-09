@@ -10,6 +10,8 @@ The package is split by job:
   build_not_found_data.
 - start.py: build_start_data (the home page's start form: modes, default mode, start URL, words).
 - avatars.py: the avatar file for a speaker, if there is one, and the initials shown otherwise.
+- static_files.py: NoCacheStaticFiles, the /static mount, whose replies say Cache-Control:
+  no-cache, so a returning visitor gets each file again after a deploy (B125).
 
 Import from the package (`from verdikt.page import build_page_data`); the files are details.
 """
@@ -17,9 +19,12 @@ Import from the package (`from verdikt.page import build_page_data`); the files 
 from verdikt.page.avatars import AVATARS_DIR, find_avatar, initials_for
 from verdikt.page.data import build_not_found_data, build_page_data
 from verdikt.page.start import build_start_data
+from verdikt.page.static_files import STATIC_CACHE_CONTROL, NoCacheStaticFiles
 
 __all__ = [
     "AVATARS_DIR",
+    "STATIC_CACHE_CONTROL",
+    "NoCacheStaticFiles",
     "build_not_found_data",
     "build_page_data",
     "build_start_data",
