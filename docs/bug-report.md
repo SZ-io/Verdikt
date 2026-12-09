@@ -159,6 +159,12 @@ Bugs we found and how we fixed them.
   Problem: "No." is always read as the abbreviation for "number", so "No. Jon murdered his queen. ..." counts as one sentence.
   Fix: treat "No." as an abbreviation only when a digit follows ("No. 5").
   Note: confirmed by the review of PR #47 ("No. Jon murdered his queen. ..." now counts as two sentences and "No. 5 on the list ..." as one; the new test fails on main and passes here). This also closes the gap noted under B35.
+- [x] **B50. A ParseResult can hold contradictory states.**
+  Found: pre-step-8 audit. Fix at: before step 9.
+  Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
+  Fix: validate that a result with errors has no answer and one without errors has an answer.
+  Fixed: PR #86.
+  Note: confirmed by the review of PR #86 (all four refused states, both and neither, an answer in the other format and a code in the wrong list, are refused from Python, from `model_validate` and from `model_validate_json`, and inside a saved `hearing_finished` event; with the validator removed, the four new refusal tests fail; parser and fixtures unchanged).
 - [x] **B51. Five behaviors the specs promise have no test.**
   Found: pre-step-8 audit. Fixed in: PR #47.
   Problem: untested: a list item over its word guide (a warning), an empty list item (an error), the "between X and Y" count message, pools with too few different models, and Lineup.model_for with an unknown entity.
@@ -599,6 +605,12 @@ Bugs we found and how we fixed them.
   Problem: docs/verification/step-10-hearing-page.md:768-769 lists "B128 (the hidden side column still showed): fixed in PR #81, open until the review confirms it." The review confirmed it (docs/bug-report.md, B128 in Fixed, commit 2979cbe), and the same file's line 619 records B129 as fixed in this PR, so the list contradicts the bug report. Low (docs only).
   Fix: say B128 and B129 are fixed in PR #81 and confirmed by the review and the re-check.
   Fixed: PR #81 (final round; owner approved skipping a re-check for this one-line docs fix and checked the diff).
+- [x] **B131. how-it-works still lists showing the checked answers and the count on the website as not built.**
+  Found: build of PR #86. Fix at: PR #86.
+  Problem: "Reading the answers back", "Not built yet", says "Showing the checked answers and the count on the website." The hearing page (step 10, PR #77) shows the rulings in their five parts and the count. Low, docs only.
+  Fix: remove that line.
+  Fixed: PR #86.
+  Note: confirmed by the review of PR #86 (the line is gone from "Not built yet"; a note there points to "Watching a hearing").
 
 ## Open
 
@@ -612,10 +624,6 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
-- [ ] **B50. A ParseResult can hold contradictory states.**
-  Found: pre-step-8 audit. Fix at: before step 9.
-  Problem: nothing stops a result that has errors and also an answer, or no errors and no answer. Stored hearings (step 9) would load such a result without complaint.
-  Fix: validate that a result with errors has no answer and one without errors has an answer.
 - [ ] **B71. Some prompt text and code names use British spelling.**
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
@@ -624,7 +632,7 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
-- [ ] **B131. how-it-works still lists showing the checked answers and the count on the website as not built.**
-  Found: build of PR #86. Fix at: PR #86.
-  Problem: "Reading the answers back", "Not built yet", says "Showing the checked answers and the count on the website." The hearing page (step 10, PR #77) shows the rulings in their five parts and the count. Low, docs only.
-  Fix: remove that line.
+- [ ] **B132. Step 10's live-check entry says more than its two screenshots show.**
+  Found: review of PR #86. Fix at: PR #86, before merge.
+  Problem: docs/verification/step-10-hearing-page.md:648-652 links "[the `page.css` response headers](screenshots/hearing-live-check-cache-headers.png)" and "[the filter buttons on the live site](...filters-desktop.png)". The headers screenshot shows `Cache-Control: no-cache`, `cf-cache-status: DYNAMIC` and Date 18:01:50 GMT, but not the URL or file name, so it does not show that the response was `page.css`. The filters screenshot shows a finished multi-model demo hearing with the four filter buttons, but no address bar, so it does not show the live site, Safari, or that the buttons showed "right away". Those parts are the owner's report (issue #82), not what the pictures show. Low, docs only.
+  Fix: say the file, the browser, the site and "right away" come from the owner's report, and caption the screenshots by what they show (for example "a response's headers, 18:01:50 GMT" and "the filter buttons on a finished demo hearing").
