@@ -192,7 +192,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
 
 ## 8. Review
 
-- [ ] 8.1 Open the PR ("Closes #76") with CI green (test with Node, docker, secrets). Verify: `gh pr checks` is all green.
+- [x] 8.1 Open the PR ("Closes #76") with CI green (test with Node, docker, secrets). Verify: `gh pr checks` is all green.
 - [ ] 8.2 Independent fresh-session review with the review prompt in docs/status.md. Fix the findings in docs/bug-report.md, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
 
 ## Workflow follow-up
