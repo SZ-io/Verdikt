@@ -8,7 +8,7 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
 
 ## 1. Issue, words and page data
 
-- [ ] 1.1 With the owner's OK, update #73's body with `gh issue edit 73`:
+- [x] 1.1 With the owner's OK, update #73's body with `gh issue edit 73`:
   - each side keeps its place, and Judges moves the Rulings row up;
   - the count, status line, banners and totals are never hidden;
   - the scroll-follow fix;
@@ -17,11 +17,11 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
   - the new `filter.js`.
 
   Verify: `gh issue view 73` shows the new wording.
-- [ ] 1.2 `labels.py`: add a "The speaker filter (#73)" group with `filter_label`, `filter_everyone`, `filter_defense`, `filter_prosecution` and `filter_judges` (design D1). Verify:
+- [x] 1.2 `labels.py`: add a "The speaker filter (#73)" group with `filter_label`, `filter_everyone`, `filter_defense`, `filter_prosecution` and `filter_judges` (design D1). Verify:
   - a new test in `tests/test_page_data.py` checks that every seat in `CASE.seats` has a `filter_<seat>` field, and fails when one is removed (try it);
   - the name and speaker-id checks in `tests/test_prompts.py` pass.
-- [ ] 1.3 `page/data.py`: add `"filters": ["everyone", *seats, "judges"]` to `build_page_data` (D1). Verify: a test in `tests/test_page_data.py` checks the list against `CASE.seats`, with `everyone` first and `judges` last.
-- [ ] 1.4 Regenerate `tests/data/events/page-data.json` with `uv run python tests/make_event_fixtures.py`. Verify:
+- [x] 1.3 `page/data.py`: add `"filters": ["everyone", *seats, "judges"]` to `build_page_data` (D1). Verify: a test in `tests/test_page_data.py` checks the list against `CASE.seats`, with `everyone` first and `judges` last.
+- [x] 1.4 Regenerate `tests/data/events/page-data.json` with `uv run python tests/make_event_fixtures.py`. Verify:
   - `tests/test_event_fixtures.py` passes;
   - `git diff --stat tests/data/events/` lists only `page-data.json`;
   - its diff shows only the new words and `filters`.
