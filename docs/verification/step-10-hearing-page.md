@@ -355,7 +355,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   `docs/bug-report.md`, confirmed by the re-checks.
 
 ### Start form (#76, PR #78)
-- 932 Python tests pass offline (908 on main), and 102 Node tests (67 on main; `node --test
+- 953 Python tests pass offline (908 on main), and 104 Node tests (67 on main; `node --test
   tests/js/`, Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`.
   CI at merge: see PR #78. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
   the runner and the stream routes are unchanged; `index()` in `main.py` passes the start data.
@@ -425,6 +425,39 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 - B101 (the mockup's fixed "about 60 seconds"): the start form shows the wait from
   `Retry-After`, and the mockup's busy state now says 30 seconds with a note that 30 is an
   example from the header. No new bugs were found in the build.
+- **After the review (B119-B122, all fixed in this PR):**
+  - B119 (Firefox can keep the start button disabled after a reload): the form and the button
+    carry `autocomplete="off"`, and `startForm` writes the idle view on load (enabled, idle
+    label, banner and status empty). Tests: `test_the_browser_restores_no_form_state` and the
+    Node test "a first load writes the idle view over a restored state". Not tested in Firefox:
+    it is not installed on the build machine.
+  - B120 (the empty alert region was `display: none`): the `role="alert"` region has no box of
+    its own and is never `display: none`; its banners have margin, padding and border 0 while
+    empty, so it takes no space. Test: `test_the_empty_alert_region_takes_no_space_and_stays_in_the_tree`,
+    with bad samples. Checked in headless Chrome through the DevTools accessibility tree: on load
+    the reviewed commit (8348e79) had no alert node in the tree, the fix has one; the region is
+    0 px tall in both.
+  - B121 (no test for the label swap's CSS): `test_the_label_swap_keeps_the_size` reads the
+    inline grid, `grid-area: 1 / 1` and the visibility swap, with bad samples and a test that
+    fails when each of the five rules is removed. CSS checks only; the swap itself was already
+    measured in the browser (the button's box while "Starting…", above).
+  - B122 (a new try near the page's end made the button jump): a new try moves the banner into
+    an invisible, `aria-hidden` copy in the same grid cell, which keeps its space until the next
+    reply replaces it; the live banner is still emptied, so the next one is announced. Tests: the
+    Node tests "a new try hides the old banner", "the next banner takes the old banner's place"
+    and "a new try clears the banner", and `test_a_new_try_keeps_the_old_banners_space` with a
+    test per rule removed and a collapsing-copy sample. Checked in headless Chrome at 375 x 740,
+    the page scrolled to its end, a 503, then a second tap with the reply held: the reviewed
+    commit moved the button 77 px down the screen (top 603.1 to 680.1, page 2571 to 2470 px,
+    scrollY 1807 to 1730), the fix moved it 0 px (top 603.1, page 2571 px, scrollY 1807 both
+    times).
+  - Each new test was checked in a scratch copy outside the repo, with its fix undone one part
+    at a time (14 undos: each `autocomplete`, the load render, `display: none` or padding back on
+    the empty banner, each label-swap rule, the old banner dropped by `begin`, not written by
+    `main.js`, not hidden, collapsed, or not sharing the cell): every undo made at least one test
+    fail, and the untouched copy passed all tests.
+  - The 29 browser checks above were run again on the fix: 29 of 29 passed, with the same button
+    boxes, banner position and page heights (1957 px desktop, 2470 px phone).
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -488,6 +521,10 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   model line). Both fixed in PR #77.
 - Second re-check of PR #77: passed (ready to merge), no new findings. B117 and B118 confirmed
   fixed and moved to "Fixed" in `docs/bug-report.md`. 908 pytest and 67 Node tests.
+- Independent review of PR #78: not ready, four findings, all fixed in PR #78 and awaiting the
+  re-check (details in the start form section above): B119 (Firefox can keep the start button
+  disabled after a reload), B120 (the empty alert region was `display: none`), B121 (no test for
+  the CSS of the label swap) and B122 (a new try near the end of the page made the button jump).
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -499,7 +536,8 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
   checks): fixed in PR #77, confirmed by the re-check.
-- B101 (the mockup's fixed 60-second wait): done in PR #78, awaiting its review.
+- B101 (the mockup's fixed 60-second wait): done in PR #78, awaiting the re-check.
+- B119-B122 (the review of PR #78): fixed in PR #78, awaiting the re-check.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
