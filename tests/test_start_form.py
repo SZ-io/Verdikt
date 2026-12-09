@@ -227,6 +227,84 @@ def test_the_hiding_class_keeps_the_space():
     assert "display" not in rule
 
 
+# --- The CSS the start form depends on (B121) ---------------------------------------
+
+
+def css_rules(css: str) -> dict[str, dict[str, str]]:
+    """Each selector's declarations, outside and inside @media, with comments dropped."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules: dict[str, dict[str, str]] = {}
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        pairs = [d.split(":", 1) for d in body.split(";") if ":" in d]
+        declarations = {name.strip(): " ".join(value.split()) for name, value in pairs}
+        for selector in selectors.split(","):
+            rules.setdefault(" ".join(selector.split()), {}).update(declarations)
+    return rules
+
+
+def drop_rule(css: str, selector: str) -> str:
+    """The CSS, comments dropped, without the rule (or the selector, in a list) named this."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out = css
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        names = [" ".join(s.split()) for s in selectors.split(",")]
+        if selector in names:
+            kept = [n for n in names if n != selector]
+            out = out.replace(
+                selectors + "{" + body + "}", (", ".join(kept) + " {" + body + "}") if kept else ""
+            )
+    assert out != css, selector
+    return out
+
+
+LABEL_SWAP = {
+    ".start-button": ("display", "inline-grid"),
+    ".start-label": ("grid-area", "1 / 1"),
+    ".start-label-busy": ("visibility", "hidden"),
+    ".start-button.is-busy .start-label:not(.start-label-busy)": ("visibility", "hidden"),
+    ".start-button.is-busy .start-label-busy": ("visibility", "visible"),
+}
+
+
+def label_swap_problems(css: str) -> list[str]:
+    """B121: both labels share one grid cell, and only the one in use is visible."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} lacks {name}: {value}"
+        for selector, (name, value) in LABEL_SWAP.items()
+        if rules.get(selector, {}).get(name) != value
+    ]
+    # A label taken out of the layout would change the button's size or never show.
+    problems += [
+        f"{selector} sets display"
+        for selector in list(LABEL_SWAP)[1:]
+        if "display" in rules.get(selector, {})
+    ]
+    return problems
+
+
+def test_the_label_swap_keeps_the_size():
+    assert label_swap_problems(PAGE_CSS.read_text()) == []
+
+
+@pytest.mark.parametrize("selector", list(LABEL_SWAP))
+def test_the_label_swap_check_fails_without_each_rule(selector):
+    assert label_swap_problems(drop_rule(PAGE_CSS.read_text(), selector))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".start-button { display: inline-flex; }",
+        ".start-label { grid-area: auto; }",
+        ".start-label-busy { display: none; }",
+    ],
+)
+def test_the_label_swap_check_catches_bad_samples(bad):
+    # A later rule wins in CSS, so a bad rule added after the real ones must be caught.
+    assert label_swap_problems(PAGE_CSS.read_text() + "\n" + bad)
+
+
 # --- The case spec's home page ----------------------------------------------------------------
 
 
