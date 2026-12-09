@@ -55,7 +55,7 @@ CSS_FILES_BUT_TOKENS = [path for path in CSS_FILES if path != "static/tokens.css
 HTML_FILES = style_files(".html")
 JS_FILES = style_files(".js")
 # The hearing page's modules (#68): the checks must read them, in their subfolder.
-HEARING_MODULES = ("state", "handlers", "reducer", "view", "stream", "render", "main")
+HEARING_MODULES = ("state", "handlers", "reducer", "view", "filter", "stream", "render", "main")
 HEARING_JS = [f"static/js/hearing/{name}.js" for name in HEARING_MODULES]
 # The start form's modules on the home page (#76).
 START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]

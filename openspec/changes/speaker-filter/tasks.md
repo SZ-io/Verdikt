@@ -44,11 +44,11 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
 
 ## 3. The pure module
 
-- [ ] 3.1 Write `static/js/hearing/filter.js` (D2): `DEFAULT_FILTER`, `filterView(pageData, choice)` and `placeOnShow({live, following, finishedWhileHidden})`. No browser objects, no seat names. Verify:
+- [x] 3.1 Write `static/js/hearing/filter.js` (D2): `DEFAULT_FILTER`, `filterView(pageData, choice)` and `placeOnShow({live, following, finishedWhileHidden})`. No browser objects, no seat names. Verify:
   - add `filter.js` to `PURE` in `tests/js/hearing/pure.test.js` and to `HEARING_MODULES` in `tests/test_page_style.py`;
   - both pass;
   - the JS checks (no unsafe calls, no `.style`, no speaker ids) pass on it.
-- [ ] 3.2 Write `tests/js/hearing/filter.test.js`, using `tests/data/events/page-data.json` and the event fixtures:
+- [x] 3.2 Write `tests/js/hearing/filter.test.js`, using `tests/data/events/page-data.json` and the event fixtures:
   - each of the four choices: the pressed flags (exactly one) and what is hidden ("Defense", "Prosecution", "Judges", "Everyone");
   - "An unknown choice means Everyone" (`"nope"`, `undefined`, `""`);
   - "Never hidden": `filterView` has no key for the status line, banners, count or totals;
