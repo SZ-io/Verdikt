@@ -633,7 +633,7 @@ place. With the speaker filter (PR #81), step 10 is done.
 - **The owner's Safari check, locally on the branch before merge:** passed. The filters on a
   live hearing and on a finished one, each side in its own place (Defense left, Prosecution
   right), the phone width, and Tab with the focus ring were all fine. Not tested in Firefox. The
-  check on the live site after this PR's deploy is the placeholder under "Live checks".
+  check on the live site after this PR's deploy is under "Live checks" (recorded in PR #86).
 
 ### Live checks
 - **PR #78's live check (the start form), 9 Dec, about 18:30 (UTC+2):** `curl -X POST /hearings`
@@ -645,9 +645,12 @@ place. With the speaker filter (PR #81), step 10 is done.
 - **PR #80's live check, 9 Dec, the owner's normal Safari, cache not emptied:** every static file
   came back 304; `page.css` had `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`. The
   owner kept screenshots.
-- **After this PR's deploy:** to do. In the owner's normal Safari, without a Private window and
-  without emptying caches, the hearing page shows the new look (the filter buttons) right after
-  the deploy. Recorded in the next PR, since it cannot be part of the PR it checks.
+- **PR #81's live check, 9 Dec, 20:01 (UTC+2), recorded in PR #86:** done. As the owner
+  reported it (issue #82): on the live site, the owner's normal Safari (no Private window, caches
+  not emptied) showed the four filter buttons right away on a finished demo hearing, and
+  `page.css` returned `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`. Screenshots:
+  [response headers reported by the owner as page.css's](screenshots/hearing-live-check-cache-headers.png)
+  and [the four filter buttons on a finished demo hearing](screenshots/hearing-live-check-filters-desktop.png).
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -782,8 +785,8 @@ place. With the speaker filter (PR #81), step 10 is done.
   finishing): fixed in PR #81, confirmed by the re-check of PR #81.
 - B130 (this list still called B128 open): fixed in PR #81's final round, no re-check (owner's
   decision; the owner checked the diff).
-- PR #81's live check (the new look in a normal Safari right after the deploy): after merge, in
-  the next PR.
+- PR #81's live check (the new look in a normal Safari right after the deploy): done, recorded
+  in PR #86 ("Live checks" above).
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
   "Advocate arguments in labeled parts".

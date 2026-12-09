@@ -117,7 +117,7 @@ on the live site takes about 14 seconds.
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
-| 9 | Saving hearings | Planned |
+| 9 | Saving hearings | In progress (the B50 fix, #82; then saving, reopening and export, and the past hearings page) |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |

@@ -510,6 +510,66 @@ def test_loading_an_unknown_format_is_a_clear_error(result):
         ParseResult.model_validate(stored)
 
 
+# --- A result is the checked answer or the errors (B50) ------------------------------------
+
+
+def stored(result, **changes):
+    """A result as plain data, as storage would hold it, with some fields changed."""
+    return {**result.model_dump(), **changes}
+
+
+ERROR = {"section": "argument", "code": "wrong_count", "message": "Argument has 2 items."}
+WARNING = {"section": None, "code": "text_before_first_label", "message": "Text before."}
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        parse(ADVOCATE_FORMAT, ARGUMENT),
+        parse(ADVOCATE_FORMAT, "Intro.\n" + ARGUMENT),
+        parse(JUDGE_FORMAT, RULING),
+        parse(JUDGE_FORMAT, RULING.replace("NOT JUSTIFIED", "MAYBE")),
+        parse(ADVOCATE_FORMAT, "nothing here"),
+    ],
+    ids=["answer", "answer and a warning", "ruling", "errors", "errors, no labels"],
+)
+def test_the_valid_states_load(result):
+    assert ParseResult.model_validate(stored(result)) == result
+
+
+def test_errors_and_an_answer_together_are_refused():
+    with pytest.raises(ValidationError, match="errors cannot also have an answer"):
+        ParseResult.model_validate(stored(parse(ADVOCATE_FORMAT, ARGUMENT), errors=[ERROR]))
+
+
+def test_no_errors_and_no_answer_is_refused():
+    with pytest.raises(ValidationError, match="without errors must have an answer"):
+        ParseResult.model_validate(stored(parse(JUDGE_FORMAT, "Verdict: MAYBE"), errors=[]))
+    with pytest.raises(ValidationError, match="without errors must have an answer"):
+        ParseResult(format_name="ruling")
+
+
+def test_an_answer_in_the_other_format_is_refused():
+    argument = parse(ADVOCATE_FORMAT, ARGUMENT)
+    ruling = parse(JUDGE_FORMAT, RULING)
+
+    with pytest.raises(ValidationError, match="in the 'argument' format"):
+        ParseResult(format_name=ruling.format_name, answer=argument.answer)
+    # As plain data, the answer is rebuilt with the named format, which refuses the other keys.
+    with pytest.raises(ValidationError):
+        ParseResult.model_validate(stored(ruling, answer=argument.data))
+
+
+def test_a_code_in_the_wrong_list_is_refused():
+    failed = parse(JUDGE_FORMAT, "Verdict: MAYBE")
+    given = parse(ADVOCATE_FORMAT, ARGUMENT)
+
+    with pytest.raises(ValidationError, match="is a warning code, not an error code"):
+        ParseResult.model_validate(stored(failed, errors=[WARNING]))
+    with pytest.raises(ValidationError, match="is an error code, not a warning code"):
+        ParseResult.model_validate(stored(given, warnings=[ERROR]))
+
+
 def test_parse_never_raises_on_bad_text():
     for text in ["", "   ", "Verdict:", "**", "1.", "Verdict: JUSTIFIED\nVerdict: JUSTIFIED"]:
         assert not parse(JUDGE_FORMAT, text).ok

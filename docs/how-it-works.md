@@ -692,8 +692,8 @@ of the rulings.
 ### Not built yet
 
 - Saving each answer, its problems and warnings with the hearing (step 9). The hearing engine
-  already keeps them in its record, in memory.
-- Showing the checked answers and the count on the website.
+  already keeps them in its record, in memory. (The hearing page shows the checked rulings and
+  the count since step 10: see "Watching a hearing" below.)
 
 ## Running a hearing (the hearing engine)
 
