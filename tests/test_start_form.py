@@ -328,6 +328,9 @@ def old_banner_problems(css: str) -> list[str]:
     ]
     if "display" in rules.get(".start-banner-old", {}):
         problems.append(".start-banner-old sets display")
+    # B123: a grid item stretches by default, so an empty banner would fill the copy's row.
+    if rules.get(".start-banner > .banner", {}).get("align-self") != "start":
+        problems.append(".start-banner > .banner lacks align-self: start")
     return problems
 
 
@@ -385,6 +388,11 @@ def test_the_old_banner_check_fails_without_each_rule(selector):
 
 def test_the_old_banner_check_catches_a_collapsing_copy():
     assert old_banner_problems(PAGE_CSS.read_text() + "\n.start-banner-old { display: none; }")
+
+
+def test_the_old_banner_check_catches_a_stretched_banner():
+    stretched = "\n.start-banner > .banner { align-self: stretch; }"
+    assert old_banner_problems(PAGE_CSS.read_text() + stretched)
 
 
 # --- The case spec's home page ----------------------------------------------------------------
