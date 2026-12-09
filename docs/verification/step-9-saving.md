@@ -43,6 +43,6 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 
 ## Open items carried forward
 - B50: fixed in PR #86; ticked only after the re-check confirms it.
-- B131 (how-it-works still lists the checked answers and the count on the website as not
-  built): found in this PR's build, fix at #83.
+- B131 (how-it-works still listed the checked answers and the count on the website as not
+  built): found in this PR's build and fixed in PR #86; ticked only after the re-check confirms it.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.

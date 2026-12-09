@@ -647,7 +647,7 @@ place. With the speaker filter (PR #81), step 10 is done.
   owner kept screenshots.
 - **PR #81's live check, 9 Dec, 20:01 (UTC+2), recorded in PR #86:** done. The owner's normal
   Safari (no Private window, caches not emptied) showed the four filter buttons right away on a
-  live hearing; `page.css` returned `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`.
+  finished demo hearing on the live site; `page.css` returned `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`.
   Screenshots: [the `page.css` response headers](screenshots/hearing-live-check-cache-headers.png)
   and [the filter buttons on the live site](screenshots/hearing-live-check-filters-desktop.png).
 
