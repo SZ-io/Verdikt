@@ -961,6 +961,14 @@ and question. The hearing page reuses them and adds its own. The words on the pa
 such as "Charge sheet" or "Start the hearing", are kept together in one place,
 [`src/verdikt/labels.py`](../src/verdikt/labels.py).
 
+The stylesheets and scripts are separate files, and browsers keep copies of such files to load
+pages faster. After one update, a returning visitor's browser showed the new page with its old,
+kept copy of the stylesheet, so the start form looked broken (a private window, which keeps
+nothing, was fine). Now every one of these files carries a short note to the browser: "keep it,
+but ask before you use it again". The browser asks, the server answers "unchanged" in a few
+bytes, or sends the new file after an update, so a visitor always sees the page and its look
+from the same version.
+
 ### Checks that keep it that way
 
 Automatic tests read the page files and fail when:

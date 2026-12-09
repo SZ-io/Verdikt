@@ -28,7 +28,7 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
-| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
+| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
@@ -474,6 +474,18 @@ The foundations come from #72; the hearing page from #68; the start form from #7
   its space while hidden (`.keep-space`); the state label has a fixed width. A paced hearing in
   Chrome moved no card at 1280 or 375 px (B111).
 - **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
+- **Static files are checked on every visit (B125, #79).** `/static` is mounted with
+  `verdikt.page.NoCacheStaticFiles`, a small `StaticFiles` subclass whose `file_response` adds
+  `Cache-Control: no-cache` to every reply, the 200 and the 304 alike; `ETag` and
+  `Last-Modified` stay as Starlette sets them. The browser keeps each file but asks the server
+  before using it, and an unchanged file costs a 304 with no body. Without the header a browser
+  guessed how long to keep the files, so after the PR #78 deploy a returning Safari got the new
+  HTML (never stored, as it has no `ETag` or date) with the old `page.css`. File names stay
+  unversioned because the page scripts import each other by relative URL (`./state.js`), so a
+  version on the link would not reach the modules it imports. The HTML pages get no header, and
+  nothing sends `no-store`, which would turn off the back-forward cache the start form's reset
+  uses. Cloudflare in front of Render does not store these files (`cf-cache-status: DYNAMIC`),
+  so the header is for the browser.
 
 | Rule | Enforced by |
 |---|---|
@@ -486,6 +498,7 @@ The foundations come from #72; the hearing page from #68; the start form from #7
 | No code in a template's attributes: no event handler such as `onclick=` and no `javascript:` URL (B109) | `test_no_inline_styles_in_templates` and `test_the_inline_code_check_catches_bad_samples` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
 | Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
+| Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
