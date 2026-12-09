@@ -82,7 +82,7 @@ Then wait for approval.
 
 ## 5. The look (decision 8)
 
-- [ ] 5.1 `tokens.css`: `--tap-min: 2.75rem`. `page.css` (D4, D7):
+- [x] 5.1 `tokens.css`: `--tap-min: 2.75rem`. `page.css` (D4, D7):
   - `.filter` (wrapping flex row);
   - `.filter-button`, with `min-height: var(--tap-min)` and a pill radius;
   - `[aria-pressed="true"]` filled brass with `color-avatar-ink`;
@@ -91,7 +91,7 @@ Then wait for approval.
   Verify:
   - `tests/test_page_style.py` passes (no literal lengths or colors, pairs declared);
   - new pytests: the pressed rule sets `background` to `--color-brass` and `color` to `--color-avatar-ink` (a declared pair); `.is-filtered-out` is `display: none`; the `nth-child(2)` pin is inside the `min-width: 761px` media query and nowhere else (it fails on a sample with the pin moved out of the query). Each fails on a bad sample.
-- [ ] 5.2 Layout in headless Chrome, on a finished demo hearing, by reading `getBoundingClientRect()`:
+- [x] 5.2 Layout in headless Chrome, on a finished demo hearing, by reading `getBoundingClientRect()`:
   - at 1280 px, every Defense card's box under Defense equals its box under Everyone, and the same for Prosecution, and nothing shows in the other column ("Defense stays on the left", "Prosecution stays on the right");
   - under Judges, the Rulings section's top is right under the filter, with three cards in one row of the same widths as under Everyone ("Judges move up, side by side");
   - at 375 px (iframe), one column under each filter, no empty gap, `scrollWidth == clientWidth`, all four buttons visible and each at least 44 px tall ("One column on a phone", "Phone width").
@@ -100,7 +100,7 @@ Then wait for approval.
 
 ## 6. Scroll-follow
 
-- [ ] 6.1 `render.js` (D5):
+- [x] 6.1 `render.js` (D5):
   - keep `following`, `savedScroll` and `finishedWhileHidden` per card;
   - skip reading and setting the scroll while a box has no layout;
   - save the scroll on hide;
@@ -113,7 +113,7 @@ Then wait for approval.
   - a box scrolled up before hiding keeps its `scrollTop`.
 
   Note the three results in the verification file.
-- [ ] 6.2 Keyboard in Chrome: Tab reaches each button, Enter and Space choose it, the focus stays on the button with the brass ring, and a screenshot shows the ring. With JavaScript off, the filter is invisible and its space is kept (the Arguments section's top is the same with and without JS). Verify: noted in the verification file.
+- [x] 6.2 Keyboard in Chrome: Tab reaches each button, Enter and Space choose it, the focus stays on the button with the brass ring, and a screenshot shows the ring. With JavaScript off, the filter is invisible and its space is kept (the Arguments section's top is the same with and without JS). Verify: noted in the verification file.
 
 ## 7. Docs
 
