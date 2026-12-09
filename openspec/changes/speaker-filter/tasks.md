@@ -117,7 +117,7 @@ Then wait for approval.
 
 ## 7. Docs
 
-- [ ] 7.1 Update:
+- [x] 7.1 Update:
   - `docs/how-it-works.md`: the "speaker filter (#73)" lines at about 989, 1084 and 1138, plus a plain-language paragraph on the filter;
   - `docs/roadmap.md` row 10: done, with the PR link;
   - `README.md:119`: step 10 done;

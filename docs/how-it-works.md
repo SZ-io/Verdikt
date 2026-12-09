@@ -984,10 +984,6 @@ Automatic tests read the page files and fail when:
 
 Each check is also run on a deliberately bad example, to prove it would catch the mistake.
 
-### Not built yet
-
-- The speaker filter (#73).
-
 ## Watching a hearing (the hearing page)
 
 ### What it is
@@ -1035,6 +1031,31 @@ never merged into one verdict, and the page names no winner.
   that, so it does not guess. A short break is not a problem: the browser reconnects by itself
   and the page carries on where it was.
 
+### Showing one side (the speaker filter)
+
+Above the arguments is a row of four buttons: **Everyone**, **Defense**, **Prosecution** and
+**Judges**. Everyone is chosen when the page opens.
+
+- **Defense** or **Prosecution** shows only that side's two characters. On a computer screen
+  their column stays exactly where it was (the defense on the left, the prosecution on the
+  right), and the other side's place is left empty, so no card moves under your eyes. The
+  rulings are hidden.
+- **Judges** shows only the three rulings, side by side, moved up under the buttons.
+- On a phone, everything is one column and a hidden part takes no space.
+
+The status line, the banners, the count of rulings and the totals always stay. The buttons only
+show or hide parts of the page: the hearing keeps going for every speaker, so a card that was
+hidden shows its latest text when it comes back, with nothing missed or repeated. If a speaker
+was still writing, their box jumps to the newest words and keeps following them; if they finished
+while hidden, the box shows the start of their text; if you had scrolled back in a box, it stays
+where you left it. A screen reader still hears every speaker finish, whichever button is
+pressed. The choice is not remembered: reloading the page shows Everyone again. Without
+JavaScript the buttons are not shown (their space is kept) and the whole page shows.
+
+The pressed button is filled in gold with dark text, so it stands out by more than its color. The
+buttons can be reached with Tab and pressed with Enter or the space bar, and on a phone they wrap
+onto a second line and are big enough for a finger.
+
 ### Live or afterwards: the same page
 
 The page builds itself from the hearing's events, one by one, each with its number. An event it
@@ -1057,8 +1078,8 @@ event twice and starting again from random earlier points.
 
 ### How the script is built
 
-The script is split into small files. Four of them decide everything the page shows and never
-touch the browser, so they can be tested with Node, a program that runs JavaScript outside the
+The script is split into small files. Five of them decide everything the page shows (one of them
+only which parts the speaker filter shows) and never touch the browser, so they can be tested with Node, a program that runs JavaScript outside the
 browser; three small files then write the result into the page. The script writes text only as
 text, never as HTML, so nothing a model writes can turn into part of the page. There is no
 framework and no build step. The details are in [`architecture.md`](architecture.md#8-front-end).
@@ -1081,7 +1102,6 @@ the text arrives piece by piece, as on the live site.
 
 ### Not built yet
 
-- The speaker filter (#73).
 - Reopening a hearing after the site restarts (step 9).
 
 ## Starting a hearing from the home page (the start form)
@@ -1135,7 +1155,6 @@ phone width; the screenshots are in the
 
 ### Not built yet
 
-- The speaker filter (#73).
 - Limits per visitor and a daily cap (step 11). Until then the only limit is how many hearings
   run at once.
 

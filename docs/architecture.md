@@ -372,14 +372,16 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
 | page | `test_page_data.py`, `test_hearing_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the event fixtures; the page-file checks |
-| page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection) |
+| page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection); the speaker filter (`filter.test.js`): each choice's pressed flag and hidden parts, an unknown choice, the state and the announcements untouched, hidden cards kept up to date, where a shown box goes |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
 | architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |
 | demos | `test_fake_demo.py`, `test_hearing_demo.py`, `test_lineup_demo.py`, `test_prompts_demo.py` | Each offline demo runs and prints what it should |
 
 CI ([`ci.yml`](../.github/workflows/ci.yml)) has three jobs: `test` (ruff lint, format check,
-pytest with junk settings, then `node --test tests/js/` on the Node version in `.node-version`),
+pytest with junk settings, then `node --test tests/js/` on the Node version in `.node-version`,
+with a 5-minute limit on that step, since a test's own timeout cannot stop a module that loops
+forever),
 `docker` (build the image, start it, check `/healthz`) and
 `secrets` (gitleaks over the whole history).
 
@@ -389,9 +391,9 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. Fi
 are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 - **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
-  the hearing page at `/hearings/<id>` (section 8, #68) and the start form on the home page
-  (section 8, #76) are built, with no change to the engine or the runner. Still to come: a
-  speaker filter (#73).
+  the hearing page at `/hearings/<id>` (section 8, #68), the start form on the home page
+  (section 8, #76) and the speaker filter (section 8, #73) are built, with no change to the
+  engine or the runner. Step 10 is done when the speaker filter's PR merges.
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without
@@ -403,7 +405,8 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 ## 8. Front end
 
-The foundations come from #72; the hearing page from #68; the start form from #76.
+The foundations come from #72; the hearing page from #68; the start form from #76; the speaker
+filter from #73.
 
 - **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
   `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
@@ -434,16 +437,34 @@ The foundations come from #72; the hearing page from #68; the start form from #7
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
   where variables do not work. Brass is the focus ring and also a text color: the verdict and
   "Show all" (with its own contrast pair).
-- **The renderer** (`static/js/hearing/`, ES modules, no build step). Four pure modules decide
+- **The renderer** (`static/js/hearing/`, ES modules, no build step). Five pure modules decide
   everything the page shows and touch no browser object: `state.js` (the starting state, from
   the page data), `handlers.js` (one handler per event type, all 13), `reducer.js` (`apply`, and
-  `streamClosed` for a stream that ends before a final event) and `view.js` (each card's view,
-  the page's view and the announcements, every word from `labels.py`). Three browser modules only
+  `streamClosed` for a stream that ends before a final event), `view.js` (each card's view,
+  the page's view and the announcements, every word from `labels.py`) and `filter.js` (the
+  speaker filter, below). Three browser modules only
   carry out what those decide: `stream.js` opens the `EventSource` with one listener per event
   type and closes it after the final event; `render.js` writes the views with `textContent`,
   classes, `hidden` and `createElement`, appends new text as a tail and follows it unless the
   reader scrolled up; `main.js` wires them and holds no rules. What each event does to a card is
   the event-to-page contract in [`docs/design/hearing-page.md`](design/hearing-page.md).
+- **The speaker filter** (#73). Four buttons in a `role="group"` (`partials/speaker_filter.html`),
+  one per entry in the page data's `filters`: `everyone`, each seat from `case.py`, `judges`,
+  each worded `filter_<key>` from `labels.py`. `filter.js` is pure: `filterView(pageData, choice)`
+  gives the pressed flags and which side columns (`data-seat`) and sections (`data-part`) hide
+  (an unknown choice is Everyone), and `placeOnShow` says where a text box goes when it is shown
+  again. `main.js` holds the choice in one variable, outside the hearing state, and events never
+  change it; `render.js` (`renderFilter`) sets `aria-pressed` and toggles `is-filtered-out` on
+  the columns and sections only, never on a card (`writeCard` rewrites a card's whole class), so
+  every card keeps being written while hidden. The CSS rule names the part too
+  (`.side.is-filtered-out`), so it outweighs `.side { display: grid }` wherever it sits (B128).
+  On a wide screen the second column is pinned to grid column 2 inside
+  `@media (min-width: 761px)` only, so a side keeps its place when the other is hidden and a
+  phone never gets a second column. A hidden box has no layout and reads as all zeros, so
+  `writeText` neither reads nor sets its scroll while hidden, and when it is shown again it goes
+  to the end (live and following), the start (finished while hidden) or where it was. The status
+  line, banners, count and totals are outside the filter. The group carries `js-reveal`
+  (visibility, keeps its space) until the script runs.
 - **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The
   form is `action="/" method="get"`, so without JavaScript Enter only reloads the home page, and
   the button is hidden by the `js-reveal` class (`visibility: hidden`, so it keeps its space)
@@ -500,7 +521,8 @@ The foundations come from #72; the hearing page from #68; the start form from #7
 | Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
-| The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
+| The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in
 section 1. The checks added with the hearing page (#68) also have a test that swaps the check for
