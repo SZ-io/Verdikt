@@ -1095,7 +1095,8 @@ The Back button brings the form back, ready to start another hearing.
 ### When the site says no
 
 If the hearing cannot start, a message appears right under the button, the button can be pressed
-again, and the keyboard focus goes back to it. The words always come from the site's own word
+again, and the keyboard focus goes back to it. Pressing it again hides the message but keeps its
+place until the new answer comes, so the button does not jump on a phone. The words always come from the site's own word
 list, never from the server's technical reply:
 
 - **Busy:** "The site can't start a new hearing right now. Try again in 30 seconds." The number

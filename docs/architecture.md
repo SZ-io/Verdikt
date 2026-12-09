@@ -447,12 +447,16 @@ The foundations come from #72; the hearing page from #68; the start form from #7
 - **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The
   form is `action="/" method="get"`, so without JavaScript Enter only reloads the home page, and
   the button is hidden by the `js-reveal` class (`visibility: hidden`, so it keeps its space)
-  until the script removes it. `reply.js` is pure and decides everything: one request at a time
+  until the script removes it. The form and the button carry `autocomplete="off"`, and the script
+  writes the idle view on load, so a disabled button a browser restores cannot stick (B119). `reply.js` is pure and decides everything: one request at a time
   (a token per start, so a late reply after Back or during a newer start changes nothing), the
   page URL check (`^/hearings/[0-9a-f]{32}$`), the `Retry-After` reading (a whole number from 1
   to 3600, else "in a moment"), the banner for each status, the reset on `pageshow` from the
   back-forward cache, and what the button, the `role="status"` region and the `role="alert"`
-  banner show. A good reply stays in flight until the browser leaves the page. `main.js`
+  banner show. A good reply stays in flight until the browser leaves the page. The alert region
+  has no box of its own and is never `display: none`, so it is in the accessibility tree while
+  empty (B120); a new try moves the old banner into an invisible, `aria-hidden` copy in the same
+  grid cell, which keeps its space, so the page height and the button do not move (B122). `main.js`
   exports `startForm({doc, win, request, assign, timeout})` and only wires the form's `submit`,
   `fetch` (with a 60 s `AbortSignal.timeout`), `pageshow`, focus and
   `scrollIntoView({block: "nearest"})` to it; the Node tests pass it a stand-in page. Banner
