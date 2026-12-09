@@ -55,7 +55,7 @@ See proposal.md for why, and specs/page and specs/case for the rules. What exist
 | `outcome(status, retryAfter, body)` | `{go: url}` or `{banner: kind, seconds?}`. `body` is the parsed JSON, or `undefined` when parsing failed |
 | `startState(data)` | `{inFlight: false, banner: null, focus: false}` |
 | `begin(state)` | A new request number (a token) and in flight, or `null` when already in flight (the second submit) |
-| `finish(state, token, outcome)` | Only for the current token: clears in flight, sets the banner, the focus request and the scroll request |
+| `finish(state, token, outcome)` | Only for the current token. A good reply returns its page URL and stays in flight, so the button stays disabled until the browser leaves the page. A banner ends the request and sets the banner, the focus request and the scroll request |
 | `failed(state, token)` | A rejected `fetch` (network or timeout): the same as `finish` with the network banner |
 | `pageShown(state, persisted)` | Resets everything when `persisted`; does nothing otherwise |
 | `view(state, words)` | `{disabled, busy, label, status, banner: text \| null, focus, scroll}`, all text from `words` |
@@ -160,7 +160,7 @@ Safari and Chrome keep the home page in the back-forward cache: after `location.
   - `build_start_data` unit tests.
 - **`tests/test_app.py`:** `test_index_shows_the_question_and_status` becomes `test_index_shows_the_question_and_the_start_form`, asserting the question, the form, and that "Hearings are not available yet." is absent.
 - **`tests/test_page_style.py`:** `START_JS` beside `HEARING_JS`, and `test_the_js_checks_read_the_page_modules` asserts both.
-- **Browser** (verification): phone at 375 px, no layout jumps (button box measured before reveal, after reveal, while busy, after the banner), every banner, keyboard focus, Back in Safari, and VoiceOver hearing "Starting…" and the banner.
+- **Browser** (verification): phone at 375 px, no layout jumps (button box measured before reveal, after reveal, while busy, after the banner), every banner, keyboard focus, and Back in Safari. The status and alert regions are covered by the automated tests.
 
 ## Risks / Trade-offs
 
@@ -169,7 +169,7 @@ Safari and Chrome keep the home page in the back-forward cache: after `location.
 - [The `visibility: hidden` button leaves an empty gap with JS off] → The noscript notice sits there and explains it.
 - [A singular `start_busy_one` and a plural `start_busy` duplicate most of a sentence] → They are accepted for simpler JS. Both are in `labels.py` beside each other.
 - [`words` holds every label (larger JSON on the home page)] → About 5 KB, the same rule as the hearing page. Not worth a second rule.
-- [The browser checks (Back in Safari, VoiceOver) are manual] → They are recorded in the verification file, and Safari is checked by the owner, as at PR #77.
+- [The Safari check (Back, the banner, phone width) is manual] → They are recorded in the verification file, and Safari is checked by the owner, as at PR #77.
 
 ## Migration Plan
 

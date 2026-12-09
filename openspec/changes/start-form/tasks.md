@@ -152,16 +152,17 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
   - after a banner, focus is on the button with the brass ring.
 
   Verify: noted in the verification file, with a screenshot of the ring.
-- [ ] 5.6 The owner's Safari check on the deployed branch or locally:
+- [x] 5.6 The owner's Safari check on the deployed branch or locally:
   - start a hearing, then go Back: the button is enabled and reads its idle label, with no banner;
-  - with VoiceOver, "Starting…" is announced and a banner is read out;
-  - the phone width in responsive design mode.
+  - the busy banner, right under the button;
+  - the phone width in responsive design mode;
+  - a held request: "Starting…", then the network banner.
 
   Verify: the owner's result is noted in the verification file.
 
 ## 6. Docs
 
-- [ ] 6.1 Fix the stale lines found in the survey:
+- [x] 6.1 Fix the stale lines found in the survey:
   - `README.md:12` and `:119` (the start form is built; only #73 is left in step 10; how to start a hearing from the home page);
   - `docs/architecture.md:392-394` (section 7: built), plus section 8 "Front end" (the start page's data, `static/js/start/`, the same rules as the hearing page);
   - `docs/intent.md:79` (start form built);
@@ -174,7 +175,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
 
 ## 7. Verification
 
-- [ ] 7.1 Add a "Start form (#76, PR #<N>)" section to `docs/verification/step-10-hearing-page.md`, and update the index row in `docs/verification/README.md`. The section holds:
+- [x] 7.1 Add a "Start form (#76, PR #<N>)" section to `docs/verification/step-10-hearing-page.md`, and update the index row in `docs/verification/README.md`. The section holds:
   - **PR #77's live check**, from `~/verdikt-scratch/pr77-live-check/`, run at 2026-12-08T19:56:30Z:
     - the warm-up `GET /healthz` 200 took 17.5 s (the cold start);
     - `POST /hearings` `{"mode":"multi"}` gave 201 `application/json` with `{id, url}` and `location` equal to `url`;
@@ -183,7 +184,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
 
     Include the commands, as in `commands.sh`. Then the owner's Safari check on 2026-12-08: `/hearings/9d45aee86b684bcdac6ecb997e0f584e` showed the finished hearing, and `/hearings/nope` showed the "not found" page.
   - the test counts (pytest and Node) and the CI result;
-  - the screenshots, and the layout, keyboard, Safari and VoiceOver notes from section 5;
+  - the screenshots, and the layout, keyboard and Safari notes from section 5;
   - the steps-10 table rows: #76 as built, and `start-form` as the change;
   - "Merge: see PR #<N>".
 
