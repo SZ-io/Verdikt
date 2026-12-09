@@ -572,6 +572,16 @@ Bugs we found and how we fixed them.
   Problem: B123's suggested fix asked for a CSS check with a bad sample, but the fix added only the `align-self: start` line, and the verification file says "No new test was added for it." In a scratch copy with that line taken out of src/verdikt/static/page.css, all 953 pytest pass, and in headless Chrome the 101 px empty tinted box under "Starting…" comes back. So the visual bug can come back without any test failing. B121 was the same gap for the label swap's CSS, and it was fixed with a test in this PR.
   Fix: add `align-self: start` for `.start-banner > .banner` to the CSS test that already reads the banner rules (display, grid-area, visibility), and check that it fails on a bad sample without it.
   Fixed: PR #78 (test-only change, owner approved skipping a third re-check; checked by the owner's advisor). `old_banner_problems` in tests/test_start_form.py now requires `align-self: start` on `.start-banner > .banner`, with the bad sample `test_the_old_banner_check_catches_a_stretched_banner`. In a scratch copy with the line taken out of page.css, `test_a_new_try_keeps_the_old_banners_space` fails.
+- [x] **B125. After a deploy, a returning visitor saw the new page with the old CSS.**
+  Found: PR #78 deploy, live site, 9 Dec (the owner's normal Safari; a Private window was fine). Fix at: PR #80 (#79).
+  Problem: no `/static` response sends `Cache-Control`. Each one has an `ETag` and a `Last-Modified`, so the browser guesses how long to keep the file on its own and reuses it without asking the server. The HTML pages have no `ETag` or `Last-Modified`, so they are always fetched fresh, which gives new HTML with the old `page.css`, and the start form looked broken. Cloudflare does not store these files (`cf-cache-status: DYNAMIC`), so the stale copy was only in the browser.
+  Fix: send `Cache-Control: no-cache` on every `/static` reply, 200 and 304 alike, keeping `ETag` and `Last-Modified`, so the browser asks each time and an unchanged file costs only a 304.
+  Re-check (PR #80): confirmed. Fixed: PR #80. `NoCacheStaticFiles` (src/verdikt/page/static_files.py) sends `Cache-Control: no-cache` on every `/static` reply, 200 and 304, keeping `ETag` and `Last-Modified`; tests/test_static_files.py covers both. The live headers after the deploy are checked in #73's PR.
+- [x] **B127. PR #80's verification gives the wrong test count for main.**
+  Found: review of PR #80. Fix at: PR #80, before merge.
+  Problem: docs/verification/step-10-hearing-page.md:514 says "971 Python tests pass offline (955 on main)". `pytest --co` on main (6f7b4cf) collects 954, which the same file's line 596 and docs/status.md also say. The 17 new tests are the 16 in `tests/test_static_files.py` plus one new case of `test_no_names_or_banned_words_in_our_source[page/static_files.py]` in tests/test_prompts.py, which picks up the new module. Low (docs only).
+  Fix: change "955 on main" to "954 on main", and optionally note that the 17 new tests include the name check on the new module.
+  Re-check (PR #80): confirmed. Fixed: PR #80. docs/verification/step-10-hearing-page.md:514 now says 954 on main and names the 16 tests in tests/test_static_files.py plus the name check's new case for `page/static_files.py`. `pytest --co` on main (6f7b4cf) collects 954 and the branch passes 971. No other doc gives 955.
 
 ## Open
 
@@ -593,15 +603,7 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
-- [ ] **B125. After a deploy, a returning visitor saw the new page with the old CSS.**
-  Found: PR #78 deploy, live site, 9 Dec (the owner's normal Safari; a Private window was fine). Fix at: PR #80 (#79).
-  Problem: no `/static` response sends `Cache-Control`. Each one has an `ETag` and a `Last-Modified`, so the browser guesses how long to keep the file on its own and reuses it without asking the server. The HTML pages have no `ETag` or `Last-Modified`, so they are always fetched fresh, which gives new HTML with the old `page.css`, and the start form looked broken. Cloudflare does not store these files (`cf-cache-status: DYNAMIC`), so the stale copy was only in the browser.
-  Fix: send `Cache-Control: no-cache` on every `/static` reply, 200 and 304 alike, keeping `ETag` and `Last-Modified`, so the browser asks each time and an unchanged file costs only a 304.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
-- [ ] **B127. PR #80's verification gives the wrong test count for main.**
-  Found: review of PR #80. Fix at: PR #80, before merge.
-  Problem: docs/verification/step-10-hearing-page.md:514 says "971 Python tests pass offline (955 on main)". `pytest --co` on main (6f7b4cf) collects 954, which the same file's line 596 and docs/status.md also say. The 17 new tests are the 16 in `tests/test_static_files.py` plus one new case of `test_no_names_or_banned_words_in_our_source[page/static_files.py]` in tests/test_prompts.py, which picks up the new module. Low (docs only).
-  Fix: change "955 on main" to "954 on main", and optionally note that the 17 new tests include the name check on the new module.
