@@ -624,3 +624,7 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
+- [ ] **B131. how-it-works still lists showing the checked answers and the count on the website as not built.**
+  Found: build of PR #86. Fix at: #83 (the next PR that changes docs/how-it-works.md).
+  Problem: "Reading the answers back", "Not built yet", says "Showing the checked answers and the count on the website." The hearing page (step 10, PR #77) shows the rulings in their five parts and the count. Low, docs only.
+  Fix: remove that line.
