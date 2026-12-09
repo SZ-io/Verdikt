@@ -29,6 +29,7 @@ export function startForm({ doc, win, request, assign, timeout }) {
   const form = field(doc, "form");
   const button = field(doc, "button");
   const banner = field(doc, "banner");
+  const oldBanner = field(doc, "old-banner");
   const status = field(doc, "status");
   const state = startState();
 
@@ -38,6 +39,7 @@ export function startForm({ doc, win, request, assign, timeout }) {
     button.classList.toggle("is-busy", shown.busy);
     setText(status, shown.status);
     setText(banner, shown.banner ?? "");
+    setText(oldBanner, shown.oldBanner ?? "");
     if (shown.focus) button.focus();
     // After the focus: the banner sits under the button and may still be below the window.
     if (shown.scroll) banner.scrollIntoView({ block: "nearest" });

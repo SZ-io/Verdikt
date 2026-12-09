@@ -44,15 +44,26 @@ export function outcome(status, retryAfter, body) {
 
 // The form's state. `current` is the token of the request in flight (null when idle); every
 // request gets a new token, so a late reply to an older request cannot decide a newer one.
+// `old` is the banner a new try hid: it stays in the page, invisible, to keep its space (B122).
 export function startState() {
-  return { current: null, next: 1, banner: null, seconds: null, focus: false, scroll: false };
+  return {
+    current: null,
+    next: 1,
+    banner: null,
+    seconds: null,
+    old: null,
+    focus: false,
+    scroll: false,
+  };
 }
 
 // A submit: a new token, or null when a request is already in flight (the second submit).
+// A banner on show becomes the hidden old banner.
 export function begin(state) {
   if (state.current !== null) return null;
   const token = state.next;
-  Object.assign(state, { current: token, next: token + 1, banner: null, seconds: null });
+  const old = state.banner === null ? state.old : { banner: state.banner, seconds: state.seconds };
+  Object.assign(state, { current: token, next: token + 1, banner: null, seconds: null, old });
   Object.assign(state, { focus: false, scroll: false });
   return token;
 }
@@ -64,6 +75,7 @@ export function finish(state, token, result) {
   if (token === null || token !== state.current) return null; // a late reply: nothing changes
   if (result.go !== undefined) return result.go;
   Object.assign(state, { current: null, banner: result.banner, seconds: result.seconds ?? null });
+  state.old = null; // the new banner takes the place of the old one
   Object.assign(state, { focus: true, scroll: true });
   return null;
 }
@@ -86,12 +98,12 @@ export function takeRequests(state) {
   state.scroll = false;
 }
 
-function bannerText(state, words) {
-  if (state.banner === null) return null;
-  if (state.banner !== "busy") return words[`start_${state.banner}`];
-  if (state.seconds === null) return words.start_busy_soon;
-  if (state.seconds === 1) return words.start_busy_one;
-  return words.start_busy.replace("{seconds}", String(state.seconds));
+function bannerText({ banner, seconds }, words) {
+  if (banner === null) return null;
+  if (banner !== "busy") return words[`start_${banner}`];
+  if (seconds === null) return words.start_busy_soon;
+  if (seconds === 1) return words.start_busy_one;
+  return words.start_busy.replace("{seconds}", String(seconds));
 }
 
 // What the page shows. Every text comes from the page words.
@@ -103,6 +115,7 @@ export function view(state, words) {
     label: busy ? words.starting : words.start_button,
     status: busy ? words.starting : "",
     banner: bannerText(state, words),
+    oldBanner: state.old === null ? null : bannerText(state.old, words),
     focus: state.focus,
     scroll: state.scroll,
   };

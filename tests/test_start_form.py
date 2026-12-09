@@ -193,7 +193,13 @@ def test_one_alert_region_there_from_the_start():
     alerts = page.find(role="alert")
 
     assert len(alerts) == 1
-    assert alerts[0]["text"] == ""
+    tags = page.tags
+    start = tags.index(alerts[0])
+    inside = tags[start + 1 : start + 3]
+    assert [e["attrs"].get("data-field") for e in inside] == ["banner", "old-banner"]
+    assert all(e["text"] == "" for e in [alerts[0], *inside])
+    # The old banner's copy is never read out: only the live banner speaks (B122).
+    assert inside[1]["attrs"].get("aria-hidden") == "true"
 
 
 def test_the_banner_sits_right_under_the_button():
@@ -227,7 +233,7 @@ def test_the_hiding_class_keeps_the_space():
     assert "display" not in rule
 
 
-# --- The CSS the start form depends on (B121) ---------------------------------------
+# --- The CSS the start form depends on (B120, B121, B122) ---------------------------------------
 
 
 def css_rules(css: str) -> dict[str, dict[str, str]]:
@@ -257,6 +263,28 @@ def drop_rule(css: str, selector: str) -> str:
     return out
 
 
+EMPTY_BANNER = ".start-banner > .banner:empty"
+
+
+def alert_region_problems(css: str) -> list[str]:
+    """B120: the alert region stays in the accessibility tree and takes no space while empty."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} uses display: none"
+        for selector, declarations in rules.items()
+        if "start-banner" in selector and declarations.get("display") == "none"
+    ]
+    region = rules.get(".start-banner", {})
+    problems += [f".start-banner sets {p}" for p in ("margin", "padding", "border") if p in region]
+    empty = rules.get(EMPTY_BANNER, {})
+    problems += [
+        f"{EMPTY_BANNER} keeps its {p}"
+        for p in ("margin", "padding", "border")
+        if empty.get(p) != "0"
+    ]
+    return problems
+
+
 LABEL_SWAP = {
     ".start-button": ("display", "inline-grid"),
     ".start-label": ("grid-area", "1 / 1"),
@@ -283,6 +311,47 @@ def label_swap_problems(css: str) -> list[str]:
     return problems
 
 
+OLD_BANNER = {
+    ".start-banner": ("display", "grid"),
+    ".start-banner > .banner": ("grid-area", "1 / 1"),
+    ".start-banner-old": ("visibility", "hidden"),
+}
+
+
+def old_banner_problems(css: str) -> list[str]:
+    """B122: the old banner's copy is invisible but keeps its space, in the banner's own cell."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} lacks {name}: {value}"
+        for selector, (name, value) in OLD_BANNER.items()
+        if rules.get(selector, {}).get(name) != value
+    ]
+    if "display" in rules.get(".start-banner-old", {}):
+        problems.append(".start-banner-old sets display")
+    return problems
+
+
+def test_the_empty_alert_region_takes_no_space_and_stays_in_the_tree():
+    assert alert_region_problems(PAGE_CSS.read_text()) == []
+
+
+ZERO_BOX = ".start-banner > .banner:empty { margin: 0; padding: 0; border: 0; }"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".start-banner:empty { display: none; }",
+        ".start-banner { display: none; }",
+        ".start-banner { margin: 1rem 0 0; } " + ZERO_BOX,
+        ".start-banner > .banner:empty { margin: 0; border: 0; }",
+        ZERO_BOX + " .start-banner > .banner { display: none; }",
+    ],
+)
+def test_the_alert_region_check_catches_bad_samples(bad):
+    assert alert_region_problems(bad)
+
+
 def test_the_label_swap_keeps_the_size():
     assert label_swap_problems(PAGE_CSS.read_text()) == []
 
@@ -303,6 +372,19 @@ def test_the_label_swap_check_fails_without_each_rule(selector):
 def test_the_label_swap_check_catches_bad_samples(bad):
     # A later rule wins in CSS, so a bad rule added after the real ones must be caught.
     assert label_swap_problems(PAGE_CSS.read_text() + "\n" + bad)
+
+
+def test_a_new_try_keeps_the_old_banners_space():
+    assert old_banner_problems(PAGE_CSS.read_text()) == []
+
+
+@pytest.mark.parametrize("selector", list(OLD_BANNER))
+def test_the_old_banner_check_fails_without_each_rule(selector):
+    assert old_banner_problems(drop_rule(PAGE_CSS.read_text(), selector))
+
+
+def test_the_old_banner_check_catches_a_collapsing_copy():
+    assert old_banner_problems(PAGE_CSS.read_text() + "\n.start-banner-old { display: none; }")
 
 
 # --- The case spec's home page ----------------------------------------------------------------

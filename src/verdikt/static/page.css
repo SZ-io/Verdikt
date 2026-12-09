@@ -616,13 +616,28 @@ p {
   visibility: hidden;
 }
 
-/* The banner region sits right under the button and is empty until a start fails. */
+/* The role="alert" region sits right under the button. It has no box of its own and is never
+   display: none, so it stays in the accessibility tree while empty (B120). Its two banners share
+   one grid cell: the live one, and during a new try a hidden copy of the old one, which keeps
+   the old banner's space so the page height and the button do not move (B122). An empty banner
+   takes no space. */
 .start-banner {
+  display: grid;
+}
+
+.start-banner > .banner {
+  grid-area: 1 / 1;
   margin: var(--space-4) 0 0;
 }
 
-.start-banner:empty {
-  display: none;
+.start-banner > .banner:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.start-banner-old {
+  visibility: hidden;
 }
 
 /* Read by screen readers only: the one live region */

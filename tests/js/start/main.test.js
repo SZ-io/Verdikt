@@ -61,7 +61,7 @@ class FakeElement {
 function setup({ mode = "multi", restored = false } = {}) {
   const page = { activeElement: null, log: [] };
   const parts = {};
-  for (const name of ["form", "button", "banner", "status"]) {
+  for (const name of ["form", "button", "banner", "old-banner", "status"]) {
     parts[name] = new FakeElement(name, page);
   }
   parts.button.classes.add("js-reveal");
@@ -70,11 +70,12 @@ function setup({ mode = "multi", restored = false } = {}) {
     parts.button.classes.add("is-busy");
     parts.status.textContent = words.starting;
     parts.banner.textContent = words.start_network;
+    parts["old-banner"].textContent = words.start_error;
   }
   parts.form.elements = { mode: { value: mode } };
   const doc = {
     getElementById: (id) => (id === "page-data" ? { textContent: JSON.stringify(startData) } : null),
-    querySelector: (selector) => parts[/^\[data-field="(\w+)"\]$/.exec(selector)[1]],
+    querySelector: (selector) => parts[/^\[data-field="([\w-]+)"\]$/.exec(selector)[1]],
   };
   const win = new FakeElement("window", page);
   const requests = [];
@@ -91,7 +92,7 @@ function setup({ mode = "multi", restored = false } = {}) {
     return controller.signal;
   };
   startForm({ doc, win, request, assign: (url) => assigned.push(url), timeout });
-  return { ...parts, page, win, requests, assigned, timeouts };
+  return { ...parts, oldBanner: parts["old-banner"], page, win, requests, assigned, timeouts };
 }
 
 function submit(form) {
@@ -137,6 +138,7 @@ test("a first load writes the idle view over a restored state", () => {
 
   assertIdle(f);
   assert.equal(f.banner.textContent, "");
+  assert.equal(f.oldBanner.textContent, "");
   assert.deepEqual(f.page.log, [], "no focus and no scroll on a first load");
 });
 
@@ -192,7 +194,13 @@ test("a new try clears the banner", async () => {
   submit(f.form);
   assert.equal(f.requests.length, 2);
   assert.equal(f.banner.textContent, "");
+  assert.equal(f.oldBanner.textContent, words.start_setup_failed, "hidden, keeping its space");
   assertInFlight(f);
+
+  f.requests[1].resolve(reply(403));
+  await settle();
+  assert.equal(f.banner.textContent, words.start_demo_only);
+  assert.equal(f.oldBanner.textContent, "", "the new banner takes its place");
 });
 
 test("the timeout", async () => {
@@ -245,9 +253,11 @@ test("Back clears a banner", async () => {
   submit(f.form);
   f.requests[0].resolve(reply(403));
   await settle();
+  submit(f.form);
   f.win.dispatch("pageshow", { persisted: true });
 
   assert.equal(f.banner.textContent, "");
+  assert.equal(f.oldBanner.textContent, "");
 });
 
 test("a late reply after Back is ignored", async () => {

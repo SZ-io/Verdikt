@@ -69,6 +69,7 @@ test("the in-flight view", () => {
     label: words.starting,
     status: words.starting,
     banner: null,
+    oldBanner: null,
     focus: false,
     scroll: false,
   });
@@ -192,7 +193,21 @@ test("a new try hides the old banner", () => {
   finish(state, token, outcome(503, "30", undefined));
 
   assert.equal(begin(state), 2);
-  assert.equal(view(state, words).banner, null);
+  const shown = view(state, words);
+  assert.equal(shown.banner, null);
+  // Hidden, not gone: the old words stay in the hidden copy, which keeps the space (B122).
+  assert.equal(shown.oldBanner, words.start_busy.replace("{seconds}", "30"));
+});
+
+test("the next banner takes the old banner's place", () => {
+  const { state, token } = started();
+  finish(state, token, outcome(503, null, undefined));
+  const second = begin(state);
+  finish(state, second, outcome(403, null, undefined));
+
+  const shown = view(state, words);
+  assert.equal(shown.banner, words.start_demo_only);
+  assert.equal(shown.oldBanner, null);
 });
 
 // --- A start request that never answers times out ---------------------------------------------
@@ -228,9 +243,11 @@ test("Back after a start", () => {
 test("Back after a banner clears it", () => {
   const { state, token } = started();
   finish(state, token, outcome(500, null, undefined));
+  begin(state);
   pageShown(state, true);
 
   assert.equal(view(state, words).banner, null);
+  assert.equal(view(state, words).oldBanner, null);
 });
 
 test("a first load", () => {
