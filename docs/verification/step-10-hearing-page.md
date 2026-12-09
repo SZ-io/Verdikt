@@ -511,15 +511,15 @@ right after a deploy. Still to come: the speaker filter (#73).
 - **The tests fail without the fix:** in a scratch copy outside the repo with today's `main.py`
   (the plain `StaticFiles`), 11 of the 16 fail: every header test on the real app and the mount
   check. The avatar tests mount the subclass directly, so they pass there.
-- 971 Python tests pass offline (954 on main: the 16 above, plus the name check's new case for
-  `page/static_files.py` in `tests/test_prompts.py`), and 104 Node tests (unchanged), with
-  `ruff check` and `ruff format --check`. CI at merge: see PR #80. `PROMPT_VERSION` is unchanged
-  (no prompt text changed). B126 (a HEAD request to a page or `/healthz` gets 405), found by the survey, is
-  logged for step 11 and not fixed here.
-- **Not checked in this PR:** the live headers after the deploy (`curl -sI` for `cache-control`
-  on the live CSS and scripts) and the owner's return visit in their normal Safari, without
-  clearing its cache, after the next deploy. Both come after the merge, so they cannot be part of
-  the PR they check: they are recorded in #73's PR.
+- 971 Python tests pass offline (954 on main; the 17 new ones are the 16 above plus the name
+  check's new case for `page/static_files.py` in `tests/test_prompts.py`), and 104 Node tests
+  (unchanged), with `ruff check` and `ruff format --check`. CI at merge: see PR #80.
+  `PROMPT_VERSION` is unchanged (no prompt text changed). B126 (a HEAD request to a page or
+  `/healthz` gets 405), found by the survey, is logged for step 11 and not fixed here.
+- **Not tested manually before merge:** there was no Safari check of this PR. The live check,
+  `curl -sI` on the live CSS and scripts for `cache-control: no-cache`, plus the owner's return
+  visit in their normal Safari without clearing its cache, comes after the merge and deploy, so
+  it cannot be part of the PR it checks: it is recorded in #73's PR.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -599,6 +599,15 @@ right after a deploy. Still to come: the speaker filter (#73).
   live site after merge (Start, then Back), with PR #78's live check in #73's PR. The Firefox
   restore case (B119) was not tested in Firefox, and screen readers were not tested manually;
   both rest on the automated tests and the Chrome checks above.
+- Independent review of PR #80: one finding, B127 (low, docs only: this file said main had 955
+  pytest tests; it had 954, and the PR adds 17, the 16 in `tests/test_static_files.py` plus the
+  name check's new case for `page/static_files.py`). Fixed in PR #80 (dcc6f86), also in the PR
+  description.
+- Re-check of PR #80: passed (ready to merge). B125 and B127 confirmed fixed and moved to
+  "Fixed" in `docs/bug-report.md`; B126 stays open for step 11. 971 pytest and 104 Node tests.
+- Not tested manually: no Safari check before merge; PR #80's live check (`cache-control:
+  no-cache` on the live CSS and scripts, and the owner's normal-Safari return visit without
+  clearing the cache) is recorded in #73's PR.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -626,8 +635,9 @@ right after a deploy. Still to come: the speaker filter (#73).
   in PR #78 (above).
 - This PR's live check (the start form on the live site: a start, then the hearing page): in
   #73's PR.
-- B125 (stale static files after a deploy): fixed in PR #80, awaiting its independent review.
-  PR #80's live check (`cache-control` on the live CSS and scripts, and the owner's normal-Safari
+- B125 (stale static files after a deploy) and B127 (the wrong test count for main): fixed in
+  PR #80, confirmed by the re-check.
+- PR #80's live check (`cache-control` on the live CSS and scripts, and the owner's normal-Safari
   return visit without clearing the cache): in #73's PR.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
