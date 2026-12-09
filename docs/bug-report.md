@@ -557,6 +557,7 @@ Bugs we found and how we fixed them.
   Found: build of PR #74 (#71). Fix at: #76 (the start form, where a refused start is shown; it moved out of #68 when the page was split).
   Problem: docs/design/hearing-page.html (the "busy" state) hard-codes "Try again in about 60 seconds", while `RETRY_AFTER_S` in src/verdikt/main.py is 30. The contract in docs/design/hearing-page.md already says the wait comes from `Retry-After`, so only the static mockup is wrong; copied as is, the page would tell visitors the wrong wait.
   Fix: the page shows the wait from the `Retry-After` header, never a fixed number; correct or note the mockup text in the same PR.
+  Done in PR #78, awaiting review: the start form reads the wait from `Retry-After` (a whole number from 1 to 3600, else "in a moment"), and the mockup's busy state says 30 seconds with a note that 30 is an example from the header.
 - [ ] **B71. Some prompt text and code names use British spelling.**
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.

@@ -24,7 +24,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
-| [#PRN](https://github.com/SZ-io/Verdikt/pull/PRN) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
+| [#78](https://github.com/SZ-io/Verdikt/pull/78) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
@@ -35,7 +35,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
 | #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
-| #PRN (start form) | `feat/start-form` | Merge: see PR #PRN | See PR #PRN |
+| #78 (start form) | `feat/start-form` | Merge: see PR #78 | See PR #78 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -354,10 +354,10 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   and its two re-checks found B114-B118, also fixed here. All are under "Fixed" in
   `docs/bug-report.md`, confirmed by the re-checks.
 
-### Start form (#76, PR #PRN)
+### Start form (#76, PR #78)
 - 932 Python tests pass offline (908 on main), and 102 Node tests (67 on main; `node --test
   tests/js/`, Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`.
-  CI at merge: see PR #PRN. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
+  CI at merge: see PR #78. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
   the runner and the stream routes are unchanged; `index()` in `main.py` passes the start data.
 - **PR #77's live check**, run at 2026-12-08T19:56:30Z on https://verdikt-r1dx.onrender.com
   (raw output kept outside the repo):
@@ -499,13 +499,13 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
   checks): fixed in PR #77, confirmed by the re-check.
-- B101 (the mockup's fixed 60-second wait): done in PR #PRN, awaiting its review.
+- B101 (the mockup's fixed 60-second wait): done in PR #78, awaiting its review.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
 - B110-B118: fixed in PR #77, confirmed by the re-checks.
 - PR #77's live check (the hearing page on the live site, `/hearings/nope` included): recorded
-  in PR #PRN (above).
+  in PR #78 (above).
 - This PR's live check (the start form on the live site: a start, then the hearing page): in
   #73's PR.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
