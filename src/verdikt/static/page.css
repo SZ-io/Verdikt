@@ -627,6 +627,7 @@ p {
 
 .start-banner > .banner {
   grid-area: 1 / 1;
+  align-self: start; /* not stretched to the old copy's row: an empty banner stays 0 px (B123) */
   margin: var(--space-4) 0 0;
 }
 
