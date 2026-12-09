@@ -23,11 +23,13 @@ export function filterView(pageData, choice) {
   };
 }
 
-// Where a text box goes when its part is shown again: "start" for a speaker that finished
-// while hidden (a finished speech is read from its start), "end" for a live box that was
-// following its text, and "keep" otherwise (the reader had scrolled, or it was already done).
-export function placeOnShow({ live, following, finishedWhileHidden }) {
+// Where a text box goes when its part is shown again, as if it had stayed shown: "start" for a
+// speaker that finished while hidden (a finished speech is read from its start); "end" for a box
+// that was following its text, whether its speaker is still writing or stopped without finishing
+// (a lost connection keeps the text that came while hidden, B129); "keep" for a box the reader
+// had scrolled in.
+export function placeOnShow({ following, finishedWhileHidden }) {
   if (finishedWhileHidden) return "start";
-  if (live && following) return "end";
+  if (following) return "end";
   return "keep";
 }

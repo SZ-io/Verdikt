@@ -128,7 +128,6 @@ export function renderFilter(page, view) {
 function placeShown(card) {
   const box = card.text;
   const place = placeOnShow({
-    live: Boolean(card.last?.caret),
     following: card.following,
     finishedWhileHidden: card.finishedWhileHidden,
   });

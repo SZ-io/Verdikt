@@ -6,7 +6,7 @@ import {
   filterView,
   placeOnShow,
 } from "../../../src/verdikt/static/js/hearing/filter.js";
-import { apply } from "../../../src/verdikt/static/js/hearing/reducer.js";
+import { apply, streamClosed } from "../../../src/verdikt/static/js/hearing/reducer.js";
 import { initialState } from "../../../src/verdikt/static/js/hearing/state.js";
 import { announcements, cardView } from "../../../src/verdikt/static/js/hearing/view.js";
 import { events, FIXTURES, pageData, replay } from "./fixtures.js";
@@ -144,19 +144,76 @@ test("a hidden speaker's finish is announced, and a click is not", () => {
 // --- A text box shown again follows its text -----------------------------------------------
 
 test("placeOnShow: a live box that was following goes to the end", () => {
-  assert.equal(placeOnShow({ live: true, following: true, finishedWhileHidden: false }), "end");
+  assert.equal(placeOnShow({ following: true, finishedWhileHidden: false }), "end");
 });
 
-test("placeOnShow: a live box the reader scrolled up in keeps its place", () => {
-  assert.equal(placeOnShow({ live: true, following: false, finishedWhileHidden: false }), "keep");
+test("placeOnShow: a box the reader scrolled up in keeps its place", () => {
+  assert.equal(placeOnShow({ following: false, finishedWhileHidden: false }), "keep");
 });
 
 test("placeOnShow: a speaker that finished while hidden shows its start", () => {
-  assert.equal(placeOnShow({ live: false, following: true, finishedWhileHidden: true }), "start");
-  assert.equal(placeOnShow({ live: false, following: false, finishedWhileHidden: true }), "start");
+  assert.equal(placeOnShow({ following: true, finishedWhileHidden: true }), "start");
+  assert.equal(placeOnShow({ following: false, finishedWhileHidden: true }), "start");
 });
 
-test("placeOnShow: a box that was already done before it was hidden keeps its place", () => {
-  assert.equal(placeOnShow({ live: false, following: true, finishedWhileHidden: false }), "keep");
-  assert.equal(placeOnShow({ live: false, following: false, finishedWhileHidden: false }), "keep");
+test("placeOnShow: a box that was done before it was hidden stays where it was", () => {
+  // Scrolled by the reader: kept. At its end: the end, which is the same place, since a finished
+  // speech no longer grows.
+  assert.equal(placeOnShow({ following: false, finishedWhileHidden: false }), "keep");
+  assert.equal(placeOnShow({ following: true, finishedWhileHidden: false }), "end");
+});
+
+// B129: a box that was following when hidden, whose speaker then stopped without finishing.
+// From a real hearing: an advocate is speaking (its box following) when the filter hides it, more
+// text arrives, then the hearing ends for it in one of three ways; the box is shown again.
+function hiddenWhileSpeaking(end) {
+  const list = events("finished-multi");
+  const key = list.find((e) => e.type === "text").speaker_key;
+  const texts = list.map((e, i) => [e, i]).filter(([e]) => e.type === "text" && e.speaker_key === key);
+  const hideAt = texts[4][1];
+  const showAt = texts[14][1];
+  const state = replay(list.slice(0, hideAt + 1));
+  const before = { state: state.speakers[key].state, length: state.speakers[key].text.length };
+  list.slice(hideAt + 1, showAt + 1).forEach((event, i) => apply(state, hideAt + 1 + i, event));
+  end(state, showAt + 1);
+  const card = state.speakers[key];
+  return {
+    card,
+    view: cardView(state, key),
+    before,
+    place: placeOnShow({
+      following: true,
+      finishedWhileHidden: card.state === "done" && before.state !== "done",
+    }),
+  };
+}
+
+test("placeOnShow: was following, connection lost while hidden: the end of the text", () => {
+  const { card, view, before, place } = hiddenWhileSpeaking((state) => streamClosed(state));
+
+  assert.equal(before.state, "speaking");
+  assert.equal(view.caret, false, "no longer live");
+  assert.notEqual(card.state, "done");
+  assert.ok(card.text.length > before.length, "text arrived while hidden");
+  assert.equal(place, "end");
+});
+
+test("placeOnShow: was following, hearing stopped while hidden: the end", () => {
+  const stop = events("stopped").at(-1);
+  const { card, view, place } = hiddenWhileSpeaking((state, i) => apply(state, i, stop));
+
+  assert.equal(stop.type, "hearing_stopped");
+  assert.equal(card.state, "stopped");
+  assert.equal(view.caret, false);
+  assert.equal(place, "end");
+});
+
+test("placeOnShow: was following, hearing failed while hidden: the end", () => {
+  const fail = events("auth-failed").at(-1);
+  const { card, view, place } = hiddenWhileSpeaking((state, i) => apply(state, i, fail));
+
+  assert.equal(fail.type, "hearing_failed");
+  assert.ok(["stopped", "failed"].includes(card.state), card.state);
+  assert.equal(view.caret, false);
+  assert.equal(place, "end");
 });
