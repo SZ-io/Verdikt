@@ -6,7 +6,9 @@ runner's hearings and the requests share one event loop.
 
 import asyncio
 import json
+import re
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 from test_stream import (
@@ -331,3 +333,50 @@ async def test_the_filter_sits_after_the_banners_and_before_the_arguments(app_ru
     assert order[:group] == ["banner", "banner", "banner"]
     assert order[group + 1] == "part"
     assert outline.order[group + 1][1]["data-part"] == "arguments"
+
+
+# The filter's hiding rule must outweigh each part's own display (B128): `.side` is a grid, so a
+# bare `.is-filtered-out` (one class, like `.side`) loses to it when it comes first in the file.
+PAGE_CSS = Path(__file__).parents[1] / "src" / "verdikt" / "static" / "page.css"
+FILTERED_PARTS = (".side", ".hearing-part")
+
+
+def css_rules(css: str) -> list[tuple[list[str], str]]:
+    """(selectors, body) of every innermost rule, comments removed; @media blocks are entered."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    return [
+        ([s.strip() for s in selectors.split(",")], body)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+    ]
+
+
+def filtered_out_problems(css: str) -> list[str]:
+    problems = []
+    for selectors, _body in css_rules(css):
+        if any(s == ".is-filtered-out" for s in selectors):
+            problems.append("a bare .is-filtered-out rule depends on its place in the file")
+    for part in FILTERED_PARTS:
+        wanted = f"{part}.is-filtered-out"
+        hiding = [
+            body
+            for selectors, body in css_rules(css)
+            if wanted in selectors and re.search(r"display\s*:\s*none", body)
+        ]
+        if not hiding:
+            problems.append(f"no {wanted} {{ display: none }} rule")
+    return problems
+
+
+def test_the_filters_hiding_rule_outweighs_each_parts_display():
+    assert filtered_out_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_hiding_rule_check_catches_bad_samples():
+    bare = ".is-filtered-out { display: none; }\n.side { display: grid; }"
+    assert filtered_out_problems(bare) != []
+    one_part = ".side.is-filtered-out { display: none; }"
+    assert filtered_out_problems(one_part) == [
+        "no .hearing-part.is-filtered-out { display: none } rule"
+    ]
+    hidden_differently = ".side.is-filtered-out, .hearing-part.is-filtered-out { opacity: 0; }"
+    assert len(filtered_out_problems(hidden_differently)) == 2

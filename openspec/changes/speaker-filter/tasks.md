@@ -61,11 +61,11 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
 
 ## 4. Minimal wiring (so each filter can be seen)
 
-- [ ] 4.1 `render.js`: `setupPage` finds the buttons, the `data-seat` columns and the `data-part` sections; `renderFilter(page, view)` sets `aria-pressed` and toggles `is-filtered-out` on columns and sections only (D3). `main.js`: `let choice = DEFAULT_FILTER`, remove `js-reveal`, one delegated `click` on the group, and `renderFilter` at load (D6). `page.css`: `.is-filtered-out { display: none; }` only; the rest of the look is Half 2. Verify:
+- [x] 4.1 `render.js`: `setupPage` finds the buttons, the `data-seat` columns and the `data-part` sections; `renderFilter(page, view)` sets `aria-pressed` and toggles `is-filtered-out` on columns and sections only (D3). `main.js`: `let choice = DEFAULT_FILTER`, remove `js-reveal`, one delegated `click` on the group, and `renderFilter` at load (D6). `page.css`: `.is-filtered-out { display: none; }` only; the rest of the look is Half 2. Verify:
   - the JS checks pass on both files;
   - `grep -n "card.element.classList\|is-filtered-out" src/verdikt/static/js/hearing/render.js` shows the class used only on columns and sections.
-- [ ] 4.2 Screenshots with the written method (`docs/verification/step-10-hearing-page.md`: headless Chrome at 1280 px; phone at 375 px through the iframe and the `sips` crop) of a finished demo hearing, under each of the four filters at both widths (eight files), saved in `docs/verification/screenshots/`. A filter is chosen in the shot by a scratch page outside the repo that clicks the button in the iframe. Verify: `sips -g pixelWidth` gives 1280 or 375, and each shot shows the parts the spec says.
-- [ ] 4.3 docs/bug-report.md: log any bug found in Half 1, with "Fix at". Verify: each entry has Found, Fix at, Problem and Fix lines.
+- [x] 4.2 Screenshots with the written method (`docs/verification/step-10-hearing-page.md`: headless Chrome at 1280 px; phone at 375 px through the iframe and the `sips` crop) of a finished demo hearing, under each of the four filters at both widths (eight files), saved in `~/verdikt-scratch/speaker-filter/shots/` for the Half 1 report (they show the unstyled buttons; the final ones, taken after Half 2's look, go into `docs/verification/screenshots/` with task 8.1). A filter is chosen in the shot by a scratch page outside the repo that clicks the button in the iframe. Verify: `sips -g pixelWidth` gives 1280 or 375, and each shot shows the parts the spec says.
+- [x] 4.3 docs/bug-report.md: log any bug found in Half 1, with "Fix at". Verify: each entry has Found, Fix at, Problem and Fix lines.
 
 ## STOP: report Half 1
 

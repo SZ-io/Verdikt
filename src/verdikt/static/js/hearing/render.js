@@ -61,6 +61,7 @@ export function setupPage(document, state) {
   return {
     cards,
     banners,
+    filter: setupFilter(document),
     status: field(document, "status"),
     mode: field(document, "mode"),
     seed: field(document, "seed"),
@@ -71,6 +72,34 @@ export function setupPage(document, state) {
     announced: 0,
     lastPage: null,
   };
+}
+
+// The speaker filter's parts (#73): the button group, its buttons by key, the side columns by
+// seat and the two sections by part. The filter's classes go on these only, never on a card:
+// writeCard rewrites a card's whole className.
+function setupFilter(document) {
+  const byData = (selector, name) =>
+    Object.fromEntries([...document.querySelectorAll(selector)].map((el) => [el.dataset[name], el]));
+  return {
+    group: field(document, "filter"),
+    buttons: byData("[data-filter]", "filter"),
+    seats: byData("[data-seat]", "seat"),
+    parts: byData("[data-part]", "part"),
+  };
+}
+
+// Show the filter and write its view (filter.js): which button is pressed, which parts hide.
+export function renderFilter(page, view) {
+  const { group, buttons, seats, parts } = page.filter;
+  group.classList.remove("js-reveal");
+  for (const { key, pressed } of view.buttons) {
+    buttons[key].setAttribute("aria-pressed", String(pressed));
+  }
+  for (const [seat, hide] of Object.entries(view.hideSeats)) {
+    seats[seat].classList.toggle("is-filtered-out", hide);
+  }
+  parts.arguments.classList.toggle("is-filtered-out", view.hideArguments);
+  parts.rulings.classList.toggle("is-filtered-out", view.hideRulings);
 }
 
 // Text that grew is added as its new tail, so a long speech is never rewritten whole.

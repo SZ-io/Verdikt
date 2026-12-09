@@ -237,6 +237,14 @@ p {
   color: var(--color-muted);
 }
 
+/* The speaker filter (#73) hides a side column or a whole part; the rest of its look comes later.
+   Each selector names the part too, so it outweighs that part's own display (.side is a grid)
+   wherever the rules sit in this file (B128). */
+.side.is-filtered-out,
+.hearing-part.is-filtered-out {
+  display: none;
+}
+
 .sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
