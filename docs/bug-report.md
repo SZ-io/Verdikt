@@ -593,3 +593,11 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
+- [ ] **B125. After a deploy, a returning visitor saw the new page with the old CSS.**
+  Found: PR #78 deploy, live site, 9 Dec (the owner's normal Safari; a Private window was fine). Fix at: PR for #79.
+  Problem: no `/static` response sends `Cache-Control`. Each one has an `ETag` and a `Last-Modified`, so the browser guesses how long to keep the file on its own and reuses it without asking the server. The HTML pages have no `ETag` or `Last-Modified`, so they are always fetched fresh, which gives new HTML with the old `page.css`, and the start form looked broken. Cloudflare does not store these files (`cf-cache-status: DYNAMIC`), so the stale copy was only in the browser.
+  Fix: send `Cache-Control: no-cache` on every `/static` reply, 200 and 304 alike, keeping `ETag` and `Last-Modified`, so the browser asks each time and an unchanged file costs only a 304.
+- [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
+  Found: survey for B125. Fix at: step 11.
+  Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
+  Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
