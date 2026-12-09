@@ -1045,9 +1045,10 @@ Above the arguments is a row of four buttons: **Everyone**, **Defense**, **Prose
 
 The status line, the banners, the count of rulings and the totals always stay. The buttons only
 show or hide parts of the page: the hearing keeps going for every speaker, so a card that was
-hidden shows its latest text when it comes back, with nothing missed or repeated. If a speaker
-was still writing, their box jumps to the newest words and keeps following them; if they finished
-while hidden, the box shows the start of their text; if you had scrolled back in a box, it stays
+hidden shows its latest text when it comes back, with nothing missed or repeated. If your box
+was following the newest words, it jumps to the newest words again, and keeps following them if
+the speaker is still writing (also when the connection was lost before they finished); if they
+finished while hidden, the box shows the start of their text; if you had scrolled back in a box, it stays
 where you left it. A screen reader still hears every speaker finish, whichever button is
 pressed. The choice is not remembered: reloading the page shows Everyone again. Without
 JavaScript the buttons are not shown (their space is kept) and the whole page shows.

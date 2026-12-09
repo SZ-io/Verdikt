@@ -525,13 +525,13 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
   it cannot be part of the PR it checks: it is recorded in #73's PR.
 
 ### Speaker filter (#73, PR #81)
-- 988 Python tests pass offline (971 on main), and 119 Node tests (104 on main), with
+- 988 Python tests pass offline (971 on main), and 122 Node tests (104 on main; 119 before the B129 fix), with
   `ruff check` and `ruff format --check`. CI at merge: see PR #81. `PROMPT_VERSION` is unchanged
   (no prompt text changed). The engine, the runner, the stream routes, the hearing state and the
   event handlers are unchanged. The 17 new Python tests: 13 written for the filter (three in
   `tests/test_page_data.py`, ten in `tests/test_hearing_page.py`) and four new cases of the
   existing per-file checks, which now also read `partials/speaker_filter.html` and
-  `static/js/hearing/filter.js`. The 15 new Node tests are in `tests/js/hearing/filter.test.js`.
+  `static/js/hearing/filter.js`. The 18 new Node tests (three of them for B129) are in `tests/js/hearing/filter.test.js`.
 - The page data gains `filters` (`everyone`, each seat from `case.py`, `judges`), and
   `labels.py` five words. `tests/data/events/page-data.json` and `start-data.json` were
   regenerated with the committed generator (`uv run python tests/make_event_fixtures.py`); the
@@ -551,9 +551,11 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
     adds no announcement.
   - Each side keeps its place: `test_the_right_column_is_pinned_only_on_a_wide_screen` (the pin
     is inside `@media (min-width: 761px)` and nowhere else) and the browser measurements below.
-  - A box shown again follows its text: Node, `placeOnShow` (live and following: end; scrolled
-    up: keep; finished while hidden: start; done before hiding: keep), and the paced browser
-    check below.
+  - A box shown again follows its text: Node, `placeOnShow` (following: end; scrolled up: keep;
+    finished while hidden: start; done before hiding: kept, or the end, the same place), three
+    cases from a recorded hearing where a following box's speaker stops without finishing while
+    hidden (connection lost, hearing stopped, hearing failed: the end, B129), and the paced
+    browser checks below.
   - Without JavaScript: `test_the_filter_is_hidden_without_javascript_and_nothing_else_is`, and
     the browser check below.
   - Phone and keyboard: `test_the_filters_look` (wrapping row, `--tap-min` buttons, the pressed
@@ -614,6 +616,20 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
   [Everyone, phone](screenshots/hearing-filter-everyone-phone.png). The other four (Everyone and
   Defense on desktop, Defense and Judges on the phone) were taken and checked the same way and
   are kept outside the repo.
+- **After the review (B129, fixed in this PR):** a box that was following when hidden came back
+  short of the end if its speaker stopped without finishing while hidden (the reviewer: 109 px
+  short after a lost connection), because `placeOnShow` sent a box to the end only while it was
+  still live. Now a box that was following goes to the end unless its speaker finished while
+  hidden (then its start, as before); a box the reader scrolled in keeps its place. A stopped or
+  failed hearing empties an unfinished card's text, so a lost connection is the case where it
+  shows. Node: three new tests built from `finished-multi` (an advocate hidden while speaking,
+  ten more text events, then `streamClosed`, `stopped`'s `hearing_stopped` or `auth-failed`'s
+  `hearing_failed`), each expecting the end; with the old live-only rule they fail (with the two
+  existing cases that expect the end). Headless Chrome, the reviewer's way (`DEMO_PACE_S=0.1`, a
+  following box hidden under Judges, the server killed and restarted after 1.5 s, "Connection
+  lost", then Everyone): 5 of 5 passed, the box at the end of its text (544 to 784 characters,
+  gap 0); with the committed `filter.js` and `render.js` from before the fix the box was 136 px
+  short. The 12-check scroll-follow script passed 12 of 12 again.
 - Not tested in Safari or Firefox before the PR; the owner's Safari check comes with the live
   check after the deploy (below).
 

@@ -462,7 +462,8 @@ filter from #73.
   `@media (min-width: 761px)` only, so a side keeps its place when the other is hidden and a
   phone never gets a second column. A hidden box has no layout and reads as all zeros, so
   `writeText` neither reads nor sets its scroll while hidden, and when it is shown again it goes
-  to the end (live and following), the start (finished while hidden) or where it was. The status
+  to the start (finished while hidden), the end (it was following, even if its speaker then
+  stopped without finishing, B129) or where it was. The status
   line, banners, count and totals are outside the filter. The group carries `js-reveal`
   (visibility, keeps its space) until the script runs.
 - **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The

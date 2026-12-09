@@ -87,11 +87,15 @@ On a wide screen, a seat's column SHALL stay in its own place when the other sea
 - **THEN** the shown cards are in one column, no hidden part leaves an empty gap, and the page is no wider than the window
 
 ### Requirement: A text box shown again follows its text
-When a hidden card is shown again, its text box SHALL be placed as if it had stayed shown: a box still receiving text that was following its end when it was hidden SHALL scroll to the end of its current text; a box the reader had scrolled up in SHALL keep its place; a finished speaker's box SHALL show the start of its text.
+When a hidden card is shown again, its text box SHALL be placed as if it had stayed shown: a box that was following its end when it was hidden SHALL scroll to the end of its current text, whether its speaker is still writing or stopped without finishing; a box the reader had scrolled up in SHALL keep its place; a box whose speaker finished while hidden SHALL show the start of its text.
 
 #### Scenario: A live box follows after being shown
 - **WHEN** a speaker is speaking with its box following the end, its card is hidden, more text arrives, and the card is shown again
 - **THEN** the box shows the end of the current text and keeps following new text
+
+#### Scenario: A following box whose speaker stopped while hidden goes to the end
+- **WHEN** a speaker is speaking with its box following the end, its card is hidden, more text arrives, the connection is lost (or the hearing stops or fails) before the speaker finishes, and the card is shown again
+- **THEN** the box shows the end of its current text
 
 #### Scenario: A finished box shows its start
 - **WHEN** a speaker finishes while its card is hidden, and the card is shown again

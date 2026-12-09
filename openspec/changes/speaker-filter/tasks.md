@@ -44,7 +44,7 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
 
 ## 3. The pure module
 
-- [x] 3.1 Write `static/js/hearing/filter.js` (D2): `DEFAULT_FILTER`, `filterView(pageData, choice)` and `placeOnShow({live, following, finishedWhileHidden})`. No browser objects, no seat names. Verify:
+- [x] 3.1 Write `static/js/hearing/filter.js` (D2): `DEFAULT_FILTER`, `filterView(pageData, choice)` and `placeOnShow({following, finishedWhileHidden})` (first `{live, following, finishedWhileHidden}`; `live` dropped by the B129 fix). No browser objects, no seat names. Verify:
   - add `filter.js` to `PURE` in `tests/js/hearing/pure.test.js` and to `HEARING_MODULES` in `tests/test_page_style.py`;
   - both pass;
   - the JS checks (no unsafe calls, no `.style`, no speaker ids) pass on it.

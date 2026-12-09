@@ -55,7 +55,7 @@ Alternative: hard-code the four keys in the template and the JS. Rejected, becau
 |---|---|
 | `DEFAULT_FILTER = "everyone"` | The choice on load |
 | `filterView(pageData, choice)` | Turns an unknown choice into `"everyone"`, then returns `{choice, buttons: [{key, pressed}], hideArguments, hideRulings, hideSeats: {<seat>: bool}}`. Everyone hides nothing. A seat's filter hides the other seats and the rulings. Judges hides the arguments. |
-| `placeOnShow({live, following, finishedWhileHidden})` | Where to put a box when its part is shown again: `"end"` (live and following), `"start"` (finished while hidden), otherwise `"keep"` |
+| `placeOnShow({following, finishedWhileHidden})` | Where to put a box when its part is shown again: `"start"` (finished while hidden), `"end"` (it was following, whether its speaker is still writing or stopped without finishing, B129), otherwise `"keep"` |
 
 `filter.js` takes no state argument and returns new objects, so it cannot change the hearing state. It is added to `PURE` in `pure.test.js`, and to `HEARING_MODULES` in `test_page_style.py`.
 
