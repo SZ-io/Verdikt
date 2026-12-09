@@ -645,11 +645,12 @@ place. With the speaker filter (PR #81), step 10 is done.
 - **PR #80's live check, 9 Dec, the owner's normal Safari, cache not emptied:** every static file
   came back 304; `page.css` had `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`. The
   owner kept screenshots.
-- **PR #81's live check, 9 Dec, 20:01 (UTC+2), recorded in PR #86:** done. The owner's normal
-  Safari (no Private window, caches not emptied) showed the four filter buttons right away on a
-  finished demo hearing on the live site; `page.css` returned `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`.
-  Screenshots: [the `page.css` response headers](screenshots/hearing-live-check-cache-headers.png)
-  and [the filter buttons on the live site](screenshots/hearing-live-check-filters-desktop.png).
+- **PR #81's live check, 9 Dec, 20:01 (UTC+2), recorded in PR #86:** done. As the owner
+  reported it (issue #82): on the live site, the owner's normal Safari (no Private window, caches
+  not emptied) showed the four filter buttons right away on a finished demo hearing, and
+  `page.css` returned `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`. Screenshots:
+  [response headers reported by the owner as page.css's](screenshots/hearing-live-check-cache-headers.png)
+  and [the four filter buttons on a finished demo hearing](screenshots/hearing-live-check-filters-desktop.png).
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
