@@ -456,8 +456,20 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
     the empty banner, each label-swap rule, the old banner dropped by `begin`, not written by
     `main.js`, not hidden, collapsed, or not sharing the cell): every undo made at least one test
     fail, and the untouched copy passed all tests.
-  - The 29 browser checks above were run again on the fix: 29 of 29 passed, with the same button
-    boxes, banner position and page heights (1957 px desktop, 2470 px phone).
+  - What was re-run in the browser after these fixes: the same 29-check script (headless
+    Chrome), which passed 29 of 29 with the same button boxes, banner position and page heights
+    (1957 px desktop, 2470 px phone); the B122 retry measurement and the B120 accessibility-tree
+    check above. The script reads text, boxes and the button's state, not how the retry state
+    looks, and no screenshot of the retry state was taken, so it missed B123. The Safari check
+    was not repeated.
+- **After the re-check (B123, fixed in this PR):** during a new try the empty live banner was
+  stretched to the hidden copy's row, a 101 px tinted box with no text under the "Starting…"
+  button (grid items stretch by default). Fix: `align-self: start` on `.start-banner > .banner`.
+  Checked in headless Chrome at 375 x 740, the page scrolled to its end, a 503, then a second tap
+  with the reply held: the empty banner is 0 px and the hidden copy holds the old banner's
+  85 px; the button stays at top 603.1 px, the page at 2571 px and scrollY at 1807 before and
+  during the retry. A screenshot of the retry state (kept outside the repo) shows no box under
+  the button. No new test was added for it.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
@@ -525,6 +537,9 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   re-check (details in the start form section above): B119 (Firefox can keep the start button
   disabled after a reload), B120 (the empty alert region was `display: none`), B121 (no test for
   the CSS of the label swap) and B122 (a new try near the end of the page made the button jump).
+- Re-check of PR #78: B101 and B119-B122 confirmed fixed and moved to "Fixed" in
+  `docs/bug-report.md`. One new finding, B123 (medium, visual: during a new try the empty banner
+  was stretched into a tinted box under the button). Fixed in PR #78, awaiting a re-check.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -536,8 +551,9 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
   checks): fixed in PR #77, confirmed by the re-check.
-- B101 (the mockup's fixed 60-second wait): done in PR #78, awaiting the re-check.
-- B119-B122 (the review of PR #78): fixed in PR #78, awaiting the re-check.
+- B101 (the mockup's fixed 60-second wait) and B119-B122 (the review of PR #78): fixed in
+  PR #78, confirmed by the re-check.
+- B123 (the stretched empty banner during a new try): fixed in PR #78, awaiting a re-check.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
