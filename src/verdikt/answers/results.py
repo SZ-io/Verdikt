@@ -135,7 +135,9 @@ RULING_MODEL = model_for(JUDGE_FORMAT)
 class ParseResult(BaseModel):
     """What reading one answer gave: the checked answer, or the errors; and any warnings.
 
-    It converts to plain data and back (model_dump / model_validate) for storage.
+    It converts to plain data and back (model_dump / model_validate) for storage. A result that
+    breaks that rule (both, neither, an answer of another format, or a code in the wrong list) is
+    refused (B50).
     """
 
     model_config = ConfigDict(frozen=True)
@@ -165,6 +167,32 @@ class ParseResult(BaseModel):
                 f"Unknown answer format {name!r}; expected one of: {', '.join(FORMATS)}."
             )
         return name
+
+    @model_validator(mode="after")
+    def _one_state_only(self) -> "ParseResult":
+        """The checked answer or the errors, never both or neither (B50).
+
+        parse() only builds such results; this guards results loaded from storage.
+        """
+        if self.errors and self.answer is not None:
+            raise ValueError("A result with errors cannot also have an answer.")
+        if not self.errors and self.answer is None:
+            raise ValueError("A result without errors must have an answer.")
+        # An answer in another known format is refused. A format built in a test with a known
+        # name gets its own model class, so this checks the other formats, not "is this class".
+        for name, fmt in FORMATS.items():
+            if name != self.format_name and isinstance(self.answer, model_for(fmt)):
+                raise ValueError(
+                    f"The answer is in the {name!r} format, but the result names "
+                    f"{self.format_name!r}."
+                )
+        for problem in self.errors:
+            if problem.code not in ERROR_CODES:
+                raise ValueError(f"{problem.code!r} is a warning code, not an error code.")
+        for problem in self.warnings:
+            if problem.code not in WARNING_CODES:
+                raise ValueError(f"{problem.code!r} is an error code, not a warning code.")
+        return self
 
     @property
     def ok(self) -> bool:
