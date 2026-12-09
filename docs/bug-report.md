@@ -601,3 +601,7 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
+- [ ] **B127. PR #80's verification gives the wrong test count for main.**
+  Found: review of PR #80. Fix at: PR #80, before merge.
+  Problem: docs/verification/step-10-hearing-page.md:514 says "971 Python tests pass offline (955 on main)". `pytest --co` on main (6f7b4cf) collects 954, which the same file's line 596 and docs/status.md also say. The 17 new tests are the 16 in `tests/test_static_files.py` plus one new case of `test_no_names_or_banned_words_in_our_source[page/static_files.py]` in tests/test_prompts.py, which picks up the new module. Low (docs only).
+  Fix: change "955 on main" to "954 on main", and optionally note that the 17 new tests include the name check on the new module.
