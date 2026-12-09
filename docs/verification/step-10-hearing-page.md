@@ -1,6 +1,6 @@
 # Step 10: Hearing page
 
-**What it delivered:** step 10 is seven pull requests (#28). So far, the design mockup of the
+**What it delivered:** step 10 is eight pull requests (#28). So far, the design mockup of the
 hearing page (#66): a static HTML mockup with its labels fixed to the case pack, desktop and
 phone screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes
 and live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events),
@@ -14,7 +14,9 @@ rulings in the pack's five parts, the plain count, banners for a failed, stopped
 hearing, and an HTML not-found page; its script is split into pure modules tested in Node
 against recorded hearings. Then the start form (#76): on the home page a visitor picks the
 mode and starts a hearing, then goes to its page; every refused start has its own banner, with
-the wait from `Retry-After`. Still to come: the speaker filter (#73).
+the wait from `Retry-After`. Then a bug fix found at that deploy (#79, B125): every static file
+says `Cache-Control: no-cache`, so a returning visitor gets the new stylesheet and scripts
+right after a deploy. Still to come: the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -25,6 +27,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
 | [#78](https://github.com/SZ-io/Verdikt/pull/78) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
+| [#80](https://github.com/SZ-io/Verdikt/pull/80) | [#79](https://github.com/SZ-io/Verdikt/issues/79) Stale CSS/JS after a deploy | Step 10: Hearing page | None (bug fix B125, no change to agreed behavior) |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
@@ -36,6 +39,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
 | #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
 | #78 (start form) | `feat/start-form` | Merge: see PR #78 | See PR #78 |
+| #80 (stale static files) | `fix/static-cache` | Merge: see PR #80 | See PR #80 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -473,6 +477,50 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   now requires `align-self: start`, with a stretched-banner sample, and fails in a scratch copy
   with the line removed.
 
+### Stale static files (#79, PR #80)
+- **The incident (B125):** after the PR #78 deploy, the owner's normal Safari showed the new
+  home page with the old `page.css`, so the start form looked broken; a Private window was fine.
+- **The survey, 2026-12-09** (read only; raw headers kept outside the repo). Locally (uvicorn,
+  `DEMO_PACE_S=0.1`) and on https://verdikt-r1dx.onrender.com, `curl -sI` on `tokens.css`,
+  `page.css` and all nine page scripts gave the right `Content-Type`, an `ETag` and a
+  `Last-Modified`, and no `Cache-Control`. The HTML pages, the JSON replies and the HTML 404 sent
+  no `Cache-Control` either; only the event stream did (`no-cache`). `If-None-Match` and
+  `If-Modified-Since` gave 304, locally and live. Live, every reply had `cf-cache-status:
+  DYNAMIC` and no `age`, also on repeat requests, so Cloudflare stores nothing and the stale copy
+  was only in the browser. Cloudflare compresses the files and turns the `ETag` into a weak one
+  (`W/"..."`); a 304 still works. The live `Last-Modified` (06:25:02 UTC on every file) is the
+  image build, 15 s after PR #78 merged, so the dates are not old. Cause: with no
+  `Cache-Control`, the browser guesses how long to keep each file and reuses it without asking,
+  while the HTML, which has no `ETag` or date, is fetched fresh every time.
+- **The fix:** `NoCacheStaticFiles` (`src/verdikt/page/static_files.py`, re-exported from
+  `verdikt.page`) overrides `file_response`, calls `super()` and sets `Cache-Control: no-cache`
+  on what it returns, so the file and the 304 both carry it. `main.py` mounts it at `/static` in
+  place of the plain `StaticFiles`. No change to the HTML pages, and no `no-store` (it would turn
+  off the back-forward cache the start form's reset uses). Not chosen: version strings on the
+  links (the scripts import each other by relative URL, so a version would not reach them) and
+  hashed file names with an import map (too much for this project). No OpenSpec change: no spec
+  line covers static files or their headers, and the fix restores what a deploy should do.
+- **Tests:** `tests/test_static_files.py`, 16 tests: `no-cache` with the `ETag` and
+  `Last-Modified` kept on both stylesheets, both entry scripts and a module only reached by an
+  import (`hearing/state.js`); the content types; a 304 with `no-cache` by `If-None-Match` and by
+  `If-Modified-Since`, for a stylesheet and a script; a changed `ETag` gets the file again; a
+  missing file is still 404; an `.svg` and a `.png` avatar, served by a small app that mounts
+  the subclass on a scratch folder (no avatar file is committed), with their 304s; and that
+  `main.py` mounts `NoCacheStaticFiles`. The tests import the app but read no setting at import
+  time; the lifespan reads them inside each request's `TestClient`.
+- **The tests fail without the fix:** in a scratch copy outside the repo with today's `main.py`
+  (the plain `StaticFiles`), 11 of the 16 fail: every header test on the real app and the mount
+  check. The avatar tests mount the subclass directly, so they pass there.
+- 971 Python tests pass offline (954 on main; the 17 new ones are the 16 above plus the name
+  check's new case for `page/static_files.py` in `tests/test_prompts.py`), and 104 Node tests
+  (unchanged), with `ruff check` and `ruff format --check`. CI at merge: see PR #80.
+  `PROMPT_VERSION` is unchanged (no prompt text changed). B126 (a HEAD request to a page or
+  `/healthz` gets 405), found by the survey, is logged for step 11 and not fixed here.
+- **Not tested manually before merge:** there was no Safari check of this PR. The live check,
+  `curl -sI` on the live CSS and scripts for `cache-control: no-cache`, plus the owner's return
+  visit in their normal Safari without clearing its cache, comes after the merge and deploy, so
+  it cannot be part of the PR it checks: it is recorded in #73's PR.
+
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
   `outputs.py`, `hearing/events.py`, the engine and the runner, and fixed every difference in
@@ -551,6 +599,15 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   live site after merge (Start, then Back), with PR #78's live check in #73's PR. The Firefox
   restore case (B119) was not tested in Firefox, and screen readers were not tested manually;
   both rest on the automated tests and the Chrome checks above.
+- Independent review of PR #80: one finding, B127 (low, docs only: this file said main had 955
+  pytest tests; it had 954, and the PR adds 17, the 16 in `tests/test_static_files.py` plus the
+  name check's new case for `page/static_files.py`). Fixed in PR #80 (dcc6f86), also in the PR
+  description.
+- Re-check of PR #80: passed (ready to merge). B125 and B127 confirmed fixed and moved to
+  "Fixed" in `docs/bug-report.md`; B126 stays open for step 11. 971 pytest and 104 Node tests.
+- Not tested manually: no Safari check before merge; PR #80's live check (`cache-control:
+  no-cache` on the live CSS and scripts, and the owner's normal-Safari return visit without
+  clearing the cache) is recorded in #73's PR.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -578,5 +635,10 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   in PR #78 (above).
 - This PR's live check (the start form on the live site: a start, then the hearing page): in
   #73's PR.
+- B125 (stale static files after a deploy) and B127 (the wrong test count for main): fixed in
+  PR #80, confirmed by the re-check.
+- PR #80's live check (`cache-control` on the live CSS and scripts, and the owner's normal-Safari
+  return visit without clearing the cache): in #73's PR.
+- B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
   "Advocate arguments in labeled parts".

@@ -32,7 +32,6 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict
 
@@ -41,7 +40,12 @@ from verdikt.config import HearingMode, Settings
 from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
-from verdikt.page import build_not_found_data, build_page_data, build_start_data
+from verdikt.page import (
+    NoCacheStaticFiles,
+    build_not_found_data,
+    build_page_data,
+    build_start_data,
+)
 from verdikt.runner import (
     HearingRunner,
     RunnerBusy,
@@ -99,7 +103,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Verdikt", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
+# Every static reply says Cache-Control: no-cache, so a deploy shows at once (B125).
+app.mount("/static", NoCacheStaticFiles(directory=PACKAGE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
 

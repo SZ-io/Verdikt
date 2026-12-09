@@ -106,6 +106,7 @@ src/verdikt/
     data.py        build_page_data: the cast, headings, count label, words, demo flag, events URL
     start.py       build_start_data: the home page's start form (modes, default mode, start URL, words)
     avatars.py     a speaker's avatar file (SVG before PNG) or the initials shown instead
+    static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
   templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page
