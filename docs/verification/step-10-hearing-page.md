@@ -16,7 +16,9 @@ against recorded hearings. Then the start form (#76): on the home page a visitor
 mode and starts a hearing, then goes to its page; every refused start has its own banner, with
 the wait from `Retry-After`. Then a bug fix found at that deploy (#79, B125): every static file
 says `Cache-Control: no-cache`, so a returning visitor gets the new stylesheet and scripts
-right after a deploy. Still to come: the speaker filter (#73).
+right after a deploy. Last, the speaker filter (#73): four buttons above the cards (Everyone,
+Defense, Prosecution, Judges) that show one group of cards; on a wide screen each side keeps its
+place. With the speaker filter (PR #81), step 10 is done.
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -28,7 +30,7 @@ right after a deploy. Still to come: the speaker filter (#73).
 | [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
 | [#78](https://github.com/SZ-io/Verdikt/pull/78) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
 | [#80](https://github.com/SZ-io/Verdikt/pull/80) | [#79](https://github.com/SZ-io/Verdikt/issues/79) Stale CSS/JS after a deploy | Step 10: Hearing page | None (bug fix B125, no change to agreed behavior) |
-| To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
+| [#81](https://github.com/SZ-io/Verdikt/pull/81) | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | `speaker-filter` |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
@@ -40,6 +42,7 @@ right after a deploy. Still to come: the speaker filter (#73).
 | #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
 | #78 (start form) | `feat/start-form` | Merge: see PR #78 | See PR #78 |
 | #80 (stale static files) | `fix/static-cache` | Merge: see PR #80 | See PR #80 |
+| #81 (speaker filter) | `feat/speaker-filter` | Merge: see PR #81 | See PR #81 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -521,6 +524,131 @@ right after a deploy. Still to come: the speaker filter (#73).
   visit in their normal Safari without clearing its cache, comes after the merge and deploy, so
   it cannot be part of the PR it checks: it is recorded in #73's PR.
 
+### Speaker filter (#73, PR #81)
+- 988 Python tests pass offline (971 on main), and 122 Node tests (104 on main; 119 before the B129 fix), with
+  `ruff check` and `ruff format --check`. CI at merge: see PR #81. `PROMPT_VERSION` is unchanged
+  (no prompt text changed). The engine, the runner, the stream routes, the hearing state and the
+  event handlers are unchanged. The 17 new Python tests: 13 written for the filter (three in
+  `tests/test_page_data.py`, ten in `tests/test_hearing_page.py`) and four new cases of the
+  existing per-file checks, which now also read `partials/speaker_filter.html` and
+  `static/js/hearing/filter.js`. The 18 new Node tests (three of them for B129) are in `tests/js/hearing/filter.test.js`.
+- The page data gains `filters` (`everyone`, each seat from `case.py`, `judges`), and
+  `labels.py` five words. `tests/data/events/page-data.json` and `start-data.json` were
+  regenerated with the committed generator (`uv run python tests/make_event_fixtures.py`); the
+  diff adds only `filters` and the five words, the event files did not change, and the
+  regenerate-and-compare test passes.
+- Tests per requirement (OpenSpec change `speaker-filter`):
+  - Four group buttons: `test_four_filter_buttons_in_order_everyone_pressed`,
+    `test_the_filter_sits_after_the_banners_and_before_the_arguments`,
+    `test_every_seat_has_its_filter_word`, `test_the_filters_are_everyone_each_seat_then_judges`,
+    `test_every_filter_has_a_word`; Node: exactly one pressed for every choice, an unknown choice
+    (`"nope"`, `undefined`, `""`, `null`, `"toString"`, `"judge"`) means Everyone.
+  - Each filter shows one group: Node, one test per choice (pressed flag, hidden columns and
+    sections), and the view has no key for the status line, banners, count or totals.
+  - Filtering keeps every card up to date: Node, the state deeply equal before and after working
+    out all four views, in every fixture; half a fixture, Judges, the rest, Everyone gives the
+    same card views as the plain replay; a hidden advocate's finish is announced and a click
+    adds no announcement.
+  - Each side keeps its place: `test_the_right_column_is_pinned_only_on_a_wide_screen` (the pin
+    is inside `@media (min-width: 761px)` and nowhere else) and the browser measurements below.
+  - A box shown again follows its text: Node, `placeOnShow` (following: end; scrolled up: keep;
+    finished while hidden: start; done before hiding: kept, or the end, the same place), three
+    cases from a recorded hearing where a following box's speaker stops without finishing while
+    hidden (connection lost, hearing stopped, hearing failed: the end, B129), and the paced
+    browser checks below.
+  - Without JavaScript: `test_the_filter_is_hidden_without_javascript_and_nothing_else_is`, and
+    the browser check below.
+  - Phone and keyboard: `test_the_filters_look` (wrapping row, `--tap-min` buttons, the pressed
+    button filled brass with dark text, a declared contrast pair) and the browser checks below.
+- Mutation checks, each run and then reverted:
+  - removing `filter_prosecution` from `labels.py` failed two tests;
+  - removing `js-reveal`, the `data-seat` hook or the pressed flag from the template each failed
+    one test;
+  - in `filter.js`: no fallback for an unknown choice, Judges also hiding the rulings,
+    `placeOnShow` always "keep", and `filterView` writing into the page data each failed at
+    least one test. A version that kept adding to the page data's filter list first made a test
+    loop forever (stopped by hand); the tests now loop over a fixed copy, and that mutation fails
+    three tests. As a backstop, the CI step that runs the Node tests has a 5-minute limit, since a
+    test's own timeout cannot stop a module that loops forever;
+  - in `page.css`: the bare `.is-filtered-out` rule (B128), the pin moved out of the media query,
+    and a pressed button that is only outlined each failed a test.
+- **B128, found in this build:** the first hiding rule was a bare `.is-filtered-out { display:
+  none; }`. `.side { display: grid; }` comes later in `page.css` with the same weight, so it won:
+  the first screenshots showed both columns under Prosecution. Fixed in this PR with
+  `.side.is-filtered-out, .hearing-part.is-filtered-out`, and a test that refuses a bare rule.
+  Logged in docs/bug-report.md, confirmed fixed by the review of PR #81.
+- Browser checks, headless Chrome over the DevTools protocol, from a scratch launcher outside the
+  repo (the real app with the fake client, plus a scratch-only page on the same origin that loads
+  a hearing in an iframe and clicks a filter button, for the screenshots):
+  - **Scroll-follow, during a paced live hearing** (`DEMO_PACE_S=0.15`), 12 of 12 passed. A
+    speaking advocate's box followed its text (gap 0 px); hidden under Judges for 1.5 s, it got
+    544 to 704 characters; shown again with Everyone it was at the end (gap 0) and kept
+    following (800 characters, gap 0). A box the reader had scrolled to 20 px kept 20 px. All
+    four advocates finished while hidden and showed their start (`scrollTop` 0). A finished box
+    scrolled to 30 px, hidden and shown again, kept 30 px. While hidden, Chrome reports
+    `scrollTop` and `scrollHeight` as 0. With `render.js` from before the fix, 6 of the 12
+    failed: the shown-again live box stayed 81 px short of the end and stopped following, and the
+    four boxes that finished while hidden stayed where they were (Chrome kept their scroll, but
+    nothing sent them to the start).
+  - **Layout, at 1280 px**, on a finished hearing, 37 of 37 passed (with the keyboard, phone and
+    JavaScript-off checks below). Under Defense, each Defense card's box (top, left, width,
+    height) equals its box under Everyone (left 36), and the same for Prosecution (left 648):
+    nothing shows in the other column and no card moves. Under Judges the Rulings section starts
+    24 px under the filter (filter bottom 428, rulings top 452), with the three judges in one row
+    (top 533 each) and the same widths as under Everyone (392 px).
+  - **Hover and the pressed look:** hovering an unpressed button turns its border brass
+    (`rgb(59, 49, 40)` to `rgb(214, 176, 79)`); the pressed button is `rgb(214, 176, 79)` with
+    `rgb(18, 14, 11)` text, the others `rgb(31, 25, 20)` with `rgb(240, 231, 216)` text.
+  - **Keyboard:** Tab reaches the first button, the next Tab the next one, Enter chooses it and
+    the focus stays, Space chooses the next one; the focused button shows the 3 px brass ring
+    (`:focus-visible`). Screenshot kept outside the repo.
+  - **At 375 px** (a real 375 px viewport): under each filter the shown cards are in one column,
+    no hidden part leaves a gap (16 px between cards; 106 px only between the two sections under
+    Everyone), no sideways scroll (scroll width 375); the four buttons wrap onto two rows, all
+    fully visible, each 44 px tall.
+  - **JavaScript off:** the filter is `visibility: hidden`, the Arguments section sits as far
+    below it as with JavaScript (68 px), nothing is filtered and all seven cards show.
+- Screenshots (desktop 1280 px; phone 375 px through the iframe and the `sips` crop; a finished
+  demo hearing):
+  [Prosecution, desktop: the column stays on the right](screenshots/hearing-filter-prosecution-desktop.png),
+  [Judges, desktop: the rulings moved up](screenshots/hearing-filter-judges-desktop.png),
+  [Prosecution, phone](screenshots/hearing-filter-prosecution-phone.png) and
+  [Everyone, phone](screenshots/hearing-filter-everyone-phone.png). The other four (Everyone and
+  Defense on desktop, Defense and Judges on the phone) were taken and checked the same way and
+  are kept outside the repo.
+- **After the review (B129, fixed in this PR):** a box that was following when hidden came back
+  short of the end if its speaker stopped without finishing while hidden (the reviewer: 109 px
+  short after a lost connection), because `placeOnShow` sent a box to the end only while it was
+  still live. Now a box that was following goes to the end unless its speaker finished while
+  hidden (then its start, as before); a box the reader scrolled in keeps its place. A stopped or
+  failed hearing empties an unfinished card's text, so a lost connection is the case where it
+  shows. Node: three new tests built from `finished-multi` (an advocate hidden while speaking,
+  ten more text events, then `streamClosed`, `stopped`'s `hearing_stopped` or `auth-failed`'s
+  `hearing_failed`), each expecting the end; with the old live-only rule they fail (with the two
+  existing cases that expect the end). Headless Chrome, the reviewer's way (`DEMO_PACE_S=0.1`, a
+  following box hidden under Judges, the server killed and restarted after 1.5 s, "Connection
+  lost", then Everyone): 5 of 5 passed, the box at the end of its text (544 to 784 characters,
+  gap 0); with the committed `filter.js` and `render.js` from before the fix the box was 136 px
+  short. The 12-check scroll-follow script passed 12 of 12 again.
+- **The owner's Safari check, locally on the branch before merge:** passed. The filters on a
+  live hearing and on a finished one, each side in its own place (Defense left, Prosecution
+  right), the phone width, and Tab with the focus ring were all fine. Not tested in Firefox. The
+  check on the live site after this PR's deploy is the placeholder under "Live checks".
+
+### Live checks
+- **PR #78's live check (the start form), 9 Dec, about 18:30 (UTC+2):** `curl -X POST /hearings`
+  on https://verdikt-r1dx.onrender.com returned a hearing id, and its page showed the finished
+  hearing. In the owner's normal Safari, Start then Back reset the form, and Start worked again.
+- **The cache incident (B125) and its fix:** after the PR #78 deploy, the owner's normal Safari
+  showed the new home page with the old `page.css`. Cause and fix (PR #80, `Cache-Control:
+  no-cache` on every `/static` reply) are in "Stale static files (#79, PR #80)" above.
+- **PR #80's live check, 9 Dec, the owner's normal Safari, cache not emptied:** every static file
+  came back 304; `page.css` had `Cache-Control: no-cache` and `cf-cache-status: DYNAMIC`. The
+  owner kept screenshots.
+- **After this PR's deploy:** to do. In the owner's normal Safari, without a Private window and
+  without emptying caches, the hearing page shows the new look (the filter buttons) right after
+  the deploy. Recorded in the next PR, since it cannot be part of the PR it checks.
+
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
   `outputs.py`, `hearing/events.py`, the engine and the runner, and fixed every difference in
@@ -608,6 +736,15 @@ right after a deploy. Still to come: the speaker filter (#73).
 - Not tested manually: no Safari check before merge; PR #80's live check (`cache-control:
   no-cache` on the live CSS and scripts, and the owner's normal-Safari return visit without
   clearing the cache) is recorded in #73's PR.
+- Independent review of PR #81: B128 (found in the build) confirmed fixed and moved to "Fixed"
+  in `docs/bug-report.md`. One new finding, B129 (low: a box hidden while following its text
+  came back short of the end if its speaker stopped without finishing, 109 px after a lost
+  connection). Fixed in PR #81 (d8ab767): see "After the review (B129)" above.
+- Re-check of PR #81: passed (ready to merge). B129 confirmed fixed and moved to "Fixed" (the
+  three new Node tests fail with the old rule, and the box is at the end in headless Chrome after
+  a lost connection). One new finding, B130 (low, docs only: "Open items carried forward" still
+  said B128 was open until the review confirmed it). Fixed in PR #81's final round, without a
+  re-check (owner's decision; the owner checked the diff).
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -625,20 +762,28 @@ right after a deploy. Still to come: the speaker filter (#73).
   re-check.
 - B124 (no test for the B123 fix): fixed in PR #78 (test only), no third re-check (owner's
   decision).
-- The owner's Safari check of PR #78's final version (Start, then Back): on the live site after
-  merge, recorded with PR #78's live check in #73's PR.
+- The owner's Safari check of PR #78's final version (Start, then Back): done on the live site,
+  9 Dec, recorded in "Live checks" above.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
 - B110-B118: fixed in PR #77, confirmed by the re-checks.
 - PR #77's live check (the hearing page on the live site, `/hearings/nope` included): recorded
   in PR #78 (above).
-- This PR's live check (the start form on the live site: a start, then the hearing page): in
-  #73's PR.
+- PR #78's live check (the start form on the live site: a start, then the hearing page): done,
+  recorded in "Live checks" above.
 - B125 (stale static files after a deploy) and B127 (the wrong test count for main): fixed in
   PR #80, confirmed by the re-check.
 - PR #80's live check (`cache-control` on the live CSS and scripts, and the owner's normal-Safari
-  return visit without clearing the cache): in #73's PR.
+  return visit without clearing the cache): done, recorded in "Live checks" above.
+- B128 (the hidden side column still showed): fixed in PR #81, confirmed by the review of
+  PR #81.
+- B129 (a box hidden while following came back short of the end if its speaker stopped without
+  finishing): fixed in PR #81, confirmed by the re-check of PR #81.
+- B130 (this list still called B128 open): fixed in PR #81's final round, no re-check (owner's
+  decision; the owner checked the diff).
+- PR #81's live check (the new look in a normal Safari right after the deploy): after merge, in
+  the next PR.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
   "Advocate arguments in labeled parts".

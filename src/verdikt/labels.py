@@ -70,6 +70,14 @@ class Labels:
     mode_single: str = "Single-model"
     seed_label: str = "Seed {seed} · prompts {prompt_version}"
 
+    # --- The speaker filter (#73) ---
+    # One word per filter in the page data's "filters": everyone, each seat (case.py), judges.
+    filter_label: str = "Show"  # the button group's accessible name
+    filter_everyone: str = "Everyone"
+    filter_defense: str = "Defense"
+    filter_prosecution: str = "Prosecution"
+    filter_judges: str = "Judges"
+
     # --- The seven card states ---
     state_waiting: str = "Waiting"
     state_speaking: str = "Speaking"

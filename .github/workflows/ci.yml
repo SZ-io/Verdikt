@@ -47,6 +47,9 @@ jobs:
 
       - name: Test the hearing page's scripts
         run: node --test tests/js/
+        # A bug that loops forever inside a page module cannot be stopped by a test's own
+        # timeout (the loop blocks Node's event loop), so the step itself has a limit.
+        timeout-minutes: 5
 
   secrets:
     # Scans every commit in the history for keys and passwords, not only the latest files:

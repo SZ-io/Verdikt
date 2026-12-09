@@ -59,6 +59,27 @@ knows this because the server passes it through the template (it knows whether a
 key is set). The events do not say it directly: only each call's `usage.simulated` does, and no
 usage exists before the first call ends.
 
+## The speaker filter as built (#73)
+
+The mockup's filter (Everyone, Defense, Prosecution, Judges, above the arguments) is built
+as drawn, with these changes:
+
+- **Each side keeps its place.** In the mockup, choosing a side drew only that side's column,
+  so Prosecution moved to the left. On the built page, on a wide screen, the Defense column
+  stays on the left and the Prosecution column on the right, and the other column's space is
+  left empty, so no card moves when the filter changes. Judges hides the arguments, so the
+  rulings move up under the filter, three side by side as before. On a phone the page is one
+  column and a hidden part takes no space.
+- **Wrapping, not a sideways scroll.** On a phone the buttons wrap onto a second line instead
+  of scrolling sideways, so none is hidden off screen, and each is at least 44 px tall.
+- **Filled, not outlined.** The pressed button is filled brass with dark text, instead of a
+  brass outline and brass text, so it differs by more than color.
+- **The count stays.** As in the mockup, the count of rulings shows under every filter, and so
+  do the status line, the banners and the totals.
+
+Screenshots of the built filter are in the
+[verification notes](../verification/step-10-hearing-page.md#speaker-filter-73-pr-81).
+
 ## Speaker states
 
 Each card is in one of seven states. Every state shows a text label, so color is never the only

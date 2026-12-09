@@ -116,6 +116,7 @@ src/verdikt/
       handlers.js    the event-type -> handler table                   (pure)
       reducer.js     apply(state, index, event): skip seen indexes, dispatch (pure)
       view.js        what each card and the page show, announcements    (pure)
+      filter.js      the speaker filter: which parts show, where a shown box goes (pure)
       stream.js      the EventSource: open, close on a final event, report a closed stream
       render.js      writes the views into the page, textContent only
       main.js        wires them together; the only script the page loads

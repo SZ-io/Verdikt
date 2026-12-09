@@ -2,12 +2,18 @@
 // the page's parts, writes text with textContent, switches classes and the hidden flag, and
 // builds the few repeated parts with createElement. Never innerHTML (a test checks this).
 
+import { placeOnShow } from "./filter.js";
 import { announcements, cardView, pageView } from "./view.js";
 
 const field = (root, name) => root.querySelector(`[data-field="${name}"]`);
 
 // A text box counts as "at the bottom" within this many pixels, so it keeps following new text.
 const FOLLOW_SLACK_PX = 4;
+
+const atEnd = (box) => box.scrollHeight - box.scrollTop - box.clientHeight <= FOLLOW_SLACK_PX;
+
+// Is the card inside a column or section the speaker filter hides?
+const isFilteredOut = (card) => card.element.closest(".is-filtered-out") !== null;
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -34,7 +40,15 @@ function setupCard(element, words) {
     shownText: "",
     last: null,
     lastText: null,
+    // While the speaker filter (#73) hides a card, its box has no layout and reads as all zeros,
+    // so these keep what is needed to place it when it is shown again (filter.js placeOnShow).
+    following: true, // was the box at its end when last seen?
+    savedScroll: 0, // where it was when hidden
+    finishedWhileHidden: false,
   };
+  card.text.addEventListener("scroll", () => {
+    if (!isFilteredOut(card)) card.following = atEnd(card.text);
+  });
   // "Show all" opens the box to its full height and back: presentation only.
   card.more.setAttribute("aria-expanded", "false");
   card.more.addEventListener("click", () => {
@@ -61,6 +75,7 @@ export function setupPage(document, state) {
   return {
     cards,
     banners,
+    filter: setupFilter(document),
     status: field(document, "status"),
     mode: field(document, "mode"),
     seed: field(document, "seed"),
@@ -73,10 +88,62 @@ export function setupPage(document, state) {
   };
 }
 
-// Text that grew is added as its new tail, so a long speech is never rewritten whole.
+// The speaker filter's parts (#73): the button group, its buttons by key, the side columns by
+// seat and the two sections by part. The filter's classes go on these only, never on a card:
+// writeCard rewrites a card's whole className.
+function setupFilter(document) {
+  const byData = (selector, name) =>
+    Object.fromEntries([...document.querySelectorAll(selector)].map((el) => [el.dataset[name], el]));
+  return {
+    group: field(document, "filter"),
+    buttons: byData("[data-filter]", "filter"),
+    seats: byData("[data-seat]", "seat"),
+    parts: byData("[data-part]", "part"),
+  };
+}
+
+// Show the filter and write its view (filter.js): which button is pressed, which parts hide.
+// A card being hidden keeps its scroll; a card shown again is placed by placeOnShow.
+export function renderFilter(page, view) {
+  const { group, buttons, seats, parts } = page.filter;
+  const cards = Object.values(page.cards);
+  const wasHidden = new Map(cards.map((card) => [card, isFilteredOut(card)]));
+  for (const card of cards) {
+    if (!wasHidden.get(card)) card.savedScroll = card.text.scrollTop;
+  }
+  group.classList.remove("js-reveal");
+  for (const { key, pressed } of view.buttons) {
+    buttons[key].setAttribute("aria-pressed", String(pressed));
+  }
+  for (const [seat, hide] of Object.entries(view.hideSeats)) {
+    seats[seat].classList.toggle("is-filtered-out", hide);
+  }
+  parts.arguments.classList.toggle("is-filtered-out", view.hideArguments);
+  parts.rulings.classList.toggle("is-filtered-out", view.hideRulings);
+  for (const card of cards) {
+    if (wasHidden.get(card) && !isFilteredOut(card)) placeShown(card);
+  }
+}
+
+function placeShown(card) {
+  const box = card.text;
+  const place = placeOnShow({
+    following: card.following,
+    finishedWhileHidden: card.finishedWhileHidden,
+  });
+  if (place === "end") box.scrollTop = box.scrollHeight;
+  else if (place === "start") box.scrollTop = 0;
+  else box.scrollTop = card.savedScroll;
+  card.finishedWhileHidden = false;
+  card.following = atEnd(box);
+}
+
+// Text that grew is added as its new tail, so a long speech is never rewritten whole. A box the
+// filter hides has no layout, so its scroll is neither read nor set until it is shown again.
 function writeText(card, text) {
   const box = card.text;
-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight <= FOLLOW_SLACK_PX;
+  const hidden = isFilteredOut(card);
+  if (!hidden) card.following = atEnd(box);
   if (text.startsWith(card.shownText)) {
     if (text.length > card.shownText.length) {
       box.append(box.ownerDocument.createTextNode(text.slice(card.shownText.length)));
@@ -85,7 +152,7 @@ function writeText(card, text) {
     box.textContent = text;
   }
   card.shownText = text;
-  if (atBottom) box.scrollTop = box.scrollHeight; // follow, unless the reader scrolled up
+  if (!hidden && card.following) box.scrollTop = box.scrollHeight; // unless the reader scrolled up
 }
 
 function writeDiscarded(card, discarded) {
@@ -159,7 +226,10 @@ function writeCard(card, view) {
   writeText(card, view.text);
   // A finished speech is read from its start: the box goes back to the top once, when the
   // card turns Done (it followed the end while the text streamed in).
-  if (view.stateClass === "s-done" && last.stateClass !== "s-done") card.text.scrollTop = 0;
+  if (view.stateClass === "s-done" && last.stateClass !== "s-done") {
+    if (isFilteredOut(card)) card.finishedWhileHidden = true;
+    else card.text.scrollTop = 0;
+  }
   show(card.text, view.showText);
   // A box is a tab stop only when it holds text to scroll through: an empty one is noise.
   if (view.text) card.text.setAttribute("tabindex", "0");

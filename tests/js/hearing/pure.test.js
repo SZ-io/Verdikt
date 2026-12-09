@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // every decision. Only stream.js and render.js (and main.js, which wires them) may.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODULES = join(HERE, "..", "..", "..", "src", "verdikt", "static", "js", "hearing");
-const PURE = ["state.js", "handlers.js", "reducer.js", "view.js"];
+const PURE = ["state.js", "handlers.js", "reducer.js", "view.js", "filter.js"];
 const BROWSER = /\b(document|window|EventSource|localStorage|sessionStorage|navigator|location)\b/g;
 
 export function browserNames(source) {

@@ -109,6 +109,23 @@ def test_the_words_are_every_label(data):
     assert data["words"] == asdict(LABELS)
 
 
+def test_every_seat_has_its_filter_word():
+    # The speaker filter (#73) draws one button per entry in "filters", worded filter_<key>.
+    names = {field.name for field in fields(LABELS)}
+    for seat in CASE.seats:
+        assert f"filter_{seat.value}" in names, seat
+    assert {"filter_label", "filter_everyone", "filter_judges"} <= names
+
+
+def test_the_filters_are_everyone_each_seat_then_judges(data):
+    assert data["filters"] == ["everyone", *(seat.value for seat in CASE.seats), "judges"]
+
+
+def test_every_filter_has_a_word(data):
+    for key in data["filters"]:
+        assert data["words"][f"filter_{key}"], key
+
+
 def test_the_data_is_plain_json(data):
     assert json.loads(json.dumps(data)) == data
 

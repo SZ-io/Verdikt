@@ -17,6 +17,9 @@ from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 from verdikt.page.avatars import AVATARS_DIR, find_avatar, initials_for
 
 JUDGE_SIDE = "judge"  # the side of a judge's card; an advocate's side is its seat
+# The speaker filter (#73): Everyone first, then one filter per seat, then the judges.
+FILTER_EVERYONE = "everyone"
+FILTER_JUDGES = "judges"
 
 
 def _headings(fmt: OutputFormat) -> list[dict[str, Any]]:
@@ -70,6 +73,7 @@ def build_page_data(
         "demo": settings.demo_mode,
         "speakers": _speakers(case, labels, avatars_dir),
         "seats": [seat.value for seat in case.seats],
+        "filters": [FILTER_EVERYONE, *(seat.value for seat in case.seats), FILTER_JUDGES],
         "headings": {"argument": _headings(ADVOCATE_FORMAT), "ruling": _headings(JUDGE_FORMAT)},
         "count_label": COUNT_LABEL,
         "words": asdict(labels),

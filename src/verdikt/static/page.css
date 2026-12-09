@@ -237,6 +237,46 @@ p {
   color: var(--color-muted);
 }
 
+/* The speaker filter (#73): a row of pill buttons above the arguments. They wrap onto more lines
+   on a narrow screen (no sideways scroll). The pressed one is filled brass with dark text, so it
+   differs by more than color; the others are ink on a panel. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.filter-button {
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.filter-button:hover {
+  border-color: var(--color-brass);
+}
+
+.filter-button[aria-pressed="true"] {
+  color: var(--color-avatar-ink);
+  background: var(--color-brass);
+  border-color: var(--color-brass);
+}
+
+/* The filter hides a side column or a whole part. Each selector names the part too, so it
+   outweighs that part's own display (.side is a grid) wherever the rules sit in this file (B128). */
+.side.is-filtered-out,
+.hearing-part.is-filtered-out {
+  display: none;
+}
+
 .sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -660,6 +700,15 @@ p {
 @media (max-width: 760px) {
   .sides {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Each side keeps its place (#73): with the first column hidden, the second stays on the right
+   instead of sliding left, so no card moves. Only on a wide screen: on a phone the page is one
+   column and this rule must not make a second one. */
+@media (min-width: 761px) {
+  .sides > .side:nth-child(2) {
+    grid-column: 2;
   }
 }
 
