@@ -56,14 +56,21 @@ class FakeElement {
 }
 
 // A page with the start form's parts, a window, a request function whose replies the test
-// settles, a navigation that only records, and a timeout that the test fires.
-function setup({ mode = "multi" } = {}) {
+// settles, a navigation that only records, and a timeout that the test fires. `restored` starts
+// the page as a browser might restore it on a reload (Firefox keeps a disabled button, B119).
+function setup({ mode = "multi", restored = false } = {}) {
   const page = { activeElement: null, log: [] };
   const parts = {};
   for (const name of ["form", "button", "banner", "status"]) {
     parts[name] = new FakeElement(name, page);
   }
   parts.button.classes.add("js-reveal");
+  if (restored) {
+    parts.button.disabled = true;
+    parts.button.classes.add("is-busy");
+    parts.status.textContent = words.starting;
+    parts.banner.textContent = words.start_network;
+  }
   parts.form.elements = { mode: { value: mode } };
   const doc = {
     getElementById: (id) => (id === "page-data" ? { textContent: JSON.stringify(startData) } : null),
@@ -123,6 +130,14 @@ test("the button is shown once the script runs", () => {
   const f = setup();
 
   assert.equal(f.button.classList.contains("js-reveal"), false);
+});
+
+test("a first load writes the idle view over a restored state", () => {
+  const f = setup({ restored: true });
+
+  assertIdle(f);
+  assert.equal(f.banner.textContent, "");
+  assert.deepEqual(f.page.log, [], "no focus and no scroll on a first load");
 });
 
 test("one request for two submits", () => {

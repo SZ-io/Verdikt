@@ -83,6 +83,9 @@ export function startForm({ doc, win, request, assign, timeout }) {
     render();
   });
 
+  // A first load writes the idle view, so a state the browser restored (Firefox keeps a
+  // button's disabled flag on a reload) cannot stick (B119).
+  render();
   button.classList.remove("js-reveal");
 }
 

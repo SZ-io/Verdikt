@@ -157,6 +157,15 @@ def test_a_native_submission_goes_home():
     assert form["attrs"]["method"] == "get"
 
 
+def test_the_browser_restores_no_form_state():
+    # Firefox keeps a button's disabled flag on a reload unless autocomplete is off (B119).
+    page = Elements(home())
+    (form,) = page.by_tag("form")
+
+    assert form["attrs"].get("autocomplete") == "off"
+    assert button_of(page)["attrs"].get("autocomplete") == "off"
+
+
 def test_the_notice_and_the_hidden_button():
     page_html = home()
 
