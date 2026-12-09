@@ -603,6 +603,10 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
+- [ ] **B128. Choosing Defense or Prosecution did not hide the other side's column.**
+  Found: build of #73 (Half 1 screenshots). Fix at: #73's PR.
+  Problem: the speaker filter's first CSS rule was a bare `.is-filtered-out { display: none; }`, placed before `.side { display: grid; }` in src/verdikt/static/page.css. Both selectors weigh one class, so the later `.side` rule won and the hidden column still showed: under Prosecution the 1280 px screenshot showed all four advocates. Judges worked, because `.hearing-part` sets no `display`. The Node tests passed, since they check what `filter.js` decides, not the CSS.
+  Fix: `.side.is-filtered-out, .hearing-part.is-filtered-out { display: none; }`, which outweighs each part's own `display` wherever the rules sit, with a pytest (`test_the_filters_hiding_rule_outweighs_each_parts_display` in tests/test_hearing_page.py) that refuses a bare `.is-filtered-out` rule and requires the two compound rules, and a bad-sample test. With the bare rule put back, the test fails.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
