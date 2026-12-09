@@ -13,11 +13,13 @@
     {% include "partials/banner.html" %}
   {% endfor %}
 
-  <section class="hearing-part" aria-labelledby="arguments-heading">
+  {% include "partials/speaker_filter.html" %}
+
+  <section class="hearing-part" data-part="arguments" aria-labelledby="arguments-heading">
     <h2 id="arguments-heading">{{ data.words.arguments_heading }}</h2>
     <div class="sides">
       {% for seat in data.seats %}
-      <div class="side">
+      <div class="side" data-seat="{{ seat }}">
         {% for speaker in data.speakers if speaker.side == seat %}
           {% include "partials/speaker_card.html" %}
         {% endfor %}
@@ -26,7 +28,7 @@
     </div>
   </section>
 
-  <section class="hearing-part" aria-labelledby="rulings-heading">
+  <section class="hearing-part" data-part="rulings" aria-labelledby="rulings-heading">
     <h2 id="rulings-heading">{{ data.words.rulings_heading }}</h2>
     <p class="part-note">{{ data.words.judges_wait }}</p>
     <div class="judges">

@@ -241,3 +241,93 @@ async def test_an_unknown_path_keeps_its_json_404(app_runner):
 
     assert status == 404 and content_type == "application/json"
     assert "detail" in json.loads(body)
+
+
+# --- The speaker filter (#73) ---------------------------------------------------------------
+
+
+class Outline(HTMLParser):
+    """The page's filter hooks in document order: the group, its buttons, banners, sides, parts."""
+
+    def __init__(self, html: str):
+        super().__init__()
+        self.order: list[tuple[str, dict]] = []  # (what, attrs) for each hook, in order
+        self.groups: list[dict] = []
+        self.buttons: list[dict] = []  # each: attrs plus "text"
+        self._button = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("role") == "group":
+            self.groups.append(a)
+            self.order.append(("group", a))
+        if tag == "button" and "data-filter" in a:
+            self._button = {**a, "text": ""}
+            self.buttons.append(self._button)
+        if "data-banner" in a:
+            self.order.append(("banner", a))
+        if "data-seat" in a:
+            self.order.append(("seat", a))
+        if "data-part" in a:
+            self.order.append(("part", a))
+
+    def handle_endtag(self, tag):
+        if tag == "button":
+            self._button = None
+
+    def handle_data(self, data):
+        if self._button is not None:
+            self._button["text"] += data.strip()
+
+
+async def page_outline(app_runner) -> Outline:
+    app_runner()
+    hearing_id = await start()
+    _, _, html = await get(f"/hearings/{hearing_id}")
+    return Outline(html)
+
+
+async def test_four_filter_buttons_in_order_everyone_pressed(app_runner):
+    outline = await page_outline(app_runner)
+    seats = [seat.value for seat in CASE.seats]
+
+    assert len(outline.groups) == 1
+    assert outline.groups[0]["aria-label"] == LABELS.filter_label
+    assert [b["data-filter"] for b in outline.buttons] == ["everyone", *seats, "judges"]
+    assert [b["text"] for b in outline.buttons] == [
+        LABELS.filter_everyone,
+        *(getattr(LABELS, f"filter_{seat}") for seat in seats),
+        LABELS.filter_judges,
+    ]
+    assert all(b.get("type") == "button" for b in outline.buttons)
+    assert [b["aria-pressed"] for b in outline.buttons] == ["true", "false", "false", "false"]
+
+
+async def test_the_filter_is_hidden_without_javascript_and_nothing_else_is(app_runner):
+    outline = await page_outline(app_runner)
+
+    assert "js-reveal" in outline.groups[0]["class"].split()
+    for what, attrs in outline.order:
+        if what in ("seat", "part"):
+            assert "hidden" not in attrs, attrs
+            assert "is-filtered-out" not in attrs.get("class", "").split(), attrs
+
+
+async def test_every_seat_has_its_column_and_both_parts_their_hook(app_runner):
+    outline = await page_outline(app_runner)
+
+    seats = [a["data-seat"] for what, a in outline.order if what == "seat"]
+    parts = [a["data-part"] for what, a in outline.order if what == "part"]
+    assert seats == [seat.value for seat in CASE.seats]
+    assert parts == ["arguments", "rulings"]
+
+
+async def test_the_filter_sits_after_the_banners_and_before_the_arguments(app_runner):
+    outline = await page_outline(app_runner)
+    order = [what for what, _ in outline.order]
+
+    group = order.index("group")
+    assert order[:group] == ["banner", "banner", "banner"]
+    assert order[group + 1] == "part"
+    assert outline.order[group + 1][1]["data-part"] == "arguments"

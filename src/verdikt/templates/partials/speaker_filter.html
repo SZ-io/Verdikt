@@ -1,0 +1,10 @@
+{# The speaker filter (#73): one button per entry in the page data's "filters" (everyone, each
+   seat from case.py, judges), worded from labels.py. Everyone is pressed on load. Hidden by
+   js-reveal (keeps its space) until the page's script runs; it only shows or hides parts. #}
+{% set words = data.words %}
+<div class="filter js-reveal" role="group" aria-label="{{ words.filter_label }}" data-field="filter">
+  {% for key in data.filters %}
+  <button type="button" class="filter-button" data-filter="{{ key }}"
+          aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ words['filter_' ~ key] }}</button>
+  {% endfor %}
+</div>

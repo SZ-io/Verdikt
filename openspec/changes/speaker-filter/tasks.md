@@ -28,13 +28,13 @@ The work is in two halves. **Half 1** builds the words, the hooks, the pure modu
 
 ## 2. Template hooks
 
-- [ ] 2.1 `templates/hearing.html` (D3, D7):
+- [x] 2.1 `templates/hearing.html` (D3, D7):
   - between the banners and the Arguments section, a `<div class="filter js-reveal" role="group" aria-label="{{ data.words.filter_label }}">` with one `<button type="button" class="filter-button" data-filter="{{ key }}" aria-pressed="...">` per entry in `data.filters`, text `data.words["filter_" ~ key]`, and only `everyone` pressed;
   - `data-seat="{{ seat }}"` on each `.side` column;
   - `data-part="arguments"` and `data-part="rulings"` on the two sections.
 
   Verify: `test_no_inline_styles_in_templates` and the name checks pass.
-- [ ] 2.2 pytest in `tests/test_hearing_page.py`, one per HTML scenario:
+- [x] 2.2 pytest in `tests/test_hearing_page.py`, one per HTML scenario:
   - "Four buttons in order, Everyone pressed": one `role="group"` with the label word, four `type="button"` buttons with the words in `filters` order, and only `everyone` with `aria-pressed="true"`;
   - "Hidden, keeping its space": the group has `js-reveal`, and no section or column is hidden in the HTML;
   - a `data-seat` for each seat in `CASE.seats`, in order, and both `data-part` hooks;
