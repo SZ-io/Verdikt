@@ -1,5 +1,6 @@
 """FastAPI app and routes.
 
+The home page shows the charge sheet and the start form (#76), whose script POSTs to /hearings.
 Besides the home page, a hearing has its own page, and two routes start a hearing and follow it
 live (step 10):
 
@@ -40,7 +41,7 @@ from verdikt.config import HearingMode, Settings
 from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
-from verdikt.page import build_not_found_data, build_page_data
+from verdikt.page import build_not_found_data, build_page_data, build_start_data
 from verdikt.runner import (
     HearingRunner,
     RunnerBusy,
@@ -104,7 +105,10 @@ templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "index.html", {"case": CASE, "labels": LABELS})
+    """The home page: the charge sheet, then the start form (#76), drawn from the start data."""
+    data = build_start_data(request.app.state.settings)
+    context = {"case": CASE, "labels": LABELS, "data": data}
+    return templates.TemplateResponse(request, "index.html", context)
 
 
 @app.get("/healthz")

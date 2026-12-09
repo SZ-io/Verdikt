@@ -1,4 +1,4 @@
-"""The hearing page's data, built on the server (#68).
+"""The pages' data, built on the server: the hearing page (#68) and the start form (#76).
 
 The page's templates and scripts name no speaker and hold no words of their own: everything
 they show about the case comes from here, built from case.py, outputs.py and labels.py. Models,
@@ -8,6 +8,7 @@ The package is split by job:
 
 - data.py: build_page_data (the cast, headings, count label, words, demo flag, events URL) and
   build_not_found_data.
+- start.py: build_start_data (the home page's start form: modes, default mode, start URL, words).
 - avatars.py: the avatar file for a speaker, if there is one, and the initials shown otherwise.
 
 Import from the package (`from verdikt.page import build_page_data`); the files are details.
@@ -15,11 +16,13 @@ Import from the package (`from verdikt.page import build_page_data`); the files 
 
 from verdikt.page.avatars import AVATARS_DIR, find_avatar, initials_for
 from verdikt.page.data import build_not_found_data, build_page_data
+from verdikt.page.start import build_start_data
 
 __all__ = [
     "AVATARS_DIR",
     "build_not_found_data",
     "build_page_data",
+    "build_start_data",
     "find_avatar",
     "initials_for",
 ]

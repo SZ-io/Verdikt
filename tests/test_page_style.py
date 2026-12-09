@@ -57,6 +57,8 @@ JS_FILES = style_files(".js")
 # The hearing page's modules (#68): the checks must read them, in their subfolder.
 HEARING_MODULES = ("state", "handlers", "reducer", "view", "stream", "render", "main")
 HEARING_JS = [f"static/js/hearing/{name}.js" for name in HEARING_MODULES]
+# The start form's modules on the home page (#76).
+START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]
 
 
 def read(path: str) -> str:
@@ -247,8 +249,9 @@ def test_no_colors_or_fonts_in_templates(path):
     assert font_families_in_html(html) == []
 
 
-def test_the_js_checks_read_the_hearing_modules():
+def test_the_js_checks_read_the_page_modules():
     assert set(HEARING_JS) <= set(JS_FILES)
+    assert set(START_JS) <= set(JS_FILES)
 
 
 def test_no_inline_styles_or_colors_in_js():

@@ -28,12 +28,13 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
-| `page/` | The hearing page's data, built on the server: the cast from `case.py`, headings from `outputs.py`, the words, avatars or initials | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page) |
+| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
 Which part imports which. Dashed nodes are planned (section 7); the dashed arrow to
-`static/js/hearing/` is not an import: the page loads those scripts in the browser (section 8).
+`static/js/hearing/` and `static/js/start/` are not imports: the pages load those scripts in the
+browser (section 8).
 
 ```mermaid
 flowchart TD
@@ -59,7 +60,7 @@ flowchart TD
   runner -.-> budget["budget.py<br/>step 11, planned"]
   main --> page["page/"]
   page --> answers
-  page -.-> js["static/js/hearing/<br/>the page's scripts, in the browser"]
+  page -.-> js["static/js/hearing/, static/js/start/<br/>the pages' scripts, in the browser"]
   classDef planned stroke-dasharray: 5 5
   class db,budget planned
 ```
@@ -388,10 +389,9 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. Fi
 are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 - **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
-  the hearing page at `/hearings/<id>` (section 8, #68) are built, with no change to the engine
-  or the runner. Still to come: the start form on the home page (#76), which posts to
-  `/hearings`, shows a refused start (503, with the wait from `Retry-After`) and opens the new
-  hearing's page; then a speaker filter (#73).
+  the hearing page at `/hearings/<id>` (section 8, #68) and the start form on the home page
+  (section 8, #76) are built, with no change to the engine or the runner. Still to come: a
+  speaker filter (#73).
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without
@@ -403,9 +403,10 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
 
 ## 8. Front end
 
-The foundations come from #72; the hearing page from #68.
+The foundations come from #72; the hearing page from #68; the start form from #76.
 
-- **Routes** (all in `main.py`): `GET /` is the home page. `GET /hearings/{id}` is a hearing's
+- **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
+  `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
   page, thin like `index()`: it looks the id up in the runner, calls
   `verdikt.page.build_page_data` and renders `hearing.html`. An unknown or dropped id gets
   `not_found.html` with status 404 from inside that route, not from an app-wide handler, so the
@@ -414,14 +415,17 @@ The foundations come from #72; the hearing page from #68.
   and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
   for a wider page). `partials/` holds one file per page part: `case_header.html`,
   `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
-  `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` and
-  `empty_state.html`. A page extends the base and includes partials: `index.html` is the home
+  `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` (each page
+  passes its own notice), `empty_state.html` and `start_form.html`. A page extends the base and includes partials: `index.html` is the home
   page, `hearing.html` a hearing's page, `not_found.html` the not-found page.
-- **Data in:** the home page gets `case` (from `case.py`) and `labels` (`LABELS` from
-  `labels.py`). A hearing's page also gets `data`, from the `page/` package: the cast in the
+- **Data in:** the home page gets `case` (from `case.py`), `labels` (`LABELS` from
+  `labels.py`) and `data` from `build_start_data`: the two modes with their labels and hints,
+  the default mode (from `HEARING_MODE`), the start URL (`/hearings`) and every word. It never
+  holds a model id. A hearing's page also gets `data`, from the `page/` package: the cast in the
   case's order (key, name, side, role line, initials, avatar file), the section headings from
   `outputs.py`, the count label, every word from `labels.py`, the demo flag and the events URL.
-  The template draws the cards from `data`, and the same dict goes into the page as one
+  The template draws the cards (or the start form) from `data`, and the same dict goes into
+  the page as one
   `<script type="application/json" id="page-data">` block (Jinja's `tojson`, which escapes `<`,
   `>` and `&`), so the cards and the scripts cannot disagree. Names, the title and the facts come
   only from `case.py`, and the words only from `labels.py`.
@@ -440,6 +444,23 @@ The foundations come from #72; the hearing page from #68.
   classes, `hidden` and `createElement`, appends new text as a tail and follows it unless the
   reader scrolled up; `main.js` wires them and holds no rules. What each event does to a card is
   the event-to-page contract in [`docs/design/hearing-page.md`](design/hearing-page.md).
+- **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The
+  form is `action="/" method="get"`, so without JavaScript Enter only reloads the home page, and
+  the button is hidden by the `js-reveal` class (`visibility: hidden`, so it keeps its space)
+  until the script removes it. The form and the button carry `autocomplete="off"`, and the script
+  writes the idle view on load, so a disabled button a browser restores cannot stick (B119). `reply.js` is pure and decides everything: one request at a time
+  (a token per start, so a late reply after Back or during a newer start changes nothing), the
+  page URL check (`^/hearings/[0-9a-f]{32}$`), the `Retry-After` reading (a whole number from 1
+  to 3600, else "in a moment"), the banner for each status, the reset on `pageshow` from the
+  back-forward cache, and what the button, the `role="status"` region and the `role="alert"`
+  banner show. A good reply stays in flight until the browser leaves the page. The alert region
+  has no box of its own and is never `display: none`, so it is in the accessibility tree while
+  empty (B120); a new try moves the old banner into an invisible, `aria-hidden` copy in the same
+  grid cell, which keeps its space, so the page height and the button do not move (B122). `main.js`
+  exports `startForm({doc, win, request, assign, timeout})` and only wires the form's `submit`,
+  `fetch` (with a 60 s `AbortSignal.timeout`), `pageshow`, focus and
+  `scrollIntoView({block: "nearest"})` to it; the Node tests pass it a stand-in page. Banner
+  text comes only from `labels.py`, never from the server's `detail`.
 - **Replay equals live.** Each event is applied once, by its index (the stream's event id): an
   index already applied changes nothing, an unknown event type changes nothing, and the state
   is plain data. So a reconnect, a replay of an ended hearing and a live hearing give the same
@@ -465,8 +486,8 @@ The foundations come from #72; the hearing page from #68.
 | No code in a template's attributes: no event handler such as `onclick=` and no `javascript:` URL (B109) | `test_no_inline_styles_in_templates` and `test_the_inline_code_check_catches_bad_samples` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
 | Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
-| Every check reads files in subfolders (`static/js/hearing/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` in the same file |
-| The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js) |
+| Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
+| The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in
 section 1. The checks added with the hearing page (#68) also have a test that swaps the check for

@@ -16,7 +16,8 @@ also drive asyncio's own loop clock (timeouts could fire wrongly), and a patched
 would change its numbers whenever a clock call is added anywhere.
 
 page-data.json is the page data of a hearing's page (verdikt.page), so the Node tests use the
-real cast, headings and words.
+real cast, headings and words. start-data.json is the home page's start data (#76), for the
+start form's Node tests (tests/js/start/).
 """
 
 import asyncio
@@ -30,7 +31,7 @@ from verdikt.config import HearingMode, Settings
 from verdikt.lineup import ModelCatalog, Pool, lineup_from_settings
 from verdikt.llm import FailureKind
 from verdikt.llm.fake import Answer, Fail, FakeClient, Hold, Reply
-from verdikt.page import build_page_data
+from verdikt.page import build_page_data, build_start_data
 from verdikt.runner import HearingRunner
 
 FIXTURES_DIR = Path(__file__).parent / "data" / "events"
@@ -195,6 +196,8 @@ async def make_fixtures() -> dict[str, str]:
     files = {f"{name}.json": as_text(await make()) for name, make in SCENARIOS.items()}
     page_data = build_page_data(PAGE_DATA_ID, fixed_settings())
     files["page-data.json"] = json.dumps(page_data, ensure_ascii=False, indent=2) + "\n"
+    start_data = build_start_data(fixed_settings())
+    files["start-data.json"] = json.dumps(start_data, ensure_ascii=False, indent=2) + "\n"
     return files
 
 

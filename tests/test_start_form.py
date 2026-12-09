@@ -1,0 +1,406 @@
+"""The start form on the home page (page and case specs, #76). Fake client only, no network.
+
+The form's behavior in the browser is tested in Node (tests/js/start/); here: the HTML the
+server sends, the start data, the words and the CSS rule that hides the button.
+"""
+
+import json
+import re
+from dataclasses import asdict
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from markupsafe import escape
+
+from verdikt.case import CASE
+from verdikt.config import Settings
+from verdikt.labels import LABELS
+from verdikt.main import app
+from verdikt.page import build_start_data
+
+PAGE_CSS = Path(__file__).parents[1] / "src" / "verdikt" / "static" / "page.css"
+PAGE_URL = re.compile(r"/hearings/[0-9a-f]{32}")
+START_WORDS = [name for name in asdict(LABELS) if name.startswith("start_")] + [
+    "starting",
+    "noscript_start",
+    "mode_multi_hint",
+    "mode_single_hint",
+]
+
+
+class Elements(HTMLParser):
+    """Every start tag in order, with its attributes and the text directly inside it."""
+
+    VOID = {"input", "meta", "link", "br", "img"}
+
+    def __init__(self, html: str):
+        super().__init__()
+        self.tags: list[dict] = []
+        self._open: list[dict] = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        element = {"tag": tag, "attrs": dict(attrs), "text": ""}
+        self.tags.append(element)
+        if tag not in self.VOID:
+            self._open.append(element)
+
+    def handle_endtag(self, tag):
+        while self._open:
+            if self._open.pop()["tag"] == tag:
+                break
+
+    def handle_data(self, data):
+        if self._open:
+            self._open[-1]["text"] += data
+
+    def find(self, **attrs) -> list[dict]:
+        return [e for e in self.tags if all(e["attrs"].get(k) == v for k, v in attrs.items())]
+
+    def by_tag(self, tag: str) -> list[dict]:
+        return [e for e in self.tags if e["tag"] == tag]
+
+    def classes(self, element: dict) -> list[str]:
+        return (element["attrs"].get("class") or "").split()
+
+
+def home(monkeypatch=None, **env) -> str:
+    """The home page's HTML, from a fresh app start with these settings in the environment."""
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    with TestClient(app) as client:
+        response = client.get("/")
+    assert response.status_code == 200
+    return response.text
+
+
+def button_of(page: Elements) -> dict:
+    (button,) = page.find(**{"data-field": "button"})
+    return button
+
+
+# --- The words --------------------------------------------------------------------------------
+
+
+def test_only_the_busy_sentence_takes_the_seconds():
+    takes = [name for name in START_WORDS if "{seconds}" in getattr(LABELS, name)]
+    assert takes == ["start_busy"]
+
+
+def test_no_start_word_holds_a_fixed_number_of_seconds():
+    # B101: the wait comes from Retry-After. "1 second" is the singular sentence, not a wait
+    # chosen in advance, so it is the one digit allowed.
+    for name in START_WORDS:
+        text = getattr(LABELS, name).replace("in 1 second.", "")
+        assert not re.search(r"\d", text), name
+
+
+def test_the_unavailable_words_are_gone():
+    assert "hearings_unavailable" not in asdict(LABELS)
+
+
+# --- The start data ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["multi", "single"])
+def test_start_data_follows_the_settings(mode):
+    data = build_start_data(Settings(_env_file=None, hearing_mode=mode))
+
+    assert data["default_mode"] == mode
+    assert data["start_url"] == "/hearings"
+    assert data["words"] == asdict(LABELS)
+    assert data["modes"] == [
+        {"value": "multi", "label": LABELS.mode_multi, "hint": LABELS.mode_multi_hint},
+        {"value": "single", "label": LABELS.mode_single, "hint": LABELS.mode_single_hint},
+    ]
+
+
+def test_the_data_block_matches_the_settings_and_the_words():
+    page_html = home()
+    match = re.search(r'<script type="application/json" id="page-data">(.*?)</script>', page_html)
+
+    assert json.loads(match.group(1)) == build_start_data(Settings())
+
+
+# --- The form ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["multi", "single"])
+def test_the_default_mode_is_checked(monkeypatch, mode):
+    page = Elements(home(monkeypatch, HEARING_MODE=mode))
+    radios = page.find(type="radio", name="mode")
+
+    assert [r["attrs"]["value"] for r in radios] == ["multi", "single"]
+    assert [r["attrs"]["value"] for r in radios if "checked" in r["attrs"]] == [mode]
+
+
+def test_mode_only():
+    page_html = home()
+    page = Elements(page_html)
+    settings = Settings()
+
+    inputs = page.by_tag("input") + page.by_tag("select") + page.by_tag("textarea")
+    assert [(i["attrs"].get("type"), i["attrs"].get("name")) for i in inputs] == [
+        ("radio", "mode"),
+        ("radio", "mode"),
+    ]
+    for model in (*settings.judge_models, *settings.representative_models, *settings.single_models):
+        assert model not in page_html
+
+
+def test_a_native_submission_goes_home():
+    (form,) = Elements(home()).by_tag("form")
+
+    assert form["attrs"]["action"] == "/"
+    assert form["attrs"]["method"] == "get"
+
+
+def test_the_browser_restores_no_form_state():
+    # Firefox keeps a button's disabled flag on a reload unless autocomplete is off (B119).
+    page = Elements(home())
+    (form,) = page.by_tag("form")
+
+    assert form["attrs"].get("autocomplete") == "off"
+    assert button_of(page)["attrs"].get("autocomplete") == "off"
+
+
+def test_the_notice_and_the_hidden_button():
+    page_html = home()
+
+    notice = escape(LABELS.noscript_start)
+    assert f'<noscript><p class="notice">{notice}</p></noscript>' in page_html
+    page = Elements(page_html)
+    assert "js-reveal" in page.classes(button_of(page))
+
+
+def test_both_labels_are_in_the_button():
+    page = Elements(home())
+    button = button_of(page)
+    tags = page.tags
+    inside = tags[tags.index(button) + 1 : tags.index(button) + 3]
+
+    assert [(e["attrs"].get("data-field"), e["text"]) for e in inside] == [
+        ("idle", LABELS.start_button),
+        ("busy", LABELS.starting),
+    ]
+    assert len(page.find(role="status")) == 1
+
+
+def test_one_alert_region_there_from_the_start():
+    page = Elements(home())
+    alerts = page.find(role="alert")
+
+    assert len(alerts) == 1
+    tags = page.tags
+    start = tags.index(alerts[0])
+    inside = tags[start + 1 : start + 3]
+    assert [e["attrs"].get("data-field") for e in inside] == ["banner", "old-banner"]
+    assert all(e["text"] == "" for e in [alerts[0], *inside])
+    # The old banner's copy is never read out: only the live banner speaks (B122).
+    assert inside[1]["attrs"].get("aria-hidden") == "true"
+
+
+def test_the_banner_sits_right_under_the_button():
+    page = Elements(home())
+    tags = page.tags
+    button = button_of(page)
+    after = tags[tags.index(button) + 3]  # past the button's two label spans
+
+    assert after["attrs"].get("role") == "alert"
+
+
+def test_the_page_loads_only_the_start_script():
+    scripts = [s["attrs"].get("src") for s in Elements(home()).by_tag("script")]
+
+    assert scripts == [None, "http://testserver/static/js/start/main.js"]
+
+
+def test_the_servers_ids_fit_the_pattern():
+    with TestClient(app) as client:
+        response = client.post("/hearings", json={"mode": "multi"})
+
+    assert response.status_code == 201
+    assert PAGE_URL.fullmatch(response.json()["url"])
+
+
+def test_the_hiding_class_keeps_the_space():
+    css = PAGE_CSS.read_text()
+    (rule,) = re.findall(r"\.js-reveal\s*\{([^}]*)\}", css)
+
+    assert re.search(r"visibility:\s*hidden", rule)
+    assert "display" not in rule
+
+
+# --- The CSS the start form depends on (B120, B121, B122) ---------------------------------------
+
+
+def css_rules(css: str) -> dict[str, dict[str, str]]:
+    """Each selector's declarations, outside and inside @media, with comments dropped."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules: dict[str, dict[str, str]] = {}
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        pairs = [d.split(":", 1) for d in body.split(";") if ":" in d]
+        declarations = {name.strip(): " ".join(value.split()) for name, value in pairs}
+        for selector in selectors.split(","):
+            rules.setdefault(" ".join(selector.split()), {}).update(declarations)
+    return rules
+
+
+def drop_rule(css: str, selector: str) -> str:
+    """The CSS, comments dropped, without the rule (or the selector, in a list) named this."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out = css
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        names = [" ".join(s.split()) for s in selectors.split(",")]
+        if selector in names:
+            kept = [n for n in names if n != selector]
+            out = out.replace(
+                selectors + "{" + body + "}", (", ".join(kept) + " {" + body + "}") if kept else ""
+            )
+    assert out != css, selector
+    return out
+
+
+EMPTY_BANNER = ".start-banner > .banner:empty"
+
+
+def alert_region_problems(css: str) -> list[str]:
+    """B120: the alert region stays in the accessibility tree and takes no space while empty."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} uses display: none"
+        for selector, declarations in rules.items()
+        if "start-banner" in selector and declarations.get("display") == "none"
+    ]
+    region = rules.get(".start-banner", {})
+    problems += [f".start-banner sets {p}" for p in ("margin", "padding", "border") if p in region]
+    empty = rules.get(EMPTY_BANNER, {})
+    problems += [
+        f"{EMPTY_BANNER} keeps its {p}"
+        for p in ("margin", "padding", "border")
+        if empty.get(p) != "0"
+    ]
+    return problems
+
+
+LABEL_SWAP = {
+    ".start-button": ("display", "inline-grid"),
+    ".start-label": ("grid-area", "1 / 1"),
+    ".start-label-busy": ("visibility", "hidden"),
+    ".start-button.is-busy .start-label:not(.start-label-busy)": ("visibility", "hidden"),
+    ".start-button.is-busy .start-label-busy": ("visibility", "visible"),
+}
+
+
+def label_swap_problems(css: str) -> list[str]:
+    """B121: both labels share one grid cell, and only the one in use is visible."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} lacks {name}: {value}"
+        for selector, (name, value) in LABEL_SWAP.items()
+        if rules.get(selector, {}).get(name) != value
+    ]
+    # A label taken out of the layout would change the button's size or never show.
+    problems += [
+        f"{selector} sets display"
+        for selector in list(LABEL_SWAP)[1:]
+        if "display" in rules.get(selector, {})
+    ]
+    return problems
+
+
+OLD_BANNER = {
+    ".start-banner": ("display", "grid"),
+    ".start-banner > .banner": ("grid-area", "1 / 1"),
+    ".start-banner-old": ("visibility", "hidden"),
+}
+
+
+def old_banner_problems(css: str) -> list[str]:
+    """B122: the old banner's copy is invisible but keeps its space, in the banner's own cell."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} lacks {name}: {value}"
+        for selector, (name, value) in OLD_BANNER.items()
+        if rules.get(selector, {}).get(name) != value
+    ]
+    if "display" in rules.get(".start-banner-old", {}):
+        problems.append(".start-banner-old sets display")
+    # B123: a grid item stretches by default, so an empty banner would fill the copy's row.
+    if rules.get(".start-banner > .banner", {}).get("align-self") != "start":
+        problems.append(".start-banner > .banner lacks align-self: start")
+    return problems
+
+
+def test_the_empty_alert_region_takes_no_space_and_stays_in_the_tree():
+    assert alert_region_problems(PAGE_CSS.read_text()) == []
+
+
+ZERO_BOX = ".start-banner > .banner:empty { margin: 0; padding: 0; border: 0; }"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".start-banner:empty { display: none; }",
+        ".start-banner { display: none; }",
+        ".start-banner { margin: 1rem 0 0; } " + ZERO_BOX,
+        ".start-banner > .banner:empty { margin: 0; border: 0; }",
+        ZERO_BOX + " .start-banner > .banner { display: none; }",
+    ],
+)
+def test_the_alert_region_check_catches_bad_samples(bad):
+    assert alert_region_problems(bad)
+
+
+def test_the_label_swap_keeps_the_size():
+    assert label_swap_problems(PAGE_CSS.read_text()) == []
+
+
+@pytest.mark.parametrize("selector", list(LABEL_SWAP))
+def test_the_label_swap_check_fails_without_each_rule(selector):
+    assert label_swap_problems(drop_rule(PAGE_CSS.read_text(), selector))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".start-button { display: inline-flex; }",
+        ".start-label { grid-area: auto; }",
+        ".start-label-busy { display: none; }",
+    ],
+)
+def test_the_label_swap_check_catches_bad_samples(bad):
+    # A later rule wins in CSS, so a bad rule added after the real ones must be caught.
+    assert label_swap_problems(PAGE_CSS.read_text() + "\n" + bad)
+
+
+def test_a_new_try_keeps_the_old_banners_space():
+    assert old_banner_problems(PAGE_CSS.read_text()) == []
+
+
+@pytest.mark.parametrize("selector", list(OLD_BANNER))
+def test_the_old_banner_check_fails_without_each_rule(selector):
+    assert old_banner_problems(drop_rule(PAGE_CSS.read_text(), selector))
+
+
+def test_the_old_banner_check_catches_a_collapsing_copy():
+    assert old_banner_problems(PAGE_CSS.read_text() + "\n.start-banner-old { display: none; }")
+
+
+def test_the_old_banner_check_catches_a_stretched_banner():
+    stretched = "\n.start-banner > .banner { align-self: stretch; }"
+    assert old_banner_problems(PAGE_CSS.read_text() + stretched)
+
+
+# --- The case spec's home page ----------------------------------------------------------------
+
+
+def test_the_start_form_follows_the_charge_sheet():
+    page_html = home()
+
+    question = page_html.index(str(escape(CASE.charge_sheet.question)))
+    assert page_html.index('<form class="start-form"') > question
+    assert "Hearings are not available yet." not in page_html

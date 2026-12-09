@@ -1,6 +1,6 @@
 # Step 10: Hearing page
 
-**What it delivered:** step 10 is six pull requests (#28). So far, the design mockup of the
+**What it delivered:** step 10 is seven pull requests (#28). So far, the design mockup of the
 hearing page (#66): a static HTML mockup with its labels fixed to the case pack, desktop and
 phone screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes
 and live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events),
@@ -12,7 +12,9 @@ that keep names, speaker ids, colors, fonts and lengths out of the page files. T
 page itself (#68): `/hearings/{id}` with one card per speaker, live text, the seven states, the
 rulings in the pack's five parts, the plain count, banners for a failed, stopped or lost
 hearing, and an HTML not-found page; its script is split into pure modules tested in Node
-against recorded hearings. Still to come: the start form (#76) and the speaker filter (#73).
+against recorded hearings. Then the start form (#76): on the home page a visitor picks the
+mode and starts a hearing, then goes to its page; every refused start has its own banner, with
+the wait from `Retry-After`. Still to come: the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -22,7 +24,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
-| To come | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` (planned) |
+| [#78](https://github.com/SZ-io/Verdikt/pull/78) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
@@ -33,6 +35,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
 | #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
+| #78 (start form) | `feat/start-form` | Merge: see PR #78 | See PR #78 |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -351,6 +354,125 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   and its two re-checks found B114-B118, also fixed here. All are under "Fixed" in
   `docs/bug-report.md`, confirmed by the re-checks.
 
+### Start form (#76, PR #78)
+- 954 Python tests pass offline (908 on main), and 104 Node tests (67 on main; `node --test
+  tests/js/`, Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`.
+  CI at merge: see PR #78. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
+  the runner and the stream routes are unchanged; `index()` in `main.py` passes the start data.
+- **PR #77's live check**, run at 2026-12-08T19:56:30Z on https://verdikt-r1dx.onrender.com
+  (raw output kept outside the repo):
+
+  ```sh
+  BASE=https://verdikt-r1dx.onrender.com
+  curl -sS --max-time 180 -o /dev/null -w "%{http_code} in %{time_total}s\n" "$BASE/healthz"
+  curl -sS --max-time 60 -i -X POST -H "Content-Type: application/json" -d '{"mode":"multi"}' "$BASE/hearings"
+  curl -sS --max-time 60 -i "$BASE/hearings/<id from the reply>"
+  curl -sS --max-time 60 -i "$BASE/hearings/nope"
+  ```
+
+  - The warm-up `GET /healthz` gave 200 in 17.5 s (the cold start of the sleeping free plan).
+  - `POST /hearings` with `{"mode":"multi"}` gave 201 `application/json`,
+    `{"id":"9d45aee86b684bcdac6ecb997e0f584e","url":"/hearings/9d45aee86b684bcdac6ecb997e0f584e"}`,
+    with `location` equal to `url`.
+  - `GET` of that URL gave 200 `text/html`: title "Hearing · Verdikt", the demo notice, the
+    noscript notice, the `events_url` in the page data and the `js/hearing/main.js` script.
+  - `GET /hearings/nope` gave 404 `text/html`: "Hearing not found" with a link to `/`.
+  - The owner's Safari check, 2026-12-08: `/hearings/9d45aee86b684bcdac6ecb997e0f584e` showed
+    the finished hearing, and `/hearings/nope` showed the "not found" page.
+- Node tests: `reply.test.js` has one test or table per scenario of the page spec's start rules
+  (the nine bad page URLs, every status, both network failures, a `Retry-After` of `30`, `1`,
+  `3600` and `030` against ten unusable values, the reset after Back, and late replies after the
+  reset or during a newer start), plus a check that `reply.js` names no browser object.
+  `main.test.js` runs `startForm` with a stand-in page, request function and timeout, with no
+  real waiting. Mutation checks, re-run on 2026-12-09 before the PR: a page URL check of only
+  "starts with `/hearings/`", a `Retry-After` limit of 99999, and the template without the
+  radio's `checked`, without `js-reveal` or without the alert region each made a test fail.
+- Browser checks, all with the fake client, from a scratch launcher outside the repo: the real
+  app plus a small middleware that answers `POST /hearings` with a chosen reply (503 with
+  `Retry-After: 30`, `1`, `0` or none; 403; 500; 422; a 201 with a bad `url`; a 201 whose body is
+  not JSON; a reply held for 65 s), and otherwise passes it to the real route. A headless Chrome
+  script ran 29 checks, and all 29 passed:
+  - JavaScript off: the button is invisible and the noscript notice shows. JavaScript on: the
+    button is shown, in the same box as before the script ran (no jump).
+  - In flight: the button is disabled and reads "Starting…", the status region says
+    "Starting…", and the button's box is unchanged. Three submits and a click while in flight
+    sent one POST.
+  - The held reply gave the network banner after the 60 s timeout.
+  - Every banner's text, as approved in `labels.py`: busy with 30 seconds, with 1 second
+    ("1 second"), with `Retry-After: 0` and with none ("in a moment"); turned off (403); set-up
+    failed (500); the generic error for 422, a bad `url` and a body that is not JSON; the network
+    banner with the server stopped. After a banner the button's box is unchanged, the banner's
+    top (1925) is below the button's bottom (1909), and a second click sends a new request.
+  - Keyboard: Tab reaches the radios, the arrow keys switch them, Enter on a radio starts one
+    hearing (one POST), and after a banner the focus is on the button with the brass ring
+    (`rgb(214, 176, 79) solid`).
+  - At 375 px: no sideways scroll (scroll width 375), the radios stacked, and with the button at
+    the bottom of the window a refusal brings the whole banner into view (its bottom at 740, the
+    window's height).
+  - Back after a start (to `/hearings/ca3a190e070940f3af77e59b3554b7a8`, then Back): the form is
+    idle, the button enabled with its idle label.
+- Screenshots, by the method above (desktop 1280 px; phone 375 px through the iframe and a
+  `sips` crop): [the home page with the start form, desktop](screenshots/start-home-desktop.png),
+  [the same at phone width](screenshots/start-home-phone.png) and
+  [a refused start at phone width, the banner in view](screenshots/start-banner-phone.png). The
+  other states (JavaScript off, "Starting…", each banner) were checked by the script above,
+  through the page's text and boxes, not by screenshot.
+- The owner's Safari check, local app, 2026-12-08, all passed: Start opened the hearing page;
+  after Back the button was ready again and started a new hearing, with no banner. The busy
+  banner sat right under the button with the right text. At 375 px the whole banner was in view,
+  its text wrapped cleanly, nothing cut off. With a held request the button showed "Starting…",
+  then the network banner appeared and the button was ready again.
+- B101 (the mockup's fixed "about 60 seconds"): the start form shows the wait from
+  `Retry-After`, and the mockup's busy state now says 30 seconds with a note that 30 is an
+  example from the header. No new bugs were found in the build.
+- **After the review (B119-B122, all fixed in this PR):**
+  - B119 (Firefox can keep the start button disabled after a reload): the form and the button
+    carry `autocomplete="off"`, and `startForm` writes the idle view on load (enabled, idle
+    label, banner and status empty). Tests: `test_the_browser_restores_no_form_state` and the
+    Node test "a first load writes the idle view over a restored state". Not tested in Firefox:
+    it is not installed on the build machine.
+  - B120 (the empty alert region was `display: none`): the `role="alert"` region has no box of
+    its own and is never `display: none`; its banners have margin, padding and border 0 while
+    empty, so it takes no space. Test: `test_the_empty_alert_region_takes_no_space_and_stays_in_the_tree`,
+    with bad samples. Checked in headless Chrome through the DevTools accessibility tree: on load
+    the reviewed commit (8348e79) had no alert node in the tree, the fix has one; the region is
+    0 px tall in both.
+  - B121 (no test for the label swap's CSS): `test_the_label_swap_keeps_the_size` reads the
+    inline grid, `grid-area: 1 / 1` and the visibility swap, with bad samples and a test that
+    fails when each of the five rules is removed. CSS checks only; the swap itself was already
+    measured in the browser (the button's box while "Starting…", above).
+  - B122 (a new try near the page's end made the button jump): a new try moves the banner into
+    an invisible, `aria-hidden` copy in the same grid cell, which keeps its space until the next
+    reply replaces it; the live banner is still emptied, so the next one is announced. Tests: the
+    Node tests "a new try hides the old banner", "the next banner takes the old banner's place"
+    and "a new try clears the banner", and `test_a_new_try_keeps_the_old_banners_space` with a
+    test per rule removed and a collapsing-copy sample. Checked in headless Chrome at 375 x 740,
+    the page scrolled to its end, a 503, then a second tap with the reply held: the reviewed
+    commit moved the button 77 px down the screen (top 603.1 to 680.1, page 2571 to 2470 px,
+    scrollY 1807 to 1730), the fix moved it 0 px (top 603.1, page 2571 px, scrollY 1807 both
+    times).
+  - Each new test was checked in a scratch copy outside the repo, with its fix undone one part
+    at a time (14 undos: each `autocomplete`, the load render, `display: none` or padding back on
+    the empty banner, each label-swap rule, the old banner dropped by `begin`, not written by
+    `main.js`, not hidden, collapsed, or not sharing the cell): every undo made at least one test
+    fail, and the untouched copy passed all tests.
+  - What was re-run in the browser after these fixes: the same 29-check script (headless
+    Chrome), which passed 29 of 29 with the same button boxes, banner position and page heights
+    (1957 px desktop, 2470 px phone); the B122 retry measurement and the B120 accessibility-tree
+    check above. The script reads text, boxes and the button's state, not how the retry state
+    looks, and no screenshot of the retry state was taken, so it missed B123. The Safari check
+    was not repeated.
+- **After the re-check (B123, fixed in this PR):** during a new try the empty live banner was
+  stretched to the hidden copy's row, a 101 px tinted box with no text under the "Starting…"
+  button (grid items stretch by default). Fix: `align-self: start` on `.start-banner > .banner`.
+  Checked in headless Chrome at 375 x 740, the page scrolled to its end, a 503, then a second tap
+  with the reply held: the empty banner is 0 px and the hidden copy holds the old banner's
+  85 px; the button stays at top 603.1 px, the page at 2571 px and scrollY at 1807 before and
+  during the retry. A screenshot of the retry state (kept outside the repo) shows no box under
+  the button. The second re-check found that no test guarded it (B124): the banner CSS check
+  now requires `align-self: start`, with a stretched-banner sample, and fails in a scratch copy
+  with the line removed.
+
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
   `outputs.py`, `hearing/events.py`, the engine and the runner, and fixed every difference in
@@ -413,6 +535,22 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   model line). Both fixed in PR #77.
 - Second re-check of PR #77: passed (ready to merge), no new findings. B117 and B118 confirmed
   fixed and moved to "Fixed" in `docs/bug-report.md`. 908 pytest and 67 Node tests.
+- Independent review of PR #78: not ready, four findings, all fixed in PR #78 (details in the
+  start form section above): B119 (Firefox can keep the start button
+  disabled after a reload), B120 (the empty alert region was `display: none`), B121 (no test for
+  the CSS of the label swap) and B122 (a new try near the end of the page made the button jump).
+- Re-check of PR #78: B101 and B119-B122 confirmed fixed and moved to "Fixed" in
+  `docs/bug-report.md`. One new finding, B123 (medium, visual: during a new try the empty banner
+  was stretched into a tinted box under the button). Fixed in PR #78 with `align-self: start`.
+- Second re-check of PR #78: B123 confirmed fixed. One new finding, B124 (low, test coverage: no
+  test guarded the B123 fix). Fixed in PR #78 with one line in the banner CSS check and a
+  bad sample; with the CSS line removed in a scratch copy the check fails. The owner skipped a
+  third re-check because the change was test-only, checked the diff, and approved the PR.
+  954 pytest and 104 Node tests.
+- Not tested manually: the owner's Safari check of the final fixed version is deferred to the
+  live site after merge (Start, then Back), with PR #78's live check in #73's PR. The Firefox
+  restore case (B119) was not tested in Firefox, and screen readers were not tested manually;
+  both rest on the automated tests and the Chrome checks above.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -424,12 +562,21 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
   checks): fixed in PR #77, confirmed by the re-check.
-- B101 (the mockup's fixed 60-second wait): #76, the start form, where a refused start is shown.
+- B101 (the mockup's fixed 60-second wait) and B119-B122 (the review of PR #78): fixed in
+  PR #78, confirmed by the re-check.
+- B123 (the stretched empty banner during a new try): fixed in PR #78, confirmed by the second
+  re-check.
+- B124 (no test for the B123 fix): fixed in PR #78 (test only), no third re-check (owner's
+  decision).
+- The owner's Safari check of PR #78's final version (Start, then Back): on the live site after
+  merge, recorded with PR #78's live check in #73's PR.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
 - B110-B118: fixed in PR #77, confirmed by the re-checks.
 - PR #77's live check (the hearing page on the live site, `/hearings/nope` included): recorded
-  in #76's PR.
+  in PR #78 (above).
+- This PR's live check (the start form on the live site: a start, then the hearing page): in
+  #73's PR.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
   "Advocate arguments in labeled parts".
