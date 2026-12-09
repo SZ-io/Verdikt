@@ -355,7 +355,7 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   `docs/bug-report.md`, confirmed by the re-checks.
 
 ### Start form (#76, PR #78)
-- 953 Python tests pass offline (908 on main), and 104 Node tests (67 on main; `node --test
+- 954 Python tests pass offline (908 on main), and 104 Node tests (67 on main; `node --test
   tests/js/`, Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`.
   CI at merge: see PR #78. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
   the runner and the stream routes are unchanged; `index()` in `main.py` passes the start data.
@@ -469,7 +469,9 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   with the reply held: the empty banner is 0 px and the hidden copy holds the old banner's
   85 px; the button stays at top 603.1 px, the page at 2571 px and scrollY at 1807 before and
   during the retry. A screenshot of the retry state (kept outside the repo) shows no box under
-  the button. No new test was added for it.
+  the button. The second re-check found that no test guarded it (B124): the banner CSS check
+  now requires `align-self: start`, with a stretched-banner sample, and fails in a scratch copy
+  with the line removed.
 
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
