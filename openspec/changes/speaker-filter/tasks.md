@@ -126,11 +126,11 @@ Then wait for approval.
   - `docs/status.md`.
 
   Verify: `grep -rn "speaker filter (#73)\|to come\|next)" README.md docs/*.md` finds nothing stale about this work.
-- [ ] 7.2 docs/bug-report.md: log any bug found in Half 2, with "Fix at". Verify: each new entry has Fix at.
+- [x] 7.2 docs/bug-report.md: log any bug found in Half 2, with "Fix at". Verify: each new entry has Fix at.
 
 ## 8. Verification
 
-- [ ] 8.1 In `docs/verification/step-10-hearing-page.md`:
+- [x] 8.1 In `docs/verification/step-10-hearing-page.md`:
   - the Planning row for #73 (PR link, `speaker-filter`) and the Branches row (`feat/speaker-filter`, "Merge: see PR #N");
   - the summary paragraph: step 10 finished;
   - a "Speaker filter (#73, PR #N)" section: the tests per requirement, the counts (pytest and Node), the mutation checks, the screenshots, and the layout, scroll-follow and keyboard notes;
