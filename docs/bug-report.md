@@ -611,6 +611,12 @@ Bugs we found and how we fixed them.
   Fix: remove that line.
   Fixed: PR #86.
   Note: confirmed by the review of PR #86 (the line is gone from "Not built yet"; a note there points to "Watching a hearing").
+- [x] **B132. Step 10's live-check entry says more than its two screenshots show.**
+  Found: review of PR #86. Fix at: PR #86, before merge.
+  Problem: docs/verification/step-10-hearing-page.md:648-652 links "[the `page.css` response headers](screenshots/hearing-live-check-cache-headers.png)" and "[the filter buttons on the live site](...filters-desktop.png)". The headers screenshot shows `Cache-Control: no-cache`, `cf-cache-status: DYNAMIC` and Date 18:01:50 GMT, but not the URL or file name, so it does not show that the response was `page.css`. The filters screenshot shows a finished multi-model demo hearing with the four filter buttons, but no address bar, so it does not show the live site, Safari, or that the buttons showed "right away". Those parts are the owner's report (issue #82), not what the pictures show. Low, docs only.
+  Fix: say the file, the browser, the site and "right away" come from the owner's report, and caption the screenshots by what they show (for example "a response's headers, 18:01:50 GMT" and "the filter buttons on a finished demo hearing").
+  Fixed: PR #86.
+  Note: confirmed by the re-check of PR #86 (the entry now attributes the site, the browser, "right away" and the file to the owner's report in issue #82, which says the same; the captions read "response headers reported by the owner as page.css's" and "the four filter buttons on a finished demo hearing", which is what the two screenshots show).
 
 ## Open
 
@@ -632,7 +638,3 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
-- [ ] **B132. Step 10's live-check entry says more than its two screenshots show.**
-  Found: review of PR #86. Fix at: PR #86, before merge.
-  Problem: docs/verification/step-10-hearing-page.md:648-652 links "[the `page.css` response headers](screenshots/hearing-live-check-cache-headers.png)" and "[the filter buttons on the live site](...filters-desktop.png)". The headers screenshot shows `Cache-Control: no-cache`, `cf-cache-status: DYNAMIC` and Date 18:01:50 GMT, but not the URL or file name, so it does not show that the response was `page.css`. The filters screenshot shows a finished multi-model demo hearing with the four filter buttons, but no address bar, so it does not show the live site, Safari, or that the buttons showed "right away". Those parts are the owner's report (issue #82), not what the pictures show. Low, docs only.
-  Fix: say the file, the browser, the site and "right away" come from the owner's report, and caption the screenshots by what they show (for example "a response's headers, 18:01:50 GMT" and "the filter buttons on a finished demo hearing").
