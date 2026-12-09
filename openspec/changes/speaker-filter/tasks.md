@@ -147,7 +147,7 @@ Then wait for approval.
 ## 9. Review
 
 - [x] 9.1 Open the PR ("Closes #73") with CI green (test with Node, docker, secrets). Verify: `gh pr checks` is all green.
-- [ ] 9.2 Fresh-session review: an independent review in a new session, with the review prompt in docs/status.md. Log the findings in docs/bug-report.md, fix them, and have a re-check confirm each fix. Verify: the reviewer's verdict is READY TO MERGE, and each confirmed bug is ticked with "Fixed: PR #N".
+- [x] 9.2 Fresh-session review: an independent review in a new session, with the review prompt in docs/status.md. Log the findings in docs/bug-report.md, fix them, and have a re-check confirm each fix. Verify: the reviewer's verdict is READY TO MERGE, and each confirmed bug is ticked with "Fixed: PR #N".
 
 ## Workflow follow-up
 

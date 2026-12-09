@@ -393,7 +393,7 @@ are the ones CLAUDE.md already uses; they are planned, and the names may change.
 - **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
   the hearing page at `/hearings/<id>` (section 8, #68), the start form on the home page
   (section 8, #76) and the speaker filter (section 8, #73) are built, with no change to the
-  engine or the runner. Step 10 is done when the speaker filter's PR merges.
+  engine or the runner. Step 10 is done.
 - **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
   on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
   save the `HearingResult` (and possibly its events), so past hearings can be reopened without
