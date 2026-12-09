@@ -594,6 +594,12 @@ Bugs we found and how we fixed them.
   Fix: in `placeOnShow`, send a box that was following to the end whenever it did not finish while hidden (for example `if (following) return "end"` after the `finishedWhileHidden` check, or pass `grewWhileHidden`), and add a Node case for `{ live: false, following: true, finishedWhileHidden: false }` after a lost connection, keeping "keep" for a box the reader had scrolled in.
   Re-check (PR #81): confirmed. Fixed: PR #81. `placeOnShow` (filter.js:31-35) now returns "start" for a speaker that finished while hidden, "end" for any box that was following, and "keep" otherwise; `placeShown` (render.js:128-139) no longer passes `live`. The three new Node tests (connection lost, hearing stopped, hearing failed, built from `finished-multi`) fail with the old rule in a scratch copy, also when given the real `live` flag (`cardView(...).caret`, false), and pass with the fix. The changed existing case (done before hiding, following: "keep" -> "end") is the same place: a done box no longer grows and `following` means it was within `FOLLOW_SLACK_PX` (4 px) of its end. Headless Chrome, paced demo (`DEMO_PACE_S=0.1`), a following advocate hidden under Judges, server killed with -9 and restarted, "Connection lost", then Everyone: the box at the end (gap 0, text 384 -> 624 characters while hidden); with the pre-fix filter.js and render.js in a scratch copy, 81 px short.
 
+- [x] **B130. PR #81's verification still says B128 is open until the review confirms it.**
+  Found: re-check of PR #81. Fix at: PR #81, before merge (or the next step-10 docs PR).
+  Problem: docs/verification/step-10-hearing-page.md:768-769 lists "B128 (the hidden side column still showed): fixed in PR #81, open until the review confirms it." The review confirmed it (docs/bug-report.md, B128 in Fixed, commit 2979cbe), and the same file's line 619 records B129 as fixed in this PR, so the list contradicts the bug report. Low (docs only).
+  Fix: say B128 and B129 are fixed in PR #81 and confirmed by the review and the re-check.
+  Fixed: PR #81 (final round; owner approved skipping a re-check for this one-line docs fix and checked the diff).
+
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
@@ -614,10 +620,6 @@ Bugs we found and how we fixed them.
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
-- [ ] **B130. PR #81's verification still says B128 is open until the review confirms it.**
-  Found: re-check of PR #81. Fix at: PR #81, before merge (or the next step-10 docs PR).
-  Problem: docs/verification/step-10-hearing-page.md:768-769 lists "B128 (the hidden side column still showed): fixed in PR #81, open until the review confirms it." The review confirmed it (docs/bug-report.md, B128 in Fixed, commit 2979cbe), and the same file's line 619 records B129 as fixed in this PR, so the list contradicts the bug report. Low (docs only).
-  Fix: say B128 and B129 are fixed in PR #81 and confirmed by the review and the re-check.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.

@@ -18,7 +18,7 @@ the wait from `Retry-After`. Then a bug fix found at that deploy (#79, B125): ev
 says `Cache-Control: no-cache`, so a returning visitor gets the new stylesheet and scripts
 right after a deploy. Last, the speaker filter (#73): four buttons above the cards (Everyone,
 Defense, Prosecution, Judges) that show one group of cards; on a wide screen each side keeps its
-place. Step 10 is done when the speaker filter's PR (#81) merges.
+place. With the speaker filter (PR #81), step 10 is done.
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -576,7 +576,7 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
   none; }`. `.side { display: grid; }` comes later in `page.css` with the same weight, so it won:
   the first screenshots showed both columns under Prosecution. Fixed in this PR with
   `.side.is-filtered-out, .hearing-part.is-filtered-out`, and a test that refuses a bare rule.
-  Logged in docs/bug-report.md, open until the review confirms it.
+  Logged in docs/bug-report.md, confirmed fixed by the review of PR #81.
 - Browser checks, headless Chrome over the DevTools protocol, from a scratch launcher outside the
   repo (the real app with the fake client, plus a scratch-only page on the same origin that loads
   a hearing in an iframe and clicks a filter button, for the screenshots):
@@ -630,8 +630,10 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
   lost", then Everyone): 5 of 5 passed, the box at the end of its text (544 to 784 characters,
   gap 0); with the committed `filter.js` and `render.js` from before the fix the box was 136 px
   short. The 12-check scroll-follow script passed 12 of 12 again.
-- Not tested in Safari or Firefox before the PR; the owner's Safari check comes with the live
-  check after the deploy (below).
+- **The owner's Safari check, locally on the branch before merge:** passed. The filters on a
+  live hearing and on a finished one, each side in its own place (Defense left, Prosecution
+  right), the phone width, and Tab with the focus ring were all fine. Not tested in Firefox. The
+  check on the live site after this PR's deploy is the placeholder under "Live checks".
 
 ### Live checks
 - **PR #78's live check (the start form), 9 Dec, about 18:30 (UTC+2):** `curl -X POST /hearings`
@@ -734,6 +736,15 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
 - Not tested manually: no Safari check before merge; PR #80's live check (`cache-control:
   no-cache` on the live CSS and scripts, and the owner's normal-Safari return visit without
   clearing the cache) is recorded in #73's PR.
+- Independent review of PR #81: B128 (found in the build) confirmed fixed and moved to "Fixed"
+  in `docs/bug-report.md`. One new finding, B129 (low: a box hidden while following its text
+  came back short of the end if its speaker stopped without finishing, 109 px after a lost
+  connection). Fixed in PR #81 (d8ab767): see "After the review (B129)" above.
+- Re-check of PR #81: passed (ready to merge). B129 confirmed fixed and moved to "Fixed" (the
+  three new Node tests fail with the old rule, and the box is at the end in headless Chrome after
+  a lost connection). One new finding, B130 (low, docs only: "Open items carried forward" still
+  said B128 was open until the review confirmed it). Fixed in PR #81's final round, without a
+  re-check (owner's decision; the owner checked the diff).
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -765,8 +776,12 @@ place. Step 10 is done when the speaker filter's PR (#81) merges.
   PR #80, confirmed by the re-check.
 - PR #80's live check (`cache-control` on the live CSS and scripts, and the owner's normal-Safari
   return visit without clearing the cache): done, recorded in "Live checks" above.
-- B128 (the hidden side column still showed): fixed in PR #81, open until the review confirms
-  it.
+- B128 (the hidden side column still showed): fixed in PR #81, confirmed by the review of
+  PR #81.
+- B129 (a box hidden while following came back short of the end if its speaker stopped without
+  finishing): fixed in PR #81, confirmed by the re-check of PR #81.
+- B130 (this list still called B128 open): fixed in PR #81's final round, no re-check (owner's
+  decision; the owner checked the diff).
 - PR #81's live check (the new look in a normal Safari right after the deploy): after merge, in
   the next PR.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
