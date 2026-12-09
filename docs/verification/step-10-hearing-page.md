@@ -1,6 +1,6 @@
 # Step 10: Hearing page
 
-**What it delivered:** step 10 is six pull requests (#28). So far, the design mockup of the
+**What it delivered:** step 10 is seven pull requests (#28). So far, the design mockup of the
 hearing page (#66): a static HTML mockup with its labels fixed to the case pack, desktop and
 phone screenshots, and the event-to-page contract, in `docs/design/`. Docs only. Then the routes
 and live stream (#67): `POST /hearings` and `GET /hearings/{id}/events` (Server-Sent Events),
@@ -12,7 +12,9 @@ that keep names, speaker ids, colors, fonts and lengths out of the page files. T
 page itself (#68): `/hearings/{id}` with one card per speaker, live text, the seven states, the
 rulings in the pack's five parts, the plain count, banners for a failed, stopped or lost
 hearing, and an HTML not-found page; its script is split into pure modules tested in Node
-against recorded hearings. Still to come: the start form (#76) and the speaker filter (#73).
+against recorded hearings. Then the start form (#76): on the home page a visitor picks the
+mode and starts a hearing, then goes to its page; every refused start has its own banner, with
+the wait from `Retry-After`. Still to come: the speaker filter (#73).
 
 ## Planning
 | PR | Issue | Milestone | OpenSpec change |
@@ -22,7 +24,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | [#74](https://github.com/SZ-io/Verdikt/pull/74) | [#71](https://github.com/SZ-io/Verdikt/issues/71) Demo pace | Step 10: Hearing page | `demo-pace` |
 | [#75](https://github.com/SZ-io/Verdikt/pull/75) | [#72](https://github.com/SZ-io/Verdikt/issues/72) Page foundations | Step 10: Hearing page | None (look only, no behavior change) |
 | [#77](https://github.com/SZ-io/Verdikt/pull/77) | [#68](https://github.com/SZ-io/Verdikt/issues/68) Hearing page | Step 10: Hearing page | `hearing-page` |
-| To come | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` (planned) |
+| [#PRN](https://github.com/SZ-io/Verdikt/pull/PRN) | [#76](https://github.com/SZ-io/Verdikt/issues/76) Start form | Step 10: Hearing page | `start-form` |
 | To come | [#73](https://github.com/SZ-io/Verdikt/issues/73) Speaker filter | Step 10: Hearing page | To be decided |
 
 ## Branches, PRs and merges
@@ -33,6 +35,7 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 | #74 (demo pace) | `feat/demo-pace` | Merge: see PR #74 | See PR #74 |
 | #75 (page foundations) | `feat/page-foundations` | Merge: see PR #75 | See PR #75 |
 | #77 (hearing page) | `feat/hearing-page` | Merge: see PR #77 | See PR #77 |
+| #PRN (start form) | `feat/start-form` | Merge: see PR #PRN | See PR #PRN |
 
 ## Checks at merge
 - Mockup PR: the test count and ruff results are in the PR description (no code changed). CI at
@@ -351,6 +354,78 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
   and its two re-checks found B114-B118, also fixed here. All are under "Fixed" in
   `docs/bug-report.md`, confirmed by the re-checks.
 
+### Start form (#76, PR #PRN)
+- 932 Python tests pass offline (908 on main), and 102 Node tests (67 on main; `node --test
+  tests/js/`, Node 26.13.1 from `.node-version`), with `ruff check` and `ruff format --check`.
+  CI at merge: see PR #PRN. `PROMPT_VERSION` is unchanged (no prompt text changed). The engine,
+  the runner and the stream routes are unchanged; `index()` in `main.py` passes the start data.
+- **PR #77's live check**, run at 2026-12-08T19:56:30Z on https://verdikt-r1dx.onrender.com
+  (raw output kept outside the repo):
+
+  ```sh
+  BASE=https://verdikt-r1dx.onrender.com
+  curl -sS --max-time 180 -o /dev/null -w "%{http_code} in %{time_total}s\n" "$BASE/healthz"
+  curl -sS --max-time 60 -i -X POST -H "Content-Type: application/json" -d '{"mode":"multi"}' "$BASE/hearings"
+  curl -sS --max-time 60 -i "$BASE/hearings/<id from the reply>"
+  curl -sS --max-time 60 -i "$BASE/hearings/nope"
+  ```
+
+  - The warm-up `GET /healthz` gave 200 in 17.5 s (the cold start of the sleeping free plan).
+  - `POST /hearings` with `{"mode":"multi"}` gave 201 `application/json`,
+    `{"id":"9d45aee86b684bcdac6ecb997e0f584e","url":"/hearings/9d45aee86b684bcdac6ecb997e0f584e"}`,
+    with `location` equal to `url`.
+  - `GET` of that URL gave 200 `text/html`: title "Hearing · Verdikt", the demo notice, the
+    noscript notice, the `events_url` in the page data and the `js/hearing/main.js` script.
+  - `GET /hearings/nope` gave 404 `text/html`: "Hearing not found" with a link to `/`.
+  - The owner's Safari check, 2026-12-08: `/hearings/9d45aee86b684bcdac6ecb997e0f584e` showed
+    the finished hearing, and `/hearings/nope` showed the "not found" page.
+- Node tests: `reply.test.js` has one test or table per scenario of the page spec's start rules
+  (the nine bad page URLs, every status, both network failures, a `Retry-After` of `30`, `1`,
+  `3600` and `030` against ten unusable values, the reset after Back, and late replies after the
+  reset or during a newer start), plus a check that `reply.js` names no browser object.
+  `main.test.js` runs `startForm` with a stand-in page, request function and timeout, with no
+  real waiting. Mutation checks, re-run on 2026-12-09 before the PR: a page URL check of only
+  "starts with `/hearings/`", a `Retry-After` limit of 99999, and the template without the
+  radio's `checked`, without `js-reveal` or without the alert region each made a test fail.
+- Browser checks, all with the fake client, from a scratch launcher outside the repo: the real
+  app plus a small middleware that answers `POST /hearings` with a chosen reply (503 with
+  `Retry-After: 30`, `1`, `0` or none; 403; 500; 422; a 201 with a bad `url`; a 201 whose body is
+  not JSON; a reply held for 65 s), and otherwise passes it to the real route. A headless Chrome
+  script ran 29 checks, and all 29 passed:
+  - JavaScript off: the button is invisible and the noscript notice shows. JavaScript on: the
+    button is shown, in the same box as before the script ran (no jump).
+  - In flight: the button is disabled and reads "Starting…", the status region says
+    "Starting…", and the button's box is unchanged. Three submits and a click while in flight
+    sent one POST.
+  - The held reply gave the network banner after the 60 s timeout.
+  - Every banner's text, as approved in `labels.py`: busy with 30 seconds, with 1 second
+    ("1 second"), with `Retry-After: 0` and with none ("in a moment"); turned off (403); set-up
+    failed (500); the generic error for 422, a bad `url` and a body that is not JSON; the network
+    banner with the server stopped. After a banner the button's box is unchanged, the banner's
+    top (1925) is below the button's bottom (1909), and a second click sends a new request.
+  - Keyboard: Tab reaches the radios, the arrow keys switch them, Enter on a radio starts one
+    hearing (one POST), and after a banner the focus is on the button with the brass ring
+    (`rgb(214, 176, 79) solid`).
+  - At 375 px: no sideways scroll (scroll width 375), the radios stacked, and with the button at
+    the bottom of the window a refusal brings the whole banner into view (its bottom at 740, the
+    window's height).
+  - Back after a start (to `/hearings/ca3a190e070940f3af77e59b3554b7a8`, then Back): the form is
+    idle, the button enabled with its idle label.
+- Screenshots, by the method above (desktop 1280 px; phone 375 px through the iframe and a
+  `sips` crop): [the home page with the start form, desktop](screenshots/start-home-desktop.png),
+  [the same at phone width](screenshots/start-home-phone.png) and
+  [a refused start at phone width, the banner in view](screenshots/start-banner-phone.png). The
+  other states (JavaScript off, "Starting…", each banner) were checked by the script above,
+  through the page's text and boxes, not by screenshot.
+- The owner's Safari check, local app, 2026-12-08, all passed: Start opened the hearing page;
+  after Back the button was ready again and started a new hearing, with no banner. The busy
+  banner sat right under the button with the right text. At 375 px the whole banner was in view,
+  its text wrapped cleanly, nothing cut off. With a held request the button showed "Starting…",
+  then the network banner appeared and the button was ready again.
+- B101 (the mockup's fixed "about 60 seconds"): the start form shows the wait from
+  `Retry-After`, and the mockup's busy state now says 30 seconds with a note that 30 is an
+  example from the header. No new bugs were found in the build.
+
 ## Review
 - Mockup PR: the survey compared the draft (made outside the repo) with `case.py`,
   `outputs.py`, `hearing/events.py`, the engine and the runner, and fixed every difference in
@@ -424,12 +499,14 @@ against recorded hearings. Still to come: the start form (#76) and the speaker f
 - B103-B108: fixed in PR #75, confirmed by the re-check.
 - B109 (inline event handlers and `javascript:` URLs in templates must fail the template
   checks): fixed in PR #77, confirmed by the re-check.
-- B101 (the mockup's fixed 60-second wait): #76, the start form, where a refused start is shown.
+- B101 (the mockup's fixed 60-second wait): done in PR #PRN, awaiting its review.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
 - B110-B118: fixed in PR #77, confirmed by the re-checks.
 - PR #77's live check (the hearing page on the live site, `/hearings/nope` included): recorded
-  in #76's PR.
+  in PR #PRN (above).
+- This PR's live check (the start form on the live site: a start, then the hearing page): in
+  #73's PR.
 - A finished advocate argument in labeled parts, like the rulings: the planned follow-up
   "Advocate arguments in labeled parts".
