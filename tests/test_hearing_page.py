@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from test_page_style import PAIRS, TEXT
 from test_stream import (
     Request,
     finished,
@@ -380,3 +381,99 @@ def test_the_hiding_rule_check_catches_bad_samples():
     ]
     hidden_differently = ".side.is-filtered-out, .hearing-part.is-filtered-out { opacity: 0; }"
     assert len(filtered_out_problems(hidden_differently)) == 2
+
+
+def css_rules_in_media(css: str) -> list[tuple[str | None, list[str], str]]:
+    """(media condition or None, selectors, body) of every rule, entering @media blocks once."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    found, i = [], 0
+    while (start := css.find("{", i)) != -1:
+        head = css[i:start].strip()
+        if head.startswith("@media"):
+            depth, j = 1, start + 1
+            while depth:
+                depth += {"{": 1, "}": -1}.get(css[j], 0)
+                j += 1
+            condition = re.sub(r"\s+", " ", head[len("@media") :].strip())
+            found += [(condition, s, b) for _, s, b in css_rules_in_media(css[start + 1 : j - 1])]
+            i = j
+        else:
+            end = css.index("}", start)
+            found.append((None, [s.strip() for s in head.split(",")], css[start + 1 : end]))
+            i = end + 1
+    return found
+
+
+def declared(body: str) -> dict[str, str]:
+    pairs = (item.partition(":") for item in body.split(";"))
+    return {p.strip(): v.strip() for p, colon, v in pairs if colon}
+
+
+PIN = ".sides > .side:nth-child(2)"
+WIDE = "(min-width: 761px)"
+
+
+def pin_problems(css: str) -> list[str]:
+    """Decision 8: the right column's pin exists, and only inside the wide-screen query."""
+    pins = [(media, declared(body)) for media, sels, body in css_rules_in_media(css) if PIN in sels]
+    problems = [f"the pin is outside {WIDE}: {media}" for media, _ in pins if media != WIDE]
+    if not any(media == WIDE and d.get("grid-column") == "2" for media, d in pins):
+        problems.append(f"no {PIN} {{ grid-column: 2 }} inside {WIDE}")
+    return problems
+
+
+def test_the_right_column_is_pinned_only_on_a_wide_screen():
+    assert pin_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_pin_check_catches_bad_samples():
+    outside = f"{PIN} {{ grid-column: 2; }}"
+    assert pin_problems(outside) == [
+        f"the pin is outside {WIDE}: None",
+        f"no {PIN} {{ grid-column: 2 }} inside {WIDE}",
+    ]
+    in_the_phone_query = f"@media (max-width: 760px) {{ {PIN} {{ grid-column: 2; }} }}"
+    assert len(pin_problems(in_the_phone_query)) == 2
+    both = f"@media {WIDE} {{ {PIN} {{ grid-column: 2; }} }}\n{PIN} {{ grid-column: 2; }}"
+    assert pin_problems(both) == [f"the pin is outside {WIDE}: None"]
+    assert pin_problems(f"@media {WIDE} {{ {PIN} {{ grid-column: 2; }} }}") == []
+
+
+def filter_look_problems(css: str) -> list[str]:
+    """The filter: a wrapping row, 44 px buttons, filled brass when pressed (a declared pair)."""
+    top = {}
+    for media, sels, body in css_rules_in_media(css):
+        if media is None:
+            for s in sels:
+                top.setdefault(s, {}).update(declared(body))
+    problems = []
+    if top.get(".filter", {}).get("flex-wrap") != "wrap":
+        problems.append(".filter does not wrap")
+    if top.get(".filter-button", {}).get("min-height") != "var(--tap-min)":
+        problems.append(".filter-button is not --tap-min tall")
+    pressed = top.get('.filter-button[aria-pressed="true"]', {})
+    fill, text = pressed.get("background"), pressed.get("color")
+    if fill != "var(--color-brass)" or text != "var(--color-avatar-ink)":
+        problems.append("the pressed button is not filled brass with dark text")
+    elif ("color-avatar-ink", "color-brass", TEXT) not in PAIRS:
+        problems.append("the pressed button's colors are not a declared pair")
+    return problems
+
+
+def test_the_filters_look():
+    assert filter_look_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_filter_look_check_catches_bad_samples():
+    good = (
+        ".filter { flex-wrap: wrap; }\n.filter-button { min-height: var(--tap-min); }\n"
+        '.filter-button[aria-pressed="true"] { color: var(--color-avatar-ink);'
+        " background: var(--color-brass); }"
+    )
+    assert filter_look_problems(good) == []
+    assert filter_look_problems(good.replace("wrap;", "nowrap;")) == [".filter does not wrap"]
+    assert filter_look_problems(good.replace("var(--tap-min)", "auto")) != []
+    outlined = good.replace("background: var(--color-brass);", "border-color: var(--color-brass);")
+    assert filter_look_problems(outlined) == [
+        "the pressed button is not filled brass with dark text"
+    ]

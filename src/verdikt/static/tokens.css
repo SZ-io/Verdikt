@@ -68,6 +68,7 @@
   --pill-width: 6.5rem; /* fits the longest state label, so a label change never moves text */
   --one-line: 1lh; /* the height of one line of the element's own text */
   --accent-width: 3px; /* the side color along a card's top */
+  --tap-min: 2.75rem; /* 44 px: the smallest height of a button a finger presses */
 
   /* Radius */
   --radius: 12px;
