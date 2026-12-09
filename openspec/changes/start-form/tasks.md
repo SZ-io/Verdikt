@@ -171,7 +171,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
   - the mockup `docs/design/hearing-page.html:395` ("about 60 seconds" becomes the wait from `Retry-After`, with an example of 30 seconds marked as an example) (B101).
 
   Verify: `grep -rn "not available yet\|about 60 seconds\|start form (#76)\|comes next (#76)" README.md docs CLAUDE.md` finds only the bug report's history, and a stale-words search (`planned`, `next`, `will`, test counts) finds nothing about this PR's work.
-- [ ] 6.2 docs/bug-report.md: tick B101 with "Fixed: PR #<N>" once the review confirms it, and log any bug found in Half B. Verify: B101 names the PR, and every new entry has Fix at.
+- [x] 6.2 docs/bug-report.md: tick B101 with "Fixed: PR #<N>" once the review confirms it, and log any bug found in Half B. Verify: B101 names the PR, and every new entry has Fix at.
 
 ## 7. Verification
 
@@ -193,7 +193,7 @@ Then wait for approval. Commits in Half A are made only if the owner asked for t
 ## 8. Review
 
 - [x] 8.1 Open the PR ("Closes #76") with CI green (test with Node, docker, secrets). Verify: `gh pr checks` is all green.
-- [ ] 8.2 Independent fresh-session review with the review prompt in docs/status.md. Fix the findings in docs/bug-report.md, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
+- [x] 8.2 Independent fresh-session review with the review prompt in docs/status.md. Fix the findings in docs/bug-report.md, then a re-check. Verify: the reviewer's verdict is READY TO MERGE.
 
 ## Workflow follow-up
 
