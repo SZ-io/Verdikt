@@ -8,10 +8,10 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 **Live site:** https://verdikt-r1dx.onrender.com/
 (on the free hosting plan, the first load after a quiet spell can take up to a minute)
 
-> **In progress.** The live site shows the case file. Every hearing has its own live page, in demo
-> mode; the button that starts one from the home page comes next (#76). Until then a hearing is
-> started over the API, for example with `curl`, and watched at the address it returns: see
-> [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page).
+> **In progress.** The live site shows the case file and a start form: choose a mode, press
+> "Start the hearing", and watch the hearing on its own live page, in demo mode (simulated
+> answers). See [Starting a hearing](docs/how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form)
+> and [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page).
 > See also [what's built and what's next](#whats-built-and-whats-next).
 
 ![A finished demo hearing: four arguments, three separate rulings and the plain count of rulings](docs/verification/screenshots/hearing-finished-desktop.png)
@@ -116,7 +116,7 @@ on the live site takes about 14 seconds.
 | — | Case pack adopted word for word; security and repo hygiene | Done |
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
-| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations and the hearing page done; the start form (#76) and the speaker filter (#73) next) |
+| 10 | Hearing page with live streaming | In progress (design mockup, routes and live stream, demo pace, page foundations, the hearing page and the start form done; the speaker filter (#73) next) |
 | 9 | Saving hearings | Planned |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
@@ -182,8 +182,9 @@ docker build -t verdikt .
 docker run -p 8000:8000 verdikt
 ```
 
-Then open http://localhost:8000. No key or setup is needed. The local site shows the case page,
-the same as the live site; a hearing started over the API (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)) has its own page. The image paces demo answers
+Then open http://localhost:8000. No key or setup is needed. The local site is the same as the
+live site: choose a mode under the charge sheet and press "Start the hearing" to watch a demo
+hearing on its own page (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)). The image paces demo answers
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 

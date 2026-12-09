@@ -392,7 +392,7 @@ function render(){
  chips();
  const v=st.view;let h;
  if(v==='start')h=startView();
- else if(v==='busy')h=startView(`<div class="banner s" role="alert" style="margin-top:22px"><div><h3>Too busy</h3><p>The most hearings the site runs at once are already running. Try again in about 60 seconds.</p><p style="margin-top:10px"><button class="ghost" type="button" data-go="start">Try again</button></p></div></div>`);
+ else if(v==='busy')h=startView(`<div class="banner s" role="alert" style="margin-top:22px"><div><h3>Too busy</h3><p>The most hearings the site runs at once are already running. Try again in 30 seconds.</p><p class="note">The wait comes from the reply's Retry-After header; 30 is an example, never a fixed number (B101).</p><p style="margin-top:10px"><button class="ghost" type="button" data-go="start">Try again</button></p></div></div>`);
  else if(v==='missing')h=emptyView('Hearing not found','This hearing is no longer here. Until hearings are saved, they are kept in memory only and disappear when the site restarts.','<button class="go" type="button" data-go="start">Start a new hearing</button>');
  else h=hearing(v,st.play?st.playX:preset(v));
  $('#main').innerHTML=h;

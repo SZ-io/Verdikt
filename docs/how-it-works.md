@@ -375,9 +375,8 @@ It works offline and costs nothing. It prints:
 
 - Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
   hearing.
-- Choosing the mode on the website's page (the start form, #76). The web address that
-  starts a hearing already takes the mode (see "Starting and following a hearing from the web").
-  A visitor cannot choose the single model.
+- A visitor cannot choose the single model. The mode is chosen on the home page (see
+  "Starting a hearing from the home page").
 
 ## What each speaker is told (the prompts)
 
@@ -797,9 +796,6 @@ picks another seed.
 
 ### Not built yet
 
-- Starting a hearing from the website (the start form, #76). Running a hearing in the
-  background, following it through web addresses and watching it on its own page are built
-  (see the next sections).
 - Saving hearings (step 9).
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
@@ -865,8 +861,6 @@ the app stops, it closes them again, after the hearings have stopped.
 
 ### Not built yet
 
-- A button to start a hearing from the website (the start form, #76). The web addresses and the
-  page that follows a hearing are built (see the next sections).
 - Saving hearings, so they survive a restart (step 9).
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
 
@@ -937,7 +931,6 @@ before a new version goes live can be cut off this way.
 
 ### Not built yet
 
-- The start form on the home page (#76), the last part of step 10 besides the speaker filter.
 - Limits per visitor and a limit on open streams (step 11).
 - Checking the 15-second keep-alive on the live site, with real models whose judges think long
   enough (step 13).
@@ -965,7 +958,7 @@ Each page is built from the same frame: one base layout holds what every page sh
 title, the stylesheets, the settings that make it fit a phone screen). Inside it go small
 reusable pieces, called partials: one for the case header and one for the charge sheet, facts
 and question. The hearing page reuses them and adds its own. The words on the pages,
-such as "Charge sheet" or "Hearings are not available yet.", are kept together in one place,
+such as "Charge sheet" or "Start the hearing", are kept together in one place,
 [`src/verdikt/labels.py`](../src/verdikt/labels.py).
 
 ### Checks that keep it that way
@@ -985,7 +978,7 @@ Each check is also run on a deliberately bad example, to prove it would catch th
 
 ### Not built yet
 
-- The start form (#76) and the speaker filter (#73).
+- The speaker filter (#73).
 
 ## Watching a hearing (the hearing page)
 
@@ -996,9 +989,8 @@ characters write their arguments, then the three judges write their rulings, and
 on the page as the models produce them. The page is the case header, a status line, an
 "Arguments" section with one column per side, a "Rulings" section with the three judges, and, at
 the end, the count of the rulings. Nothing has to be installed and nothing is built in advance:
-the server sends the page with every card already in place, and a small script fills it in. The
-start button on the home page comes next (#76); until then a hearing is started through its web
-address.
+the server sends the page with every card already in place, and a small script fills it in. A
+hearing is started from the home page (see "Starting a hearing from the home page").
 
 ### One card per speaker
 
@@ -1067,16 +1059,76 @@ framework and no build step. The details are in [`architecture.md`](architecture
 
 ```sh
 uv run uvicorn verdikt.main:app --reload
+```
+
+Open http://localhost:8000, choose a mode and press "Start the hearing" (see the next section).
+A hearing can also be started without the page:
+
+```sh
 curl -s -X POST localhost:8000/hearings -H 'content-type: application/json' -d '{"mode":"multi"}'
 ```
 
-Open the `url` from the reply (`/hearings/<id>`) in a browser. With `DEMO_PACE_S=0.1` set, the
-text arrives piece by piece, as on the live site.
+Then open the `url` from the reply (`/hearings/<id>`) in a browser. With `DEMO_PACE_S=0.1` set,
+the text arrives piece by piece, as on the live site.
 
 ### Not built yet
 
-- The start form on the home page (#76) and the speaker filter (#73).
+- The speaker filter (#73).
 - Reopening a hearing after the site restarts (step 9).
+
+## Starting a hearing from the home page (the start form)
+
+### What it is
+
+Under the charge sheet, the home page has a small form: two choices for the mode and a button,
+"Start the hearing". "Multi-model" means each of the seven speakers starts on a different model;
+"single-model" means all seven start on the same model. The choice the site is set up with is
+picked already. A visitor only chooses the mode, never a model.
+
+### What happens when you press start
+
+The button stops responding and reads "Starting…", at the same size, so nothing on the page
+moves, and a screen reader hears "Starting…". Pressing it again, or pressing Enter again, does
+nothing: only one hearing is started. When the site answers, the browser goes to the new hearing's own page.
+The Back button brings the form back, ready to start another hearing.
+
+### When the site says no
+
+If the hearing cannot start, a message appears right under the button, the button can be pressed
+again, and the keyboard focus goes back to it. The words always come from the site's own word
+list, never from the server's technical reply:
+
+- **Busy:** "The site can't start a new hearing right now. Try again in 30 seconds." The number
+  is an example: the wait comes from the site's answer, so the page never makes one up. When the
+  answer gives no usable wait, the message says "in a moment".
+- **Turned off:** "Starting hearings is turned off on this site for now." (the site has a real
+  model key, and real hearings wait for the spending limits of step 11).
+- **Set-up failed:** "The hearing could not be set up. Try again later."
+- **No connection:** "The site could not be reached. Check your connection and try again." This
+  also shows when the site has not answered after 60 seconds. A sleeping free-plan site wakes in
+  about 17 seconds, well inside that.
+- **Anything else**, including an answer that does not point to a real hearing page: "The
+  hearing could not be started. Try again."
+
+### Without JavaScript
+
+The button keeps its place but stays hidden, and a notice says that starting a hearing needs
+JavaScript. Pressing Enter only reloads the home page.
+
+### How it is tested
+
+The rules (one request at a time, reading the answer, which message to show, the reset after
+Back) are in one small file that never touches the browser, so Node tests every case, including
+replies that arrive late. A second file connects the rules to the page and is tested with a
+stand-in page. Each message was also checked in a real browser, on a computer screen and at
+phone width; the screenshots are in the
+[verification notes](verification/step-10-hearing-page.md#start-form-76).
+
+### Not built yet
+
+- The speaker filter (#73).
+- Limits per visitor and a daily cap (step 11). Until then the only limit is how many hearings
+  run at once.
 
 ## How the code is organized (folders by job)
 
