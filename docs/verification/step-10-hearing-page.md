@@ -535,13 +535,22 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   model line). Both fixed in PR #77.
 - Second re-check of PR #77: passed (ready to merge), no new findings. B117 and B118 confirmed
   fixed and moved to "Fixed" in `docs/bug-report.md`. 908 pytest and 67 Node tests.
-- Independent review of PR #78: not ready, four findings, all fixed in PR #78 and awaiting the
-  re-check (details in the start form section above): B119 (Firefox can keep the start button
+- Independent review of PR #78: not ready, four findings, all fixed in PR #78 (details in the
+  start form section above): B119 (Firefox can keep the start button
   disabled after a reload), B120 (the empty alert region was `display: none`), B121 (no test for
   the CSS of the label swap) and B122 (a new try near the end of the page made the button jump).
 - Re-check of PR #78: B101 and B119-B122 confirmed fixed and moved to "Fixed" in
   `docs/bug-report.md`. One new finding, B123 (medium, visual: during a new try the empty banner
-  was stretched into a tinted box under the button). Fixed in PR #78, awaiting a re-check.
+  was stretched into a tinted box under the button). Fixed in PR #78 with `align-self: start`.
+- Second re-check of PR #78: B123 confirmed fixed. One new finding, B124 (low, test coverage: no
+  test guarded the B123 fix). Fixed in PR #78 with one line in the banner CSS check and a
+  bad sample; with the CSS line removed in a scratch copy the check fails. The owner skipped a
+  third re-check because the change was test-only, checked the diff, and approved the PR.
+  954 pytest and 104 Node tests.
+- Not tested manually: the owner's Safari check of the final fixed version is deferred to the
+  live site after merge (Start, then Back), with PR #78's live check in #73's PR. The Firefox
+  restore case (B119) was not tested in Firefox, and screen readers were not tested manually;
+  both rest on the automated tests and the Chrome checks above.
 
 ## Open items carried forward
 - B100 (the proposal's 400 rule): fixed in PR #70, confirmed by the second re-check.
@@ -555,7 +564,12 @@ the wait from `Retry-After`. Still to come: the speaker filter (#73).
   checks): fixed in PR #77, confirmed by the re-check.
 - B101 (the mockup's fixed 60-second wait) and B119-B122 (the review of PR #78): fixed in
   PR #78, confirmed by the re-check.
-- B123 (the stretched empty banner during a new try): fixed in PR #78, awaiting a re-check.
+- B123 (the stretched empty banner during a new try): fixed in PR #78, confirmed by the second
+  re-check.
+- B124 (no test for the B123 fix): fixed in PR #78 (test only), no third re-check (owner's
+  decision).
+- The owner's Safari check of PR #78's final version (Start, then Back): on the live site after
+  merge, recorded with PR #78's live check in #73's PR.
 - The 15 s keep-alive check on the live site: step 13.
 - The screenshot of a real hearing for the README (B41): added in PR #77 (a finished demo
   hearing).
