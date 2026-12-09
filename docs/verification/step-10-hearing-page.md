@@ -511,9 +511,10 @@ right after a deploy. Still to come: the speaker filter (#73).
 - **The tests fail without the fix:** in a scratch copy outside the repo with today's `main.py`
   (the plain `StaticFiles`), 11 of the 16 fail: every header test on the real app and the mount
   check. The avatar tests mount the subclass directly, so they pass there.
-- 971 Python tests pass offline (955 on main), and 104 Node tests (unchanged), with `ruff check`
-  and `ruff format --check`. CI at merge: see PR #80. `PROMPT_VERSION` is unchanged (no prompt
-  text changed). B126 (a HEAD request to a page or `/healthz` gets 405), found by the survey, is
+- 971 Python tests pass offline (954 on main: the 16 above, plus the name check's new case for
+  `page/static_files.py` in `tests/test_prompts.py`), and 104 Node tests (unchanged), with
+  `ruff check` and `ruff format --check`. CI at merge: see PR #80. `PROMPT_VERSION` is unchanged
+  (no prompt text changed). B126 (a HEAD request to a page or `/healthz` gets 405), found by the survey, is
   logged for step 11 and not fixed here.
 - **Not checked in this PR:** the live headers after the deploy (`curl -sI` for `cache-control`
   on the live CSS and scripts) and the owner's return visit in their normal Safari, without
