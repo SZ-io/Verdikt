@@ -19,14 +19,14 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 |---|---|---|---|
 | [#86](https://github.com/SZ-io/Verdikt/pull/86) | [#82](https://github.com/SZ-io/Verdikt/issues/82) B50: a ParseResult refuses contradictory states | Step 9: Saving hearings | None (bug fix B50: the code now matches its design) |
 | [#87](https://github.com/SZ-io/Verdikt/pull/87) | [#83](https://github.com/SZ-io/Verdikt/issues/83) Save every ended hearing | Step 9: Saving hearings | `save-hearings` (new `storage` spec; `runner` delta) |
-| [#PR_NUMBER](https://github.com/SZ-io/Verdikt/pull/PR_NUMBER) | [#84](https://github.com/SZ-io/Verdikt/issues/84) Reopen a saved hearing, and export it as JSON | Step 9: Saving hearings | `reopen-hearings` (`stream`, `page`, `storage` and `runner` deltas) |
+| [#88](https://github.com/SZ-io/Verdikt/pull/88) | [#84](https://github.com/SZ-io/Verdikt/issues/84) Reopen a saved hearing, and export it as JSON | Step 9: Saving hearings | `reopen-hearings` (`stream`, `page`, `storage` and `runner` deltas) |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
 |---|---|---|---|
 | #86 (B50 fix) | `fix/parse-result-states` | Merge: see PR #86 | See PR #86 |
 | #87 (saving) | `feat/save-hearings` | Merge: see PR #87 | See PR #87 |
-| #PR_NUMBER (reopen and export) | `feat/reopen-hearings` | Merge: see PR #PR_NUMBER | See PR #PR_NUMBER |
+| #88 (reopen and export) | `feat/reopen-hearings` | Merge: see PR #88 | See PR #88 |
 
 ## Checks at merge
 - B50 PR: 997 tests pass offline (988 on main before it), with `ruff check` and
@@ -139,7 +139,7 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   deferred by owner.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
 
-## Reopening and exporting a hearing (#84, PR #PR_NUMBER)
+## Reopening and exporting a hearing (#84, PR #88)
 
 ### Planning
 - The OpenSpec change `reopen-hearings` (proposal, design D1-D9, deltas for `stream`, `page`,
@@ -154,7 +154,7 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 
 ### Checks at merge
 - 1171 tests pass offline (1114 on main before); `ruff check` and `ruff format --check` clean;
-  126 Node tests pass (122 before). CI at merge: see PR #PR_NUMBER. `PROMPT_VERSION` is
+  126 Node tests pass (122 before). CI at merge: see PR #88. `PROMPT_VERSION` is
   unchanged (no prompt text changed).
 - By hand, `uv run uvicorn verdikt.main:app` with a SQLite file on the build machine: a demo
   hearing ran to `hearing_finished`; after a restart, `/healthz` said `"storage":"on"`, the page
