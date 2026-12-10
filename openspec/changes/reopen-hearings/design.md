@@ -109,7 +109,7 @@ The status codes are decided before any body is sent, on all three routes.
 
 - `build_not_found_data(storage)` takes the state and picks the body.
 - `main.py`'s `NOT_FOUND_MESSAGE` constant goes. The events and export routes take the same text from the same function, so the HTML and the JSON 404 never differ.
-- The storage-on text does not say "it may have been lost". With storage on, every hearing that ends is saved. The one case where an id is briefly not found is the race in Risks, and a reload fixes it.
+- The storage-on text does not say "it may have been lost". With storage on, every hearing that ends is saved. The one case where an id is briefly not found is in Known limits, and a reload fixes it.
 
 Error texts (new, `labels.py`), used by the HTML pages and the JSON `detail`:
 
@@ -224,11 +224,14 @@ The password and URL appear in no committed file. The verification file records 
 
 ## Risks / Trade-offs
 
-- **[A hearing dropped from memory before its save has finished is briefly not found]** → It needs 20 more hearings to end while one save is still running. Saves take milliseconds, and at most 3 hearings run at once. A reload finds it. Accepted, and noted in the storage-on text's design (D4).
 - **[Every request for a saved hearing loads and parses its whole row]** → About 95 kB per demo row (measured in #83), a few milliseconds. The page and the stream each load it once per request. No cache: simpler, and a page view is rare. Revisit only if the past hearings page (#85) shows a need.
 - **[The page loads the events it doesn't use]** → Deliberate. The page validates the row (D2), so a broken row gets a clear 500 page, not a page that hangs on "Waiting".
 - **[Anyone with the link can download the export]** → The same as the page and the stream today. Ids are 128-bit random, and the export holds no key, URL or anything the page does not already show.
 - **[The script change (D7) goes against the issue's "no change to the scripts"]** → It is two lines and covered by Node tests. Approved by the owner; the issue is updated (task 6.1).
+
+## Known limits
+
+- A hearing dropped from memory while its save is still being written is briefly not found (404); this is unlikely, because a hearing is dropped only after 20 newer ones have ended and a save takes milliseconds. Not fixed and not tested, by the owner's decision (2026-12-10).
 
 ## Migration Plan
 
