@@ -638,3 +638,11 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
+- [ ] **B133. An empty count of rulings would be saved as the JSON text 'null', not as an empty column.**
+  Found: build of #83 (save-hearings, half A), by `test_failed_crashed_and_stopped_have_no_count`. Fix at: the PR for #83.
+  Problem: SQLAlchemy's `JSON` column type writes Python `None` as the JSON value `null` unless told otherwise, so a failed, crashed or stopped hearing's `ruling_counts` would hold the text `'null'`. A later query such as `WHERE ruling_counts IS NULL` (#85's list) would miss them. Never released: caught before the first commit of the store. Low.
+  Fix: `JSON(none_as_null=True)` on `ruling_counts`, with the table test checking the flag.
+- [ ] **B134. A saved time given in another time zone would come back as a different moment.**
+  Found: build of #83 (save-hearings, half A), by `test_a_time_in_another_zone_is_saved_as_the_same_moment`. Fix at: the PR for #83.
+  Problem: SQLite keeps no time zone and drops it without converting, so 12:00+02:00 was stored as 12:00 and read back as 12:00 UTC, two hours off. The runner always gives UTC, so no saved hearing was affected; Postgres converts correctly. Never released. Low.
+  Fix: `row_from` converts `created_at` and `ended_at` to UTC before saving, and `load` treats a naive time as UTC.
