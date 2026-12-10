@@ -79,6 +79,7 @@ def test_each_fixture_ends_as_its_name_says():
         "advocate-failed.json": "hearing_failed",
         "auth-failed.json": "hearing_failed",
         "stopped.json": "hearing_stopped",
+        "reopened-finished-multi.json": "hearing_finished",
     }
     assert sorted(expected) == EVENT_FILES
     for name, last in expected.items():
@@ -215,3 +216,8 @@ def test_the_announced_model_check_catches_bad_samples():
     ]
     # A switch that names the wrong old model.
     assert unannounced_models([started, {**swap, "old_model": "m/9"}]) == ["1: b switched from m/9"]
+
+
+def test_a_reopened_hearing_streams_the_same_events_as_the_live_one():
+    # finished-multi's hearing, saved and read back after a "restart" (#84): byte-equal.
+    assert committed("reopened-finished-multi.json") == committed("finished-multi.json")

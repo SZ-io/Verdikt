@@ -65,7 +65,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - unreadable gives 500 and unavailable gives 503 (+ `Retry-After: 30`), as JSON on the stream and HTML on the page, with no traceback in the HTML;
   - the saved page equals the page before the restart.
 - [x] 3.3 Every existing test that names `not_found_body` or `NOT_FOUND_MESSAGE` still passes, with the off text where storage is off. Regenerate the page-data fixtures (`uv run python tests/make_event_fixtures.py`), and check that the diff holds only the new words. Verify: `git diff tests/data` shows only the new label keys.
-- [ ] 3.4 Replay after a restart: a test builds the page state (with the same Node reducer the fixture tests use) from the restarted app's stream and from the first app's, and they are deeply equal. If running Node from pytest is not already done in this repo, write the restarted stream as a fixture instead (`tests/data/events/reopened-finished.json`) and compare it in a Node test. Verify: the page delta's "A saved hearing replays as live" passes.
+- [x] 3.4 Replay after a restart: a test builds the page state (with the same Node reducer the fixture tests use) from the restarted app's stream and from the first app's, and they are deeply equal. If running Node from pytest is not already done in this repo, write the restarted stream as a fixture instead (`tests/data/events/reopened-finished.json`) and compare it in a Node test. Verify: the page delta's "A saved hearing replays as live" passes.
 
 ## STOP: report Half A
 
