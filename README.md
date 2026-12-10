@@ -117,7 +117,7 @@ on the live site takes about 14 seconds.
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
-| 9 | Saving hearings | In progress (the B50 fix, #82; saving every ended hearing, #83, built; then reopening and export, and the past hearings page) |
+| 9 | Saving hearings | In progress (the B50 fix, #82; saving every ended hearing, #83; reopening and export, #84, built; then the past hearings page) |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |
@@ -138,8 +138,10 @@ Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.m
 
 Live events reach the browser as Server-Sent Events, through a small streaming response of our
 own in `main.py` (step 10). Ended hearings are saved to a database when `DATABASE_URL` is set
-(step 9, [Saving hearings](docs/how-it-works.md#saving-hearings-storage)); the live site does
-not set it yet.
+(step 9, [Saving hearings](docs/how-it-works.md#saving-hearings-storage)), and a saved hearing
+reopens from its own link after a restart. An ended hearing can be downloaded as JSON from its
+page (`/hearings/<id>/export.json`), with or without a database. The live site does not set
+`DATABASE_URL` yet.
 
 ## Run it locally
 
@@ -189,8 +191,8 @@ hearing on its own page (see [Watching a hearing](docs/how-it-works.md#watching-
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 To save every ended hearing to a local file, set `DATABASE_URL=sqlite:///verdikt.db` (in `.env`
-or the terminal); `/healthz` then says `"storage": "on"`. Without it nothing is saved
-(`"storage": "off"`).
+or the terminal); `/healthz` then says `"storage": "on"`, and a hearing's link keeps working
+after you restart the server. Without it nothing is saved (`"storage": "off"`).
 
 To watch a full hearing now, run one in the terminal, offline and for free:
 
