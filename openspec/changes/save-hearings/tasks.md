@@ -155,7 +155,7 @@ Wait for the owner's go-ahead.
 
 ## 6. Docs and records
 
-- [ ] 6.1 Update issue #83's body with `gh issue edit 83`:
+- [x] 6.1 Update issue #83's body with `gh issue edit 83`:
   - `storage/` holds `db.py`, `models.py` and `store.py`;
   - `seed` is `BIGINT`;
   - the column types are as in design D2;
@@ -163,7 +163,7 @@ Wait for the owner's go-ahead.
   - `MODEL_SETTINGS` becomes `CLEARED_SETTINGS`.
 
   Verify: `gh issue view 83` shows the new wording.
-- [ ] 6.2 Write `docs/adr/0011-saving-hearings.md` (context, decision, alternatives, consequences), in the style of 0010:
+- [x] 6.2 Write `docs/adr/0011-saving-hearings.md` (context, decision, alternatives, consequences), in the style of 0010:
   - one table with events, result and summary;
   - saved once at the end, in every state;
   - sync SQLModel with `to_thread`;
@@ -201,7 +201,7 @@ Wait for the owner's go-ahead.
   - `hearing/records.py:137`.
 
   Then search all docs: `grep -rn "step 9\|planned\|db.py\|models.py\|in memory\|restart" README.md CLAUDE.md docs src --include=*.md --include=*.py`, and fix every line this PR makes stale (bug-report history and older verification files excepted). Verify: the search shows no stale line about saving.
-- [ ] 6.6 Check Render's documented shutdown window before SIGKILL (Render docs). Write it in ADR 0011 next to the 20 s worst case. If it is under 25 s, lower `SAVE_WAIT_S` and say so. Verify: ADR 0011 names the window and its source.
+- [x] 6.6 Check Render's documented shutdown window before SIGKILL (Render docs). Write it in ADR 0011 next to the 20 s worst case. If it is under 25 s, lower `SAVE_WAIT_S` and say so. Verify: ADR 0011 names the window and its source.
 - [ ] 6.7 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has a "Fix at" step, and none is ticked before the review confirms it.
 
 ## 7. Verification

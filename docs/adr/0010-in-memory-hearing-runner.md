@@ -50,6 +50,9 @@ hearings is step 9, after the page. The step 8 survey for issue #53 set the rule
 - Good: a page closing never stops a hearing, and a slow reader never slows one.
 - Bad: a restart or a redeploy loses every hearing in memory, running or ended, until step 9
   saves them.
+  *Note, 2026-12-10 (PR for #83):* ended hearings are now saved to a database when
+  `DATABASE_URL` is set ([0011](0011-saving-hearings.md)). A restart still loses running
+  hearings, and the site can't reopen a saved one until #84. Saved, but not reopened yet.
 - Bad: one process limits how far the site can scale. More processes would need shared storage
   first.
 - Bad: Render's free instance sleeps after about 15 minutes with no incoming requests. Fake
