@@ -924,13 +924,17 @@ async def test_shutdown_waits_for_saves_but_not_for_ever(blocking_saver):
     await asyncio.sleep(0.01)
 
     began = time.monotonic()
-    await runner.aclose()
-    took = time.monotonic() - began
+    try:
+        await runner.aclose()
+        took = time.monotonic() - began
 
-    assert took < 0.2 + 0.2 + 2
-    assert runner.status(hearing_id) is RunState.STOPPED
-    client.let_go.set()
-    blocking_saver.release.set()
+        assert took < 0.2 + 0.2 + 2
+        assert runner.status(hearing_id) is RunState.STOPPED
+    finally:
+        # Released here even if an assertion fails: the event loop's teardown waits for worker
+        # threads before the fixture's teardown runs (B137).
+        client.let_go.set()
+        blocking_saver.release.set()
     with pytest.raises(asyncio.CancelledError):
         async with asyncio.timeout(HANG_GUARD_S):
             await task
