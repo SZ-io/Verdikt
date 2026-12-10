@@ -4,11 +4,14 @@ A postgres:// or postgresql:// URL is used with psycopg 3 (postgresql+psycopg); 
 URL is used as it is. Anything else is refused with a message that names only the scheme.
 
 The URL can hold a password, so it is never logged as given: hidden_url gives the form that may
-appear in a message, and redact takes the URL and its password out of any error text.
+appear in a message, and redact takes the URL and its password out of any error text. A password
+can sit in two places: after the user name, or in the query (?password=...), so the hidden form
+never shows the query at all (B139).
 """
 
+import re
 from typing import Any
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, unquote, unquote_plus
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import URL, make_url
@@ -22,6 +25,10 @@ _POSTGRES_NAMES = {"postgres", "postgresql", POSTGRES_DRIVER}
 _SQLITE_NAMES = {"sqlite", "sqlite+pysqlite"}
 
 HIDDEN = "***"
+
+# The value of a password in the URL's query, in any letter case: ?password=... or &password=...
+# (libpq also reads sslpassword, the key file's password).
+_QUERY_PASSWORD = re.compile(r"[?&](?:ssl)?password=([^&#]*)", re.IGNORECASE)
 UNREADABLE_URL = "(a DATABASE_URL that could not be read)"
 
 
@@ -112,19 +119,22 @@ def _userinfo(raw: str) -> tuple[str, str, str | None, str] | None:
 
 
 def hidden_url(raw: str) -> str:
-    """The URL with its password hidden: the only form of it that may appear in a message."""
+    """The URL with its password hidden and without its query: the only form of it that may
+    appear in a message. The query is left out whole, because it can hold a password too."""
     if _ats_in_authority(raw) > 1:  # make_url would cut the password at its first "@" (B136)
         scheme, user, password, after = _userinfo(raw)
         shown = f":{HIDDEN}" if password is not None else ""
+        after = re.split(r"[?#]", after, maxsplit=1)[0]
         return f"{scheme}//{user}{shown}@{after}"
     try:
-        return make_url(raw).render_as_string(hide_password=True)
+        return make_url(raw).set(query={}).render_as_string(hide_password=True)
     except Exception:
         return UNREADABLE_URL
 
 
 def _passwords(raw: str) -> set[str]:
-    """Every reading of the URL's password: make_url's, and the one up to the last "@"."""
+    """Every reading of the URL's password: make_url's, the one up to the authority's last "@",
+    and the value of a password key in the query, as written and decoded."""
     found = set()
     try:
         found.add(make_url(raw).password)
@@ -133,6 +143,8 @@ def _passwords(raw: str) -> set[str]:
     parts = _userinfo(raw)
     if parts:
         found.add(parts[2])
+    for written in _QUERY_PASSWORD.findall(raw):
+        found |= {written, unquote(written), unquote_plus(written)}
     return {password for password in found if password}
 
 

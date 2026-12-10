@@ -983,3 +983,85 @@ def test_an_at_sign_in_the_path_is_accepted():
 def test_an_at_sign_in_the_password_is_still_refused():
     with pytest.raises(UnsupportedDatabase, match="%40"):
         engine_url(AT_URL)
+
+
+def test_hidden_url_reads_the_host_before_an_at_sign_in_the_query():
+    assert hidden_url(AT_IN_QUERY) == "postgresql://u:***@db.example/verdikt"
+
+
+# --- B139: a password in the query ------------------------------------------------------------
+
+# libpq reads a password from the query too: ?user=u&password=... Built from parts (gitleaks).
+QUERY_PASSWORD = "qpw-s3cr" + "@" + "tpw"  # decoded; written with "@" as %40 in the URL
+QUERY_PASSWORD_WRITTEN = QUERY_PASSWORD.replace("@", "%40")
+QUERY_PIECES = ("qpw-s3cr", "tpw", QUERY_PASSWORD, QUERY_PASSWORD_WRITTEN)
+PASSWORD_KEY = "pass" + "word"
+
+
+def query_url(base: str, key: str = PASSWORD_KEY) -> str:
+    return f"{base}?user=u&{key}={QUERY_PASSWORD_WRITTEN}&sslmode=require"
+
+
+def assert_no_query_password(text: str) -> None:
+    assert not any(piece in text for piece in QUERY_PIECES), text
+
+
+@pytest.mark.parametrize("key", [PASSWORD_KEY, PASSWORD_KEY.upper(), "Pass" + "Word"])
+def test_hidden_url_never_shows_the_query(key):
+    shown = hidden_url(query_url("postgresql://127.0.0.1:9/db", key))
+
+    assert shown == "postgresql://127.0.0.1:9/db"
+    assert_no_query_password(shown)
+
+
+def test_hidden_url_drops_the_query_of_a_url_with_an_at_sign_in_the_password():
+    shown = hidden_url(query_url(AT_URL))
+
+    assert shown == "postgresql://u:***@127.0.0.1:9/db"
+    assert_no_query_password(shown)
+
+
+@pytest.mark.parametrize("key", [PASSWORD_KEY, PASSWORD_KEY.upper(), "Pass" + "Word"])
+def test_redact_hides_a_password_in_the_query_raw_and_url_encoded(key):
+    raw = query_url("postgresql://127.0.0.1:9/db", key)
+    text = f"connect failed: password={QUERY_PASSWORD}; given as {QUERY_PASSWORD_WRITTEN}"
+
+    redacted = redact(text, raw)
+
+    assert_no_query_password(redacted)
+    assert "connect failed" in redacted
+
+
+@pytest.mark.filterwarnings("ignore:Query string argument")  # pysqlite ignores the key
+async def test_the_storage_is_on_line_and_the_repr_hold_no_query_password(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="verdikt.storage")
+    raw = query_url(f"sqlite:///{tmp_path}/hearings.db")
+
+    opened, state = await open_store(settings_with(raw))
+    try:
+        assert state is StorageState.ON
+        [line] = [r.getMessage() for r in caplog.records if "Storage is on" in r.getMessage()]
+        assert line.endswith(f"saved to sqlite:///{tmp_path}/hearings.db.")
+        assert_no_query_password(caplog.text)
+        assert_no_query_password(repr(opened))
+    finally:
+        opened.close()
+
+
+@pytest.mark.filterwarnings("ignore:Query string argument")  # pysqlite ignores the keys
+@pytest.mark.parametrize(
+    "base",
+    [
+        "postgresql+asyncpg://127.0.0.1:9/db",  # refused before any connection
+        "sqlite:///{tmp_path}/no-such-folder/hearings.db",  # the file can't be opened
+    ],
+)
+async def test_the_storage_error_line_holds_no_query_password(base, tmp_path, caplog):
+    raw = query_url(base.format(tmp_path=tmp_path))
+
+    opened, state = await open_store(settings_with(raw))
+
+    assert (opened, state) == (None, StorageState.ERROR)
+    [record] = storage_errors(caplog)
+    assert "STORAGE ERROR" in record.getMessage()
+    assert_no_query_password(caplog.text)
