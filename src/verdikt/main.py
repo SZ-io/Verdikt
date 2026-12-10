@@ -21,6 +21,9 @@ that can't be read gets 503 with Retry-After: HTML on the page, JSON on the stre
 Every status code of the stream (400, 404, 500, 503, 204) is decided in open_stream, before the
 stream's 200 is sent. The engine does not change for this.
 
+GET /hearings/{id}/export.json gives an ended hearing, in memory or saved, as a JSON download
+(verdikt.reopen.HearingExport): 409 while it runs, and 404, 500 or 503 as the stream gives them.
+
 GET /healthz answers 200 with the storage state: "on" (ended hearings are saved), "off" (no
 DATABASE_URL) or "error" (the database could not be opened at startup; nothing is saved).
 
@@ -78,6 +81,7 @@ DEMO_ONLY_MESSAGE = (
     "Hearings can only be started in demo mode until the step 11 limits are in place."
 )
 SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."
+EXPORT_RUNNING_MESSAGE = "The hearing is still running. It can be exported once it has ended."
 # A comment line sent after this many seconds without an event, so a proxy or browser does not
 # drop a quiet stream (a judge can think for minutes). Tests make it short.
 KEEPALIVE_S = 15.0
@@ -368,3 +372,30 @@ async def hearing_events(stream: Annotated[_Stream, Depends(open_stream)]) -> Ev
     """The hearing's events, then the stream ends. A client leaving closes the reader; the
     hearing keeps running."""
     return EventStreamResponse(stream)
+
+
+# --- Exporting a hearing -----------------------------------------------------------------------
+
+
+def export_filename(hearing_id: str) -> str:
+    return f"verdikt-hearing-{hearing_id}.json"
+
+
+@app.get(
+    "/hearings/{hearing_id}/export.json",
+    responses={200: {"description": "The ended hearing", "content": {"application/json": {}}}},
+)
+async def export_hearing(hearing_id: str, request: Request) -> Response:
+    """An ended hearing as a JSON download: id, state, created_at, ended_at, events and result,
+    the same whether it is read from memory or from the store. 409 while it runs; 404, 500 or
+    503 as the event stream answers them."""
+    found = await find_for_api(request, hearing_id)
+    export = found.export()  # no await since the lookup: a hearing in memory is still there
+    if export is None:
+        raise HTTPException(409, EXPORT_RUNNING_MESSAGE)
+    disposition = f'attachment; filename="{export_filename(export.id)}"'
+    return Response(
+        export.model_dump_json(),
+        media_type="application/json",
+        headers={"Content-Disposition": disposition},
+    )

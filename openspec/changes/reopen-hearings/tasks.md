@@ -81,7 +81,7 @@ Wait for the owner's go-ahead.
 
 ## 4. The export route
 
-- [ ] 4.1 `main.py`: `GET /hearings/{id}/export.json` (design D5): 200 with the attachment header, 409 with its message, and 404, 500 or 503 as the events route gives them. Verify with tests in `tests/test_export.py`, one per scenario of the stream delta's export requirement:
+- [x] 4.1 `main.py`: `GET /hearings/{id}/export.json` (design D5): 200 with the attachment header, 409 with its message, and 404, 500 or 503 as the events route gives them. Verify with tests in `tests/test_export.py`, one per scenario of the stream delta's export requirement:
   - in memory: the six keys exactly, and events equal to the SSE data;
   - byte-equal after a restart;
   - failed, crashed and stopped;
