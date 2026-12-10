@@ -32,13 +32,13 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
 
 ## 2. The engine and the URL (`storage/db.py`)
 
-- [ ] 2.1 Create `src/verdikt/storage/db.py` with `engine_url`, `make_engine`, `hidden_url` and `redact` (design D6, D7). Verify with tests in `tests/test_storage.py`:
+- [x] 2.1 Create `src/verdikt/storage/db.py` with `engine_url`, `make_engine`, `hidden_url` and `redact` (design D6, D7). Verify with tests in `tests/test_storage.py`:
   - `postgres://h:5432/d?sslmode=require` and `postgresql://h/d` both give driver `postgresql+psycopg`, with host, port, database and query unchanged;
   - `postgresql+psycopg://h/d` and `sqlite:///<tmp>/x.db` are unchanged;
   - no engine connects (only `make_url` and `create_engine` on SQLite);
   - `hidden_url` hides a password built from parts in the test;
   - `redact` removes the raw URL, the password and its URL-quoted form (a password with `@` and `/` in it).
-- [ ] 2.2 `make_engine` on SQLite sets `check_same_thread=False` and `timeout=5`. On Postgres it sets `connect_timeout=5` and `statement_timeout`, checked by inspecting the engine's dialect arguments without connecting. Every engine sets `pool_pre_ping=True`, `pool_timeout=5` and `echo=False`. Verify: a test reads these options from the engines.
+- [x] 2.2 `make_engine` on SQLite sets `check_same_thread=False` and `timeout=5`. On Postgres it sets `connect_timeout=5` and `statement_timeout`, checked by inspecting the engine's dialect arguments without connecting. Every engine sets `pool_pre_ping=True`, `pool_timeout=5` and `echo=False`. Verify: a test reads these options from the engines.
 
 ## 3. The table and the store (`storage/models.py`, `storage/store.py`)
 
