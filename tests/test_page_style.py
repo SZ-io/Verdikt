@@ -528,6 +528,8 @@ PAIRS = [
     ("color-avatar-ink", "color-defense", TEXT),
     ("color-avatar-ink", "color-prosecution", TEXT),
     ("color-avatar-ink", "color-brass", TEXT),
+    # The download link (#84, B145), on the page's background:
+    ("color-brass", "color-bg", TEXT),
     # The count band:
     ("color-ink", "color-bg-2", TEXT),
     ("color-muted", "color-bg-2", TEXT),
@@ -663,3 +665,35 @@ def test_the_card_wrap_check_catches_bad_samples():
 def test_a_removed_card_wrap_check_fails_the_test():
     with pytest.raises(AssertionError):
         assert_card_wrap_check_catches_bad_samples(lambda css: [])
+
+
+# --- The download link (#84, B145) -------------------------------------------------------------
+
+
+def rule_for(css: str, selector: str) -> dict[str, str]:
+    """The declarations of every rule whose selector list holds this selector exactly."""
+    found: dict[str, str] = {}
+    for selectors, block in re.findall(r"([^{}]+)\{([^{}]*)\}", without_comments(css)):
+        if selector in [s.strip() for s in selectors.split(",")]:
+            found.update(declarations("{" + block + "}"))
+    return found
+
+
+def test_the_download_link_has_the_sites_colors_even_once_visited():
+    css = read("static/page.css")
+    colors = tokens(TOKENS.read_text())
+
+    for selector in (".export a", ".export a:visited"):
+        rule = rule_for(css, selector)
+        assert rule.get("color") == "var(--color-brass)", selector
+        assert rule.get("text-decoration") == "underline", selector
+        assert "outline" not in rule, selector  # the global focus ring stays
+    assert contrast(colors["color-brass"], colors["color-bg"]) >= TEXT
+
+
+def test_the_rule_reader_finds_a_selector_in_a_list():
+    css = "/* x */ .a b,\n.a b:visited { color: red; }\n.c { color: blue; }"
+
+    assert rule_for(css, ".a b:visited") == {"color": "red"}
+    assert rule_for(css, ".c") == {"color": "blue"}
+    assert rule_for(css, ".a") == {}
