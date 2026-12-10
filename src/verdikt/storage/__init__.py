@@ -5,8 +5,9 @@ it. The package is split by job:
 
 - db.py: the URL (postgres:// mapped to psycopg), the engine, and hiding the password.
 - models.py: HearingRow, the one table (hearings), and STORAGE_VERSION.
-- store.py: HearingStore (save, load, close), the row built from an ended hearing, what load
-  gives back (SavedHearing), and open_store, which decides the storage state at startup.
+- store.py: HearingStore (save, load, find, close), the row built from an ended hearing, what
+  load gives back (SavedHearing), find's two errors (UnreadableHearing, StorageUnavailable),
+  and open_store, which decides the storage state at startup.
 
 The runner hands each ended hearing over as an EndedHearing and never imports this package;
 the app's lifespan (main.py) opens the store and gives it to the runner.
@@ -32,6 +33,8 @@ from verdikt.storage.store import (
     HearingStore,
     SavedHearing,
     StorageState,
+    StorageUnavailable,
+    UnreadableHearing,
     open_store,
     row_from,
 )
@@ -46,6 +49,8 @@ __all__ = [
     "HearingStore",
     "SavedHearing",
     "StorageState",
+    "StorageUnavailable",
+    "UnreadableHearing",
     "UnsupportedDatabase",
     "engine_options",
     "engine_url",

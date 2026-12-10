@@ -50,6 +50,8 @@ from verdikt.storage import (
     HearingRow,
     HearingStore,
     StorageState,
+    StorageUnavailable,
+    UnreadableHearing,
     UnsupportedDatabase,
     engine_options,
     engine_url,
@@ -635,11 +637,89 @@ async def test_load_reads_events_and_result_with_model_validate_json(store, monk
     assert loaded.result == hearing.result
 
 
-def test_load_says_it_is_for_the_tests_and_84():
-    doc = HearingStore.load.__doc__
+def test_load_points_the_routes_to_find():
+    assert "find" in HearingStore.load.__doc__
 
-    assert "tests" in doc
-    assert "#84" in doc
+
+# --- find: the routes' load, with typed errors (reopen-hearings, design D2) --------------------
+
+
+def edit_rows(database_url: str, sql: str, **params) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text(sql), params)
+    engine.dispose()
+
+
+async def test_find_gives_what_load_gives(store):
+    hearing = await finished_hearing()
+    store.save(hearing)
+
+    assert store.find(hearing.id) == store.load(hearing.id)
+
+
+async def test_find_of_an_unknown_id_gives_nothing_and_logs_nothing(store, caplog):
+    assert store.find(uuid.uuid4().hex) is None
+    assert storage_errors(caplog) == []
+
+
+async def test_find_of_a_row_that_fails_validation_is_unreadable(store, database_url, caplog):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    [row] = rows(database_url)
+    edit_rows(database_url, "UPDATE hearings SET result = :r", r=contradictory(row["result"]))
+
+    with pytest.raises(UnreadableHearing):
+        store.find(hearing.id)
+
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
+
+
+async def test_find_of_an_unknown_storage_version_is_unreadable(store, database_url, caplog):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    edit_rows(database_url, "UPDATE hearings SET storage_version = 2")
+
+    with pytest.raises(UnreadableHearing):
+        store.find(hearing.id)
+
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
+
+
+async def test_find_with_the_table_gone_is_unavailable_not_a_database_error(
+    store, database_url, caplog
+):
+    edit_rows(database_url, "DROP TABLE hearings")
+    hearing_id = uuid.uuid4().hex
+
+    with pytest.raises(StorageUnavailable) as caught:
+        store.find(hearing_id)
+
+    assert not type(caught.value).__module__.startswith(("sqlalchemy", "sqlmodel"))
+    assert caught.value.__cause__ is None  # nothing of the database's error is carried along
+    [record] = storage_errors(caplog)
+    assert hearing_id in record.getMessage()
+
+
+async def test_finds_log_never_holds_the_password(database_url, monkeypatch, caplog):
+    raw = "postgresql://verdikt:" + FAKE_PASSWORD + "@db.example:5432/verdikt"
+    store = HearingStore(make_engine(engine_url(database_url)), raw)
+
+    def fail(self, hearing_id):
+        raise RuntimeError(f"could not reach {raw} (password {FAKE_PASSWORD})")
+
+    monkeypatch.setattr(HearingStore, "load", fail)
+
+    with pytest.raises(StorageUnavailable):
+        store.find("a" * 32)
+
+    [record] = storage_errors(caplog)
+    assert FAKE_PASSWORD not in caplog.text
+    assert raw not in caplog.text
+    assert HIDDEN in record.getMessage()
+    store.close()
 
 
 # --- Failed saves and secrets (storage spec) ---------------------------------------------------

@@ -16,7 +16,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 
 ## 1. The store and the runner
 
-- [ ] 1.1 In `storage/store.py`, add `UnreadableHearing` and `StorageUnavailable`, and `HearingStore.find(id)` (design D2). `load` stays as it is. Re-export both errors from `storage/__init__.py`. Verify with tests in `tests/test_storage.py`, one per scenario of the storage delta:
+- [x] 1.1 In `storage/store.py`, add `UnreadableHearing` and `StorageUnavailable`, and `HearingStore.find(id)` (design D2). `load` stays as it is. Re-export both errors from `storage/__init__.py`. Verify with tests in `tests/test_storage.py`, one per scenario of the storage delta:
   - found equals load;
   - unknown gives `None` and logs nothing;
   - an edited result raises `UnreadableHearing`, with one error line naming the id;
