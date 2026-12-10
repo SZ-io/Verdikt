@@ -108,14 +108,14 @@ Wait for the owner's go-ahead.
 
 ## 4. The runner's save hook
 
-- [ ] 4.1 In `runner.py`:
+- [x] 4.1 In `runner.py`:
   - add `HearingRunner._end(run, state)` as the only caller of `run.end()` (design D4), with `_run` and `_stop` using it;
   - add `created_at`, `mode` and `seed` to `_Run`;
   - add `saver: HearingSaver | None = None` to `__init__`;
   - add `_saves` and `_save`, the latter with `asyncio.to_thread` and `except Exception`, logging the id and the exception type.
 
   Update the module docstring: hearings are saved when a saver is given; the 20-hearing memory is unchanged. Verify: every existing runner test passes unchanged.
-- [ ] 4.2 Runner tests with a recording saver, one per scenario of the runner delta's "handed to the store once":
+- [x] 4.2 Runner tests with a recording saver, one per scenario of the runner delta's "handed to the store once":
   - four end states, each id saved exactly once with its state;
   - the hand-over does not delay the end: a saver blocked on a `threading.Event`, while the reader ends and the slot is freed before release;
   - a hearing that ignores its cancellation is saved once, as stopped;
@@ -123,7 +123,7 @@ Wait for the owner's go-ahead.
   - 21 hearings: the first is unknown in memory, and all 21 are saved.
 
   Verify: these tests fail when the hook is removed from `_end` (checked once).
-- [ ] 4.3 The storage spec's failure scenarios, through the runner. Verify with tests:
+- [x] 4.3 The storage spec's failure scenarios, through the runner. Verify with tests:
   - a saver that raises: the error with the id is logged, and the state, events and result are still readable, with a reader getting every event;
   - the next save works;
   - a held save does not hold a reader or another hearing.
