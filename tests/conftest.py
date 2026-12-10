@@ -5,8 +5,9 @@ import pytest
 
 from verdikt.config import Settings
 
-# Settings that would make tests use real models, the internet or other pools, or wait on a pace.
-MODEL_SETTINGS = (
+# Settings that would make tests use real models, the internet, other pools or a database, or
+# wait on a pace. A test that needs one sets it itself, with monkeypatch.
+CLEARED_SETTINGS = (
     "OPENROUTER_API_KEY",
     "JUDGE_MODELS",
     "REPRESENTATIVE_MODELS",
@@ -16,18 +17,20 @@ MODEL_SETTINGS = (
     "SINGLE_MODELS",
     "MAX_RUNNING_HEARINGS",
     "DEMO_PACE_S",
+    "DATABASE_URL",
 )
 
 
 @pytest.fixture(autouse=True)
 def offline_settings(monkeypatch):
-    """Ignore model settings from the terminal or a .env file, so tests run offline and fake.
+    """Ignore these settings from the terminal or a .env file, so tests run offline and fake,
+    and save nothing.
 
     pydantic-settings matches names in any case, so "judge_models" counts as JUDGE_MODELS.
     """
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     for name in list(os.environ):
-        if name.upper() in MODEL_SETTINGS:
+        if name.upper() in CLEARED_SETTINGS:
             monkeypatch.delenv(name)
 
 

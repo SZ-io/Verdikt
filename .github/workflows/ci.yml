@@ -38,6 +38,10 @@ jobs:
           SINGLE_MODELS: junk
           MAX_RUNNING_HEARINGS: junk
           DEMO_PACE_S: junk
+          # Not a URL at all, and never a Postgres one: psycopg connects through its own C
+          # library, past the no_network block in tests/conftest.py. If a test read this, the
+          # app would start with storage "error" and the exact /healthz test would fail.
+          DATABASE_URL: junk-database-url-for-ci
 
       # The hearing page's pure modules (#68), tested with Node's own test runner: no
       # package.json and no dependencies. The version is the one in .node-version.

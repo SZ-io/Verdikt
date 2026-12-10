@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     # allow_inf_nan=False: "nan" would pass ge and le, since every comparison with it is false.
     demo_pace_s: float = Field(default=0.0, ge=0, le=1, allow_inf_nan=False)
 
+    # Where ended hearings are saved (step 9, the storage package). Missing or empty means
+    # storage is off: nothing is saved and the app works exactly as without it. A postgres://
+    # or postgresql:// URL is used with the psycopg driver; locally, e.g. sqlite:///verdikt.db.
+    # SecretStr, because a Postgres URL holds a password: it is never printed or logged.
+    database_url: SecretStr | None = None
+
     @field_validator("single_models")
     @classmethod
     def _enough_different_single_models(cls, value: list[str]) -> list[str]:

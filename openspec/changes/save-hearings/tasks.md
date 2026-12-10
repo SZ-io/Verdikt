@@ -20,12 +20,12 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - `docker build -t verdikt .` succeeds locally (the binary wheel needs no apt packages).
 
   Done: sqlmodel 0.0.50, psycopg 3.3.10 (binary), SQLAlchemy 2.1.10. Docker was not running on the build machine, so the image build is left to CI's docker job on the PR (task 8.1).
-- [ ] 1.2 Add `database_url: SecretStr | None = None` to `Settings` (design D7), with a comment in the style of the others: optional, unset means storage off, `postgres://` is mapped, never logged. Add `DATABASE_URL=` with a comment to `.env.example`, giving a SQLite example only. Verify with tests in `tests/test_storage.py`:
+- [x] 1.2 Add `database_url: SecretStr | None = None` to `Settings` (design D7), with a comment in the style of the others: optional, unset means storage off, `postgres://` is mapped, never logged. Add `DATABASE_URL=` with a comment to `.env.example`, giving a SQLite example only. Verify with tests in `tests/test_storage.py`:
   - the default is `None`;
   - an empty value is `None`;
   - a value is a `SecretStr`;
   - `repr(Settings())` with a URL does not hold it.
-- [ ] 1.3 In `tests/conftest.py`, rename `MODEL_SETTINGS` to `CLEARED_SETTINGS`, add `DATABASE_URL`, and update the comment. In `.github/workflows/ci.yml`, add `DATABASE_URL: junk-database-url-for-ci` to the test job's env, with a comment. Verify:
+- [x] 1.3 In `tests/conftest.py`, rename `MODEL_SETTINGS` to `CLEARED_SETTINGS`, add `DATABASE_URL`, and update the comment. In `.github/workflows/ci.yml`, add `DATABASE_URL: junk-database-url-for-ci` to the test job's env, with a comment. Verify:
   - `DATABASE_URL=junk uv run pytest -q` passes, the same as without it;
   - a test checks that `DATABASE_URL` is in `CLEARED_SETTINGS`;
   - `grep -rn MODEL_SETTINGS tests` finds nothing.
