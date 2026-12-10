@@ -109,7 +109,7 @@ Wait for the owner's go-ahead.
 
 ## 6. Docs and records
 
-- [ ] 6.1 Update issue #84's body with `gh issue edit 84`:
+- [x] 6.1 Update issue #84's body with `gh issue edit 84`:
   - the two not-found texts (storage off or error: unchanged; on: the saved text);
   - the 500 and 503 errors;
   - `reopen.py`;
@@ -117,7 +117,7 @@ Wait for the owner's go-ahead.
   - the script change for the link (if the owner agrees to it).
 
   Verify: `gh issue view 84` shows the new wording.
-- [ ] 6.2 `docs/architecture.md`:
+- [x] 6.2 `docs/architecture.md`:
   - section 1: `reopen.py` in the table and the diagram (`main --> reopen --> runner`, `reopen --> storage`);
   - section 4: the page and events routes' lookup order, and the export route with its status codes;
   - section 5: the export's shape;
@@ -125,7 +125,7 @@ Wait for the owner's go-ahead.
   - section 7: step 9 progress.
 
   Verify: the mermaid diagram matches `package_imports`.
-- [ ] 6.3 `docs/how-it-works.md`: update "Saving hearings" in plain language:
+- [x] 6.3 `docs/how-it-works.md`: update "Saving hearings" in plain language:
   - a saved hearing can be reopened after a restart;
   - what a visitor sees for an unknown link, with and without saving;
   - the download, and what it holds;
@@ -133,7 +133,7 @@ Wait for the owner's go-ahead.
   - "Not built yet": the past hearings page (#85).
 
   Fix the lines #83 left as "saved, but not reopened yet". Verify: `grep -n "not reopened\|reopen" docs/how-it-works.md` shows only accurate lines.
-- [ ] 6.4 The other stale lines:
+- [x] 6.4 The other stale lines:
   - `README.md` (what saving gives a visitor, and the export);
   - `CLAUDE.md`'s Layout: add `reopen.py`, and `message.html` if templates are listed;
   - `docs/roadmap.md`'s step 9 row (the PR link with #84);
@@ -141,12 +141,12 @@ Wait for the owner's go-ahead.
   - the docstrings in `runner.py` and `storage/store.py` (`load`'s "only the tests use this for now").
 
   Then search: `grep -rn "#84\|in memory only\|not reopened\|kept in memory" README.md CLAUDE.md docs src --include=*.md --include=*.py --include=*.html`, and fix every line this PR makes stale (bug-report history and older verification files excepted). Verify: the search shows no stale line.
-- [ ] 6.5 `docs/adr/0011-saving-hearings.md`: add a dated note pointing to this change for reading back, without rewriting the record (the ADR README's rule). Verify: the link resolves.
-- [ ] 6.6 `docs/bug-report.md`: leave B135 unticked (the review ticks it after confirming the fix). Log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has a "Fix at" step.
+- [x] 6.5 `docs/adr/0011-saving-hearings.md`: add a dated note pointing to this change for reading back, without rewriting the record (the ADR README's rule). Verify: the link resolves.
+- [x] 6.6 `docs/bug-report.md`: leave B135 unticked (the review ticks it after confirming the fix). Log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has a "Fix at" step.
 
 ## 7. Verification
 
-- [ ] 7.1 Add a "Reopening and exporting a hearing (#84, PR #<N>)" section to `docs/verification/step-9-saving.md`:
+- [x] 7.1 Add a "Reopening and exporting a hearing (#84, PR #<N>)" section to `docs/verification/step-9-saving.md`:
   - the planning (this change, the owner's decisions);
   - the table row for the PR, and the branch row with "Merge: see PR #<N>";
   - the checks at merge: pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged;
@@ -155,7 +155,7 @@ Wait for the owner's go-ahead.
   - the review.
 
   Update the opening paragraph. Verify: every link resolves.
-- [ ] 7.2 Manual Postgres-in-Docker check (design D9), run on the build machine (the owner allowed starting Docker Desktop). One named throwaway container (`verdikt-pg-check`). The password lives in the shell only: never in a repo file, the verification file or the PR text.
+- [x] 7.2 Manual Postgres-in-Docker check (design D9), run on the build machine (the owner allowed starting Docker Desktop). One named throwaway container (`verdikt-pg-check`). The password lives in the shell only: never in a repo file, the verification file or the PR text.
   1. start `postgres:17` as `verdikt-pg-check` on `127.0.0.1:5433` with a throwaway password and no named volume;
   2. start uvicorn with `DATABASE_URL` set in the shell only, and check that `/healthz` says `"storage": "on"`;
   3. `POST /hearings` with `{"mode": "multi"}`, and wait for the end;
