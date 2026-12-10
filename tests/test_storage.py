@@ -5,6 +5,7 @@ Every test uses SQLite in tmp_path. No test makes a Postgres engine connect: psy
 through its own C library, which the no_network fixture in conftest.py cannot block.
 """
 
+import asyncio
 import dataclasses
 import json
 import logging
@@ -33,13 +34,13 @@ from sqlalchemy.exc import ArgumentError
 
 from verdikt.answers import ERROR_CODES
 from verdikt.case import CASE
-from verdikt.config import Settings
+from verdikt.config import HearingMode, Settings
 from verdikt.hearing import HearingResult, HearingStarted, HearingStatus, run_hearing
-from verdikt.lineup import draw_lineup
-from verdikt.llm import Fail, FailureKind, FakeClient
+from verdikt.lineup import ModelCatalog, draw_lineup
+from verdikt.llm import Fail, FailureKind, FakeClient, Hold
 from verdikt.outputs import JUDGE_FORMAT
 from verdikt.prompts import PROMPT_VERSION
-from verdikt.runner import EndedHearing, HearingStopped, RunState
+from verdikt.runner import EndedHearing, HearingRunner, HearingStopped, RunState
 from verdikt.storage import (
     HIDDEN,
     POSTGRES_DRIVER,
@@ -826,3 +827,91 @@ async def test_a_malformed_or_unsupported_url_means_error_not_a_crash(url, caplo
 
 async def test_the_state_values_are_the_healthz_words():
     assert [state.value for state in StorageState] == ["on", "off", "error"]
+
+
+# --- End to end: the runner and a real store (storage and runner specs) ------------------------
+
+
+class CrashingClient:
+    """A model client with a bug: every call raises an error that is not a model error."""
+
+    async def stream(self, model, messages, **kwargs):
+        raise RuntimeError("a bug in the client")
+        yield  # makes this an async generator
+
+    async def aclose(self) -> None:
+        pass
+
+
+def runner_with(store, client=None, settings=None) -> HearingRunner:
+    return HearingRunner(
+        client or FakeClient(), settings or Settings(_env_file=None), ModelCatalog(), saver=store
+    )
+
+
+async def follow_all(runner, hearing_id) -> list:
+    async with asyncio.timeout(10):
+        return [event async for event in runner.follow(hearing_id)]
+
+
+async def test_every_end_state_round_trips_through_the_runner(store):
+    s = Settings(_env_file=None)
+    release = asyncio.Event()
+    refused = FakeClient({m: [Fail(FailureKind.AUTH, status=401)] for m in s.representative_models})
+    held = FakeClient({m: [Hold(release)] for m in [*s.judge_models, *s.representative_models]})
+    runners = {
+        RunState.FINISHED: runner_with(store),
+        RunState.FAILED: runner_with(store, refused),
+        RunState.CRASHED: runner_with(store, CrashingClient()),
+        RunState.STOPPED: runner_with(store, held),
+    }
+    ids, seen = {}, {}
+    for state, runner in runners.items():
+        ids[state] = await runner.start(seed=3)
+    for state in (RunState.FINISHED, RunState.FAILED, RunState.CRASHED):
+        seen[state] = await follow_all(runners[state], ids[state])
+    reader = asyncio.create_task(follow_all(runners[RunState.STOPPED], ids[RunState.STOPPED]))
+    await asyncio.sleep(0.01)
+    for runner in runners.values():
+        await runner.aclose()  # the stopped one is saved before this returns
+    seen[RunState.STOPPED] = await reader
+
+    for state, runner in runners.items():
+        loaded = store.load(ids[state])
+        assert loaded.state is state
+        assert loaded.events == seen[state]
+        assert loaded.result == runner.result(ids[state])
+        started = seen[state][0]
+        assert (loaded.mode, loaded.seed) == (started.mode, started.seed) == (HearingMode.MULTI, 3)
+        assert loaded.created_at <= loaded.ended_at
+        assert loaded.created_at.utcoffset() == timedelta(0)
+    assert store.load(ids[RunState.STOPPED]).events[-1].reason == "shutdown"
+    assert store.load(ids[RunState.CRASHED]).events[-1].reason == "crashed"
+
+
+async def test_nothing_is_saved_while_running(store, database_url):
+    s = Settings(_env_file=None)
+    release = asyncio.Event()
+    held = FakeClient({m: [Hold(release)] for m in [*s.judge_models, *s.representative_models]})
+    runner = runner_with(store, held)
+    hearing_id = await runner.start(seed=1)
+    await asyncio.sleep(0.01)
+
+    assert store.load(hearing_id) is None
+    assert rows(database_url) == []
+    release.set()
+    await follow_all(runner, hearing_id)
+    await runner.aclose()
+    assert store.load(hearing_id).state is RunState.FINISHED
+
+
+async def test_the_api_key_is_never_saved_through_the_runner(store, database_url):
+    fake_key = "sk-or-" + "fake-key-" + "8" * 12
+    runner = runner_with(store, settings=Settings(_env_file=None, openrouter_api_key=fake_key))
+    hearing_id = await runner.start(seed=1)
+    await follow_all(runner, hearing_id)
+    await runner.aclose()
+
+    [row] = rows(database_url)
+    assert row["id"] == hearing_id
+    assert all(fake_key not in str(value) for value in row.values())

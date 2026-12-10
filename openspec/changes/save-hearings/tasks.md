@@ -127,7 +127,7 @@ Wait for the owner's go-ahead.
   - a saver that raises: the error with the id is logged, and the state, events and result are still readable, with a reader getting every event;
   - the next save works;
   - a held save does not hold a reader or another hearing.
-- [ ] 4.4 End-to-end round trips with a real `HearingStore` on SQLite, for each of the four end states run through the runner (a stopped one from shutdown, a crashed one from a client that raises). Verify:
+- [x] 4.4 End-to-end round trips with a real `HearingStore` on SQLite, for each of the four end states run through the runner (a stopped one from shutdown, a crashed one from a client that raises). Verify:
   - each loaded hearing's events and result equal `runner.follow` and `runner.result`;
   - mode and seed equal those in `hearing_started`.
 
