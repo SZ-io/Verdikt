@@ -12,9 +12,11 @@ from urllib.parse import quote, quote_plus
 import pytest
 from conftest import CLEARED_SETTINGS
 from pydantic import SecretStr
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, Integer, String, Text
 from sqlalchemy.exc import ArgumentError
 
 from verdikt.config import Settings
+from verdikt.outputs import JUDGE_FORMAT
 from verdikt.storage import (
     HIDDEN,
     POSTGRES_DRIVER,
@@ -26,6 +28,7 @@ from verdikt.storage import (
     make_engine,
     redact,
 )
+from verdikt.storage.models import STORAGE_VERSION, HearingRow
 
 ROOT = Path(__file__).parents[1]
 
@@ -197,3 +200,65 @@ def test_postgres_engine_options_without_connecting():
     assert engine.echo is False
     assert engine.pool._pre_ping is True
     assert engine.pool._timeout == TIMEOUT_S
+
+
+# --- The table (design D2) ---------------------------------------------------------------------
+
+# name: (SQL type, nullable). The names are fixed before merge: #84 and #85 read them.
+COLUMNS = {
+    "id": (String, False),
+    "created_at": (DateTime, False),
+    "ended_at": (DateTime, False),
+    "state": (String, False),
+    "mode": (String, False),
+    "seed": (BigInteger, False),
+    "prompt_version": (String, False),
+    "case_id": (String, False),
+    "simulated": (Boolean, False),
+    "total_input_tokens": (Integer, True),
+    "total_output_tokens": (Integer, True),
+    "total_cost_usd": (Float, True),
+    "cost_complete": (Boolean, True),
+    "ruling_counts": (JSON, True),
+    "event_count": (Integer, False),
+    "events": (Text, False),
+    "result": (Text, True),
+    "storage_version": (Integer, False),
+}
+
+
+def test_the_table_has_exactly_the_planned_columns():
+    table = HearingRow.__table__
+
+    assert table.name == "hearings"
+    assert [column.name for column in table.columns] == list(COLUMNS)
+    for column in table.columns:
+        sql_type, nullable = COLUMNS[column.name]
+        assert type(column.type) is sql_type, column.name
+        assert column.nullable is nullable, column.name
+    assert [column.name for column in table.primary_key.columns] == ["id"]
+    assert table.columns["id"].type.length == 32
+
+
+def test_times_keep_their_time_zone_and_the_seed_is_a_bigint():
+    table = HearingRow.__table__
+
+    assert table.columns["created_at"].type.timezone is True
+    assert table.columns["ended_at"].type.timezone is True
+    # Seeds go up to 2**32 - 1 (lineup/draw.py); a Postgres INTEGER stops at 2**31 - 1.
+    assert isinstance(table.columns["seed"].type, BigInteger)
+
+
+def test_no_column_is_named_after_a_verdict():
+    choices = next(section.choices for section in JUDGE_FORMAT.sections if section.choices)
+    verdict_names = {choice.lower().replace(" ", "_") for choice in choices} | {"not_given"}
+
+    names = {column.name.lower() for column in HearingRow.__table__.columns}
+
+    assert not names & verdict_names
+    assert not any(verdict in name for name in names for verdict in verdict_names)
+
+
+def test_the_storage_version_starts_at_1():
+    assert STORAGE_VERSION == 1
+    assert HearingRow.model_fields["storage_version"].default == 1
