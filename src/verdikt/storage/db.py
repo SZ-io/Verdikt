@@ -36,7 +36,7 @@ def engine_url(raw: str) -> URL:
     any other database, an explicit other Postgres driver, or an in-memory SQLite database
     (which would save nothing, and is a separate database in every thread).
     """
-    if _ats_after_scheme(raw) > 1:
+    if _ats_in_authority(raw) > 1:
         # make_url would end the password at its first "@" and take the rest for the host (B136).
         raise UnsupportedDatabase(
             'DATABASE_URL has an unencoded "@" in its user name or password; write it as %40.'
@@ -81,26 +81,39 @@ def make_engine(url: URL) -> Engine:
     return create_engine(url, **engine_options(url))
 
 
-def _ats_after_scheme(raw: str) -> int:
-    _, sep, rest = raw.partition("//")
-    return rest.count("@") if sep else 0
+def _authority(raw: str) -> tuple[str, str, str] | None:
+    """(scheme with its ":", the authority, the rest from the next "/"): the authority is the
+    part between "//" and the next "/", where the user, password, host and port are. An "@" in
+    the path or the query is not in it (B140). None when the text has no "//"."""
+    scheme, sep, rest = raw.partition("//")
+    if not sep:
+        return None
+    authority, slash, path = rest.partition("/")
+    return scheme, authority, slash + path
+
+
+def _ats_in_authority(raw: str) -> int:
+    parts = _authority(raw)
+    return parts[1].count("@") if parts else 0
 
 
 def _userinfo(raw: str) -> tuple[str, str, str | None, str] | None:
     """(scheme with its ":", user, password or None, the rest after the host's "@"), split at
-    the LAST "@": a password ends there, even when it holds an unencoded "@" itself (B136).
-    Also reads text that is not quite a URL ("postgress//..."). None with no "//" or no "@"."""
-    scheme, sep, rest = raw.partition("//")
-    if not sep or "@" not in rest:
+    the authority's LAST "@": a password ends there, even when it holds an unencoded "@"
+    itself (B136). Also reads text that is not quite a URL ("postgress//..."). None with no
+    "//" or no "@" in the authority."""
+    parts = _authority(raw)
+    if not parts or "@" not in parts[1]:
         return None
-    userinfo, _, after = rest.rpartition("@")
+    scheme, authority, path = parts
+    userinfo, _, host = authority.rpartition("@")
     user, colon, password = userinfo.partition(":")
-    return scheme, user, password if colon else None, after
+    return scheme, user, password if colon else None, host + path
 
 
 def hidden_url(raw: str) -> str:
     """The URL with its password hidden: the only form of it that may appear in a message."""
-    if _ats_after_scheme(raw) > 1:  # make_url would cut the password at its first "@" (B136)
+    if _ats_in_authority(raw) > 1:  # make_url would cut the password at its first "@" (B136)
         scheme, user, password, after = _userinfo(raw)
         shown = f":{HIDDEN}" if password is not None else ""
         return f"{scheme}//{user}{shown}@{after}"

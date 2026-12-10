@@ -954,3 +954,32 @@ async def test_the_storage_error_line_holds_no_part_of_a_password_with_an_at_sig
     assert "STORAGE ERROR" in record.getMessage()
     assert "postgresql://u:***@127.0.0.1:9/db" in record.getMessage()
     assert not any(piece in caplog.text for piece in AT_PIECES)
+
+
+# --- B140: an "@" in the path or the query is not in the password ------------------------------
+
+AT_IN_QUERY = "postgresql://u:pw@db.example/verdikt?application_name=a@b"
+AT_IN_PATH = "sqlite:///data/a@b@c.db"
+
+
+def test_an_at_sign_in_the_query_is_accepted():
+    url = engine_url(AT_IN_QUERY)
+
+    assert (url.drivername, url.username, url.host, url.database) == (
+        POSTGRES_DRIVER,
+        "u",
+        "db.example",
+        "verdikt",
+    )
+    assert url.query == {"application_name": "a@b"}
+
+
+def test_an_at_sign_in_the_path_is_accepted():
+    url = engine_url(AT_IN_PATH)
+
+    assert (url.drivername, url.database) == ("sqlite", "data/a@b@c.db")
+
+
+def test_an_at_sign_in_the_password_is_still_refused():
+    with pytest.raises(UnsupportedDatabase, match="%40"):
+        engine_url(AT_URL)
