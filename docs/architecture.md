@@ -26,7 +26,8 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `prompts/` | The messages each speaker gets, the repair request, `PROMPT_VERSION` | [The prompts](how-it-works.md#what-each-speaker-is-told-the-prompts) |
 | `answers/` | Reading an answer back against `outputs.py`, and the count of rulings | [Reading the answers back](how-it-works.md#reading-the-answers-back-checking-the-format) |
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
-| `runner.py` | Running hearings in the background inside the app | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
+| `runner.py` | Running hearings in the background inside the app, and handing each ended hearing to a saver | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
+| `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save and load, and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
 | `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
@@ -39,6 +40,10 @@ browser (section 8).
 ```mermaid
 flowchart TD
   main["main.py"] --> runner["runner.py"]
+  main --> storage["storage/"]
+  storage --> runner
+  storage --> hearing
+  storage --> prompts
   main --> lineup["lineup/"]
   main --> llm["llm/"]
   runner --> hearing["hearing/"]
@@ -56,13 +61,12 @@ flowchart TD
     config["config.py"]
     labels["labels.py"]
   end
-  runner -.-> db["db.py, models.py<br/>step 9, planned"]
   runner -.-> budget["budget.py<br/>step 11, planned"]
   main --> page["page/"]
   page --> answers
   page -.-> js["static/js/hearing/, static/js/start/<br/>the pages' scripts, in the browser"]
   classDef planned stroke-dasharray: 5 5
-  class db,budget planned
+  class budget planned
 ```
 
 Notes on the diagram:
@@ -76,6 +80,10 @@ Notes on the diagram:
 - `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`. Its
   routes (`POST /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`) use only the
   runner's public methods.
+- `storage/` imports `runner.py` (for `EndedHearing` and the event types), `hearing/` (for
+  `HearingResult`), `prompts/` (for `PROMPT_VERSION`) and `config.py`. The runner never imports
+  `storage/`: it defines what it hands over (`EndedHearing`, and the `HearingSaver` interface
+  with one `save` method), and `main.py` gives it the store. Only `main.py` imports `storage/`.
 - `demos/` imports most parts; nothing imports `demos/`, so it is left out of the diagram.
 
 ### The rules that keep it this way
@@ -84,13 +92,15 @@ Notes on the diagram:
 |---|---|---|
 | No import cycles between parts | Each part can be read and tested on its own; the diagram stays a tree | `test_no_import_cycles_between_packages` in [`tests/test_architecture.py`](../tests/test_architecture.py) |
 | Only `llm/` imports httpx, so only `llm/` talks to OpenRouter | One place for the key, retries, streaming and cost ([ADR 0003](adr/0003-openrouter-gateway-and-two-modes.md)) | `test_only_llm_imports_httpx` in the same file |
+| Only `storage/` imports sqlmodel or sqlalchemy, so only `storage/` talks to the database | One place for the URL and its password, the table and its timeouts ([ADR 0011](adr/0011-saving-hearings.md)) | `test_only_storage_imports_the_database_libraries` in the same file |
 | Only `case.py` names the case and its people | The case stays swappable and word for word from the pack | `test_no_names_or_banned_words_in_our_source` in [`tests/test_prompts.py`](../tests/test_prompts.py) (case spec: "Only the case module names the case and its people") |
 | Import from a package, not its files | The files inside a package can move without breaking callers | Each `__init__.py` re-exports its public names; [`tests/test_packages.py`](../tests/test_packages.py) checks them |
 
-The tests for these two rules read the source with `ast` and never import it, so no setting is
+The tests for the import rules read the source with `ast` and never import it, so no setting is
 read. They count every import, including those under `if TYPE_CHECKING:` and inside functions,
 which is stricter than Python. Each check also runs on a small bad example (a fake cycle, a fake
-httpx import outside `llm/`) and must fail on it, so a broken check cannot pass silently.
+httpx or sqlalchemy import in the wrong place) and must fail on it, so a broken check cannot
+pass silently.
 
 ## 2. One hearing from start to end
 
@@ -207,9 +217,13 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
 - **Lifespan (`main.py`):** at startup it reads `Settings`, makes one model client
   (`get_client`: the fake client when no key is set, paced by `DEMO_PACE_S`: 0 s by default,
   0.1 s in the Docker image, at most 1 s; the real client is never paced), one `ModelCatalog` and one
-  `HearingRunner`, and keeps the settings and runner on `app.state`. At shutdown it closes the
-  runner first, so no stream is cut mid-record, then the client. Settings are never read at
-  import time.
+  `HearingRunner`, and keeps the settings and runner on `app.state`. It also opens the store
+  (`open_store`, [ADR 0011](adr/0011-saving-hearings.md)), which gives the storage state: `off`
+  with no `DATABASE_URL`, `on` when the `hearings` table is there, `error` when the database
+  can't be opened (one `STORAGE ERROR` log line, password hidden; the app runs without saving).
+  The store goes to the runner, and the state to `app.state.storage` for `/healthz`. At shutdown
+  it closes the runner first, so no stream is cut mid-record and pending saves finish, then the
+  store, then the client. Settings are never read at import time.
 - **Start:** `HearingRunner.start(mode, model, seed)` takes a slot before any `await`, draws a
   fresh lineup, starts `run_hearing` as its own asyncio task and returns a `uuid4().hex` id. It
   refuses at once with `RunnerBusy` at `MAX_RUNNING_HEARINGS` (default 3; no queue), and with
@@ -224,8 +238,17 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
   `crashed` (an unexpected error) or `stopped` (shutdown). For the last two the runner adds its
   own final event, `hearing_stopped`, so every reader ends. On shutdown it waits up to
   `SHUTDOWN_WAIT_S = 5` seconds for cancelled hearings.
+- **Saving (step 9, #83):** every ending goes through one method, `_end`, which hands the
+  hearing to the saver (when there is one) exactly once, as an `EndedHearing`: id, state, start
+  and end times (UTC), mode and seed from the lineup, case id, `simulated` (`settings.demo_mode`,
+  the hearing page's own source), the events and the result. The save runs in a worker thread
+  (`asyncio.to_thread`), so it never delays a reader or frees a slot late; a failure is logged
+  with the id. A hearing that ignored its cancellation and finishes after shutdown saved it as
+  stopped is not saved again. After the hearings' wait, shutdown waits at most
+  `SAVE_WAIT_S = 5` seconds for pending saves and logs the id of any still running.
 - **One process:** the Dockerfile runs uvicorn with no `--workers`, because a hearing lives in
-  the memory of the process that started it. A restart loses every hearing until step 9.
+  the memory of the process that started it. A restart loses every running hearing; ended ones
+  are saved when `DATABASE_URL` is set, but not reopened yet (#84).
 - **Routes (`main.py`, [stream spec](../openspec/specs/stream/spec.md)):**
   `POST /hearings` takes `{"mode": …}` only (422 otherwise) and answers 201 with `{"id", "url"}`
   and `Location`; 503 with `Retry-After: 30` (`RETRY_AFTER_S`) for `RunnerBusy` and
@@ -242,13 +265,15 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
 - **Shutdown and open streams:** on SIGTERM uvicorn waits for open connections before the
   lifespan shuts the runner down, and a stream of a running hearing stays open until then. The
   Dockerfile's `--timeout-graceful-shutdown 10` cuts open streams after 10 s, so a redeploy
-  cannot stall; those viewers get no `hearing_stopped`, and a reconnect gets 404.
+  cannot stall; those viewers get no `hearing_stopped`, and a reconnect gets 404. Only then
+  does the lifespan's shutdown run (up to about 10 s: the hearings, then their saves), so a
+  whole stop takes about 20 s at worst, inside Render's 30 s shutdown delay.
 
 ## 5. Records and events
 
 Both are frozen Pydantic models (`hearing/records.py`, `hearing/events.py`), so they convert to
 plain data and back. The stream sends the events to the browser in that form, and the hearing
-page draws them (section 8); step 9 will save them.
+page draws them (section 8); the store saves them (below).
 
 **The record.** `run_hearing` returns one `HearingResult`:
 
@@ -300,7 +325,7 @@ For one speaker, `attempt_started` comes before its `text`, which comes before t
 `attempt_finished` or `attempt_failed` (hearing spec, "Progress is reported through events that
 never wait"). Events from different speakers interleave.
 
-**Events only grow.** The page reads these events as they arrive, and step 9 will save them, so
+**Events only grow.** The page reads these events as they arrive, and the store saves them, so
 an event already sent or stored must keep reading back. Changes to events may only add: a new
 event type, or a new field that has a default, at any depth (for example inside the result that
 `hearing_finished` carries). No type or field is ever renamed or removed. The rule covers all 13
@@ -310,6 +335,17 @@ path in its data, walked from the JSON schema (`result.speakers[].attempts[].usa
 example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
 path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
 its paths to the file in the same pull request, so the review sees it.
+
+**The saved row** (`storage/models.py`, [ADR 0011](adr/0011-saving-hearings.md)). One row per
+ended hearing in the `hearings` table: `id`, `created_at` and `ended_at` (UTC), `state`, `mode`,
+`seed` (`BIGINT`), `prompt_version`, `case_id`, `simulated`, the token and cost totals and
+`cost_complete` (empty without a result), `ruling_counts` (a JSON object such as
+`{"JUSTIFIED": 2, "NOT JUSTIFIED": 1, "not given": 0}`, empty without a count), `event_count`,
+`events` (text: a JSON array, each item exactly as the stream sent it), `result` (text: the
+`HearingResult` JSON, empty for a crashed or stopped hearing) and `storage_version` (1). Loading
+reads `events` and `result` with `model_validate_json`, so a saved record that breaks a rule of
+the records is refused. A demo hearing's row is about 95 kB. Nothing in the app loads a saved
+hearing yet (#84).
 
 ## 6. Testing strategy
 
@@ -330,11 +366,16 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   socket connection raise; only local Unix sockets, which asyncio uses internally, are allowed.
   `tests/test_no_network.py` proves it. The real OpenRouter client is tested against
   `httpx.MockTransport`.
-- **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting
-  and the demo pace from the environment, in any letter case. `tests/test_offline_settings.py`
-  proves it. CI sets junk values for all nine of those settings (`.github/workflows/ci.yml`;
-  four of them invalid, so `Settings` cannot even load them), so the suite fails if the fixture
-  ever stops clearing one.
+- **Settings cleared.** Another autouse fixture ignores `.env` and removes every model setting,
+  the demo pace and `DATABASE_URL` from the environment, in any letter case (`CLEARED_SETTINGS`).
+  `tests/test_offline_settings.py` proves it. CI sets junk values for all ten of those settings
+  (`.github/workflows/ci.yml`; four of them invalid, so `Settings` cannot even load them), so
+  the suite fails if the fixture ever stops clearing one. The junk `DATABASE_URL` is not a URL
+  at all: a stray one would give storage `error`, and the exact `/healthz` test would fail.
+- **SQLite only.** The storage tests use SQLite files in `tmp_path`. No test opens a Postgres
+  connection: psycopg connects through its own C library, which the network block can't stop,
+  so Postgres URLs are only parsed. Tests that hold a save on a thread release it themselves in
+  a `finally`, because the event loop's teardown waits for worker threads.
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
@@ -369,13 +410,14 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | prompts | `test_prompts.py` | Who sees what, the evidence and side rules, the answer formats, token limits, the repair request, fenced arguments, fingerprints, the name check |
 | answers | `test_answers.py`, `test_outputs.py` | Reading answers back, forgiven noise, errors versus warnings, the count; the one format definition and the fake client answering in it |
 | hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
-| runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings |
-| app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz`, the lifespan (client, runner, shutdown order); settings and the network block |
+| runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings; each ended hearing handed to the saver once (a late finish too), saves that never delay a reader, failed saves, the bounded wait for saves at shutdown |
+| storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner |
+| app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz` with the storage state, the lifespan (client, store, runner, shutdown order, hearings saved as stopped at shutdown); settings and the network block |
 | page | `test_page_data.py`, `test_hearing_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the event fixtures; the page-file checks |
 | page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection); the speaker filter (`filter.test.js`): each choice's pressed flag and hidden parts, an unknown choice, the state and the announcements untouched, hidden cards kept up to date, where a shown box goes |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
-| architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`; every public name still imports from its package |
+| architecture | `test_architecture.py`, `test_packages.py` | No import cycles, httpx only in `llm/`, the database libraries only in `storage/`; every public name still imports from its package |
 | demos | `test_fake_demo.py`, `test_hearing_demo.py`, `test_lineup_demo.py`, `test_prompts_demo.py` | Each offline demo runs and prints what it should |
 
 CI ([`ci.yml`](../.github/workflows/ci.yml)) has three jobs: `test` (ruff lint, format check,
@@ -388,16 +430,16 @@ forever),
 ## 7. Planned work and where it plugs in
 
 The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. File names below
-are the ones CLAUDE.md already uses; they are planned, and the names may change.
+that are not built yet are the ones CLAUDE.md uses; they are planned, and the names may change.
 
 - **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
   the hearing page at `/hearings/<id>` (section 8, #68), the start form on the home page
   (section 8, #76) and the speaker filter (section 8, #73) are built, with no change to the
   engine or the runner. Step 10 is done.
-- **Step 9, saving hearings.** `db.py` and `models.py` (planned, names may change), with SQLModel
-  on SQLite locally and Postgres in production. The natural hook is the runner, where a run ends:
-  save the `HearingResult` (and possibly its events), so past hearings can be reopened without
-  running anything and survive a restart.
+- **Step 9, saving hearings.** Saving is built (#83): `storage/` (section 1), hooked into the
+  runner where a hearing ends (section 4), with the row in section 5. Still to come: reopening a
+  saved hearing and exporting it as JSON (#84, which also checks against a real Postgres), and
+  the past hearings page (#85). Until #84, a saved hearing is saved, but not reopened yet.
 - **Step 11, limits.** `budget.py` (planned, names may change): a per-hearing cost ceiling,
   checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
   a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or

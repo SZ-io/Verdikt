@@ -97,10 +97,13 @@ src/verdikt/
     results.py     the problem codes, the models built from the formats, ParseResult
     parser.py      splitting an answer into sections and items, and parse()
     count.py       the plain count of the rulings
-  runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once
+  runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once, each ended hearing handed to the store once
   budget.py      cost ceilings and rate limits (planned)
-  db.py, models.py   persistence (planned)
-  main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the runner) and routes
+  storage/       save every ended hearing to a database (optional: DATABASE_URL); only it imports sqlmodel/sqlalchemy
+    db.py          the URL (postgres:// -> psycopg 3), the engine and its timeouts, hiding the password
+    models.py      HearingRow, the one table (hearings), STORAGE_VERSION
+    store.py       HearingStore (save, load, close), the row of an ended hearing, open_store (off / on / error)
+  main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the store, the runner), routes and /healthz
   labels.py      the words on the pages (titles, headings, status texts); words only
   page/          the pages' data, built on the server (no routes; main.py renders it)
     data.py        build_page_data: the cast, headings, count label, words, demo flag, events URL

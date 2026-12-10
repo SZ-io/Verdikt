@@ -117,7 +117,7 @@ on the live site takes about 14 seconds.
 | 7 | Answers read back against the format, the repair request, the verdict count | Done |
 | 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
-| 9 | Saving hearings | In progress (the B50 fix, #82; then saving, reopening and export, and the past hearings page) |
+| 9 | Saving hearings | In progress (the B50 fix, #82; saving every ended hearing, #83, built; then reopening and export, and the past hearings page) |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |
@@ -130,15 +130,16 @@ Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.m
 |---|---|
 | Language | Python 3.12+, managed with [uv](https://docs.astral.sh/uv/) (`uv.lock` committed) |
 | Web | FastAPI, server-rendered Jinja2 templates (one base layout and partials), plain CSS with every color, font and size in one tokens file; no frontend framework, no build step |
-| Data and config | Pydantic v2 (every model answer is validated), pydantic-settings |
+| Data and config | Pydantic v2 (every model answer is validated), pydantic-settings; SQLModel for saved hearings (SQLite locally and in tests, Postgres with psycopg 3 in production) |
 | Models | OpenRouter through async httpx, in one package (`src/verdikt/llm/`) |
 | Tests and lint | pytest, pytest-asyncio, ruff |
 | Delivery | Docker, GitHub Actions, Render |
 | Planning | [OpenSpec](openspec/) |
 
 Live events reach the browser as Server-Sent Events, through a small streaming response of our
-own in `main.py` (step 10). Planned: SQLModel with SQLite locally and Postgres in production
-(step 9).
+own in `main.py` (step 10). Ended hearings are saved to a database when `DATABASE_URL` is set
+(step 9, [Saving hearings](docs/how-it-works.md#saving-hearings-storage)); the live site does
+not set it yet.
 
 ## Run it locally
 
@@ -187,6 +188,9 @@ live site: choose a mode under the charge sheet and press "Start the hearing" to
 hearing on its own page (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)). The image paces demo answers
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
+To save every ended hearing to a local file, set `DATABASE_URL=sqlite:///verdikt.db` (in `.env`
+or the terminal); `/healthz` then says `"storage": "on"`. Without it nothing is saved
+(`"storage": "off"`).
 
 To watch a full hearing now, run one in the terminal, offline and for free:
 
@@ -217,6 +221,7 @@ These run in the terminal, use simulated answers and cost nothing:
 | Tests and demos run offline with the fake client, so they never spend credits | Built |
 | No API key on the hosting service: the live site makes no model calls | Built |
 | At most a few hearings run at once (`MAX_RUNNING_HEARINGS`, default 3); a start over the limit is refused at once, with no queue | Built (step 8, PR #60) |
+| The database address (`DATABASE_URL`) is a secret, never logged; a database that is down or misconfigured never stops the site, it only stops saving (`/healthz` says `"storage": "error"`) | Built (step 9, #83) |
 | A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
 | A hard credit limit on the OpenRouter key, as the last line of defense | Planned (step 13) |
 
@@ -235,8 +240,8 @@ With uv: `uv run pytest` and `uv run ruff check . && uv run ruff format --check 
 line tests the hearing page's scripts with Node's own test runner (Node 26.13.1, the version in
 [`.node-version`](.node-version); no `npm install`, there are no packages).
 
-- **Every test runs offline**: they use the fake model client and clear any model settings first,
-  so they never spend credits. Fidelity tests check that the case data and prompts match the case
+- **Every test runs offline**: they use the fake model client and clear any model and database
+  settings first, so they never spend credits; the storage tests use SQLite files only. Fidelity tests check that the case data and prompts match the case
   pack word for word.
 - **CI** ([`ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request and every
   push to `main`:

@@ -10,9 +10,15 @@ engine's event function only appends to the log and wakes readers; it never wait
 reader can never slow a hearing.
 
 Only MAX_RUNNING_HEARINGS hearings run at once; a start over the limit is refused at once, with
-no queue. The last KEEP_FINISHED_HEARINGS hearings that ended stay in memory. Everything here
-lives in this one process's memory, so the app runs as a single process and a restart loses every
-hearing (docs/adr/0010-in-memory-hearing-runner.md); saving hearings is step 9.
+no queue. The last KEEP_FINISHED_HEARINGS hearings that ended stay in memory. Running hearings
+live in this one process's memory, so the app runs as a single process
+(docs/adr/0010-in-memory-hearing-runner.md).
+
+Given a saver (the storage package, when DATABASE_URL is set), the runner hands each hearing to
+it exactly once, when it ends, in any of the four end states. The save runs in a worker thread,
+so it never makes a hearing or a reader wait, and shutdown waits at most SAVE_WAIT_S for the
+saves still pending (docs/adr/0011-saving-hearings.md). The memory of hearings is the same with
+or without a saver: a saved hearing is not reopened from the database yet (#84).
 """
 
 import asyncio
@@ -21,8 +27,9 @@ import uuid
 from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,6 +48,11 @@ KEEP_FINISHED_HEARINGS = 20
 # On shutdown, how long to wait for cancelled hearings to finish recording before marking them
 # stopped anyway.
 SHUTDOWN_WAIT_S = 5.0
+
+# On shutdown, after that, how long to wait for the saves still pending. Together about 10 s,
+# after uvicorn's 10 s for open streams: about 20 s in all, inside Render's 30 s shutdown delay
+# before SIGKILL (docs/adr/0011-saving-hearings.md).
+SAVE_WAIT_S = 5.0
 
 CRASHED_MESSAGE = "The hearing stopped because of an internal error."
 SHUTDOWN_MESSAGE = "The app shut down before the hearing ended."
@@ -67,6 +79,35 @@ class HearingStopped(BaseModel):
 RunnerEvent = Annotated[HearingEvent | HearingStopped, Field(discriminator="type")]
 
 
+@dataclass(frozen=True)
+class EndedHearing:
+    """What the runner hands to a saver when a hearing ends: everything it holds about it.
+
+    Built in the event loop, then read in a worker thread, so it holds only frozen values: the
+    events are a tuple of frozen models, and the result is frozen too.
+    """
+
+    id: str
+    state: RunState  # finished, failed, crashed or stopped; never running
+    created_at: datetime  # UTC, when start() created the hearing
+    ended_at: datetime  # UTC, when it ended
+    mode: HearingMode  # from the lineup, as in "hearing started"
+    seed: int  # from the lineup, as in "hearing started"
+    case_id: str
+    simulated: bool  # True in demo mode, when the fake client gives every answer
+    events: tuple[RunnerEvent, ...]
+    result: HearingResult | None  # None for a crashed or stopped hearing
+
+
+class HearingSaver(Protocol):
+    """Anything that can save an ended hearing. Called in a worker thread, once per hearing.
+
+    The runner imports nothing from the storage package: storage implements this.
+    """
+
+    def save(self, ended: EndedHearing) -> None: ...
+
+
 class RunnerBusy(Exception):
     """The limit on hearings running at once is reached."""
 
@@ -84,6 +125,9 @@ class _Run:
     """One hearing: its log of events, its state and, once the engine ends it, its result."""
 
     id: str
+    mode: HearingMode
+    seed: int
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     state: RunState = RunState.RUNNING
     events: list[RunnerEvent] = field(default_factory=list)
     result: HearingResult | None = None
@@ -103,13 +147,17 @@ class _Run:
         self.events.append(event)
         self._wake()
 
-    def end(self, state: RunState) -> None:
-        """Mark the hearing ended (only the first time) and wake readers so they return."""
+    def end(self, state: RunState) -> bool:
+        """Mark the hearing ended (only the first time) and wake readers so they return.
+
+        True when this call ended it; False when it had already ended.
+        """
         if self.ended:
-            return
+            return False
         self.state = state
         self.ended = True
         self._wake()
+        return True
 
     def _wake(self) -> None:
         woken, self.changed = self.changed, asyncio.Event()
@@ -125,12 +173,17 @@ class HearingRunner:
         *,
         case: Case = CASE,
         shutdown_wait_s: float = SHUTDOWN_WAIT_S,
+        saver: HearingSaver | None = None,
+        save_wait_s: float = SAVE_WAIT_S,
     ):
         self._client = client
         self._settings = settings
         self._catalog = catalog
         self._case = case
         self._shutdown_wait_s = shutdown_wait_s
+        self._saver = saver
+        self._save_wait_s = save_wait_s
+        self._saves: dict[asyncio.Task, str] = {}  # pending saves: task -> hearing id
         self._runs: dict[str, _Run] = {}
         self._ended: deque[str] = deque()
         self._running = 0
@@ -173,7 +226,7 @@ class HearingRunner:
             self._running -= 1
             raise
 
-        run = _Run(id=uuid.uuid4().hex)
+        run = _Run(id=uuid.uuid4().hex, mode=lineup.mode, seed=lineup.seed)
         self._runs[run.id] = run
         run.task = asyncio.create_task(self._run(run, lineup), name=f"hearing-{run.id}")
         # Runs however the task ends, even when it is cancelled before its first step, which
@@ -186,8 +239,9 @@ class HearingRunner:
             result = await run_hearing(self._client, lineup, case=self._case, emit=run.add)
             if not run.ended:  # not already marked stopped at shutdown
                 run.result = result
-            run.end(
-                RunState.FINISHED if result.status is HearingStatus.FINISHED else RunState.FAILED
+            self._end(
+                run,
+                RunState.FINISHED if result.status is HearingStatus.FINISHED else RunState.FAILED,
             )
         except asyncio.CancelledError:
             self._stop(run, RunState.STOPPED, "shutdown", SHUTDOWN_MESSAGE)
@@ -218,7 +272,44 @@ class HearingRunner:
         if run.ended:
             return
         run.add(HearingStopped(reason=reason, message=message))
-        run.end(state)
+        self._end(run, state)
+
+    def _end(self, run: _Run, state: RunState) -> None:
+        """The one place a hearing ends: mark it, then hand it to the saver, exactly once.
+
+        A hearing that ends again later (one that ignored its cancellation at shutdown and
+        finished after it was marked stopped) is already ended, so it is not saved again.
+        """
+        if not run.end(state):
+            return
+        if self._saver is None:
+            return
+        ended = EndedHearing(
+            id=run.id,
+            state=run.state,
+            created_at=run.created_at,
+            ended_at=datetime.now(UTC),
+            mode=run.mode,
+            seed=run.seed,
+            case_id=self._case.charge_sheet.case_id,
+            # The same source as the hearing page's "simulated" (page/data.py, "demo"), so the
+            # saved row and the page never disagree. In the app, demo mode is exactly when
+            # get_client gives the fake client.
+            simulated=self._settings.demo_mode,
+            events=tuple(run.events),  # final: add() refuses events once a hearing has ended
+            result=run.result,
+        )
+        task = asyncio.create_task(self._save(ended), name=f"save-{run.id}")
+        self._saves[task] = run.id
+        task.add_done_callback(self._saves.pop)
+
+    async def _save(self, ended: EndedHearing) -> None:
+        """Run the saver in a worker thread. A failure is logged and never raised (the storage
+        package logs its own failures, redacted; this covers any other saver)."""
+        try:
+            await asyncio.to_thread(self._saver.save, ended)
+        except Exception as exc:
+            log.error("Hearing %s could not be saved (%s).", ended.id, type(exc).__name__)
 
     def _remember_ended(self, run: _Run) -> None:
         self._ended.append(run.id)
@@ -258,10 +349,12 @@ class HearingRunner:
         return self._get(hearing_id).result
 
     async def aclose(self) -> None:
-        """Shut down: refuse new starts, cancel running hearings, and end every one of them.
+        """Shut down: refuse new starts, cancel running hearings, end every one of them, and
+        wait for the saves still pending.
 
         Waits at most shutdown_wait_s for the cancelled hearings; any still not ended is marked
-        stopped anyway, so every reader ends. Hearings that already ended are left alone.
+        stopped anyway, so every reader ends. Hearings that already ended are left alone. Then
+        waits at most save_wait_s for pending saves, and logs the id of each one still running.
         """
         self._closing = True
         running = [run for run in self._runs.values() if not run.ended and run.task]
@@ -271,3 +364,15 @@ class HearingRunner:
             await asyncio.wait([run.task for run in running], timeout=self._shutdown_wait_s)
         for run in running:
             self._stop(run, RunState.STOPPED, "shutdown", SHUTDOWN_MESSAGE)
+        await self._wait_for_saves()
+
+    async def _wait_for_saves(self) -> None:
+        if not self._saves:
+            return
+        _, pending = await asyncio.wait(list(self._saves), timeout=self._save_wait_s)
+        for task in pending:
+            log.warning(
+                "Hearing %s was not saved before shutdown (still saving after %.1f s).",
+                self._saves.get(task, "?"),
+                self._save_wait_s,
+            )

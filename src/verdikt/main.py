@@ -16,6 +16,9 @@ live (step 10):
 Every status code of the stream (400, 404, 204) is decided in open_stream, before the stream's
 200 is sent. The runner and the engine do not change for this.
 
+GET /healthz answers 200 with the storage state: "on" (ended hearings are saved), "off" (no
+DATABASE_URL) or "error" (the database could not be opened at startup; nothing is saved).
+
 The stream is our own small Server-Sent Events response, not FastAPI's fastapi.sse: in FastAPI
 0.148 a client that left while events were still queued made fastapi.sse log "Exception in ASGI
 application" (a BrokenResourceError) every time (design D6 of the hearing-stream change).
@@ -54,6 +57,7 @@ from verdikt.runner import (
     RunState,
     UnknownHearing,
 )
+from verdikt.storage import open_store
 
 log = logging.getLogger(__name__)
 
@@ -88,17 +92,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Create the shared resources once when the app starts, and close them when it stops.
 
     Settings are read here, never when the module is imported. One model client (the fake one
-    when no key is set) and one model catalog serve every hearing (B11, B46).
+    when no key is set) and one model catalog serve every hearing (B11, B46). The store is
+    opened here too (none when storage is off or the database can't be opened); the runner
+    hands it every hearing that ends.
     """
     settings = Settings()
     client = get_client(settings)
-    runner = HearingRunner(client, settings, ModelCatalog())
+    store, storage = await open_store(settings)
+    runner = HearingRunner(client, settings, ModelCatalog(), saver=store)
     app.state.settings = settings
     app.state.runner = runner
+    app.state.storage = storage
     try:
         yield
     finally:
-        await runner.aclose()  # stop running hearings first, so no stream is cut mid-record
+        # The runner first: it stops running hearings, so no stream is cut mid-record, and
+        # waits for their saves. Then the store, then the client.
+        await runner.aclose()
+        if store is not None:
+            await asyncio.to_thread(store.close)
         await client.aclose()
 
 
@@ -117,9 +129,10 @@ def index(request: Request) -> HTMLResponse:
 
 
 @app.get("/healthz")
-def healthz() -> dict[str, str]:
-    """Liveness check. CI calls it after starting the container; the image has no HEALTHCHECK."""
-    return {"status": "ok"}
+def healthz(request: Request) -> dict[str, str]:
+    """Liveness check, with the storage state decided at startup (on, off or error). CI calls
+    it after starting the container and needs only the 200; the image has no HEALTHCHECK."""
+    return {"status": "ok", "storage": request.app.state.storage}
 
 
 # --- Starting a hearing ------------------------------------------------------------------------

@@ -40,3 +40,4 @@ A record is not rewritten when a decision changes; a new record supersedes it.
 | [0008](0008-openspec-and-fresh-session-reviews.md) | OpenSpec for changes to behavior, with independent fresh-session reviews | Accepted | 2026-10-21; 2026-12-01 |
 | [0009](0009-how-a-hearing-handles-failure.md) | How a hearing handles failure | Accepted | 2026-12-03 |
 | [0010](0010-in-memory-hearing-runner.md) | An in-memory hearing runner in a single process | Accepted | 2026-12-03 |
+| [0011](0011-saving-hearings.md) | Saving every ended hearing to a database | Accepted | 2026-12-10 |

@@ -75,7 +75,7 @@ A finished Verdikt:
 | Single-model mode: all seven on one model | Lecturer requirement; CLAUDE.md and [#34](https://github.com/SZ-io/Verdikt/issues/34) | `lineup/` (step 8, PR #56); run by the hearing engine (PR #57) | Built |
 | Tokens, cost and latency tracked per call and in total | CLAUDE.md, Cost and abuse protection | Per call: `llm/` (step 4, PR #7); in the UI: each speaker's tokens, cost and latency and the hearing's totals on the hearing page (step 10, PR #77) | Built |
 | Cost ceiling per hearing, per-visitor limit, daily cap; credit limit on the key | CLAUDE.md, Cost and abuse protection | Step 11 ([#29](https://github.com/SZ-io/Verdikt/issues/29)); credit limit: step 13 ([#31](https://github.com/SZ-io/Verdikt/issues/31)) | Planned |
-| Every finished hearing saved and reopened without re-running | CLAUDE.md, Memory rules | Step 9 ([#27](https://github.com/SZ-io/Verdikt/issues/27)) | Planned |
+| Every finished hearing saved and reopened without re-running | CLAUDE.md, Memory rules | Step 9 ([#27](https://github.com/SZ-io/Verdikt/issues/27)): saving every ended hearing, `storage/` ([#83](https://github.com/SZ-io/Verdikt/issues/83)); reopening and export (#84); past hearings page (#85) | Saving built (when `DATABASE_URL` is set); reopening planned |
 | A live site that works on the first try, with no setup and no key | CLAUDE.md, Definition of done | Live and auto-deployed since step 2 (PR #3); the hearing page (step 10, PR #77); starting a hearing from the site: the start form ([#76](https://github.com/SZ-io/Verdikt/issues/76), PR #78) | Site live; hearing page and start form built |
 
 ## Assumptions

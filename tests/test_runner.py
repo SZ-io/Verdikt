@@ -7,6 +7,7 @@ Hold step instead of sleeps, and every time limit in a check has a wide margin.
 import asyncio
 import logging
 import re
+import threading
 import time
 
 import pytest
@@ -589,3 +590,353 @@ async def test_a_hearing_that_ends_normally_is_released_once():
     assert list(runner._ended).count(hearing_id) == 1
     await runner.aclose()
     assert runner.running == 0
+
+
+# --- A hearing that ends is handed to the store once (save-hearings, #83) ------------------
+
+
+class RecordingSaver:
+    """A saver that only records what it is given. Called from worker threads."""
+
+    def __init__(self):
+        self.saved: list = []
+        self._lock = threading.Lock()
+
+    def save(self, ended) -> None:
+        with self._lock:
+            self.saved.append(ended)
+
+    def ids(self) -> list[str]:
+        with self._lock:
+            return [ended.id for ended in self.saved]
+
+
+class BlockingSaver(RecordingSaver):
+    """A saver whose saves wait on a thread event until the test releases them."""
+
+    def __init__(self):
+        super().__init__()
+        self.release = threading.Event()
+        self.entered = threading.Event()
+
+    def save(self, ended) -> None:
+        self.entered.set()
+        self.release.wait(timeout=HANG_GUARD_S)  # never longer than the guard, even if forgotten
+        super().save(ended)
+
+
+class FailingSaver:
+    def __init__(self):
+        self.calls = 0
+
+    def save(self, ended) -> None:
+        self.calls += 1
+        raise RuntimeError("the database refused the save")
+
+
+@pytest.fixture
+def blocking_saver():
+    """A BlockingSaver that is released when the test ends, so no worker thread is left waiting
+    and the run can exit (Python waits for worker threads). A test that leaves a save held
+    through shutdown must release it itself, in a finally: the event loop's teardown joins
+    worker threads before this fixture's teardown runs."""
+    saver = BlockingSaver()
+    yield saver
+    saver.release.set()
+
+
+async def wait_for_saves(runner: HearingRunner) -> None:
+    async with asyncio.timeout(HANG_GUARD_S):
+        while runner._saves:
+            await asyncio.wait(list(runner._saves))
+
+
+async def test_each_end_state_is_handed_over_once(runners):
+    saver = RecordingSaver()
+    release = asyncio.Event()
+    s = settings()
+    finished = runners(saver=saver)
+    failed = runners(
+        FakeClient({m: [Fail(FailureKind.AUTH, status=401)] for m in s.representative_models}),
+        saver=saver,
+    )
+    crashed = runners(CrashingClient(), saver=saver)
+    stopped = runners(held(every_model(s), release), s, saver=saver)
+    ids = {
+        RunState.FINISHED: await finished.start(seed=1),
+        RunState.FAILED: await failed.start(seed=1),
+        RunState.CRASHED: await crashed.start(seed=1),
+    }
+    for runner, hearing_id in zip((finished, failed, crashed), ids.values(), strict=True):
+        await events_of(runner, hearing_id)
+    ids[RunState.STOPPED] = await stopped.start(seed=1)
+    await asyncio.sleep(0.01)
+    await stopped.aclose()  # waits for the stopped hearing's save
+    for runner in (finished, failed, crashed):
+        await wait_for_saves(runner)
+
+    assert sorted(saver.ids()) == sorted(ids.values())  # each exactly once
+    by_id = {ended.id: ended for ended in saver.saved}
+    for state, hearing_id in ids.items():
+        assert by_id[hearing_id].state is state
+
+
+async def test_the_handed_over_hearing_is_what_the_runner_holds(runners):
+    saver = RecordingSaver()
+    runner = runners(saver=saver)
+    hearing_id = await runner.start(seed=7)
+    events = await events_of(runner, hearing_id)
+    await wait_for_saves(runner)
+
+    [ended] = saver.saved
+    assert ended.id == hearing_id
+    assert list(ended.events) == events
+    assert ended.result == runner.result(hearing_id)
+    assert ended.seed == 7 == events[0].seed
+    assert ended.mode is events[0].mode
+    assert ended.case_id == CASE.charge_sheet.case_id
+    assert ended.simulated is True  # demo mode, as the hearing page shows it
+    assert ended.created_at.tzinfo is not None and ended.ended_at >= ended.created_at
+
+
+async def test_simulated_follows_demo_mode_like_the_page():
+    """The row's simulated comes from settings.demo_mode, the hearing page's own source. A fake
+    client with a key set is not a real setup (get_client would give the real client), so the
+    row says not simulated, as the page would."""
+    saver = RecordingSaver()
+    runner = make_runner(s=settings(openrouter_api_key="sk-or-fake-key"), saver=saver)
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await runner.aclose()
+
+    [ended] = saver.saved
+    assert ended.simulated is False
+
+
+async def test_the_hand_over_does_not_delay_the_end(runners, blocking_saver):
+    runner = runners(s=settings(max_running_hearings=1), saver=blocking_saver)
+    hearing_id = await runner.start(seed=1)
+
+    events = await events_of(runner, hearing_id)  # the reader ends...
+    await asyncio.to_thread(blocking_saver.entered.wait, HANG_GUARD_S)
+
+    assert events[-1].type == "hearing_finished"
+    assert runner.running == 0  # ...and the slot is free...
+    assert blocking_saver.saved == []  # ...while the save is still held
+    blocking_saver.release.set()
+    await wait_for_saves(runner)
+    assert blocking_saver.ids() == [hearing_id]
+
+
+async def test_a_hearing_that_ignores_its_cancellation_is_saved_once():
+    saver = RecordingSaver()
+    client = StubbornClient()
+    runner = make_runner(client, shutdown_wait_s=0.2, saver=saver)
+    hearing_id = await runner.start(seed=1)
+    task = runner._runs[hearing_id].task
+    await asyncio.sleep(0.01)
+
+    await runner.aclose()  # marks it stopped and saves it
+
+    assert saver.ids() == [hearing_id]
+    assert saver.saved[0].state is RunState.STOPPED
+    # It ends late, after shutdown already saved it: still exactly one save.
+    client.let_go.set()
+    with pytest.raises(asyncio.CancelledError):
+        async with asyncio.timeout(HANG_GUARD_S):
+            await task
+    await wait_for_saves(runner)
+    assert saver.ids() == [hearing_id]
+
+
+async def test_a_hearing_that_finishes_after_it_was_saved_as_stopped_is_not_saved_again():
+    """The engine returns a result after the hearing was already marked stopped and saved, as
+    for a hearing that ignored its cancellation at shutdown and then finished. It is marked
+    stopped here exactly as aclose() does for such a hearing, without the cancellation, so the
+    engine really runs on to its end."""
+    saver = RecordingSaver()
+    release = asyncio.Event()
+    s = settings()
+    runner = make_runner(held(every_model(s), release), s, saver=saver)
+    hearing_id = await runner.start(seed=1)
+    run = runner._runs[hearing_id]
+    await asyncio.sleep(0.01)
+
+    runner._stop(run, RunState.STOPPED, "shutdown", SHUTDOWN_MESSAGE)  # as aclose() does
+    await wait_for_saves(runner)
+    assert saver.ids() == [hearing_id]
+
+    release.set()  # the engine goes on and finishes
+    async with asyncio.timeout(HANG_GUARD_S):
+        await run.task
+    await wait_for_saves(runner)
+
+    assert not run.task.cancelled()  # it really finished, after the stop
+    assert saver.ids() == [hearing_id]  # exactly once, as stopped
+    assert saver.saved[0].state is RunState.STOPPED
+    assert runner.status(hearing_id) is RunState.STOPPED
+    assert runner.result(hearing_id) is None
+    # The guard itself: ending an ended hearing again hands nothing over.
+    runner._end(run, RunState.FINISHED)
+    await wait_for_saves(runner)
+    assert saver.ids() == [hearing_id]
+    await runner.aclose()
+
+
+async def test_no_store_nothing_changes(runners):
+    runner = runners()
+    hearing_id = await runner.start(seed=1)
+
+    await events_of(runner, hearing_id)
+
+    assert runner.status(hearing_id) is RunState.FINISHED
+    assert runner._saves == {}
+
+
+async def test_memory_is_unchanged_with_a_store():
+    saver = RecordingSaver()
+    runner = make_runner(saver=saver)
+    ids = []
+    for seed in range(KEEP_FINISHED_HEARINGS + 1):
+        ids.append(await runner.start(seed=seed))
+        await events_of(runner, ids[-1])
+    await wait_for_saves(runner)
+
+    with pytest.raises(UnknownHearing):
+        runner.status(ids[0])
+    for hearing_id in ids[1:]:
+        assert runner.status(hearing_id) is RunState.FINISHED
+    assert sorted(saver.ids()) == sorted(ids)  # all 21 saved
+    await runner.aclose()
+
+
+# --- A failed save never stops a hearing or the app ----------------------------------------
+
+
+async def test_a_failed_save_keeps_the_hearing_readable(runners, caplog):
+    saver = FailingSaver()
+    runner = runners(saver=saver)
+    hearing_id = await runner.start(seed=1)
+    events = await events_of(runner, hearing_id)
+    await wait_for_saves(runner)
+
+    assert saver.calls == 1
+    assert hearing_id in caplog.text and "could not be saved" in caplog.text
+    assert "the database refused" not in caplog.text  # only the type: a saver's text may hold a URL
+    assert runner.status(hearing_id) is RunState.FINISHED
+    assert runner.result(hearing_id) is not None
+    assert await events_of(runner, hearing_id) == events
+
+
+async def test_the_next_save_still_works(runners):
+    saver = RecordingSaver()
+    failures = iter([True])
+
+    def flaky(ended):
+        if next(failures, False):
+            raise RuntimeError("down for a moment")
+        RecordingSaver.save(saver, ended)
+
+    saver.save = flaky
+    runner = runners(saver=saver)
+    first = await runner.start(seed=1)
+    await events_of(runner, first)
+    await wait_for_saves(runner)
+    second = await runner.start(seed=2)
+    await events_of(runner, second)
+    await wait_for_saves(runner)
+
+    assert saver.ids() == [second]
+
+
+async def test_a_held_save_holds_no_reader_and_no_other_hearing(runners, blocking_saver):
+    runner = runners(saver=blocking_saver)
+    first = await runner.start(seed=1)
+    await events_of(runner, first)
+    await asyncio.to_thread(blocking_saver.entered.wait, HANG_GUARD_S)
+
+    second = await runner.start(seed=2)  # runs while the first save is held
+    events = await events_of(runner, second)
+    late_reader = await events_of(runner, first)
+
+    assert events[-1].type == "hearing_finished"
+    assert late_reader[-1].type == "hearing_finished"
+    assert blocking_saver.saved == []  # both saves still held
+    blocking_saver.release.set()
+    await wait_for_saves(runner)
+    assert sorted(blocking_saver.ids()) == sorted([first, second])
+
+
+# --- Shutdown waits a limited time for pending saves ---------------------------------------
+
+
+async def test_stopped_hearings_are_saved_before_shutdown_returns():
+    saver = RecordingSaver()
+    release = asyncio.Event()
+    s = settings()
+    runner = make_runner(held(every_model(s), release, times=2), s, saver=saver)
+    ids = [await runner.start(seed=1), await runner.start(seed=2)]
+    await asyncio.sleep(0.01)
+
+    await runner.aclose()
+
+    assert sorted(saver.ids()) == sorted(ids)  # already saved when aclose() returns
+    assert {ended.state for ended in saver.saved} == {RunState.STOPPED}
+
+
+async def test_a_save_that_never_ends_does_not_hold_shutdown(blocking_saver, caplog):
+    runner = make_runner(saver=blocking_saver, save_wait_s=0.2)
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await asyncio.to_thread(blocking_saver.entered.wait, HANG_GUARD_S)
+
+    began = time.monotonic()
+    try:
+        await runner.aclose()
+        took = time.monotonic() - began
+    finally:
+        # Released here, not only by the fixture: the event loop's teardown waits for worker
+        # threads, and it runs before the fixture's own teardown would release this one.
+        blocking_saver.release.set()
+
+    assert took < 0.2 + 2
+    assert f"Hearing {hearing_id} was not saved before shutdown" in caplog.text
+
+
+async def test_nothing_pending_means_no_wait():
+    saver = RecordingSaver()
+    runner = make_runner(saver=saver, save_wait_s=3600)
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await wait_for_saves(runner)
+
+    async with asyncio.timeout(HANG_GUARD_S):  # inside the guard: the 3600 s were not waited
+        await runner.aclose()
+
+    assert saver.ids() == [hearing_id]
+
+
+async def test_shutdown_waits_for_saves_but_not_for_ever(blocking_saver):
+    client = StubbornClient()
+    runner = make_runner(client, shutdown_wait_s=0.2, save_wait_s=0.2, saver=blocking_saver)
+    hearing_id = await runner.start(seed=1)
+    task = runner._runs[hearing_id].task
+    await asyncio.sleep(0.01)
+
+    began = time.monotonic()
+    try:
+        await runner.aclose()
+        took = time.monotonic() - began
+
+        assert took < 0.2 + 0.2 + 2
+        assert runner.status(hearing_id) is RunState.STOPPED
+    finally:
+        # Released here even if an assertion fails: the event loop's teardown waits for worker
+        # threads before the fixture's teardown runs (B137).
+        client.let_go.set()
+        blocking_saver.release.set()
+    with pytest.raises(asyncio.CancelledError):
+        async with asyncio.timeout(HANG_GUARD_S):
+            await task
+    await wait_for_saves(runner)
+    assert blocking_saver.ids() == [hearing_id]

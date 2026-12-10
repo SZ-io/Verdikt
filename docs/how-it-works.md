@@ -271,8 +271,8 @@ answer.
 
 The draw is random, but it is driven by a number called the **seed**. The same seed with the
 same pools always gives exactly the same lineup. The seed is recorded in the hearing's record
-(and saved with it once saving is built, step 9), so anyone can repeat the draw later and check
-it. A new hearing gets a new random seed, so the lineup changes from one hearing to the next.
+(and saved with it, when saving is turned on: see "Saving hearings"), so anyone can repeat the
+draw later and check it. A new hearing gets a new random seed, so the lineup changes from one hearing to the next.
 
 ### One model per company
 
@@ -691,9 +691,10 @@ of the rulings.
 
 ### Not built yet
 
-- Saving each answer, its problems and warnings with the hearing (step 9). The hearing engine
-  already keeps them in its record, in memory. (The hearing page shows the checked rulings and
-  the count since step 10: see "Watching a hearing" below.)
+- Reopening a saved hearing to read its answers, problems and warnings again (#84). They are
+  saved with the hearing when saving is turned on (see "Saving hearings"), but not reopened yet.
+  (The hearing page shows the checked rulings and the count since step 10: see "Watching a
+  hearing" below.)
 
 ## Running a hearing (the hearing engine)
 
@@ -764,8 +765,8 @@ The record holds everything, so a hearing can be studied afterwards:
 - tokens and cost per speaker and in total;
 - the count of the rulings, for a hearing that finished.
 
-There is never one overall verdict. The record is kept in memory for now (see "Running hearings
-in the app" below); saving it is step 9.
+There is never one overall verdict. The record is kept in memory (see "Running hearings in the
+app" below), and saved when the hearing ends if saving is turned on (see "Saving hearings").
 
 ### Watching it live
 
@@ -796,7 +797,8 @@ picks another seed.
 
 ### Not built yet
 
-- Saving hearings (step 9).
+- Reopening a saved hearing (#84) and a page of past hearings (#85). Hearings are saved, but not
+  reopened yet (see "Saving hearings").
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
 
@@ -849,19 +851,23 @@ event, so everyone following knows it is over. If a hearing breaks because of a 
 code, it gets the same last event with the reason "crashed". The details go to the server's log,
 not to the visitor.
 
-Everything is kept in the memory of one running copy of the app, so the site runs as exactly one
-copy. A restart forgets every hearing until step 9 saves them. Why this was chosen is in decision
-record [0010](adr/0010-in-memory-hearing-runner.md).
+Running hearings are kept in the memory of one running copy of the app, so the site runs as
+exactly one copy. A restart stops every running hearing. Hearings that ended are saved when
+saving is turned on, but the site can't reopen them yet (#84), so after a restart an old link
+still says the hearing was not found. Why this was chosen is in decision record
+[0010](adr/0010-in-memory-hearing-runner.md); saving is in [0011](adr/0011-saving-hearings.md).
 
 ### Set up once, when the app starts
 
 When the app starts, it reads the settings once. It creates one connection to the models (the
-fake one when there is no key) and one copy of the catalog, and every hearing shares them. When
-the app stops, it closes them again, after the hearings have stopped.
+fake one when there is no key), one copy of the catalog and, when saving is turned on, one
+connection to the database, and every hearing shares them. When the app stops, it closes them
+again, after the hearings have stopped and been saved.
 
 ### Not built yet
 
-- Saving hearings, so they survive a restart (step 9).
+- Reopening saved hearings, so a link still works after a restart (#84). Hearings are saved, but
+  not reopened yet.
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
 
 ## Starting and following a hearing from the web (the routes and the live stream)
@@ -924,8 +930,8 @@ we replaced it with about 60 lines of our own that do the same job.
 
 When a new version of the site goes live, the old copy waits at most 10 seconds for open
 connections before it stops. A visitor watching a hearing at that moment is cut off without a
-"hearing stopped" event, and reconnecting finds nothing, because the restart forgets every
-hearing until step 9 saves them. Without the limit, one open stream could hold up the release.
+"hearing stopped" event, and reconnecting finds nothing: the hearing is saved (when saving is
+turned on), but the site can't reopen it yet (#84). Without the limit, one open stream could hold up the release.
 A demo hearing on the live site takes about 14 seconds, so one started in the last few seconds
 before a new version goes live can be cut off this way.
 
@@ -1103,7 +1109,8 @@ the text arrives piece by piece, as on the live site.
 
 ### Not built yet
 
-- Reopening a hearing after the site restarts (step 9).
+- Reopening a hearing after the site restarts (#84). It is saved, but not reopened yet (see
+  "Saving hearings").
 
 ## Starting a hearing from the home page (the start form)
 
@@ -1159,6 +1166,68 @@ phone width; the screenshots are in the
 - Limits per visitor and a daily cap (step 11). Until then the only limit is how many hearings
   run at once.
 
+## Saving hearings (storage)
+
+### What it is
+
+When a hearing ends, the app can save it to a **database**, so it is still there after the site
+restarts. Everything is saved: the lineup's seed and mode, every event the page showed (every
+piece of text, every retry and switch), the full record with each argument and ruling, the
+tokens and cost, and a plain count of the rulings. Saving is the first half of being able to
+reopen a past hearing without running it again. The second half, reopening it on the site and
+downloading it, comes next (#84), then a page that lists past hearings (#85). Until then,
+hearings are saved, but not reopened yet.
+
+### Turned on by one setting
+
+Saving is turned on by one setting, `DATABASE_URL`: the address of the database, which can hold
+a password. It is treated like the AI key: never shown, never written to the log. Without it,
+nothing is saved and the site works exactly as before. On a computer, the database can be a
+single file (`sqlite:///verdikt.db`); on the live site it will be a Postgres database, because
+the free server's own disk is wiped every time a new version goes live. Connecting the live
+site's database is planned for after step 9.
+
+The health check (`/healthz`) says which of three states the app started in:
+
+- **on**: hearings are saved;
+- **off**: there is no `DATABASE_URL`, so nothing is saved;
+- **error**: there is a `DATABASE_URL`, but the database could not be opened (it is down, or
+  the address is wrong). The app still starts and works, but saves nothing until it is
+  restarted with a working address. The server's log has one clear line saying so, with the
+  password hidden.
+
+### When and how
+
+Each hearing is saved once, at the moment it ends, however it ends: finished, failed, broken
+by a mistake in our code ("crashed"), or stopped because the app was shutting down. A hearing
+that is still running is never saved. Saving happens to one side, so it never slows down the
+hearing or anyone watching it.
+
+If a save fails (for example, the database went down during the day), the server's log says
+which hearing could not be saved. The hearing itself is not affected: anyone watching sees it
+end as usual, and it stays readable in the app's memory like before.
+
+When the app stops, it first stops the running hearings, then waits a few seconds (at most
+5) for their saves to finish, so the hearings that were stopped are saved too. It never waits
+longer, so a new version can always go live: the whole stop takes about 20 seconds at worst,
+well inside the 30 seconds the hosting service allows.
+
+### What a saved hearing looks like
+
+Each hearing is one row in one table, with a column for each summary fact (when it started and
+ended, how it ended, the mode, the seed, the totals, the count of rulings) and two columns that
+hold everything else exactly as the page received it. A demo hearing takes about 95 kB. When a
+saved hearing is read back, it goes through the same checks as any other record, so a damaged
+row is refused instead of being shown wrong. Why it is built this way is in decision record
+[0011](adr/0011-saving-hearings.md).
+
+### Not built yet
+
+- Reopening a saved hearing on the site, and downloading it as a file (#84).
+- A page listing past hearings (#85).
+- Connecting the live site to its Postgres database (after step 9).
+- Trying a failed save again: a hearing whose save failed is kept in memory only.
+
 ## How the code is organized (folders by job)
 
 The biggest parts of the code each started as one long file that did several jobs. Each is now
@@ -1173,8 +1242,9 @@ the demos print exactly what they printed before, and the case text and prompts 
 The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md)
 and [`docs/verification/refactor-2-packages.md`](verification/refactor-2-packages.md).
 
-Two rules, checked by seven automatic tests, keep this layout tidy: no two folders may depend on
-each other in a circle, and only the folder that talks to the AI models may make web requests. A diagram of which folder
+Three rules, checked by ten automatic tests, keep this layout tidy: no two folders may depend on
+each other in a circle, only the folder that talks to the AI models may make web requests, and
+only the folder that saves hearings may talk to the database. A diagram of which folder
 uses which is in [`architecture.md`](architecture.md#1-packages-and-what-depends-on-what).
 
 ## How work is planned (OpenSpec)
@@ -1282,6 +1352,8 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
 - **Count of rulings**: how many judges gave each verdict; a count, never the court's verdict.
 - **OpenSpec**: a free tool for writing a short plan for each change to how the app behaves,
   before it is built. The plans are kept in the project next to the code.
+- **Database**: a program that keeps data safely on disk, in tables of rows and columns, so it
+  is still there after the app restarts. Verdikt uses one table, with one row per hearing.
 - **Change**: in OpenSpec, one planned piece of work: what will change and why, how, and the
   list of tasks.
 - **Propose**: the first stage of a change: write the plan down.
