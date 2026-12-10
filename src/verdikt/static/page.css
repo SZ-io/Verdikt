@@ -565,7 +565,11 @@ p {
   color: var(--color-muted);
 }
 
-/* The not-found page */
+.export {
+  font-size: var(--text-sm);
+}
+
+/* The message pages: not found, and a saved hearing that can't be reopened (#84) */
 .empty-state {
   display: grid;
   gap: var(--space-4);

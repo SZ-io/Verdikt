@@ -1,6 +1,7 @@
 {
   "hearing_id": "fixture",
   "events_url": "/hearings/fixture/events",
+  "export_url": "/hearings/fixture/export.json",
   "demo": true,
   "speakers": [
     {
@@ -196,6 +197,7 @@
     "note_failed": "This speaker gave no answer, so the hearing could not go on.",
     "count_not_given": "not given",
     "totals": "Hearing total: {input} in · {output} out · {cost}",
+    "export_link": "Download this hearing (JSON)",
     "banner_failed_title": "The hearing failed",
     "banner_failed_advocate": "An advocate gave no argument, so the judges could not rule. No count is shown.",
     "banner_failed_auth": "The model service refused the key, so the hearing stopped.",

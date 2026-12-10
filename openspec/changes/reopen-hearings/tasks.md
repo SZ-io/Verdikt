@@ -92,18 +92,20 @@ Wait for the owner's go-ahead.
 
 ## 5. The download link
 
-- [ ] 5.1 `labels.py`: `export_link` = "Download this hearing (JSON)". `page/data.py`: `export_url`. `hearing.html`: the hidden link (design D7). Verify:
+- [x] 5.1 `labels.py`: `export_link` = "Download this hearing (JSON)". `page/data.py`: `export_url`. `hearing.html`: the hidden link (design D7). Verify:
   - `tests/test_page_data.py`: `export_url` is `/hearings/<id>/export.json`;
   - `tests/test_hearing_page.py`: one link with `download`, inside a `hidden` element;
   - the template checks still pass;
   - the regenerated fixtures differ only by `export_url` and `export_link`.
-- [ ] 5.2 `static/js/hearing/view.js`: `exportShown: state.ended`. `render.js`: set the element's `hidden` from it. Verify with Node tests in `tests/js/hearing/`:
+- [x] 5.2 `static/js/hearing/view.js`: `exportShown: state.ended`. `render.js`: set the element's `hidden` from it. Verify with Node tests in `tests/js/hearing/`:
   - shown after the finished, failed and stopped fixtures;
   - hidden before each fixture's final event;
   - hidden after a lost connection;
   - the renderer toggles `hidden` both ways on a fake page.
 
   Then open the page in a browser with uvicorn: the link appears when the demo hearing ends, and the downloaded file opens as JSON.
+
+  Done, with one change: `render.js` has no Node tests in this repo (it is the module that writes to the page, and the pure-module rule keeps tests on `view.js`), so "the renderer toggles `hidden` both ways on a fake page" was not written as a Node test. Instead, headless Chrome against uvicorn showed the link's element `hidden` while the hearing was still loading and shown after "Finished"; the export answered 409 while running and 200 with the attachment header and the six keys after the end.
 
 ## 6. Docs and records
 

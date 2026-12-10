@@ -609,3 +609,23 @@ async def test_a_database_that_fails_while_loading_gets_the_503_page(app_runner,
     assert reply.status == 503 and reply.headers["content-type"].startswith("text/html")
     assert reply.headers["retry-after"] == str(RETRY_AFTER_S)
     assert_message_page(html, LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body)
+
+
+# --- The download link (reopen-hearings, #84) ---------------------------------------------------
+
+
+async def test_the_download_link_is_in_the_page_hidden(app_runner):
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    status, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert status == 200
+    url = f"/hearings/{hearing_id}/export.json"
+    assert html.count(f'href="{url}"') == 1
+    match = re.search(
+        r"<p ([^>]*)>\s*<a href=\"" + re.escape(url) + r"\" download>([^<]*)</a>", html
+    )
+    assert match, "the link, with download, inside its own element"
+    assert 'data-field="export"' in match.group(1) and "hidden" in match.group(1)
+    assert match.group(2) == LABELS.export_link

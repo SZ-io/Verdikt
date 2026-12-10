@@ -220,3 +220,8 @@ def test_no_avatar_folder_is_committed():
     # Added by the owner later; an empty folder would need a placeholder file the page-file
     # checks refuse. Delete this test when the first avatar is added.
     assert not AVATARS_DIR.exists()
+
+
+def test_the_export_url(data):
+    assert data["export_url"] == "/hearings/abc123/export.json"
+    assert data["words"]["export_link"] == LABELS.export_link

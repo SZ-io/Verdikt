@@ -70,6 +70,7 @@ def build_page_data(
     return {
         "hearing_id": hearing_id,
         "events_url": f"/hearings/{hearing_id}/events",
+        "export_url": f"/hearings/{hearing_id}/export.json",
         "demo": settings.demo_mode,
         "speakers": _speakers(case, labels, avatars_dir),
         "seats": [seat.value for seat in case.seats],

@@ -108,6 +108,9 @@ class Labels:
     count_not_given: str = "not given"
     totals: str = "Hearing total: {input} in · {output} out · {cost}"
 
+    # --- The export (#84): shown once the hearing has ended ---
+    export_link: str = "Download this hearing (JSON)"
+
     # --- Banners ---
     banner_failed_title: str = "The hearing failed"
     banner_failed_advocate: str = (
