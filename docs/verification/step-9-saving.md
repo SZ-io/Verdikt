@@ -153,7 +153,8 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   while its save is still being written is a known limit in design.md, not fixed and not tested.
 
 ### Checks at merge
-- 1171 tests pass offline (1114 on main before); `ruff check` and `ruff format --check` clean;
+- 1184 tests pass offline (1114 on main before; 1171 when the PR opened, 13 added by the review
+  fixes); `ruff check` and `ruff format --check` clean;
   126 Node tests pass (122 before). CI at merge: see PR #88. `PROMPT_VERSION` is
   unchanged (no prompt text changed).
 - By hand, `uv run uvicorn verdikt.main:app` with a SQLite file on the build machine: a demo
@@ -206,6 +207,11 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   `page/data.py`: `export_url`, `not_found_text`, `build_message_data`; `build_not_found_data`
   takes `saved`. `not_found.html` became `message.html`. `hearing.html`: the hidden link.
   `view.js`: `exportShown`; `render.js`: shows or hides the link; `page.css`: `.export`.
+- Review fixes: `reopen.py` refuses an id that is not 32 lowercase hex characters as not found,
+  before asking the runner or the store (B143); `HearingStore.load` refuses a saved state of
+  `running`, so `find` reports it unreadable and the routes give 500 (B144); `page.css` gives
+  the download link brass and an underline, also once visited, with the contrast pair
+  brass-on-background declared in `tests/test_page_style.py` (B145).
 - Tests: new `tests/test_reopen.py` and `tests/test_export.py`; reopen tests in
   `tests/test_stream.py` (one through two real app startups), `tests/test_hearing_page.py`,
   `tests/test_storage.py`, `tests/test_runner.py`, `tests/test_page_data.py`,
@@ -219,12 +225,16 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   wording.
 
 ### Review
-- Pending: the independent fresh-session review runs in a separate session after the PR is
-  open.
+- Independent review of PR #88: three findings, B143 (an id with a NUL byte gave 503 on Postgres
+  and an error line, instead of 404), B144 (a saved row edited to `running` was accepted) and
+  B145 (the download link used the browser's default link colors). All three fixed in this PR,
+  each with tests; the B143 tests were also run with the id check removed, and 7 of 8 failed.
+- Re-check: pending.
 
 ### Open items carried forward
 - B135 (the not-found page says hearings are kept in memory only): fixed in this PR, to be
   ticked after the review confirms it.
+- B143, B144 and B145: fixed in this PR, still listed as open until the re-check confirms them.
 - Known limit (design.md): a hearing dropped from memory while its save is still being written
   is briefly not found.
 - B141 and B142: open, deferred by owner. B126: open, fix at step 11.
