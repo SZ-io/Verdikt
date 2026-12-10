@@ -93,6 +93,12 @@ the app working when no database is set, and when the database fails.
   next restart. The log names its id.
 - Bad: on the live site, a restart still shows "Hearing not found" for an old link until #84
   reopens saved hearings. Saved, but not reopened yet.
+  *Note, 2026-12-10 (PR for #84):* saved hearings are now read back. The page, the event stream
+  and a new JSON export look in memory first and then in the store (`reopen.py`), through
+  `HearingStore.find`, which reports a damaged row or a database that can't be read without
+  crashing (500 and 503). The not-found text now follows the storage state (B135). Checked once
+  by hand against Postgres 17 in Docker. See the `reopen-hearings` change in
+  `openspec/changes/` (archived after merge).
 - Bad: `/healthz` shows how the app started, not how the last save went.
 - Bad: the app configures no logging, so only warnings and errors from storage (the startup
   error, a failed save, a save cut off at shutdown) reach the host's log, through Python's
