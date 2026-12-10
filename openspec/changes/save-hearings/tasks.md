@@ -220,7 +220,7 @@ Wait for the owner's go-ahead.
 ## 8. Review
 
 - [ ] 8.1 Open the PR ("Closes #83") with CI green (test, docker, secrets). Verify: `gh pr checks` is all green, gitleaks included.
-- [ ] 8.2 Independent fresh-session review with the review prompt in docs/status.md. Log its findings in docs/bug-report.md, fix them, then a re-check. Verify: the reviewer's verdict is READY TO MERGE, and the fixed bugs are ticked with the PR number.
+- [x] 8.2 Independent fresh-session review with the review prompt in docs/status.md. Log its findings in docs/bug-report.md, fix them, then a re-check. Verify: the reviewer's verdict is READY TO MERGE, and the fixed bugs are ticked with the PR number.
 
 ## 9. Archive
 

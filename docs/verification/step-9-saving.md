@@ -72,13 +72,14 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   handles zero-downtime deploys") keeps `SAVE_WAIT_S = 5`.
 
 ### Checks at merge
-- 1096 tests pass offline (997 on main before), also with `DATABASE_URL` set to CI's junk value;
+- 1114 tests pass offline (997 on main before), also with `DATABASE_URL` set to CI's junk value;
   `ruff check` and `ruff format --check` clean; 122 Node tests pass. CI at merge: see PR
   #87. `PROMPT_VERSION` is unchanged (no prompt text changed).
 - The Docker image was not built on the build machine (Docker was not running); CI's `docker`
   job builds it and checks `/healthz` on the PR.
 - Checked with a mutation each: with `redact` disabled, the three password tests fail; with the
-  runner's once-only guard removed, the late-finish test fails (both restored).
+  runner's once-only guard removed, the late-finish test fails (both restored). The tests added
+  for B136, B139 and B140 were each run without their fix first, and failed.
 - By hand, with `uv run uvicorn verdikt.main:app` on the build machine: with no `DATABASE_URL`,
   `/healthz` gave `{"status":"ok","storage":"off"}`; with a SQLite file it gave `"on"`, and a demo
   hearing started with `POST /hearings` was in the file as `finished`, 485 events, ruling counts
@@ -112,10 +113,18 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   404 line; issue #83's wording.
 
 ### Review
-- Independent review of PR #87: three Low findings, B136 (a password with an unencoded "@"
-  partly logged), B137 (a shutdown test released its held save only after the assert) and B138
-  (this file did not say a Safari check was not needed). B133 and B134 confirmed fixed. B136,
-  B137 and B138 fixed in PR #87; a re-check is to come.
+- Independent review of PR #87: B133 and B134 confirmed fixed; three Low findings, B136 (a
+  password with an unencoded "@" partly logged), B137 (a shutdown test released its held save
+  only after the assert) and B138 (this file did not say a Safari check was not needed).
+- First re-check: B136, B137 and B138 confirmed fixed; two new findings, B139 (Medium: a
+  password in the URL's query logged in full) and B140 (Low: a working URL with an "@" in its
+  path or query refused).
+- Second re-check: B139 and B140 confirmed fixed; two new Low findings, B141 (a password with an
+  unencoded "/" and "@" accepted, and its tail logged) and B142 (a URL with a query but no path
+  can log part of a query password). Both deferred by owner: they need a hand-written
+  `DATABASE_URL` with unencoded special characters in the password, and the owner only pastes
+  Render's URL, which is percent-encoded.
+- Result: B133, B134 and B136-B140 fixed in PR #87; B141 and B142 deferred by owner.
 - Safari check: not needed (no change to the pages in this PR).
 
 ### Open items carried forward
@@ -123,4 +132,6 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   saved as a different moment): found by the new tests and fixed in this PR before release;
   confirmed fixed by the review of PR #87 (moved to "Fixed" in docs/bug-report.md).
 - B135 (the not-found page says hearings are kept in memory only): open, fix at #84.
+- B141 and B142 (hand-written URLs with unencoded special characters in the password): open,
+  deferred by owner.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
