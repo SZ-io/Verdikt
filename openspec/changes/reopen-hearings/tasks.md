@@ -32,14 +32,14 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 
 ## 2. `reopen.py`
 
-- [ ] 2.1 Create `src/verdikt/reopen.py` with `HearingNotFound`, `FoundHearing`, `find_hearing` and `HearingExport` (design D1, D5). `find_hearing` calls `store.find` through `asyncio.to_thread`. Verify with tests in `tests/test_reopen.py`, with a real runner and a real store on a SQLite file:
+- [x] 2.1 Create `src/verdikt/reopen.py` with `HearingNotFound`, `FoundHearing`, `find_hearing` and `HearingExport` (design D1, D5). `find_hearing` calls `store.find` through `asyncio.to_thread`. Verify with tests in `tests/test_reopen.py`, with a real runner and a real store on a SQLite file:
   - a hearing in memory is found without the store being read (a spy on `find`);
   - a hearing only in the store is found, not running, and its `follow(0)` gives the saved events;
   - `follow(start)` past the end gives nothing;
   - unknown with a store, and with `store=None`, raises `HearingNotFound`;
   - `UnreadableHearing` and `StorageUnavailable` pass through;
   - `export()` is `None` while running, and equal from memory and from the store for the same hearing.
-- [ ] 2.2 `tests/test_architecture.py`: `reopen` imports `runner` and `storage`; `runner` still does not import `storage` or `reopen`; no cycle. Verify: the architecture tests pass, and the mermaid graph in `docs/architecture.md` is updated (task 6.2).
+- [x] 2.2 `tests/test_architecture.py`: `reopen` imports `runner` and `storage`; `runner` still does not import `storage` or `reopen`; no cycle. Verify: the architecture tests pass, and the mermaid graph in `docs/architecture.md` is updated (task 6.2).
 
 ## 3. The routes and the words
 
