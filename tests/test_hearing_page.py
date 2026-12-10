@@ -213,6 +213,24 @@ def test_the_data_block_cannot_end_early():
 # --- An unknown hearing gets an HTML not-found page; the API's 404s do not change -------------
 
 
+# Exception class and library names that must never reach a message page.
+EXCEPTION_NAMES = (
+    "UnreadableHearing",
+    "StorageUnavailable",
+    "HearingNotFound",
+    "UnknownHearing",
+    "ValidationError",
+    "OperationalError",
+    "ProgrammingError",
+    "ValueError",
+    "RuntimeError",
+    "sqlalchemy",
+    "sqlite3",
+    "psycopg",
+    "pydantic",
+)
+
+
 def assert_message_page(html: str, title: str, body: str) -> None:
     title, body = escape(title), escape(body)  # as the template writes them ("'" is &#39;)
     assert f"<h1>{title}</h1>" in html
@@ -220,7 +238,9 @@ def assert_message_page(html: str, title: str, body: str) -> None:
     assert body in html
     assert "/" in Page(html).links
     assert "data-key" not in html
-    assert "Traceback" not in html and "Error" not in html
+    assert "Traceback" not in html
+    for name in EXCEPTION_NAMES:
+        assert name not in html, name
 
 
 def assert_not_found_page(
@@ -577,7 +597,6 @@ async def test_a_row_that_fails_validation_gets_the_500_page(app_runner, store, 
 
     assert status == 500 and content_type.startswith("text/html")
     assert_message_page(html, LABELS.reopen_unreadable_title, LABELS.reopen_unreadable_body)
-    assert "ValidationError" not in html
 
 
 async def test_a_database_that_fails_while_loading_gets_the_503_page(app_runner, store, store_url):  # noqa: F811
