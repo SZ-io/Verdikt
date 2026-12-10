@@ -64,7 +64,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - `event_count` equals `len(events)`;
   - each item of the saved `events` JSON equals `json.loads(event.model_dump_json())` for the same event;
   - a missing `hearing_started` gives the current `PROMPT_VERSION`.
-- [ ] 3.4 Round trips in `tests/test_storage.py`: save and `load` each of finished, failed, crashed and stopped. Verify:
+- [x] 3.4 Round trips in `tests/test_storage.py`: save and `load` each of finished, failed, crashed and stopped. Verify:
   - the loaded events equal the originals (`==` on the models);
   - the loaded result equals the original result, or is `None`;
   - `failure` is kept for failed;

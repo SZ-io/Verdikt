@@ -80,6 +80,14 @@ def _prompt_version(ended: EndedHearing) -> str:
     return PROMPT_VERSION
 
 
+def _utc(moment: datetime) -> datetime:
+    """The moment in UTC. SQLite keeps no time zone, so a time read back from it is naive:
+    it was saved as UTC (row_from converts every time first)."""
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
+
+
 def row_from(ended: EndedHearing) -> HearingRow:
     """The row for an ended hearing. Reads only the hearing, never the settings, so no key or
     URL can end up in it."""
@@ -87,8 +95,9 @@ def row_from(ended: EndedHearing) -> HearingRow:
     count = result.count if result else None
     return HearingRow(
         id=ended.id,
-        created_at=ended.created_at,
-        ended_at=ended.ended_at,
+        # Converted to UTC before saving: SQLite drops a time zone without converting it.
+        created_at=_utc(ended.created_at),
+        ended_at=_utc(ended.ended_at),
         state=ended.state.value,
         mode=HearingMode(ended.mode).value,
         seed=ended.seed,
@@ -105,13 +114,6 @@ def row_from(ended: EndedHearing) -> HearingRow:
         result=result.model_dump_json() if result else None,
         storage_version=STORAGE_VERSION,
     )
-
-
-def _utc(moment: datetime) -> datetime:
-    """SQLite keeps no time zone, so a time read back from it is naive: it was saved as UTC."""
-    if moment.tzinfo is None:
-        return moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC)
 
 
 def _error_text(exc: BaseException) -> str:

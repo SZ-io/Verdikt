@@ -5,16 +5,17 @@ Every test uses SQLite in tmp_path. No test makes a Postgres engine connect: psy
 through its own C library, which the no_network fixture in conftest.py cannot block.
 """
 
+import dataclasses
 import json
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
 import pytest
 from conftest import CLEARED_SETTINGS
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -29,9 +30,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import ArgumentError
 
+from verdikt.answers import ERROR_CODES
 from verdikt.case import CASE
 from verdikt.config import Settings
-from verdikt.hearing import HearingStarted, HearingStatus, run_hearing
+from verdikt.hearing import HearingResult, HearingStarted, HearingStatus, run_hearing
 from verdikt.lineup import draw_lineup
 from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.outputs import JUDGE_FORMAT
@@ -49,7 +51,7 @@ from verdikt.storage import (
     redact,
 )
 from verdikt.storage.models import STORAGE_VERSION, HearingRow
-from verdikt.storage.store import StorageState, open_store
+from verdikt.storage.store import EventLog, HearingStore, StorageState, open_store
 
 ROOT = Path(__file__).parents[1]
 
@@ -493,3 +495,142 @@ async def test_events_are_saved_exactly_as_streamed(store, database_url):
         # Byte for byte: the same text the stream sends for each event (main.sse_bytes).
         streamed = ",".join(event.model_dump_json() for event in hearing.events)
         assert saved[hearing.id] == f"[{streamed}]"
+
+
+# --- Reading a saved hearing back (storage spec: "A saved hearing reads back unchanged") -------
+
+
+async def test_every_end_state_round_trips(store):
+    for hearing in await every_end_state():
+        store.save(hearing)
+
+        loaded = store.load(hearing.id)
+
+        assert loaded.id == hearing.id
+        assert loaded.state is hearing.state
+        assert loaded.events == list(hearing.events)
+        assert loaded.result == hearing.result
+        assert loaded.mode is hearing.mode
+        assert loaded.seed == hearing.seed
+        assert loaded.case_id == hearing.case_id
+        assert loaded.simulated is True
+
+
+async def test_a_failed_hearing_keeps_its_failure(store):
+    hearing = await failed_hearing()
+
+    store.save(hearing)
+
+    loaded = store.load(hearing.id)
+    assert loaded.result.failure == hearing.result.failure
+    assert loaded.result.failure.speaker_key == ADVOCATES[0]
+
+
+@pytest.mark.parametrize("reason", ["shutdown", "crashed"])
+async def test_a_cut_hearing_ends_with_hearing_stopped_and_no_result(store, reason):
+    hearing = await cut_hearing(reason)
+
+    store.save(hearing)
+
+    loaded = store.load(hearing.id)
+    assert isinstance(loaded.events[-1], HearingStopped)
+    assert loaded.events[-1].reason == reason
+    assert loaded.result is None
+
+
+async def test_loaded_times_are_utc_aware_although_sqlite_keeps_no_time_zone(store, database_url):
+    hearing = await finished_hearing()
+
+    store.save(hearing)
+
+    [row] = rows(database_url)
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        raw = connection.execute(text("SELECT created_at FROM hearings")).scalar_one()
+    engine.dispose()
+    assert "+" not in str(raw)  # SQLite stores the time with no zone...
+    loaded = store.load(hearing.id)
+    for moment in (loaded.created_at, loaded.ended_at):
+        assert moment.tzinfo is not None  # ...and load gives it back as UTC
+        assert moment.utcoffset() == timedelta(0)
+    assert (loaded.created_at, loaded.ended_at) == (CREATED, ENDED)
+    assert loaded.ended_at >= loaded.created_at
+
+
+async def test_a_time_in_another_zone_is_saved_as_the_same_moment(store):
+    plus_two = timezone(timedelta(hours=2))
+    hearing = dataclasses.replace(await finished_hearing(), created_at=CREATED.astimezone(plus_two))
+
+    store.save(hearing)
+
+    loaded = store.load(hearing.id)
+    assert loaded.created_at == CREATED
+    assert loaded.created_at.utcoffset() == timedelta(0)
+
+
+async def test_an_unknown_id_gives_nothing(store):
+    assert store.load(uuid.uuid4().hex) is None
+
+
+def contradictory(result_json: str) -> str:
+    """The result with its first checked answer holding both an answer and an error (B50)."""
+    data = json.loads(result_json)
+    checked = next(s["result"] for s in data["speakers"] if s["result"] and s["result"]["answer"])
+    checked["errors"] = [{"section": None, "code": sorted(ERROR_CODES)[0], "message": "x"}]
+    return json.dumps(data)
+
+
+async def test_a_broken_row_is_refused(store, database_url):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    [row] = rows(database_url)
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE hearings SET result = :result"), {"result": contradictory(row["result"])}
+        )
+    engine.dispose()
+
+    with pytest.raises(ValidationError, match="cannot also have an answer"):
+        store.load(hearing.id)
+
+
+async def test_an_unknown_storage_version_is_named(store, database_url):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE hearings SET storage_version = 2"))
+    engine.dispose()
+
+    with pytest.raises(ValueError, match="storage version 2"):
+        store.load(hearing.id)
+
+
+async def test_load_reads_events_and_result_with_model_validate_json(store, monkeypatch):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    calls = []
+    read_events, read_result = EventLog.model_validate_json, HearingResult.model_validate_json
+
+    def spy(name, original):
+        def wrapper(data, *args, **kwargs):
+            calls.append((name, type(data)))
+            return original(data, *args, **kwargs)
+
+        return wrapper
+
+    monkeypatch.setattr(EventLog, "model_validate_json", spy("events", read_events))
+    monkeypatch.setattr(HearingResult, "model_validate_json", spy("result", read_result))
+
+    loaded = store.load(hearing.id)
+
+    assert calls == [("events", str), ("result", str)]
+    assert loaded.result == hearing.result
+
+
+def test_load_says_it_is_for_the_tests_and_84():
+    doc = HearingStore.load.__doc__
+
+    assert "tests" in doc
+    assert "#84" in doc
