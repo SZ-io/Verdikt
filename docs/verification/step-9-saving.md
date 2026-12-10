@@ -121,6 +121,6 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 ### Open items carried forward
 - B133 (empty ruling counts saved as the JSON text `'null'`) and B134 (a time in another zone
   saved as a different moment): found by the new tests and fixed in this PR before release;
-  open until the review confirms them.
+  confirmed fixed by the review of PR #87 (moved to "Fixed" in docs/bug-report.md).
 - B135 (the not-found page says hearings are kept in memory only): open, fix at #84.
 - B126 (HEAD gets 405 on the pages and `/healthz`): open, fix at step 11.
