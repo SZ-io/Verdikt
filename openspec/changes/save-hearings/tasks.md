@@ -14,10 +14,12 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
 
 ## 1. Dependencies and the setting
 
-- [ ] 1.1 Run `uv add sqlmodel "psycopg[binary]"`, and commit `pyproject.toml` and `uv.lock`. Verify:
+- [x] 1.1 Run `uv add sqlmodel "psycopg[binary]"`, and commit `pyproject.toml` and `uv.lock`. Verify:
   - `uv sync --locked` succeeds;
   - `uv run python -c "import sqlmodel, psycopg"` works;
   - `docker build -t verdikt .` succeeds locally (the binary wheel needs no apt packages).
+
+  Done: sqlmodel 0.0.50, psycopg 3.3.10 (binary), SQLAlchemy 2.1.10. Docker was not running on the build machine, so the image build is left to CI's docker job on the PR (task 8.1).
 - [ ] 1.2 Add `database_url: SecretStr | None = None` to `Settings` (design D7), with a comment in the style of the others: optional, unset means storage off, `postgres://` is mapped, never logged. Add `DATABASE_URL=` with a comment to `.env.example`, giving a SQLite example only. Verify with tests in `tests/test_storage.py`:
   - the default is `None`;
   - an empty value is `None`;
