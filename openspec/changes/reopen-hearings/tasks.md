@@ -170,6 +170,14 @@ Wait for the owner's go-ahead.
 
 - [x] 8.1 Open the PR ("Closes #84") with CI green (test, docker, secrets). Verify: `gh pr checks` is all green, gitleaks included. The build stops here.
 
+  Done: PR #88, CI green (test, docker, secrets).
+
+## Review fixes (PR #88)
+
+- [x] B143: `find_hearing` (`reopen.py`) refuses an id that is not 32 lowercase hex characters as not found, before asking the runner or the store; the `Last-Event-ID` 400 still comes first. Verify: junk ids (including `%00`) get 404 on the page, events and export routes, and a recording store is never called.
+- [x] B144: `HearingStore.load` raises `ValueError` for a saved state of `running`, so `find` reports `UnreadableHearing` and the routes give 500. Verify: a store test and an export, page and events test.
+- [x] B145: `.export a` and `.export a:visited` use `--color-brass` with an underline; the global focus ring is unchanged. Verify: a style test reads the rule, and brass on the page background is a declared contrast pair.
+
 ## After the build (not build tasks)
 
 - The independent fresh-session review runs in a separate session, with the review prompt in docs/status.md. Its findings go to docs/bug-report.md; B135 is ticked only after it confirms the fix.
