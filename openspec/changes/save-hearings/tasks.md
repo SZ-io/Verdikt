@@ -183,7 +183,7 @@ Wait for the owner's go-ahead.
   - section 7: step 9 is partly built.
 
   Verify: the mermaid diagram matches `package_imports` (a check by eye against the test's graph).
-- [ ] 6.4 `docs/how-it-works.md`: a plain-language section "Saving hearings". It explains:
+- [x] 6.4 `docs/how-it-works.md`: a plain-language section "Saving hearings". It explains:
   - what is saved, and when;
   - the three storage states and what each means for a visitor;
   - what happens when the database is down;
