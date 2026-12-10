@@ -43,11 +43,11 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 
 ## 3. The routes and the words
 
-- [ ] 3.1 `labels.py`: add `not_found_body_saved`, `reopen_unreadable_title`, `reopen_unreadable_body`, `reopen_unavailable_title`, `reopen_unavailable_body` (design D4, exact wording there). `not_found_body` is unchanged. `page/data.py`: `build_not_found_data(storage)` picks the body, and `build_message_data(title, body)` serves the error pages. Rename `not_found.html` to `message.html`. Verify in `tests/test_page_data.py`:
+- [x] 3.1 `labels.py`: add `not_found_body_saved`, `reopen_unreadable_title`, `reopen_unreadable_body`, `reopen_unavailable_title`, `reopen_unavailable_body` (design D4, exact wording there). `not_found_body` is unchanged. `page/data.py`: `build_not_found_data(storage)` picks the body, and `build_message_data(title, body)` serves the error pages. Rename `not_found.html` to `message.html`. Verify in `tests/test_page_data.py`:
   - on gives the saved text, and off and error give the in-memory text;
   - the saved text does not contain "memory";
   - `not_found_body` equals today's literal (a guard that it did not change).
-- [ ] 3.2 `main.py`:
+- [x] 3.2 `main.py`:
   - keep `app.state.store`;
   - the page route becomes `async` and uses `find_hearing` (404, 500, 503 pages; design D3);
   - `open_stream` uses `find_hearing` after the 400 check;
@@ -64,7 +64,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - the 404 text follows the storage state (off, error, on), on the page and the stream alike;
   - unreadable gives 500 and unavailable gives 503 (+ `Retry-After: 30`), as JSON on the stream and HTML on the page, with no traceback in the HTML;
   - the saved page equals the page before the restart.
-- [ ] 3.3 Every existing test that names `not_found_body` or `NOT_FOUND_MESSAGE` still passes, with the off text where storage is off. Regenerate the page-data fixtures (`uv run python tests/make_event_fixtures.py`), and check that the diff holds only the new words. Verify: `git diff tests/data` shows only the new label keys.
+- [x] 3.3 Every existing test that names `not_found_body` or `NOT_FOUND_MESSAGE` still passes, with the off text where storage is off. Regenerate the page-data fixtures (`uv run python tests/make_event_fixtures.py`), and check that the diff holds only the new words. Verify: `git diff tests/data` shows only the new label keys.
 - [ ] 3.4 Replay after a restart: a test builds the page state (with the same Node reducer the fixture tests use) from the restarted app's stream and from the first app's, and they are deeply equal. If running Node from pytest is not already done in this repo, write the restarted stream as a fixture instead (`tests/data/events/reopened-finished.json`) and compare it in a Node test. Verify: the page delta's "A saved hearing replays as live" passes.
 
 ## STOP: report Half A

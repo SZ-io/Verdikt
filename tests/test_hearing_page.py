@@ -11,20 +11,28 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from markupsafe import escape
 from test_page_style import PAIRS, TEXT
+from test_runner import CrashingClient, settings, wait_for_saves
+from test_storage import contradictory
 from test_stream import (
     Request,
+    edit_rows,
     finished,
     held_judges,
     serve,  # noqa: F401 (a fixture, used through app_runner below)
     start,
+    store,  # noqa: F401 (a fixture: a store on a SQLite file in tmp_path)
+    store_url,  # noqa: F401 (a fixture: that store's URL)
 )
 
 from verdikt.case import CASE
 from verdikt.labels import LABELS
-from verdikt.main import app, templates
+from verdikt.llm import Fail, FailureKind, FakeClient
+from verdikt.main import RETRY_AFTER_S, app, templates
 from verdikt.page import build_page_data
 from verdikt.runner import KEEP_FINISHED_HEARINGS
+from verdikt.storage import StorageState
 
 # The API's 404 message before #68, word for word: moving it into labels.py changed nothing.
 OLD_NOT_FOUND_DETAIL = (
@@ -205,12 +213,21 @@ def test_the_data_block_cannot_end_early():
 # --- An unknown hearing gets an HTML not-found page; the API's 404s do not change -------------
 
 
-def assert_not_found_page(status: int, content_type: str, html: str) -> None:
-    assert status == 404 and content_type.startswith("text/html")
-    assert f"<h1>{LABELS.not_found_title}</h1>" in html
-    assert LABELS.not_found_body in html
+def assert_message_page(html: str, title: str, body: str) -> None:
+    title, body = escape(title), escape(body)  # as the template writes them ("'" is &#39;)
+    assert f"<h1>{title}</h1>" in html
+    assert f"<title>{title} · {LABELS.site_name}</title>" in html
+    assert body in html
     assert "/" in Page(html).links
     assert "data-key" not in html
+    assert "Traceback" not in html and "Error" not in html
+
+
+def assert_not_found_page(
+    status: int, content_type: str, html: str, body: str = LABELS.not_found_body
+) -> None:
+    assert status == 404 and content_type.startswith("text/html")
+    assert_message_page(html, LABELS.not_found_title, body)
 
 
 async def test_an_id_that_was_never_started_gets_the_not_found_page(app_runner):
@@ -235,6 +252,37 @@ async def test_the_events_route_keeps_its_json_404(app_runner):
 
     assert status == 404 and content_type == "application/json"
     assert json.loads(body) == {"detail": OLD_NOT_FOUND_DETAIL}
+
+
+async def test_an_unknown_id_with_storage_on_gets_the_saved_text(app_runner, store):  # noqa: F811
+    app_runner(store=store)
+
+    status, content_type, html = await get("/hearings/does-not-exist")
+
+    assert_not_found_page(status, content_type, html, LABELS.not_found_body_saved)
+    assert "memory" not in html
+    assert LABELS.not_found_body not in html
+
+
+async def test_an_unknown_id_when_the_database_could_not_be_opened(app_runner):
+    app_runner(storage=StorageState.ERROR)
+
+    assert_not_found_page(*await get("/hearings/does-not-exist"))
+
+
+async def test_the_events_404_has_the_pages_text_for_each_storage_state(app_runner, store):  # noqa: F811
+    for kwargs, text in (
+        ({}, LABELS.not_found_body),
+        ({"storage": StorageState.ERROR}, LABELS.not_found_body),
+        ({"store": store}, LABELS.not_found_body_saved),
+    ):
+        app_runner(**kwargs)
+        _, _, html = await get("/hearings/does-not-exist")
+        status, content_type, body = await get("/hearings/does-not-exist/events")
+
+        assert status == 404 and content_type == "application/json"
+        assert json.loads(body) == {"detail": text}
+        assert text in html
 
 
 async def test_an_unknown_path_keeps_its_json_404(app_runner):
@@ -477,3 +525,68 @@ def test_the_filter_look_check_catches_bad_samples():
     assert filter_look_problems(outlined) == [
         "the pressed button is not filled brass with dark text"
     ]
+
+
+# --- A saved hearing reopens on its page (reopen-hearings, #84) ---------------------------------
+
+
+async def test_a_saved_hearings_page_after_a_restart_in_every_end_state(app_runner, store):  # noqa: F811
+    s = settings()
+    auth = FakeClient({m: [Fail(FailureKind.AUTH, status=401)] for m in s.representative_models})
+    pages, runners = {}, []
+    for client in (None, auth, CrashingClient()):
+        runner = app_runner(client, store=store)
+        hearing_id, _ = await finished(runner)
+        runners.append(runner)
+        pages[hearing_id] = await get(f"/hearings/{hearing_id}")
+    stopped_runner = app_runner(held_judges(asyncio.Event()), store=store)
+    stopped_id = await start()
+    pages[stopped_id] = await get(f"/hearings/{stopped_id}")
+    await stopped_runner.aclose()  # stopped at shutdown, and saved
+    for runner in runners:
+        await wait_for_saves(runner)
+
+    app_runner(store=store)  # the restart
+    for hearing_id, before in pages.items():
+        assert await get(f"/hearings/{hearing_id}") == before
+        assert before[0] == 200
+
+
+async def test_a_dropped_hearing_that_was_saved_gets_its_page(app_runner, store):  # noqa: F811
+    runner = app_runner(store=store)
+    first_id, _ = await finished(runner)
+    for _ in range(KEEP_FINISHED_HEARINGS):
+        await finished(runner)
+    await wait_for_saves(runner)
+
+    status, _, html = await get(f"/hearings/{first_id}")
+
+    assert status == 200
+    assert len(Page(html).cards) == 7
+
+
+async def test_a_row_that_fails_validation_gets_the_500_page(app_runner, store, store_url):  # noqa: F811
+    runner = app_runner(store=store)
+    hearing_id, _ = await finished(runner)
+    await wait_for_saves(runner)
+    broken = contradictory(store.load(hearing_id).result.model_dump_json())
+    edit_rows(store_url, "UPDATE hearings SET result = :r", r=broken)
+    app_runner(store=store)  # the restart
+
+    status, content_type, html = await get(f"/hearings/{hearing_id}")
+
+    assert status == 500 and content_type.startswith("text/html")
+    assert_message_page(html, LABELS.reopen_unreadable_title, LABELS.reopen_unreadable_body)
+    assert "ValidationError" not in html
+
+
+async def test_a_database_that_fails_while_loading_gets_the_503_page(app_runner, store, store_url):  # noqa: F811
+    app_runner(store=store)
+    edit_rows(store_url, "DROP TABLE hearings")
+
+    async with Request("GET", f"/hearings/{'0' * 32}") as reply:
+        html = (await reply.body_bytes()).decode()
+
+    assert reply.status == 503 and reply.headers["content-type"].startswith("text/html")
+    assert reply.headers["retry-after"] == str(RETRY_AFTER_S)
+    assert_message_page(html, LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body)

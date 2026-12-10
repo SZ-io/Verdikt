@@ -17,6 +17,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
+from sqlalchemy import create_engine, text
 from test_runner import (
     HANG_GUARD_S,
     CrashingClient,
@@ -24,13 +25,17 @@ from test_runner import (
     held,
     make_runner,
     settings,
+    wait_for_saves,
     wait_until,
 )
+from test_storage import contradictory
 
 from verdikt import main
 from verdikt.case import CASE
 from verdikt.config import HearingMode
+from verdikt.labels import LABELS
 from verdikt.lineup import ModelCatalog
+from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.main import (
     BAD_LAST_EVENT_ID_MESSAGE,
     DEMO_ONLY_MESSAGE,
@@ -39,7 +44,8 @@ from verdikt.main import (
     SETUP_FAILED_MESSAGE,
     app,
 )
-from verdikt.runner import KEEP_FINISHED_HEARINGS, RunnerEvent, RunState
+from verdikt.runner import KEEP_FINISHED_HEARINGS, RunnerEvent, RunState, UnknownHearing
+from verdikt.storage import HearingStore, StorageState, engine_url, make_engine, open_store
 
 EVENTS = TypeAdapter(RunnerEvent)
 ADVOCATES = [rep.key for rep in CASE.representatives]
@@ -196,14 +202,24 @@ async def read_until_count(reply: Request, check, count: int) -> list[dict]:
 
 @pytest.fixture
 async def serve():
-    """Put a fresh runner and settings on the app, and restore the old ones after the test."""
+    """Put a fresh runner and settings on the app, and restore the old ones after the test.
+
+    With a store, the runner saves to it and the routes read from it, and storage is "on"
+    unless another state is given. Calling it again with the same store is a restart: a new,
+    empty runner on the same database. With no store, storage is "off", as with no
+    DATABASE_URL.
+    """
     saved = dict(app.state._state)
     made = []
 
-    def use(client=None, s=None, catalog=None):
+    def use(client=None, s=None, catalog=None, *, store=None, storage=None):
         s = s if s is not None else settings()
-        runner = make_runner(client, s, catalog)
+        runner = make_runner(client, s, catalog, saver=store)
         app.state.runner, app.state.settings = runner, s
+        app.state.store = store
+        if storage is None:
+            storage = StorageState.ON if store is not None else StorageState.OFF
+        app.state.storage = storage
         made.append(runner)
         return runner
 
@@ -704,3 +720,269 @@ def test_the_api_docs_page_answers():
 
     assert reply.status_code == 200
     assert reply.headers["content-type"].startswith("text/html")
+
+
+# --- Reopening a saved hearing (reopen-hearings, #84) -------------------------------------------
+# A restart is serve() again with the same store: a new runner with an empty memory, on the
+# same SQLite file. test_a_real_restart_reopens_a_saved_hearing does it through the lifespan.
+
+
+@pytest.fixture
+async def store(tmp_path):
+    opened, state = await open_store(settings(database_url=f"sqlite:///{tmp_path}/v.db"))
+    assert state is StorageState.ON
+    yield opened
+    opened.close()
+
+
+async def stream_bytes(hearing_id: str, last_event_id: str | None = None) -> tuple[int, bytes]:
+    headers = {} if last_event_id is None else {"Last-Event-ID": last_event_id}
+    async with Request("GET", f"/hearings/{hearing_id}/events", headers=headers) as reply:
+        return reply.status, await reply.body_bytes()
+
+
+def sse_events(body: bytes) -> list[dict]:
+    """The events of a whole SSE body, as {"id", "event", "data"}."""
+    found = []
+    for block in body.decode().split("\n\n"):
+        if block and not block.startswith(":"):
+            found.append(dict(line.partition(": ")[::2] for line in block.split("\n")))
+    return found
+
+
+async def saved_then_restarted(serve, store, client=None) -> tuple[str, bytes]:
+    """A hearing run to its end and saved; its stream before the restart; then a restart."""
+    runner = serve(client, store=store)
+    hearing_id, _ = await finished(runner)
+    await wait_for_saves(runner)
+    status, body = await stream_bytes(hearing_id)
+    assert status == 200
+    serve(store=store)
+    return hearing_id, body
+
+
+def edit_rows(store_url: str, sql: str, **params) -> None:
+    engine = create_engine(store_url)
+    with engine.begin() as connection:
+        connection.execute(text(sql), params)
+    engine.dispose()
+
+
+@pytest.fixture
+def store_url(tmp_path) -> str:
+    return f"sqlite:///{tmp_path}/v.db"  # the store fixture's file
+
+
+async def test_a_saved_hearing_streams_every_event_after_a_restart(serve, store):
+    hearing_id, before = await saved_then_restarted(serve, store)
+
+    status, after = await stream_bytes(hearing_id)
+
+    assert status == 200
+    assert after == before
+    assert sse_events(after)[-1]["event"] == "hearing_finished"
+
+
+async def test_every_end_state_reopens(serve, store):
+    s = settings()
+    auth = FakeClient({m: [Fail(FailureKind.AUTH, status=401)] for m in s.representative_models})
+    failed_runner = serve(auth, store=store)
+    failed_id, failed_events = await finished(failed_runner)
+    crashed_runner = serve(CrashingClient(), store=store)
+    crashed_id, crashed_events = await finished(crashed_runner)
+    release = asyncio.Event()
+    stopped_runner = serve(held_judges(release), store=store)
+    stopped_id = await start()
+    await asyncio.sleep(0.01)
+    await stopped_runner.aclose()  # stopped at shutdown, and saved before aclose returns
+    stopped_events = await events_of(stopped_runner, stopped_id)
+    for runner in (failed_runner, crashed_runner):
+        await wait_for_saves(runner)
+
+    serve(store=store)  # the restart
+    for hearing_id, expected in (
+        (failed_id, failed_events),
+        (crashed_id, crashed_events),
+        (stopped_id, stopped_events),
+    ):
+        status, body = await stream_bytes(hearing_id)
+        assert status == 200
+        assert parsed(sse_events(body)) == expected
+    assert parsed(sse_events((await stream_bytes(failed_id))[1]))[-1].type == "hearing_failed"
+    crashed_last = parsed(sse_events((await stream_bytes(crashed_id))[1]))[-1]
+    stopped_last = parsed(sse_events((await stream_bytes(stopped_id))[1]))[-1]
+    assert (crashed_last.type, crashed_last.reason) == ("hearing_stopped", "crashed")
+    assert (stopped_last.type, stopped_last.reason) == ("hearing_stopped", "shutdown")
+
+
+def spy_on_store_reads(monkeypatch) -> list[str]:
+    reads: list[str] = []
+    original = HearingStore.find
+
+    def find(self, hearing_id):
+        reads.append(hearing_id)
+        return original(self, hearing_id)
+
+    monkeypatch.setattr(HearingStore, "find", find)
+    return reads
+
+
+async def test_memory_comes_first(serve, store, monkeypatch):
+    runner = serve(store=store)
+    hearing_id, events = await finished(runner)
+    await wait_for_saves(runner)
+    reads = spy_on_store_reads(monkeypatch)
+
+    status, body = await stream_bytes(hearing_id)
+
+    assert status == 200
+    assert parsed(sse_events(body)) == events
+    assert reads == []
+
+
+async def test_resume_and_204_on_a_saved_hearing(serve, store):
+    hearing_id, before = await saved_then_restarted(serve, store)
+    n = len(sse_events(before))
+
+    status, body = await stream_bytes(hearing_id, str(n - 3))
+    assert status == 200
+    got = sse_events(body)
+    assert [e["id"] for e in got] == [str(n - 2), str(n - 1)]
+    assert got == sse_events(before)[-2:]
+    for past_the_end in (n - 1, n + 5):
+        status, body = await stream_bytes(hearing_id, str(past_the_end))
+        assert (status, body) == (204, b"")
+
+
+async def test_a_bad_last_event_id_never_reaches_the_store(serve, store, monkeypatch):
+    serve(store=store)
+    reads = spy_on_store_reads(monkeypatch)
+
+    status, _ = await stream_bytes("0" * 32, "abc")
+
+    assert status == 400
+    assert reads == []
+
+
+async def test_a_dropped_hearing_that_was_saved_streams_from_the_store(serve, store):
+    runner = serve(store=store)
+    first_id, first_events = await finished(runner)
+    for _ in range(KEEP_FINISHED_HEARINGS):
+        await finished(runner)
+    await wait_for_saves(runner)
+
+    status, body = await stream_bytes(first_id)
+
+    assert status == 200
+    assert parsed(sse_events(body)) == first_events
+
+
+async def not_found_detail() -> str:
+    async with Request("GET", f"/hearings/{'0' * 32}/events") as reply:
+        assert reply.status == 404
+        assert reply.headers["content-type"] == "application/json"
+        return (await reply.json())["detail"]
+
+
+async def test_the_404_message_follows_the_storage_state(serve, store):
+    serve()  # storage off
+    off = await not_found_detail()
+    serve(storage=StorageState.ERROR)  # the database could not be opened: no store
+    error = await not_found_detail()
+    serve(store=store)  # storage on
+    on = await not_found_detail()
+
+    assert off == error == LABELS.not_found_body
+    assert on == LABELS.not_found_body_saved
+    assert "memory" not in on
+
+
+async def error_reply(hearing_id: str) -> tuple[Request, dict, bytes]:
+    async with Request("GET", f"/hearings/{hearing_id}/events") as reply:
+        body = await reply.body_bytes()
+    return reply, json.loads(body), body
+
+
+def storage_errors(caplog) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.name.startswith("verdikt.storage") and r.levelno >= 40]
+
+
+async def test_a_row_that_fails_validation_gets_500(serve, store, store_url, caplog):
+    hearing_id, _ = await saved_then_restarted(serve, store)
+    row = store.load(hearing_id)
+    broken = contradictory(row.result.model_dump_json())
+    edit_rows(store_url, "UPDATE hearings SET result = :r", r=broken)
+
+    reply, body, raw = await error_reply(hearing_id)
+
+    assert reply.status == 500
+    assert reply.headers["content-type"] == "application/json"
+    assert body == {"detail": LABELS.reopen_unreadable_body}
+    assert b"data:" not in raw
+    [record] = storage_errors(caplog)
+    assert hearing_id in record.getMessage()
+    async with Request("GET", "/healthz") as health:
+        assert health.status == 200
+
+
+async def test_a_row_from_an_unknown_storage_version_gets_500(serve, store, store_url):
+    hearing_id, _ = await saved_then_restarted(serve, store)
+    edit_rows(store_url, "UPDATE hearings SET storage_version = 2")
+
+    reply, body, _ = await error_reply(hearing_id)
+
+    assert reply.status == 500
+    assert body == {"detail": LABELS.reopen_unreadable_body}
+
+
+async def test_a_database_that_fails_while_loading_gets_503(serve, store, store_url):
+    serve(store=store)
+    edit_rows(store_url, "DROP TABLE hearings")
+
+    reply, body, _ = await error_reply("0" * 32)
+
+    assert reply.status == 503
+    assert reply.headers["retry-after"] == str(RETRY_AFTER_S) == "30"
+    assert body == {"detail": LABELS.reopen_unavailable_body}
+
+
+async def test_a_load_errors_log_never_holds_the_password(serve, store_url, monkeypatch, caplog):
+    password = "fake-" + "pw" * 4 + "-7Q"
+    raw = "postgresql://verdikt:" + password + "@db.example:5432/verdikt"
+    store = HearingStore(make_engine(engine_url(store_url)), raw)
+
+    def fail(self, hearing_id):
+        raise RuntimeError(f"could not reach {raw} (password {password})")
+
+    monkeypatch.setattr(HearingStore, "load", fail)
+    serve(store=store)
+
+    reply, _, _ = await error_reply("0" * 32)
+
+    assert reply.status == 503
+    assert storage_errors(caplog)
+    assert password not in caplog.text
+    store.close()
+
+
+def test_a_real_restart_reopens_a_saved_hearing(tmp_path, monkeypatch):
+    # Through the lifespan: two apps, one after the other, on the same SQLite file.
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/v.db")
+    with TestClient(app) as first:
+        hearing_id = first.post("/hearings", json={"mode": "multi"}).json()["id"]
+        before = first.get(f"/hearings/{hearing_id}/events")  # read to the end
+        page_before = first.get(f"/hearings/{hearing_id}")
+    # Leaving stopped the app: the runner waited for the save.
+
+    with TestClient(app) as second:
+        assert second.get("/healthz").json() == {"status": "ok", "storage": "on"}
+        with pytest.raises(UnknownHearing):
+            app.state.runner.status(hearing_id)  # not in the new app's memory
+        after = second.get(f"/hearings/{hearing_id}/events")
+        page_after = second.get(f"/hearings/{hearing_id}")
+
+    assert after.status_code == 200
+    assert after.content == before.content
+    assert sse_events(after.content)[-1]["event"] == "hearing_finished"
+    assert page_after.status_code == 200
+    assert page_after.text == page_before.text
