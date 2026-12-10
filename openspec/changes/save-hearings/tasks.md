@@ -175,7 +175,7 @@ Wait for the owner's go-ahead.
   - Postgres on Render because the free disk is wiped on each deploy.
 
   Add it to the index in `docs/adr/README.md`. In ADR 0010, add a dated note under the restart consequence pointing to 0011, without rewriting the record (the ADR README's rule). Verify: the links resolve, and the index has row 0011.
-- [ ] 6.3 `docs/architecture.md`:
+- [x] 6.3 `docs/architecture.md`:
   - section 1: add `storage/` to the table and the diagram (`main --> storage --> runner`, no longer dashed), the new rule in the rules table, and the dependency notes;
   - section 4: the lifespan with the store, the shutdown wait and `/healthz`;
   - section 5: the saved row;
