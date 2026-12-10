@@ -636,8 +636,10 @@ class FailingSaver:
 
 @pytest.fixture
 def blocking_saver():
-    """A BlockingSaver that is always released when the test ends, so no worker thread is left
-    waiting and the test run can exit (Python waits for worker threads before it exits)."""
+    """A BlockingSaver that is released when the test ends, so no worker thread is left waiting
+    and the run can exit (Python waits for worker threads). A test that leaves a save held
+    through shutdown must release it itself, in a finally: the event loop's teardown joins
+    worker threads before this fixture's teardown runs."""
     saver = BlockingSaver()
     yield saver
     saver.release.set()
@@ -863,3 +865,74 @@ async def test_a_held_save_holds_no_reader_and_no_other_hearing(runners, blockin
     blocking_saver.release.set()
     await wait_for_saves(runner)
     assert sorted(blocking_saver.ids()) == sorted([first, second])
+
+
+# --- Shutdown waits a limited time for pending saves ---------------------------------------
+
+
+async def test_stopped_hearings_are_saved_before_shutdown_returns():
+    saver = RecordingSaver()
+    release = asyncio.Event()
+    s = settings()
+    runner = make_runner(held(every_model(s), release, times=2), s, saver=saver)
+    ids = [await runner.start(seed=1), await runner.start(seed=2)]
+    await asyncio.sleep(0.01)
+
+    await runner.aclose()
+
+    assert sorted(saver.ids()) == sorted(ids)  # already saved when aclose() returns
+    assert {ended.state for ended in saver.saved} == {RunState.STOPPED}
+
+
+async def test_a_save_that_never_ends_does_not_hold_shutdown(blocking_saver, caplog):
+    runner = make_runner(saver=blocking_saver, save_wait_s=0.2)
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await asyncio.to_thread(blocking_saver.entered.wait, HANG_GUARD_S)
+
+    began = time.monotonic()
+    try:
+        await runner.aclose()
+        took = time.monotonic() - began
+    finally:
+        # Released here, not only by the fixture: the event loop's teardown waits for worker
+        # threads, and it runs before the fixture's own teardown would release this one.
+        blocking_saver.release.set()
+
+    assert took < 0.2 + 2
+    assert f"Hearing {hearing_id} was not saved before shutdown" in caplog.text
+
+
+async def test_nothing_pending_means_no_wait():
+    saver = RecordingSaver()
+    runner = make_runner(saver=saver, save_wait_s=3600)
+    hearing_id = await runner.start(seed=1)
+    await events_of(runner, hearing_id)
+    await wait_for_saves(runner)
+
+    async with asyncio.timeout(HANG_GUARD_S):  # inside the guard: the 3600 s were not waited
+        await runner.aclose()
+
+    assert saver.ids() == [hearing_id]
+
+
+async def test_shutdown_waits_for_saves_but_not_for_ever(blocking_saver):
+    client = StubbornClient()
+    runner = make_runner(client, shutdown_wait_s=0.2, save_wait_s=0.2, saver=blocking_saver)
+    hearing_id = await runner.start(seed=1)
+    task = runner._runs[hearing_id].task
+    await asyncio.sleep(0.01)
+
+    began = time.monotonic()
+    await runner.aclose()
+    took = time.monotonic() - began
+
+    assert took < 0.2 + 0.2 + 2
+    assert runner.status(hearing_id) is RunState.STOPPED
+    client.let_go.set()
+    blocking_saver.release.set()
+    with pytest.raises(asyncio.CancelledError):
+        async with asyncio.timeout(HANG_GUARD_S):
+            await task
+    await wait_for_saves(runner)
+    assert blocking_saver.ids() == [hearing_id]

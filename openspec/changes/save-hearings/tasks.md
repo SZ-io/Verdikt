@@ -133,7 +133,7 @@ Wait for the owner's go-ahead.
 
 ## 5. The shutdown wait, the lifespan and /healthz
 
-- [ ] 5.1 Add `SAVE_WAIT_S = 5.0`, `save_wait_s`, and the wait in `aclose()` (design D5), with the log line for each id still pending. Verify with tests:
+- [x] 5.1 Add `SAVE_WAIT_S = 5.0`, `save_wait_s`, and the wait in `aclose()` (design D5), with the log line for each id still pending. Verify with tests:
   - two hearings stopped at shutdown are both saved before `aclose()` returns;
   - with a short save wait and a save held for ever, `aclose()` returns within the wait plus 2 s, and a line with that id is logged;
   - with nothing pending, `aclose()` returns at once (well under the save wait);
