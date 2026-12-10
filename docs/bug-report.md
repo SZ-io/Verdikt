@@ -646,3 +646,7 @@ Bugs we found and how we fixed them.
   Found: build of #83 (save-hearings, half A), by `test_a_time_in_another_zone_is_saved_as_the_same_moment`. Fix at: the PR for #83.
   Problem: SQLite keeps no time zone and drops it without converting, so 12:00+02:00 was stored as 12:00 and read back as 12:00 UTC, two hours off. The runner always gives UTC, so no saved hearing was affected; Postgres converts correctly. Never released. Low.
   Fix: `row_from` converts `created_at` and `ended_at` to UTC before saving, and `load` treats a naive time as UTC.
+- [ ] **B135. The "Hearing not found" page says hearings are kept in memory only.**
+  Found: build of #83 (save-hearings, half B), stale-line search. Fix at: #84 (reopen and export).
+  Problem: `labels.py` (`not_found_body`) says "Hearings are kept in memory only, so it may have been dropped or lost when the site restarted." Since #83, an ended hearing is also saved when `DATABASE_URL` is set, so "in memory only" is no longer exact. What a visitor sees is still right (the page can't reopen a saved hearing yet), and #83 changes nothing on the pages, so the text stays until #84 makes the page reopen saved hearings. Low, words only.
+  Fix: in #84, when a saved hearing can be reopened, rewrite the not-found text (and the mockup's copy of it, `docs/design/hearing-page.html`), and regenerate the page-data fixture.

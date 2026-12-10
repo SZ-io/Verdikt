@@ -24,10 +24,22 @@ roadmap step that adds them.
 - The live site makes no model calls yet. No key is set on the hosting service before the
   limits of step 11 exist.
 
+### The database address
+
+- Saved hearings go to the database named by the `DATABASE_URL` environment variable, which can
+  hold a password. Like the key, it lives only on the server and is stored as a secret value.
+- It is never logged as given: a message shows it with the password hidden, and the password
+  is removed from any error text, tracebacks included (`src/verdikt/storage/db.py`). Tests check
+  this with a fake password.
+- A saved hearing never holds the key or the address: the row is built from the hearing alone.
+- Unset, nothing is saved. A database that can't be opened never stops the site
+  (`/healthz` says `"storage": "error"`).
+
 ### Cost
 
 - With no key, the app runs in demo mode: a fake client writes simulated answers offline, for
-  free. All tests and demo scripts run this way, and the tests clear any model settings first.
+  free. All tests and demo scripts run this way, and the tests clear any model and database
+  settings first.
 - Every model call must set `max_tokens`, and the hidden "thinking" is capped as well, so no
   single answer can grow without limit.
 - At most a few hearings run at once: `MAX_RUNNING_HEARINGS`, 3 by default. A start over the

@@ -288,7 +288,7 @@ const ROWS=[
  ['any other type','Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text.'],
  ['start reply','The hearing\'s id and its page URL only; the browser goes to that page.'],
  ['503 + Retry-After','The start page shows "Too busy" with the wait from Retry-After and a try-again button.'],
- ['404','"Hearing not found" page: hearings live in memory until step 9 adds saving.'],
+ ['404','"Hearing not found" page: the page reads hearings from memory; saved hearings are not reopened until #84.'],
  ['start refused (key set)','When an OpenRouter key is set, the start route refuses (demo mode only until step 11\'s limits). Not a mockup state: the live site runs without a key.']
 ];
 const st={view:'done',mode:'multi',filter:'all',play:null,live:{}};

@@ -430,7 +430,7 @@ forever),
 ## 7. Planned work and where it plugs in
 
 The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9. File names below
-are the ones CLAUDE.md already uses; they are planned, and the names may change.
+that are not built yet are the ones CLAUDE.md uses; they are planned, and the names may change.
 
 - **Step 10, the hearing page (live, in demo mode).** The routes, the live stream (section 4) and
   the hearing page at `/hearings/<id>` (section 8, #68), the start form on the home page

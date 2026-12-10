@@ -134,7 +134,7 @@ class HearingFailure(_Frozen):
 
 
 class HearingResult(_Frozen):
-    """Everything one hearing did. It converts to plain data and back (for saving, step 9).
+    """Everything one hearing did. It converts to plain data and back (saved by storage/).
 
     There is no overall verdict: each judge's ruling stays in its own speaker record, and the
     count is a plain descriptive count, only for a finished hearing.
