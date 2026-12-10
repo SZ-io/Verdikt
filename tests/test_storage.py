@@ -7,6 +7,7 @@ through its own C library, which the no_network fixture in conftest.py cannot bl
 
 import dataclasses
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
@@ -634,3 +635,78 @@ def test_load_says_it_is_for_the_tests_and_84():
 
     assert "tests" in doc
     assert "#84" in doc
+
+
+# --- Failed saves and secrets (storage spec) ---------------------------------------------------
+
+
+def storage_errors(caplog) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.name.startswith("verdikt.storage") and r.levelno >= 40]
+
+
+async def test_a_failed_save_is_logged_with_the_id_and_never_raised(store, database_url, caplog):
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE hearings"))
+    engine.dispose()
+    hearing = await finished_hearing()
+
+    store.save(hearing)  # does not raise
+
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
+    assert "could not be saved" in record.getMessage()
+
+
+async def test_saving_the_same_hearing_twice_is_a_logged_failure(store, database_url, caplog):
+    hearing = await finished_hearing()
+
+    store.save(hearing)
+    store.save(hearing)
+
+    assert len(rows(database_url)) == 1
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
+
+
+async def test_a_failed_saves_log_never_holds_the_password(database_url, monkeypatch, caplog):
+    raw = "postgresql://verdikt:" + FAKE_PASSWORD + "@db.example:5432/verdikt"
+    engine = make_engine(engine_url(database_url))
+    store = HearingStore(engine, raw)
+
+    def fail(ended):
+        raise RuntimeError(f"could not reach {raw} (password {FAKE_PASSWORD})")
+
+    monkeypatch.setattr("verdikt.storage.store.row_from", fail)
+    hearing = await finished_hearing()
+
+    store.save(hearing)
+
+    [record] = storage_errors(caplog)
+    assert FAKE_PASSWORD not in caplog.text
+    assert raw not in caplog.text
+    assert HIDDEN in record.getMessage()
+    assert FAKE_PASSWORD not in repr(store)
+    store.close()
+
+
+async def test_the_api_key_is_never_in_the_saved_row(store, database_url, monkeypatch):
+    fake_key = "sk-or-" + "fake-key-" + "9" * 12
+    monkeypatch.setenv("OPENROUTER_API_KEY", fake_key)
+    assert Settings(_env_file=None).openrouter_api_key.get_secret_value() == fake_key
+    hearings = await every_end_state()
+
+    for hearing in hearings:
+        store.save(hearing)
+
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        saved = connection.execute(text("SELECT * FROM hearings")).all()
+    engine.dispose()
+    assert len(saved) == 4
+    for row in saved:
+        for value in row:
+            assert fake_key not in str(value)
+    assert fake_key not in Path(database_url.removeprefix("sqlite:///")).read_bytes().decode(
+        "utf-8", errors="replace"
+    )

@@ -74,7 +74,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - a row with `storage_version` 2 raises a `ValueError` that names it;
   - `load` is reached only through `model_validate_json` (both parses are spied on once);
   - `load`'s docstring says it is for tests and #84.
-- [ ] 3.5 Failed saves and secrets, at store level. Verify with tests:
+- [x] 3.5 Failed saves and secrets, at store level. Verify with tests:
   - `save` on a store whose table was dropped logs one error with the hearing's id and does not raise;
   - a save that raises an error whose message holds the full raw URL with a fake password (built from parts) logs no line holding the password;
   - with a fake `OPENROUTER_API_KEY` in settings, a demo hearing's saved row, every column read back as text with plain SQL, does not hold the key.
