@@ -191,7 +191,7 @@ Wait for the owner's go-ahead.
   - "Not built yet".
 
   Fix the lines this change makes stale: `:274`, `:694`, `:768`, `:799`, `:853`, `:864`, `:927`, `:1106`. A restart still shows "not found" on the page until #84, so those lines say "saved, but not reopened yet", not "fixed". Verify: the section reads without code words, and `grep -n "step 9" docs/how-it-works.md` shows only accurate lines.
-- [ ] 6.5 The other stale lines:
+- [x] 6.5 The other stale lines:
   - `README.md:141` (also: `DATABASE_URL` in the run-locally and settings parts; storage in the cost and safety section if it fits);
   - CLAUDE.md's Layout line `db.py, models.py   persistence (planned)` becomes `storage/` with its three files;
   - `docs/intent.md:78`;
@@ -202,11 +202,11 @@ Wait for the owner's go-ahead.
 
   Then search all docs: `grep -rn "step 9\|planned\|db.py\|models.py\|in memory\|restart" README.md CLAUDE.md docs src --include=*.md --include=*.py`, and fix every line this PR makes stale (bug-report history and older verification files excepted). Verify: the search shows no stale line about saving.
 - [x] 6.6 Check Render's documented shutdown window before SIGKILL (Render docs). Write it in ADR 0011 next to the 20 s worst case. If it is under 25 s, lower `SAVE_WAIT_S` and say so. Verify: ADR 0011 names the window and its source.
-- [ ] 6.7 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has a "Fix at" step, and none is ticked before the review confirms it.
+- [x] 6.7 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has a "Fix at" step, and none is ticked before the review confirms it.
 
 ## 7. Verification
 
-- [ ] 7.1 Add a "Saving every ended hearing (#83, PR #<N>)" section to `docs/verification/step-9-saving.md`:
+- [x] 7.1 Add a "Saving every ended hearing (#83, PR #<N>)" section to `docs/verification/step-9-saving.md`:
   - the planning (decisions from #27, this change);
   - the table row for the PR, and the branch row with "Merge: see PR #<N>";
   - the checks at merge: pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged;
