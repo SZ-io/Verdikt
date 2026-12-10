@@ -915,3 +915,42 @@ async def test_the_api_key_is_never_saved_through_the_runner(store, database_url
     [row] = rows(database_url)
     assert row["id"] == hearing_id
     assert all(fake_key not in str(value) for value in row.values())
+
+
+# --- B136: a password with an unencoded "@" ----------------------------------------------------
+
+# postgresql://u:s3cr@tpw@127.0.0.1:9/db, built from parts (gitleaks). The password is "s3cr@tpw":
+# it ends at the LAST "@" before the host. make_url alone ends it at the first "@".
+AT_PASSWORD = "s3cr" + "@" + "tpw"
+AT_URL = "postgresql://u:" + AT_PASSWORD + "@127.0.0.1:9/db"
+AT_PIECES = ("s3cr", "tpw", AT_PASSWORD)
+
+
+def test_hidden_url_hides_a_password_with_an_at_sign():
+    shown = hidden_url(AT_URL)
+
+    assert shown == "postgresql://u:***@127.0.0.1:9/db"
+    assert not any(piece in shown for piece in AT_PIECES)
+
+
+def test_redact_hides_a_password_with_an_at_sign():
+    redacted = redact(f"failed for {AT_URL}; password {AT_PASSWORD}", AT_URL)
+
+    assert not any(piece in redacted for piece in AT_PIECES)
+
+
+def test_a_url_with_an_unencoded_at_sign_is_refused_by_name():
+    with pytest.raises(UnsupportedDatabase, match="%40") as refused:
+        engine_url(AT_URL)
+
+    assert not any(piece in str(refused.value) for piece in AT_PIECES)
+
+
+async def test_the_storage_error_line_holds_no_part_of_a_password_with_an_at_sign(caplog):
+    opened, state = await open_store(settings_with(AT_URL))  # refused before any connection
+
+    assert (opened, state) == (None, StorageState.ERROR)
+    [record] = storage_errors(caplog)
+    assert "STORAGE ERROR" in record.getMessage()
+    assert "postgresql://u:***@127.0.0.1:9/db" in record.getMessage()
+    assert not any(piece in caplog.text for piece in AT_PIECES)

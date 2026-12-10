@@ -7,7 +7,6 @@ The URL can hold a password, so it is never logged as given: hidden_url gives th
 appear in a message, and redact takes the URL and its password out of any error text.
 """
 
-import re
 from typing import Any
 from urllib.parse import quote, quote_plus
 
@@ -25,9 +24,6 @@ _SQLITE_NAMES = {"sqlite", "sqlite+pysqlite"}
 HIDDEN = "***"
 UNREADABLE_URL = "(a DATABASE_URL that could not be read)"
 
-# The password in anything shaped like scheme://user:password@host, for text make_url refuses.
-_PASSWORD_IN_TEXT = re.compile(r"//[^/:@\s]*:([^@\s]+)@")
-
 
 class UnsupportedDatabase(ValueError):
     """The URL names a database this app does not save to. The message holds no password."""
@@ -40,6 +36,11 @@ def engine_url(raw: str) -> URL:
     any other database, an explicit other Postgres driver, or an in-memory SQLite database
     (which would save nothing, and is a separate database in every thread).
     """
+    if _ats_after_scheme(raw) > 1:
+        # make_url would end the password at its first "@" and take the rest for the host (B136).
+        raise UnsupportedDatabase(
+            'DATABASE_URL has an unencoded "@" in its user name or password; write it as %40.'
+        )
     url = make_url(raw)
     if url.drivername in ("postgres", "postgresql"):
         # URL.set keeps the user, the password, host, port, database and query exactly.
@@ -80,27 +81,52 @@ def make_engine(url: URL) -> Engine:
     return create_engine(url, **engine_options(url))
 
 
+def _ats_after_scheme(raw: str) -> int:
+    _, sep, rest = raw.partition("//")
+    return rest.count("@") if sep else 0
+
+
+def _userinfo(raw: str) -> tuple[str, str, str | None, str] | None:
+    """(scheme with its ":", user, password or None, the rest after the host's "@"), split at
+    the LAST "@": a password ends there, even when it holds an unencoded "@" itself (B136).
+    Also reads text that is not quite a URL ("postgress//..."). None with no "//" or no "@"."""
+    scheme, sep, rest = raw.partition("//")
+    if not sep or "@" not in rest:
+        return None
+    userinfo, _, after = rest.rpartition("@")
+    user, colon, password = userinfo.partition(":")
+    return scheme, user, password if colon else None, after
+
+
 def hidden_url(raw: str) -> str:
     """The URL with its password hidden: the only form of it that may appear in a message."""
+    if _ats_after_scheme(raw) > 1:  # make_url would cut the password at its first "@" (B136)
+        scheme, user, password, after = _userinfo(raw)
+        shown = f":{HIDDEN}" if password is not None else ""
+        return f"{scheme}//{user}{shown}@{after}"
     try:
         return make_url(raw).render_as_string(hide_password=True)
     except Exception:
         return UNREADABLE_URL
 
 
-def _password(raw: str) -> str | None:
+def _passwords(raw: str) -> set[str]:
+    """Every reading of the URL's password: make_url's, and the one up to the last "@"."""
+    found = set()
     try:
-        return make_url(raw).password
+        found.add(make_url(raw).password)
     except Exception:
-        match = _PASSWORD_IN_TEXT.search(raw)
-        return match.group(1) if match else None
+        pass
+    parts = _userinfo(raw)
+    if parts:
+        found.add(parts[2])
+    return {password for password in found if password}
 
 
 def redact(text: str, raw: str) -> str:
     """The text with the raw URL, its password and the password's URL-quoted forms hidden."""
     secrets = {raw}
-    password = _password(raw)
-    if password:
+    for password in _passwords(raw):
         secrets |= {password, quote(password, safe=""), quote_plus(password)}
     # Longest first, so the whole URL goes before the password inside it.
     for secret in sorted(secrets, key=len, reverse=True):
