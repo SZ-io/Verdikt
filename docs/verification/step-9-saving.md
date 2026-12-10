@@ -112,7 +112,11 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   404 line; issue #83's wording.
 
 ### Review
-- Independent review of PR #87: to come.
+- Independent review of PR #87: three Low findings, B136 (a password with an unencoded "@"
+  partly logged), B137 (a shutdown test released its held save only after the assert) and B138
+  (this file did not say a Safari check was not needed). B133 and B134 confirmed fixed. B136,
+  B137 and B138 fixed in PR #87; a re-check is to come.
+- Safari check: not needed (no change to the pages in this PR).
 
 ### Open items carried forward
 - B133 (empty ruling counts saved as the JSON text `'null'`) and B134 (a time in another zone
