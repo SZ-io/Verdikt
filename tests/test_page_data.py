@@ -11,7 +11,14 @@ from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.labels import LABELS
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
-from verdikt.page import AVATARS_DIR, build_not_found_data, build_page_data, initials_for
+from verdikt.page import (
+    AVATARS_DIR,
+    build_message_data,
+    build_not_found_data,
+    build_page_data,
+    initials_for,
+    not_found_text,
+)
 from verdikt.page.avatars import find_avatar
 
 
@@ -130,12 +137,37 @@ def test_the_data_is_plain_json(data):
     assert json.loads(json.dumps(data)) == data
 
 
-def test_the_not_found_data():
-    assert build_not_found_data() == {
+def test_the_not_found_data_follows_the_storage_state():
+    # storage off or error: saved=False; storage on: saved=True (design D4, B135)
+    assert build_not_found_data(saved=False) == {
         "title": LABELS.not_found_title,
         "body": LABELS.not_found_body,
         "home_url": "/",
     }
+    assert build_not_found_data(saved=True) == {
+        "title": LABELS.not_found_title,
+        "body": LABELS.not_found_body_saved,
+        "home_url": "/",
+    }
+    assert not_found_text(saved=True) == LABELS.not_found_body_saved
+    assert not_found_text(saved=False) == LABELS.not_found_body
+
+
+def test_the_saved_not_found_text_does_not_say_memory():
+    assert "memory" not in LABELS.not_found_body_saved.lower()
+    assert "restart" not in LABELS.not_found_body_saved.lower()
+
+
+def test_the_in_memory_not_found_text_is_unchanged():
+    # A guard: with storage off the site says exactly what it said before #84.
+    assert LABELS.not_found_body == (
+        "No hearing with that id. Hearings are kept in memory only, so it may have been "
+        "dropped or lost when the site restarted."
+    )
+
+
+def test_the_message_data():
+    assert build_message_data("T", "B") == {"title": "T", "body": "B", "home_url": "/"}
 
 
 # --- Avatars and initials -----------------------------------------------------------------------
@@ -188,3 +220,8 @@ def test_no_avatar_folder_is_committed():
     # Added by the owner later; an empty folder would need a placeholder file the page-file
     # checks refuse. Delete this test when the first avatar is added.
     assert not AVATARS_DIR.exists()
+
+
+def test_the_export_url(data):
+    assert data["export_url"] == "/hearings/abc123/export.json"
+    assert data["words"]["export_link"] == LABELS.export_link

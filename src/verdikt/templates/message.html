@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{# A page with only a message: the not-found page, and the pages for a saved hearing that can't
+   be reopened (#84). The title and the text come from `data` (build_message_data). #}
+{% block title %}{{ data.title }} · {{ labels.site_name }}{% endblock %}
+
+{% block content %}
+  {% include "partials/empty_state.html" %}
+{% endblock %}

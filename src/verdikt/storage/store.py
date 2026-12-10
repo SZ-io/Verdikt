@@ -8,6 +8,9 @@ open_store, called once by the app's lifespan, decides the storage state: off (n
 DATABASE_URL), on (the table is there), or error (the database could not be opened; the app
 runs without saving).
 
+find, used by the routes to reopen a saved hearing (#84), never lets a database or validation
+error out untyped: it raises UnreadableHearing or StorageUnavailable, each logged once.
+
 Every message that holds error text goes through redact, so the database password never
 reaches a log line, not even inside a traceback.
 """
@@ -18,7 +21,7 @@ import traceback
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, RootModel
+from pydantic import BaseModel, ConfigDict, RootModel, ValidationError
 from sqlalchemy import Engine
 from sqlmodel import Session
 
@@ -40,6 +43,16 @@ class StorageState(StrEnum):
     ON = "on"  # saved
     OFF = "off"  # no DATABASE_URL: nothing is saved, as before saving existed
     ERROR = "error"  # DATABASE_URL is set, but the database could not be opened at startup
+
+
+class UnreadableHearing(Exception):
+    """A saved row that can't be read back: it fails validation, or has an unknown
+    storage_version. Reading it again will not help (the page answers 500)."""
+
+
+class StorageUnavailable(Exception):
+    """The database could not be read (it can't be reached, or the table is missing). It may
+    work again later (the page answers 503)."""
 
 
 class EventLog(RootModel[list[RunnerEvent]]):
@@ -147,10 +160,11 @@ class HearingStore:
     def load(self, hearing_id: str) -> SavedHearing | None:
         """The saved hearing, or None for an id that was never saved.
 
-        Only the tests use this for now; #84 (reopen and export) will. The events and the
-        result are read with model_validate_json, so a saved record that breaks a rule of the
-        records (for example a checked answer with both errors and an answer, B50) is refused
-        with a ValidationError. An unknown storage_version raises a ValueError.
+        The strict form: errors are raised as they are. The routes use find instead, which
+        wraps this. The events and the result are read with model_validate_json, so a saved
+        record that breaks a rule of the records (for example a checked answer with both errors
+        and an answer, B50) is refused with a ValidationError. An unknown storage_version, or a
+        state of running (B144: only ended hearings are saved), raises a ValueError.
         """
         with Session(self._engine) as session:
             row = session.get(HearingRow, hearing_id)
@@ -161,6 +175,8 @@ class HearingStore:
                 f"Hearing {hearing_id} was saved with storage version {row.storage_version}; "
                 f"this app reads version {STORAGE_VERSION}."
             )
+        if row.state == RunState.RUNNING:  # only ended hearings are saved (B144)
+            raise ValueError(f"Hearing {hearing_id} was saved as running, which no hearing is.")
         return SavedHearing(
             id=row.id,
             created_at=_utc(row.created_at),
@@ -181,6 +197,31 @@ class HearingStore:
             result=None if row.result is None else HearingResult.model_validate_json(row.result),
             storage_version=row.storage_version,
         )
+
+    def find(self, hearing_id: str) -> SavedHearing | None:
+        """The saved hearing, or None for an id that was never saved: load for the routes.
+
+        Never lets an error out untyped, so no caller needs the database libraries: a row that
+        fails validation or has an unknown storage_version raises UnreadableHearing, and any
+        other error (the database can't be reached, the table is missing) raises
+        StorageUnavailable. Each is logged once with the id, the password hidden.
+        """
+        try:
+            return self.load(hearing_id)
+        except (ValidationError, ValueError) as exc:
+            log.error(
+                "Saved hearing %s could not be read, so it can't be shown. %s",
+                hearing_id,
+                redact(_error_text(exc), self._raw_url),
+            )
+            raise UnreadableHearing(hearing_id) from None
+        except Exception as exc:
+            log.error(
+                "Saved hearing %s could not be loaded: the database could not be read. %s",
+                hearing_id,
+                redact(_error_text(exc), self._raw_url),
+            )
+            raise StorageUnavailable(hearing_id) from None
 
     def close(self) -> None:
         """Close the database connections. Safe to call more than once."""

@@ -150,6 +150,15 @@ def test_storage_sits_between_main_and_the_runner():
     assert "storage" not in graph["runner"]  # the runner hands over EndedHearing, unaware
 
 
+def test_reopen_joins_the_runner_and_the_store_and_the_runner_knows_neither():
+    graph = package_imports(our_sources())
+
+    assert {"runner", "storage"} <= graph["reopen"]  # memory first, then the store
+    assert "reopen" in graph["main"]  # the page, the stream (and the export) use it
+    assert "reopen" not in graph["runner"]
+    assert "reopen" not in graph["storage"]
+
+
 # --- The checks fail on bad examples, so a broken check cannot pass silently ---------------
 
 

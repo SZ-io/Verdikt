@@ -131,7 +131,8 @@ alike.
 | any other type | Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text. |
 | start reply | The hearing's id and its page URL only; the browser goes to that page. |
 | 503 with `Retry-After` | The start page shows "Too busy", with the wait from `Retry-After` and a try-again button. |
-| 404 | The "Hearing not found" page: the page reads hearings from memory, so a restart forgets them. Since #83 an ended hearing is saved (when `DATABASE_URL` is set), but not reopened yet (#84). |
+| 404 | The "Hearing not found" page. The page looks in memory first, then in the database when saving is on, so a saved hearing reopens after a restart (#84). The text follows the storage state: with saving on, "Check that the link is complete and correct"; with saving off, hearings are kept in memory only (B135). A saved hearing that can't be read gets "Hearing can't be shown" (500), and a database that can't be read "Saved hearings unavailable" (503). |
+| Download | Once the hearing has ended, "Download this hearing (JSON)" shows under the totals and downloads `/hearings/<id>/export.json` (#84). |
 | start refused (key set) | When an OpenRouter key is set, the start route refuses, so no credits are spent before step 11's limits. Not a mockup state: the live site runs without a key. |
 
 The engine and the runner do not change for this page.

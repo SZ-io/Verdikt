@@ -691,8 +691,8 @@ of the rulings.
 
 ### Not built yet
 
-- Reopening a saved hearing to read its answers, problems and warnings again (#84). They are
-  saved with the hearing when saving is turned on (see "Saving hearings"), but not reopened yet.
+- A page listing past hearings, to find one and read its answers again (#85). A saved hearing
+  can already be reopened from its own link, and downloaded (see "Saving hearings").
   (The hearing page shows the checked rulings and the count since step 10: see "Watching a
   hearing" below.)
 
@@ -797,8 +797,8 @@ picks another seed.
 
 ### Not built yet
 
-- Reopening a saved hearing (#84) and a page of past hearings (#85). Hearings are saved, but not
-  reopened yet (see "Saving hearings").
+- A page of past hearings (#85). Saved hearings already reopen from their own link (see
+  "Saving hearings").
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
 
@@ -853,8 +853,9 @@ not to the visitor.
 
 Running hearings are kept in the memory of one running copy of the app, so the site runs as
 exactly one copy. A restart stops every running hearing. Hearings that ended are saved when
-saving is turned on, but the site can't reopen them yet (#84), so after a restart an old link
-still says the hearing was not found. Why this was chosen is in decision record
+saving is turned on, and then an old link still works after a restart: the page is drawn
+again from the saved hearing (#84). Without saving, an old link says the hearing was not found.
+Why this was chosen is in decision record
 [0010](adr/0010-in-memory-hearing-runner.md); saving is in [0011](adr/0011-saving-hearings.md).
 
 ### Set up once, when the app starts
@@ -866,8 +867,6 @@ again, after the hearings have stopped and been saved.
 
 ### Not built yet
 
-- Reopening saved hearings, so a link still works after a restart (#84). Hearings are saved, but
-  not reopened yet.
 - Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
 
 ## Starting and following a hearing from the web (the routes and the live stream)
@@ -930,8 +929,9 @@ we replaced it with about 60 lines of our own that do the same job.
 
 When a new version of the site goes live, the old copy waits at most 10 seconds for open
 connections before it stops. A visitor watching a hearing at that moment is cut off without a
-"hearing stopped" event, and reconnecting finds nothing: the hearing is saved (when saving is
-turned on), but the site can't reopen it yet (#84). Without the limit, one open stream could hold up the release.
+"hearing stopped" event. When saving is turned on, the old copy saves the hearing as stopped,
+and the page's reconnect finds it in the database and shows that it stopped; without saving,
+reconnecting finds nothing. Without the limit, one open stream could hold up the release.
 A demo hearing on the live site takes about 14 seconds, so one started in the last few seconds
 before a new version goes live can be cut off this way.
 
@@ -1109,8 +1109,8 @@ the text arrives piece by piece, as on the live site.
 
 ### Not built yet
 
-- Reopening a hearing after the site restarts (#84). It is saved, but not reopened yet (see
-  "Saving hearings").
+- A page listing past hearings (#85). A saved hearing already reopens from its own link after
+  a restart (see "Saving hearings").
 
 ## Starting a hearing from the home page (the start form)
 
@@ -1174,9 +1174,9 @@ When a hearing ends, the app can save it to a **database**, so it is still there
 restarts. Everything is saved: the lineup's seed and mode, every event the page showed (every
 piece of text, every retry and switch), the full record with each argument and ruling, the
 tokens and cost, and a plain count of the rulings. Saving is the first half of being able to
-reopen a past hearing without running it again. The second half, reopening it on the site and
-downloading it, comes next (#84), then a page that lists past hearings (#85). Until then,
-hearings are saved, but not reopened yet.
+reopen a past hearing without running it again. The second half is built too (#84): a saved
+hearing reopens from its own link, and can be downloaded as a file. A page that lists past
+hearings comes next (#85).
 
 ### Turned on by one setting
 
@@ -1221,9 +1221,38 @@ saved hearing is read back, it goes through the same checks as any other record,
 row is refused instead of being shown wrong. Why it is built this way is in decision record
 [0011](adr/0011-saving-hearings.md).
 
+### Reopening a saved hearing
+
+A hearing's link keeps working after the site restarts. The site first looks for the hearing
+in its memory (a running hearing, or one of the last 20 that ended); if it is not there and
+saving is on, it looks in the database. A saved hearing opens on the same page as before: the
+page receives its saved events and draws itself exactly as it did live, ending with "Finished",
+"Hearing failed" or "Hearing stopped". Nothing is run again and no model is called. A reopened
+hearing is not put back into the memory, so the memory still holds at most 20 hearings.
+
+What a visitor sees for a link the site doesn't know depends on whether saving is on:
+
+- **saving on**: "No hearing with that id. Check that the link is complete and correct.";
+- **saving off** (or the database could not be opened at startup): "No hearing with that id.
+  Hearings are kept in memory only, so it may have been dropped or lost when the site
+  restarted.", as before.
+
+If a saved hearing's record is damaged, the page says "Hearing can't be shown" instead of
+guessing. If the database can't be reached right now, it says "Saved hearings unavailable" and
+asks the visitor to try again in a few minutes. Either way the site keeps working, and the
+server's log says which hearing, with the password hidden.
+
+### Downloading a hearing
+
+Once a hearing has ended, its page shows a link: "Download this hearing (JSON)". It gives one
+file with the hearing's id, how it ended, when it started and ended, every event exactly as the
+page received it, and the full record (empty for a crashed or stopped hearing). The file is the
+same whether the hearing comes from memory or from the database, and it holds no key and no
+database address. While the hearing is still running, the download is refused, because it is
+not finished yet.
+
 ### Not built yet
 
-- Reopening a saved hearing on the site, and downloading it as a file (#84).
 - A page listing past hearings (#85).
 - Connecting the live site to its Postgres database (after step 9).
 - Trying a failed save again: a hearing whose save failed is kept in memory only.

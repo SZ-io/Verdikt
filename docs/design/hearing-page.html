@@ -288,7 +288,9 @@ const ROWS=[
  ['any other type','Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text.'],
  ['start reply','The hearing\'s id and its page URL only; the browser goes to that page.'],
  ['503 + Retry-After','The start page shows "Too busy" with the wait from Retry-After and a try-again button.'],
- ['404','"Hearing not found" page: the page reads hearings from memory; saved hearings are not reopened until #84.'],
+ ['404','"Hearing not found" page: memory first, then the database when saving is on (#84). Its text follows the storage state: saving on says to check the link; saving off says hearings are kept in memory only.'],
+ ['500 / 503','A saved hearing whose record can\'t be read ("Hearing can\'t be shown", 500), or a database that can\'t be read right now ("Saved hearings unavailable", 503 + Retry-After). Same layout as the 404 page (#84).'],
+ ['export.json','Once the hearing has ended, a "Download this hearing (JSON)" link shows under the totals (#84).'],
  ['start refused (key set)','When an OpenRouter key is set, the start route refuses (demo mode only until step 11\'s limits). Not a mockup state: the live site runs without a key.']
 ];
 const st={view:'done',mode:'multi',filter:'all',play:null,live:{}};
@@ -393,7 +395,7 @@ function render(){
  const v=st.view;let h;
  if(v==='start')h=startView();
  else if(v==='busy')h=startView(`<div class="banner s" role="alert" style="margin-top:22px"><div><h3>Too busy</h3><p>The most hearings the site runs at once are already running. Try again in 30 seconds.</p><p class="note">The wait comes from the reply's Retry-After header; 30 is an example, never a fixed number (B101).</p><p style="margin-top:10px"><button class="ghost" type="button" data-go="start">Try again</button></p></div></div>`);
- else if(v==='missing')h=emptyView('Hearing not found','This hearing is no longer here. Until hearings are saved, they are kept in memory only and disappear when the site restarts.','<button class="go" type="button" data-go="start">Start a new hearing</button>');
+ else if(v==='missing')h=emptyView('Hearing not found','No hearing with that id. Hearings are kept in memory only, so it may have been dropped or lost when the site restarted. (With saving on, the text is: No hearing with that id. Check that the link is complete and correct.)','<button class="go" type="button" data-go="start">Start a new hearing</button>');
  else h=hearing(v,st.play?st.playX:preset(v));
  $('#main').innerHTML=h;
  if(st.play)document.querySelectorAll('.s-live .txt,.s-retry .txt').forEach(t=>t.scrollTop=t.scrollHeight);

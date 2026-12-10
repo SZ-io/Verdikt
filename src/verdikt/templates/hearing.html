@@ -40,6 +40,8 @@
 
   {% include "partials/count.html" %}
   <p class="totals" data-field="totals" hidden></p>
+  {# The export (#84): hidden until a final event; the page's script shows it. #}
+  <p class="export" data-field="export" hidden><a href="{{ data.export_url }}" download>{{ data.words.export_link }}</a></p>
 
   <p class="sr-only" data-field="announce" aria-live="polite"></p>
   <script type="application/json" id="page-data">{{ data | tojson }}</script>

@@ -82,6 +82,7 @@ export function setupPage(document, state) {
     count: field(document, "count"),
     countText: field(document, "count-text"),
     totals: field(document, "totals"),
+    exportLink: field(document, "export"),
     announce: field(document, "announce"),
     announced: 0,
     lastPage: null,
@@ -253,6 +254,7 @@ function writePage(page, view) {
   if (view.count) setText(page.countText, view.count.text);
   setText(page.totals, view.totalsText);
   show(page.totals, view.totalsText !== "");
+  show(page.exportLink, view.exportShown);
 }
 
 // New announcements go into the one live region one by one, each as its own line.

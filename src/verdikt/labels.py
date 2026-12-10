@@ -108,6 +108,9 @@ class Labels:
     count_not_given: str = "not given"
     totals: str = "Hearing total: {input} in · {output} out · {cost}"
 
+    # --- The export (#84): shown once the hearing has ended ---
+    export_link: str = "Download this hearing (JSON)"
+
     # --- Banners ---
     banner_failed_title: str = "The hearing failed"
     banner_failed_advocate: str = (
@@ -135,10 +138,28 @@ class Labels:
     announce_connection_lost: str = "Connection lost."
 
     # --- The not-found page (and the API's 404 message) ---
+    # Two texts, chosen by the storage state (#84, B135). With storage off or error, hearings
+    # live in memory only, so not_found_body says so. With storage on, every hearing that ends
+    # is saved and can be reopened, so not_found_body_saved says only that the id is unknown.
     not_found_title: str = "Hearing not found"
     not_found_body: str = (
         "No hearing with that id. Hearings are kept in memory only, so it may have been "
         "dropped or lost when the site restarted."
+    )
+    not_found_body_saved: str = (
+        "No hearing with that id. Check that the link is complete and correct."
+    )
+
+    # --- A saved hearing that can't be reopened (#84): the page and the API's message ---
+    # Unreadable: the saved record fails its checks (500). Unavailable: the database can't be
+    # read right now (503).
+    reopen_unreadable_title: str = "Hearing can't be shown"
+    reopen_unreadable_body: str = (
+        "This hearing was saved, but its record could not be read, so it can't be shown."
+    )
+    reopen_unavailable_title: str = "Saved hearings unavailable"
+    reopen_unavailable_body: str = (
+        "Saved hearings can't be reached right now. Try again in a few minutes."
     )
 
 

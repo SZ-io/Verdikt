@@ -70,6 +70,7 @@ def build_page_data(
     return {
         "hearing_id": hearing_id,
         "events_url": f"/hearings/{hearing_id}/events",
+        "export_url": f"/hearings/{hearing_id}/export.json",
         "demo": settings.demo_mode,
         "speakers": _speakers(case, labels, avatars_dir),
         "seats": [seat.value for seat in case.seats],
@@ -80,6 +81,19 @@ def build_page_data(
     }
 
 
-def build_not_found_data(*, labels: Labels = LABELS) -> dict[str, Any]:
-    """The not-found page's data: its heading, the explanation and the way home."""
-    return {"title": labels.not_found_title, "body": labels.not_found_body, "home_url": "/"}
+def build_message_data(title: str, body: str) -> dict[str, Any]:
+    """The data of a page with only a message (message.html): a heading, why, the way home."""
+    return {"title": title, "body": body, "home_url": "/"}
+
+
+def not_found_text(*, saved: bool, labels: Labels = LABELS) -> str:
+    """Why the id is unknown: saved is True when storage is on (every ended hearing is saved),
+    False when it is off or error (hearings live in memory only). The events and export
+    routes' 404 message is this same text, so the page and the API never differ."""
+    return labels.not_found_body_saved if saved else labels.not_found_body
+
+
+def build_not_found_data(*, saved: bool, labels: Labels = LABELS) -> dict[str, Any]:
+    """The not-found page's data: its heading, the explanation for the storage state, and the
+    way home."""
+    return build_message_data(labels.not_found_title, not_found_text(saved=saved, labels=labels))

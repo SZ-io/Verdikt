@@ -53,6 +53,8 @@ hearings is step 9, after the page. The step 8 survey for issue #53 set the rule
   *Note, 2026-12-10 (PR for #83):* ended hearings are now saved to a database when
   `DATABASE_URL` is set ([0011](0011-saving-hearings.md)). A restart still loses running
   hearings, and the site can't reopen a saved one until #84. Saved, but not reopened yet.
+  *Note, 2026-12-10 (PR for #84):* a saved hearing now reopens from its link after a restart
+  ([0011](0011-saving-hearings.md)'s note); running hearings are still lost.
 - Bad: one process limits how far the site can scale. More processes would need shared storage
   first.
 - Bad: Render's free instance sleeps after about 15 minutes with no incoming requests. Fake

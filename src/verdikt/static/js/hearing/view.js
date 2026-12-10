@@ -142,6 +142,7 @@ export function pageView(state) {
     connectionLost: state.connectionLost,
     count: countView(state, words),
     totalsText: totalsText(state, words),
+    exportShown: state.ended, // the download link (#84): only once a final event is applied
   };
 }
 

@@ -27,7 +27,8 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `answers/` | Reading an answer back against `outputs.py`, and the count of rulings | [Reading the answers back](how-it-works.md#reading-the-answers-back-checking-the-format) |
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app, and handing each ended hearing to a saver | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
-| `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save and load, and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
+| `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save, load and find (reopening, with typed errors), and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
+| `reopen.py` | Finding a hearing in memory first, then in the store, and building its JSON export (#84) | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
 | `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
@@ -41,6 +42,9 @@ browser (section 8).
 flowchart TD
   main["main.py"] --> runner["runner.py"]
   main --> storage["storage/"]
+  main --> reopen["reopen.py"]
+  reopen --> runner
+  reopen --> storage
   storage --> runner
   storage --> hearing
   storage --> prompts
@@ -78,12 +82,16 @@ Notes on the diagram:
   `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
   `case.py`.
 - `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`. Its
-  routes (`POST /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`) use only the
-  runner's public methods.
+  routes (`POST /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`,
+  `GET /hearings/{id}/export.json`) use only the runner's public methods, and reach saved
+  hearings only through `reopen.py`.
 - `storage/` imports `runner.py` (for `EndedHearing` and the event types), `hearing/` (for
   `HearingResult`), `prompts/` (for `PROMPT_VERSION`) and `config.py`. The runner never imports
   `storage/`: it defines what it hands over (`EndedHearing`, and the `HearingSaver` interface
-  with one `save` method), and `main.py` gives it the store. Only `main.py` imports `storage/`.
+  with one `save` method), and `main.py` gives it the store. `main.py` (the lifespan) and
+  `reopen.py` import `storage/`. `reopen.py` is the one module that knows both the runner and the
+  store: it asks the runner first and the store second, and never puts a saved hearing back into
+  the runner's memory. The runner imports neither.
 - `demos/` imports most parts; nothing imports `demos/`, so it is left out of the diagram.
 
 ### The rules that keep it this way
@@ -248,15 +256,22 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
   `SAVE_WAIT_S = 5` seconds for pending saves and logs the id of any still running.
 - **One process:** the Dockerfile runs uvicorn with no `--workers`, because a hearing lives in
   the memory of the process that started it. A restart loses every running hearing; ended ones
-  are saved when `DATABASE_URL` is set, but not reopened yet (#84).
+  are saved when `DATABASE_URL` is set, and reopen from the database after the restart (#84).
 - **Routes (`main.py`, [stream spec](../openspec/specs/stream/spec.md)):**
   `POST /hearings` takes `{"mode": …}` only (422 otherwise) and answers 201 with `{"id", "url"}`
   and `Location`; 503 with `Retry-After: 30` (`RETRY_AFTER_S`) for `RunnerBusy` and
   `RunnerClosed`; 403 while a key is set (`require_demo_mode`, until step 11). `GET
   /hearings/{id}/events` decides its status in the `open_stream` dependency, before any 200:
-  400 for a bad `Last-Event-ID` (at most 18 digits, B96), then 404 for an unknown id (`follow` raises at the call), then
-  204 for an ended hearing already read to the end. A reader opened there is closed on any early
-  exit.
+  400 for a bad `Last-Event-ID` (at most 18 digits, B96), before any lookup; then the lookup
+  (`reopen.find_hearing`: memory first, then the store when storage is on), with 404 for an
+  unknown id, 500 for a saved row that can't be read (`UnreadableHearing`) and 503 with
+  `Retry-After: 30` for a database that can't be read (`StorageUnavailable`); then 204 for an
+  ended hearing, in memory or saved, already read to the end. A saved hearing's reader is a
+  generator over its saved events, so it never waits. A reader opened there is closed on any
+  early exit. The 404 text follows the storage state: on gives `not_found_body_saved`, off or
+  error gives `not_found_body` (B135). `GET /hearings/{id}/export.json` uses the same lookup:
+  200 with `Content-Disposition: attachment; filename="verdikt-hearing-<id>.json"`, 409 while
+  the hearing runs, and the same 404, 500 and 503.
 - **The stream:** our own `EventStreamResponse`, not `fastapi.sse`, which in FastAPI 0.148 logged
   a `BrokenResourceError` traceback on every early disconnect (design D6 of the change). A reader
   task alone reads the follower, inside `aclosing`, and fills a queue; the body waits on the
@@ -344,8 +359,14 @@ ended hearing in the `hearings` table: `id`, `created_at` and `ended_at` (UTC), 
 `events` (text: a JSON array, each item exactly as the stream sent it), `result` (text: the
 `HearingResult` JSON, empty for a crashed or stopped hearing) and `storage_version` (1). Loading
 reads `events` and `result` with `model_validate_json`, so a saved record that breaks a rule of
-the records is refused. A demo hearing's row is about 95 kB. Nothing in the app loads a saved
-hearing yet (#84).
+the records is refused. A demo hearing's row is about 95 kB. The routes read a row through
+`HearingStore.find`, which turns a validation or version error into `UnreadableHearing` and any
+other error into `StorageUnavailable`, each logged once with the id and the password hidden.
+
+The export (`reopen.HearingExport`, #84) is not the row: it is `{id, state, created_at,
+ended_at, events, result}`, with `events` exactly as the stream sends them and `result` null for
+a crashed or stopped hearing. It is built from the runner's `snapshot` (the same `EndedHearing`
+a saver gets) or from the saved row, and the two are byte-equal.
 
 ## 6. Testing strategy
 
@@ -376,6 +397,12 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   connection: psycopg connects through its own C library, which the network block can't stop,
   so Postgres URLs are only parsed. Tests that hold a save on a thread release it themselves in
   a `finally`, because the event loop's teardown waits for worker threads.
+- **Restarts.** A restart in the reopen tests (#84) is a new, empty runner on the same SQLite
+  file: the stream tests' `serve` fixture put on the app again with the same store. One test
+  (`test_a_real_restart_reopens_a_saved_hearing`) runs two real app startups through the
+  lifespan instead. The fixture `reopened-finished-multi.json` is a hearing saved and read back
+  that way; the page's Node tests replay it to the same state as the live hearing. Postgres is
+  checked by hand, in Docker (step 9's verification).
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
@@ -437,9 +464,10 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
   (section 8, #76) and the speaker filter (section 8, #73) are built, with no change to the
   engine or the runner. Step 10 is done.
 - **Step 9, saving hearings.** Saving is built (#83): `storage/` (section 1), hooked into the
-  runner where a hearing ends (section 4), with the row in section 5. Still to come: reopening a
-  saved hearing and exporting it as JSON (#84, which also checks against a real Postgres), and
-  the past hearings page (#85). Until #84, a saved hearing is saved, but not reopened yet.
+  runner where a hearing ends (section 4), with the row in section 5. Reopening and the export
+  are built (#84): `reopen.py`, the page and stream routes falling back to the store, and
+  `GET /hearings/{id}/export.json` (section 4), checked once by hand against Postgres in Docker.
+  Still to come: the past hearings page (#85).
 - **Step 11, limits.** `budget.py` (planned, names may change): a per-hearing cost ceiling,
   checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
   a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or
@@ -452,17 +480,22 @@ filter from #73.
 
 - **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
   `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
-  page, thin like `index()`: it looks the id up in the runner, calls
-  `verdikt.page.build_page_data` and renders `hearing.html`. An unknown or dropped id gets
-  `not_found.html` with status 404 from inside that route, not from an app-wide handler, so the
-  API's 404s (`/hearings/{id}/events`, unknown paths) stay JSON.
+  page, thin like `index()`: it looks the id up with `reopen.find_hearing` (the runner, then the
+  store), calls `verdikt.page.build_page_data` and renders `hearing.html`, the same page for a
+  hearing in memory and a saved one. An unknown id gets `message.html` with status 404 and the
+  not-found text for the storage state; a saved hearing that can't be read gets `message.html`
+  with 500, and a database that can't be read gets it with 503 and `Retry-After: 30` (#84). These
+  are answered from inside that route, not from an app-wide handler, so the API's errors
+  (`/hearings/{id}/events`, `/hearings/{id}/export.json`, unknown paths) stay JSON.
 - **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
   and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
   for a wider page). `partials/` holds one file per page part: `case_header.html`,
   `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
   `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` (each page
   passes its own notice), `empty_state.html` and `start_form.html`. A page extends the base and includes partials: `index.html` is the home
-  page, `hearing.html` a hearing's page, `not_found.html` the not-found page.
+  page, `hearing.html` a hearing's page, `message.html` a page with only a message (not found,
+  or a saved hearing that can't be reopened). `hearing.html` holds the download link to the
+  export, hidden until the page's script applies a final event (`view.js`'s `exportShown`).
 - **Data in:** the home page gets `case` (from `case.py`), `labels` (`LABELS` from
   `labels.py`) and `data` from `build_start_data`: the two modes with their labels and hints,
   the default mode (from `HEARING_MODE`), the start URL (`/hearings`) and every word. It never

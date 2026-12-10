@@ -565,7 +565,20 @@ p {
   color: var(--color-muted);
 }
 
-/* The not-found page */
+.export {
+  font-size: var(--text-sm);
+}
+
+/* The download link (#84) is the one plain link on the site: brass, as "Show all", and the same
+   once visited, so no browser blue or purple (B145). The underline says it is a link; the
+   focus ring is the global one. */
+.export a,
+.export a:visited {
+  color: var(--color-brass);
+  text-decoration: underline;
+}
+
+/* The message pages: not found, and a saved hearing that can't be reopened (#84) */
 .empty-state {
   display: grid;
   gap: var(--space-4);

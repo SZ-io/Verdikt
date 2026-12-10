@@ -82,6 +82,7 @@
     "note_failed": "This speaker gave no answer, so the hearing could not go on.",
     "count_not_given": "not given",
     "totals": "Hearing total: {input} in · {output} out · {cost}",
+    "export_link": "Download this hearing (JSON)",
     "banner_failed_title": "The hearing failed",
     "banner_failed_advocate": "An advocate gave no argument, so the judges could not rule. No count is shown.",
     "banner_failed_auth": "The model service refused the key, so the hearing stopped.",
@@ -100,6 +101,11 @@
     "announce_stopped": "The hearing stopped.",
     "announce_connection_lost": "Connection lost.",
     "not_found_title": "Hearing not found",
-    "not_found_body": "No hearing with that id. Hearings are kept in memory only, so it may have been dropped or lost when the site restarted."
+    "not_found_body": "No hearing with that id. Hearings are kept in memory only, so it may have been dropped or lost when the site restarted.",
+    "not_found_body_saved": "No hearing with that id. Check that the link is complete and correct.",
+    "reopen_unreadable_title": "Hearing can't be shown",
+    "reopen_unreadable_body": "This hearing was saved, but its record could not be read, so it can't be shown.",
+    "reopen_unavailable_title": "Saved hearings unavailable",
+    "reopen_unavailable_body": "Saved hearings can't be reached right now. Try again in a few minutes."
   }
 }

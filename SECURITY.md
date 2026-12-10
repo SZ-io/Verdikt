@@ -32,6 +32,10 @@ roadmap step that adds them.
   is removed from any error text, tracebacks included (`src/verdikt/storage/db.py`). Tests check
   this with a fake password.
 - A saved hearing never holds the key or the address: the row is built from the hearing alone.
+- The JSON export of a hearing (`/hearings/<id>/export.json`) holds the same six fields from
+  memory or from the database, and never the key or the address (tested with fake ones). A
+  saved hearing that can't be read, or a database that can't be read, gets a plain 500 or 503
+  with no error details; the log line names the hearing, with the password hidden.
 - Unset, nothing is saved. A database that can't be opened never stops the site
   (`/healthz` says `"storage": "error"`).
 

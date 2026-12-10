@@ -15,6 +15,10 @@ measured on the wall clock, so it differs from run to run. Patching the clock in
 also drive asyncio's own loop clock (timeouts could fire wrongly), and a patched counter clock
 would change its numbers whenever a clock call is added anywhere.
 
+reopened-finished-multi.json is finished-multi's hearing saved to a SQLite file in a temporary
+folder and read back by a new, empty runner through verdikt.reopen: what a restarted app streams
+(#84). The page's Node tests check that it replays to the same page as the live hearing.
+
 page-data.json is the page data of a hearing's page (verdikt.page), so the Node tests use the
 real cast, headings and words. start-data.json is the home page's start data (#76), for the
 start form's Node tests (tests/js/start/).
@@ -22,9 +26,12 @@ start form's Node tests (tests/js/start/).
 
 import asyncio
 import json
+import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
+
+from pydantic import SecretStr
 
 from verdikt.case import CASE
 from verdikt.config import HearingMode, Settings
@@ -32,7 +39,9 @@ from verdikt.lineup import ModelCatalog, Pool, lineup_from_settings
 from verdikt.llm import FailureKind
 from verdikt.llm.fake import Answer, Fail, FakeClient, Hold, Reply
 from verdikt.page import build_page_data, build_start_data
+from verdikt.reopen import find_hearing
 from verdikt.runner import HearingRunner
+from verdikt.storage import StorageState, open_store
 
 FIXTURES_DIR = Path(__file__).parent / "data" / "events"
 LATENCY_S = 1.0
@@ -181,6 +190,31 @@ async def stopped() -> list[dict]:
     return await run_one(HearingMode.MULTI, 6, script, shut_down_once_the_others_have_ruled)
 
 
+async def reopened_finished_multi() -> list[dict]:
+    """finished-multi's hearing, saved, then reopened after a "restart": a new runner with an
+    empty memory, on the same SQLite file, so its events come from the store."""
+    with tempfile.TemporaryDirectory() as folder:
+        url = SecretStr(f"sqlite:///{folder}/hearings.db")
+        store, state = await open_store(fixed_settings().model_copy(update={"database_url": url}))
+        assert state is StorageState.ON
+        first = HearingRunner(FakeClient({}), fixed_settings(), ModelCatalog(), saver=store)
+        restarted = HearingRunner(FakeClient({}), fixed_settings(), ModelCatalog())
+        try:
+            async with asyncio.timeout(GUARD_S):
+                hearing_id = await first.start(mode=HearingMode.MULTI, seed=1)
+                async for _ in first.follow(hearing_id):
+                    pass
+                await first.aclose()  # waits for the save
+                found = await find_hearing(restarted, store, hearing_id)
+                assert found.saved is not None  # read from the store, not from memory
+                events = [event async for event in found.follow(0)]
+        finally:
+            await first.aclose()
+            await restarted.aclose()
+            store.close()
+    return fix_latencies([event.model_dump(mode="json") for event in events])
+
+
 SCENARIOS = {
     "finished-multi": finished_multi,
     "finished-single-repair": finished_single_repair,
@@ -188,6 +222,7 @@ SCENARIOS = {
     "advocate-failed": advocate_failed,
     "auth-failed": auth_failed,
     "stopped": stopped,
+    "reopened-finished-multi": reopened_finished_multi,
 }
 
 

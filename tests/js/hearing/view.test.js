@@ -220,3 +220,26 @@ test("announcements are not repeated when events are", () => {
   assert.deepEqual(state.announcements, once.announcements);
   assert.ok(once.announcements.some((a) => a.kind === "ruling_not_given"));
 });
+
+// --- The download link (#84): shown only once a final event is applied ----------------------
+
+test("the download link shows after each end: finished, failed and stopped", () => {
+  for (const name of ["finished-multi", "advocate-failed", "auth-failed", "stopped"]) {
+    assert.equal(pageView(replay(events(name))).exportShown, true, name);
+  }
+});
+
+test("the download link is hidden before each fixture's final event", () => {
+  for (const name of ["finished-multi", "advocate-failed", "stopped"]) {
+    assert.equal(pageView(replay(events(name).slice(0, -1))).exportShown, false, name);
+  }
+  assert.equal(pageView(initialState(pageData())).exportShown, false);
+});
+
+test("the download link stays hidden after a connection lost before the end", () => {
+  const state = replay(events("finished-multi").slice(0, 10));
+  streamClosed(state);
+
+  assert.equal(state.connectionLost, true);
+  assert.equal(pageView(state).exportShown, false);
+});

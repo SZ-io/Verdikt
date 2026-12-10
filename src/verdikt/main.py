@@ -7,14 +7,22 @@ live (step 10):
 - GET /hearings/{id} is the hearing's page (#68), drawn from verdikt.page's data. An unknown id
   gets an HTML not-found page from inside that route; every other 404 stays JSON.
 
+The page and the event stream find a hearing in memory first and then, when storage is on, in
+the store (verdikt.reopen, #84): a saved hearing reopens as an ended one. The not-found text
+follows the storage state (B135). A saved hearing that can't be read gets 500, and a database
+that can't be read gets 503 with Retry-After: HTML on the page, JSON on the stream.
+
 - POST /hearings with {"mode": "multi" | "single"} starts one and replies 201 with its id and
   the URL of its page.
 - GET /hearings/{id}/events sends its events as Server-Sent Events: each event's id is its
   index, its event name its type, and its data the event's JSON exactly as the runner holds it.
   A Last-Event-ID header picks up after the last event a browser got.
 
-Every status code of the stream (400, 404, 204) is decided in open_stream, before the stream's
-200 is sent. The runner and the engine do not change for this.
+Every status code of the stream (400, 404, 500, 503, 204) is decided in open_stream, before the
+stream's 200 is sent. The engine does not change for this.
+
+GET /hearings/{id}/export.json gives an ended hearing, in memory or saved, as a JSON download
+(verdikt.reopen.HearingExport): 409 while it runs, and 404, 500 or 503 as the stream gives them.
 
 GET /healthz answers 200 with the storage state: "on" (ended hearings are saved), "off" (no
 DATABASE_URL) or "error" (the database could not be opened at startup; nothing is saved).
@@ -45,19 +53,20 @@ from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
 from verdikt.page import (
     NoCacheStaticFiles,
+    build_message_data,
     build_not_found_data,
     build_page_data,
     build_start_data,
+    not_found_text,
 )
+from verdikt.reopen import FoundHearing, HearingNotFound, find_hearing
 from verdikt.runner import (
     HearingRunner,
     RunnerBusy,
     RunnerClosed,
     RunnerEvent,
-    RunState,
-    UnknownHearing,
 )
-from verdikt.storage import open_store
+from verdikt.storage import StorageState, StorageUnavailable, UnreadableHearing, open_store
 
 log = logging.getLogger(__name__)
 
@@ -72,8 +81,7 @@ DEMO_ONLY_MESSAGE = (
     "Hearings can only be started in demo mode until the step 11 limits are in place."
 )
 SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."
-# The same words as the hearing page's not-found page (labels.py), so the two never differ.
-NOT_FOUND_MESSAGE = LABELS.not_found_body
+EXPORT_RUNNING_MESSAGE = "The hearing is still running. It can be exported once it has ended."
 # A comment line sent after this many seconds without an event, so a proxy or browser does not
 # drop a quiet stream (a judge can think for minutes). Tests make it short.
 KEEPALIVE_S = 15.0
@@ -94,7 +102,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Settings are read here, never when the module is imported. One model client (the fake one
     when no key is set) and one model catalog serve every hearing (B11, B46). The store is
     opened here too (none when storage is off or the database can't be opened); the runner
-    hands it every hearing that ends.
+    hands it every hearing that ends, and the routes read saved hearings from it (#84).
     """
     settings = Settings()
     client = get_client(settings)
@@ -102,6 +110,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     runner = HearingRunner(client, settings, ModelCatalog(), saver=store)
     app.state.settings = settings
     app.state.runner = runner
+    app.state.store = store
     app.state.storage = storage
     try:
         yield
@@ -175,16 +184,59 @@ async def start_hearing(body: StartRequest, request: Request, response: Response
 # --- A hearing's page --------------------------------------------------------------------------
 
 
-@app.get("/hearings/{hearing_id}", response_class=HTMLResponse)
-def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
-    """The hearing's page: the cast from case.py, every card waiting; the page's scripts fill it
-    from the event stream. An unknown or dropped id gets the HTML not-found page, answered here
-    rather than by an app-wide handler, so the API's JSON 404s stay as they are."""
+def _storage_on(request: Request) -> bool:
+    """Whether ended hearings are saved in this run (decided at startup): it picks the
+    not-found text. Storage "error" counts as off: nothing is saved or read in this run."""
+    return request.app.state.storage is StorageState.ON
+
+
+async def _find(request: Request, hearing_id: str) -> FoundHearing:
+    """The hearing, from memory first, then from the store (none when storage is not on)."""
+    state = request.app.state
+    return await find_hearing(state.runner, state.store, hearing_id)
+
+
+async def find_for_api(request: Request, hearing_id: str) -> FoundHearing:
+    """The hearing, or the API's JSON error: 404 (not found), 500 (saved, but can't be read) or
+    503 with Retry-After (saved hearings can't be reached). The words are the pages' own."""
     try:
-        request.app.state.runner.status(hearing_id)
-    except UnknownHearing:
-        context = {"labels": LABELS, "data": build_not_found_data()}
-        return templates.TemplateResponse(request, "not_found.html", context, status_code=404)
+        return await _find(request, hearing_id)
+    except HearingNotFound:
+        raise HTTPException(404, not_found_text(saved=_storage_on(request))) from None
+    except UnreadableHearing:
+        raise HTTPException(500, LABELS.reopen_unreadable_body) from None
+    except StorageUnavailable:
+        headers = {"Retry-After": str(RETRY_AFTER_S)}
+        raise HTTPException(503, LABELS.reopen_unavailable_body, headers=headers) from None
+
+
+def _message_page(
+    request: Request, data: dict, status_code: int, headers: dict | None = None
+) -> HTMLResponse:
+    context = {"labels": LABELS, "data": data}
+    return templates.TemplateResponse(
+        request, "message.html", context, status_code=status_code, headers=headers
+    )
+
+
+@app.get("/hearings/{hearing_id}", response_class=HTMLResponse)
+async def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
+    """The hearing's page: the cast from case.py, every card waiting; the page's scripts fill it
+    from the event stream. The same page for a hearing in memory and a saved one.
+
+    An unknown id gets the HTML not-found page, and a saved hearing that can't be reopened gets
+    an HTML error page (500, or 503 with Retry-After). They are answered here rather than by an
+    app-wide handler, so the API's JSON errors stay as they are."""
+    try:
+        await _find(request, hearing_id)
+    except HearingNotFound:
+        return _message_page(request, build_not_found_data(saved=_storage_on(request)), 404)
+    except UnreadableHearing:
+        data = build_message_data(LABELS.reopen_unreadable_title, LABELS.reopen_unreadable_body)
+        return _message_page(request, data, 500)
+    except StorageUnavailable:
+        data = build_message_data(LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body)
+        return _message_page(request, data, 503, {"Retry-After": str(RETRY_AFTER_S)})
     data = build_page_data(hearing_id, request.app.state.settings)
     context = {"case": CASE, "labels": LABELS, "data": data}
     return templates.TemplateResponse(request, "hearing.html", context)
@@ -205,10 +257,12 @@ async def open_stream(
     request: Request,
     last_event_id: Annotated[str | None, Header()] = None,
 ) -> _Stream:
-    """Decide the reply before any stream starts: 400, then 404, then 204; else a reader.
+    """Decide the reply before any stream starts: 400, then 404, 500 or 503, then 204; else a
+    reader.
 
-    The header is checked before a reader is opened. Once one is open, any early exit (the
-    204, or an error) closes it; after this returns, the event stream owns it and closes it.
+    The header is checked before the hearing is looked up, in memory or in the store. Once a
+    reader is open, any early exit (the 204, or an error) closes it; after this returns, the
+    event stream owns it and closes it.
     """
     start = 0
     if last_event_id is not None:
@@ -216,17 +270,16 @@ async def open_stream(
             raise HTTPException(400, BAD_LAST_EVENT_ID_MESSAGE)
         start = int(last_event_id) + 1
 
-    runner: HearingRunner = request.app.state.runner
-    try:
-        events = runner.follow(hearing_id, start=start)  # looks the id up at once
-    except UnknownHearing:
-        raise HTTPException(404, NOT_FOUND_MESSAGE) from None
+    found = await find_for_api(request, hearing_id)
+    # No await between the lookup and here, so a hearing found in memory is still there.
+    events = found.follow(start)
 
     try:
         first = None
         # An ended hearing's reader never waits: it gives what is left and stops. Nothing left
         # means the browser already has every event, and 204 tells it to stop reconnecting.
-        if runner.status(hearing_id) is not RunState.RUNNING:
+        # A saved hearing is always ended.
+        if not found.running:
             first = await anext(events, None)
             if first is None:
                 raise HTTPException(204)
@@ -319,3 +372,30 @@ async def hearing_events(stream: Annotated[_Stream, Depends(open_stream)]) -> Ev
     """The hearing's events, then the stream ends. A client leaving closes the reader; the
     hearing keeps running."""
     return EventStreamResponse(stream)
+
+
+# --- Exporting a hearing -----------------------------------------------------------------------
+
+
+def export_filename(hearing_id: str) -> str:
+    return f"verdikt-hearing-{hearing_id}.json"
+
+
+@app.get(
+    "/hearings/{hearing_id}/export.json",
+    responses={200: {"description": "The ended hearing", "content": {"application/json": {}}}},
+)
+async def export_hearing(hearing_id: str, request: Request) -> Response:
+    """An ended hearing as a JSON download: id, state, created_at, ended_at, events and result,
+    the same whether it is read from memory or from the store. 409 while it runs; 404, 500 or
+    503 as the event stream answers them."""
+    found = await find_for_api(request, hearing_id)
+    export = found.export()  # no await since the lookup: a hearing in memory is still there
+    if export is None:
+        raise HTTPException(409, EXPORT_RUNNING_MESSAGE)
+    disposition = f'attachment; filename="{export_filename(export.id)}"'
+    return Response(
+        export.model_dump_json(),
+        media_type="application/json",
+        headers={"Content-Disposition": disposition},
+    )
