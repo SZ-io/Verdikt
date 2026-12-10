@@ -78,7 +78,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - `save` on a store whose table was dropped logs one error with the hearing's id and does not raise;
   - a save that raises an error whose message holds the full raw URL with a fake password (built from parts) logs no line holding the password;
   - with a fake `OPENROUTER_API_KEY` in settings, a demo hearing's saved row, every column read back as text with plain SQL, does not hold the key.
-- [ ] 3.6 `open_store(settings)` and `StorageState` (design D8). Verify with tests:
+- [x] 3.6 `open_store(settings)` and `StorageState` (design D8). Verify with tests:
   - no URL gives `(None, off)`, and no file appears in `tmp_path`;
   - a SQLite file in `tmp_path` gives `on` with an empty `hearings` table;
   - opening the same file again keeps a saved row;
@@ -87,6 +87,8 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - a monkeypatched `create_all` raising an error with the raw URL in its message logs the hidden URL and never the password.
 
   Also measure the size of one demo hearing's row (the length of `events` and `result`) and note it for the verification file (design, Risks).
+
+  Done, with the owner's addition: a malformed or unsupported URL (garbage text, a bad scheme, mysql, http, psycopg2, in-memory SQLite) gives `error` with one loud `STORAGE ERROR` line and no password, never a crash. Measured (seeds 1-3, fake client): about 470-500 events, `events` 66-70 kB and `result` 27-28 kB, so about 95 kB per demo row.
 - [ ] 3.7 Create `storage/__init__.py`, re-exporting `StorageState`, `HearingStore`, `SavedHearing` and `open_store`. Add the rule "only `storage/` imports sqlmodel or sqlalchemy" to `tests/test_architecture.py`, with a bad example that must fail. Verify:
   - `tests/test_packages.py` covers the storage package's re-exports;
   - the new rule passes, and fails on its bad example;

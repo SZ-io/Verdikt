@@ -710,3 +710,115 @@ async def test_the_api_key_is_never_in_the_saved_row(store, database_url, monkey
     assert fake_key not in Path(database_url.removeprefix("sqlite:///")).read_bytes().decode(
         "utf-8", errors="replace"
     )
+
+
+# --- The storage state at startup (storage spec: "The database setting decides the state") -----
+
+
+def settings_with(url: str | None) -> Settings:
+    return Settings(_env_file=None, database_url=url)
+
+
+async def test_no_url_means_off_and_nothing_is_created(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    opened, state = await open_store(settings_with(None))
+
+    assert (opened, state) == (None, StorageState.OFF)
+    assert list(tmp_path.iterdir()) == []
+
+
+async def test_an_empty_url_means_off(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "")
+
+    assert (await open_store(Settings(_env_file=None)))[1] is StorageState.OFF
+
+
+async def test_a_sqlite_file_means_on_with_an_empty_table(database_url, tmp_path):
+    opened, state = await open_store(settings_with(database_url))
+
+    assert state is StorageState.ON
+    assert (tmp_path / "hearings.db").exists()
+    assert rows(database_url) == []
+    opened.close()
+
+
+async def test_opening_again_keeps_saved_hearings(database_url):
+    first, _ = await open_store(settings_with(database_url))
+    hearing = await finished_hearing()
+    first.save(hearing)
+    first.close()
+
+    second, state = await open_store(settings_with(database_url))
+
+    assert state is StorageState.ON
+    assert second.load(hearing.id).result == hearing.result
+    second.close()
+
+
+async def test_a_database_that_cant_be_opened_means_error(tmp_path, caplog):
+    url = f"sqlite:///{tmp_path}/no-such-folder/hearings.db"
+
+    opened, state = await open_store(settings_with(url))
+
+    assert (opened, state) == (None, StorageState.ERROR)
+    [record] = storage_errors(caplog)
+    assert "STORAGE ERROR" in record.getMessage()
+    assert hidden_url(url) in record.getMessage()
+    assert "will NOT be saved" in record.getMessage()
+
+
+async def test_a_failed_start_never_logs_the_password(caplog):
+    url = "sqlite://verdikt:" + FAKE_PASSWORD + "@/hearings.db"  # SQLite refuses a password
+
+    opened, state = await open_store(settings_with(url))
+
+    assert (opened, state) == (None, StorageState.ERROR)
+    assert len(storage_errors(caplog)) == 1
+    assert FAKE_PASSWORD not in caplog.text
+
+
+async def test_an_error_holding_the_url_is_logged_with_the_password_hidden(monkeypatch, caplog):
+    # 127.0.0.1:9 (discard), so even if the patch below failed, nothing could reach a server.
+    url = "postgresql://verdikt:" + FAKE_PASSWORD + "@127.0.0.1:9/verdikt"
+    called = []
+
+    def refuse(engine):
+        called.append(engine)
+        raise RuntimeError(f"connection to {url} refused for password {FAKE_PASSWORD}")
+
+    monkeypatch.setattr("verdikt.storage.store._create_table", refuse)
+
+    opened, state = await open_store(settings_with(url))
+
+    assert called
+    assert (opened, state) == (None, StorageState.ERROR)
+    [record] = storage_errors(caplog)
+    assert "postgresql://verdikt:***@127.0.0.1:9/verdikt" in record.getMessage()
+    assert FAKE_PASSWORD not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "garbage text",
+        "postgress//verdikt:" + FAKE_PASSWORD + "@db.example/verdikt",
+        "mysql://verdikt:" + FAKE_PASSWORD + "@db.example/verdikt",
+        "http://verdikt:" + FAKE_PASSWORD + "@db.example/verdikt",
+        "postgresql+psycopg2://verdikt:" + FAKE_PASSWORD + "@db.example/verdikt",
+        "sqlite://",
+        "sqlite:///:memory:",
+    ],
+)
+async def test_a_malformed_or_unsupported_url_means_error_not_a_crash(url, caplog):
+    opened, state = await open_store(settings_with(url))  # never raises
+
+    assert (opened, state) == (None, StorageState.ERROR)
+    [record] = storage_errors(caplog)
+    assert record.levelno == logging.ERROR
+    assert "STORAGE ERROR" in record.getMessage()
+    assert FAKE_PASSWORD not in caplog.text
+
+
+async def test_the_state_values_are_the_healthz_words():
+    assert [state.value for state in StorageState] == ["on", "off", "error"]
