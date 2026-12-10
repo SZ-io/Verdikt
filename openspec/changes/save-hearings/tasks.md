@@ -42,7 +42,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
 
 ## 3. The table and the store (`storage/models.py`, `storage/store.py`)
 
-- [ ] 3.1 In `runner.py`, add only the types that are handed over (design D1): the frozen dataclass `EndedHearing` (id, state, created_at, ended_at, mode, seed, case_id, simulated, events as a tuple of `RunnerEvent`, result) and the Protocol `HearingSaver` with `save(ended) -> None`. The runner does not use them yet. Verify: every existing runner test passes unchanged, and `tests/test_architecture.py` passes.
+- [x] 3.1 In `runner.py`, add only the types that are handed over (design D1): the frozen dataclass `EndedHearing` (id, state, created_at, ended_at, mode, seed, case_id, simulated, events as a tuple of `RunnerEvent`, result) and the Protocol `HearingSaver` with `save(ended) -> None`. The runner does not use them yet. Verify: every existing runner test passes unchanged, and `tests/test_architecture.py` passes.
 - [ ] 3.2 Create `storage/models.py`: `HearingRow` (table `hearings`) with exactly the columns, types and nullability of design D2, and `STORAGE_VERSION = 1`. Verify with a test that inspects `HearingRow.__table__`:
   - the column names, in order;
   - each type (`BIGINT` for `seed`, `TEXT` for `events` and `result`, `JSON` for `ruling_counts`, time-zone `DateTime`s);

@@ -21,8 +21,9 @@ import uuid
 from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -65,6 +66,35 @@ class HearingStopped(BaseModel):
 
 
 RunnerEvent = Annotated[HearingEvent | HearingStopped, Field(discriminator="type")]
+
+
+@dataclass(frozen=True)
+class EndedHearing:
+    """What the runner hands to a saver when a hearing ends: everything it holds about it.
+
+    Built in the event loop, then read in a worker thread, so it holds only frozen values: the
+    events are a tuple of frozen models, and the result is frozen too.
+    """
+
+    id: str
+    state: RunState  # finished, failed, crashed or stopped; never running
+    created_at: datetime  # UTC, when start() created the hearing
+    ended_at: datetime  # UTC, when it ended
+    mode: HearingMode  # from the lineup, as in "hearing started"
+    seed: int  # from the lineup, as in "hearing started"
+    case_id: str
+    simulated: bool  # True in demo mode, when the fake client gives every answer
+    events: tuple[RunnerEvent, ...]
+    result: HearingResult | None  # None for a crashed or stopped hearing
+
+
+class HearingSaver(Protocol):
+    """Anything that can save an ended hearing. Called in a worker thread, once per hearing.
+
+    The runner imports nothing from the storage package: storage implements this.
+    """
+
+    def save(self, ended: EndedHearing) -> None: ...
 
 
 class RunnerBusy(Exception):
