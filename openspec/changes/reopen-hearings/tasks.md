@@ -168,7 +168,7 @@ Wait for the owner's go-ahead.
 
 ## 8. Open the PR
 
-- [ ] 8.1 Open the PR ("Closes #84") with CI green (test, docker, secrets). Verify: `gh pr checks` is all green, gitleaks included. The build stops here.
+- [x] 8.1 Open the PR ("Closes #84") with CI green (test, docker, secrets). Verify: `gh pr checks` is all green, gitleaks included. The build stops here.
 
 ## After the build (not build tasks)
 
