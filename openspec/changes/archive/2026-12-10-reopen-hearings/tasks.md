@@ -182,7 +182,7 @@ Wait for the owner's go-ahead.
 
 - [x] The independent fresh-session review runs in a separate session, with the review prompt in docs/status.md. Its findings go to docs/bug-report.md; B135 is ticked only after it confirms the fix. Done: the review confirmed B135 and found B143-B145; the re-check confirmed those three fixed.
 - [x] The owner checks the page locally in Safari. Done 2026-12-10 (step 9's verification).
-- [ ] The owner archives the change (`openspec archive reopen-hearings`) as the last commit.
+- [x] The owner archives the change (`openspec archive reopen-hearings`) as the last commit.
 
 ## Workflow follow-up
 
