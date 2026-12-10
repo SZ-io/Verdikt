@@ -102,17 +102,18 @@ src/verdikt/
   storage/       save every ended hearing to a database (optional: DATABASE_URL); only it imports sqlmodel/sqlalchemy
     db.py          the URL (postgres:// -> psycopg 3), the engine and its timeouts, hiding the password
     models.py      HearingRow, the one table (hearings), STORAGE_VERSION
-    store.py       HearingStore (save, load, close), the row of an ended hearing, open_store (off / on / error)
+    store.py       HearingStore (save, load, find, close), find's errors (UnreadableHearing, StorageUnavailable), the row of an ended hearing, open_store (off / on / error)
+  reopen.py      find a hearing in memory first, then in the store; its JSON export (HearingExport)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the store, the runner), routes and /healthz
   labels.py      the words on the pages (titles, headings, status texts); words only
   page/          the pages' data, built on the server (no routes; main.py renders it)
-    data.py        build_page_data: the cast, headings, count label, words, demo flag, events URL
+    data.py        build_page_data: the cast, headings, count label, words, demo flag, events and export URLs; the message pages' data (not found, by storage state)
     start.py       build_start_data: the home page's start form (modes, default mode, start URL, words)
     avatars.py     a speaker's avatar file (SVG before PNG) or the initials shown instead
     static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
-  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page
+  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page (message.html: not found, or a saved hearing that can't be reopened)
   static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js       the starting state, from the page data            (pure)
