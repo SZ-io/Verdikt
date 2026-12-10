@@ -180,10 +180,11 @@ Wait for the owner's go-ahead.
 
 ## After the build (not build tasks)
 
-- The independent fresh-session review runs in a separate session, with the review prompt in docs/status.md. Its findings go to docs/bug-report.md; B135 is ticked only after it confirms the fix.
-- The owner checks the page locally in Safari.
-- The owner archives the change (`openspec archive reopen-hearings`) as the last commit.
+- [x] The independent fresh-session review runs in a separate session, with the review prompt in docs/status.md. Its findings go to docs/bug-report.md; B135 is ticked only after it confirms the fix. Done: the review confirmed B135 and found B143-B145; the re-check confirmed those three fixed.
+- [x] The owner checks the page locally in Safari. Done 2026-12-10 (step 9's verification).
+- [ ] The owner archives the change (`openspec archive reopen-hearings`) as the last commit.
 
 ## Workflow follow-up
 
-- After merge: tick #84 in #27's checklist and in docs/status.md. Live check: on the live site (storage off until step 11), an unknown hearing still shows the in-memory text, and a finished demo hearing shows the download link and downloads.
+- [x] Tick #84 in #27's checklist and in docs/status.md (done before the archive, with the review and the Safari check passed).
+- After merge (not yet possible): live check on the live site (storage off until step 11): an unknown hearing still shows the in-memory text, and a finished demo hearing shows the download link and downloads.

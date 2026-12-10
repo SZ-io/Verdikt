@@ -191,7 +191,27 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   the storage-on text. Neither uvicorn log held an error line, and no file written during the
   check held the password. The container and its anonymous volume were removed
   (`docker rm -fv`); nothing else was removed.
-- Safari check: pending (the owner's local check, after the review).
+- Safari check: done by the owner on 2026-12-10, locally on `feat/reopen-hearings` with SQLite
+  saving on. The screenshots are kept by the owner (not in the repo).
+  - Screenshots, captioned by what each shows:
+    - `step6.png`, desktop: the reopened hearing after a server restart. The status line says
+      "Finished", with the chips "Mode: Multi-model" and "Seed 1172889014 · prompts v6"; the
+      speaker filter with "Everyone" pressed; the four argument cards (Jon Snow, Daenerys
+      Targaryen, Tyrion Lannister, Grey Worm), each "Done" with its fake model, its usage line
+      marked "simulated" and its argument text. The address bar, the rulings and the download
+      link are not in the picture.
+    - `step7.png`, the same hearing at 375 px in Responsive Design Mode: the demo notice, the
+      case header, "Finished" with the mode chip, the seed chip on the next line, the filter
+      buttons wrapping onto two rows ("Judges" on the second), and the top of Jon Snow's card
+      ("Done", "Model: fake/rep-model-1"). Nothing runs off the side.
+    - `step8.png`, storage on: the "Hearing not found" page with "No hearing with that id.
+      Check that the link is complete and correct." and the "Back to the case" button.
+    - `step9.png`, storage off: the "Hearing not found" page with "No hearing with that id.
+      Hearings are kept in memory only, so it may have been dropped or lost when the site
+      restarted." and the "Back to the case" button.
+  - The owner's report (no screenshot): the download link appeared after "Finished", and
+    clicking it downloaded `verdikt-hearing-<id>.json` with the six fields and state
+    `finished`, seed 1172889014 (the same seed `step6.png` shows).
 
 ### What changed
 - New `src/verdikt/reopen.py`: `find_hearing` (memory first, then the store in a worker thread),
@@ -225,16 +245,19 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   wording.
 
 ### Review
-- Independent review of PR #88: three findings, B143 (an id with a NUL byte gave 503 on Postgres
+- Independent review of PR #88: B135 confirmed fixed; three findings, B143 (an id with a NUL byte gave 503 on Postgres
   and an error line, instead of 404), B144 (a saved row edited to `running` was accepted) and
   B145 (the download link used the browser's default link colors). All three fixed in this PR,
   each with tests; the B143 tests were also run with the id check removed, and 7 of 8 failed.
-- Re-check: pending.
+- Re-check of PR #88: B143, B144 and B145 confirmed fixed and moved to "Fixed" in
+  docs/bug-report.md; for each, the reviewer removed the fix and exactly the new tests failed.
+  One nit, not a bug: `HearingStore.find`'s docstring still names only the validation and
+  version cases as unreadable, not the running state (B144's note).
+- Result: B135, B143, B144 and B145 fixed in PR #88, confirmed by the review and the re-check.
 
 ### Open items carried forward
-- B135 (the not-found page says hearings are kept in memory only): fixed in this PR, to be
-  ticked after the review confirms it.
-- B143, B144 and B145: fixed in this PR, still listed as open until the re-check confirms them.
+- B135, B143, B144 and B145: fixed in this PR and confirmed (moved to "Fixed" in
+  docs/bug-report.md).
 - Known limit (design.md): a hearing dropped from memory while its save is still being written
   is briefly not found.
 - B141 and B142: open, deferred by owner. B126: open, fix at step 11.
