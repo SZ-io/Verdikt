@@ -618,6 +618,19 @@ Bugs we found and how we fixed them.
   Fixed: PR #86.
   Note: confirmed by the re-check of PR #86 (the entry now attributes the site, the browser, "right away" and the file to the owner's report in issue #82, which says the same; the captions read "response headers reported by the owner as page.css's" and "the four filter buttons on a finished demo hearing", which is what the two screenshots show).
 
+- [x] **B133. An empty count of rulings would be saved as the JSON text 'null', not as an empty column.**
+  Found: build of #83 (save-hearings, half A), by `test_failed_crashed_and_stopped_have_no_count`. Fix at: the PR for #83.
+  Problem: SQLAlchemy's `JSON` column type writes Python `None` as the JSON value `null` unless told otherwise, so a failed, crashed or stopped hearing's `ruling_counts` would hold the text `'null'`. A later query such as `WHERE ruling_counts IS NULL` (#85's list) would miss them. Never released: caught before the first commit of the store. Low.
+  Fix: `JSON(none_as_null=True)` on `ruling_counts`, with the table test checking the flag.
+  Fixed: PR #87.
+  Note: confirmed by the review of PR #87. `ruling_counts` is `JSON(none_as_null=True)` (src/verdikt/storage/models.py); `test_failed_crashed_and_stopped_have_no_count` reads the rows with plain SQL (`rows()`, no column type), so the text `'null'` would fail its `is None`, and the table test checks the flag.
+- [x] **B134. A saved time given in another time zone would come back as a different moment.**
+  Found: build of #83 (save-hearings, half A), by `test_a_time_in_another_zone_is_saved_as_the_same_moment`. Fix at: the PR for #83.
+  Problem: SQLite keeps no time zone and drops it without converting, so 12:00+02:00 was stored as 12:00 and read back as 12:00 UTC, two hours off. The runner always gives UTC, so no saved hearing was affected; Postgres converts correctly. Never released. Low.
+  Fix: `row_from` converts `created_at` and `ended_at` to UTC before saving, and `load` treats a naive time as UTC.
+  Fixed: PR #87.
+  Note: confirmed by the review of PR #87. `row_from` converts both times with `_utc` before saving and `load` reads a naive time as UTC (src/verdikt/storage/store.py); the test saves 12:00+02:00 and gets the same moment back with a zero UTC offset; the runner round trip checks `utcoffset() == 0` for all four end states.
+
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
@@ -638,15 +651,19 @@ Bugs we found and how we fixed them.
   Found: survey for B125. Fix at: step 11.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
-- [ ] **B133. An empty count of rulings would be saved as the JSON text 'null', not as an empty column.**
-  Found: build of #83 (save-hearings, half A), by `test_failed_crashed_and_stopped_have_no_count`. Fix at: the PR for #83.
-  Problem: SQLAlchemy's `JSON` column type writes Python `None` as the JSON value `null` unless told otherwise, so a failed, crashed or stopped hearing's `ruling_counts` would hold the text `'null'`. A later query such as `WHERE ruling_counts IS NULL` (#85's list) would miss them. Never released: caught before the first commit of the store. Low.
-  Fix: `JSON(none_as_null=True)` on `ruling_counts`, with the table test checking the flag.
-- [ ] **B134. A saved time given in another time zone would come back as a different moment.**
-  Found: build of #83 (save-hearings, half A), by `test_a_time_in_another_zone_is_saved_as_the_same_moment`. Fix at: the PR for #83.
-  Problem: SQLite keeps no time zone and drops it without converting, so 12:00+02:00 was stored as 12:00 and read back as 12:00 UTC, two hours off. The runner always gives UTC, so no saved hearing was affected; Postgres converts correctly. Never released. Low.
-  Fix: `row_from` converts `created_at` and `ended_at` to UTC before saving, and `load` treats a naive time as UTC.
 - [ ] **B135. The "Hearing not found" page says hearings are kept in memory only.**
   Found: build of #83 (save-hearings, half B), stale-line search. Fix at: #84 (reopen and export).
   Problem: `labels.py` (`not_found_body`) says "Hearings are kept in memory only, so it may have been dropped or lost when the site restarted." Since #83, an ended hearing is also saved when `DATABASE_URL` is set, so "in memory only" is no longer exact. What a visitor sees is still right (the page can't reopen a saved hearing yet), and #83 changes nothing on the pages, so the text stays until #84 makes the page reopen saved hearings. Low, words only.
   Fix: in #84, when a saved hearing can be reopened, rewrite the not-found text (and the mockup's copy of it, `docs/design/hearing-page.html`), and regenerate the page-data fixture.
+- [ ] **B136. A database password with an unencoded "@" is partly written to the log.**
+  Found: review of PR #87. Fix at: the PR for #83, before merge (or #84).
+  Problem: `hidden_url` and `redact` (src/verdikt/storage/db.py:83-108) rely on `make_url`, which ends the password at the first "@". For `postgresql://u:s3cr@tpw@127.0.0.1:9/db` it reads the password as `s3cr` and the host as `tpw@127.0.0.1`, so the "STORAGE ERROR" line (src/verdikt/storage/store.py:211-216) shows `postgresql://u:***@tpw@127.0.0.1:9/db`: the rest of the password, `tpw`, is in the log. psycopg's own error text would name the same host. Checked in a scratch script; "/", "?" and "#" in a password are hidden correctly. A provider's URL percent-encodes such characters, so this needs a hand-written URL. Low (security).
+  Fix: when the text after "://" holds more than one "@" before the path, treat the URL as unreadable (log `UNREADABLE_URL`, redact everything between the first ":" after "://" and the last "@"), or refuse it in `engine_url` with a message that names only the scheme; add a test with an "@" in the password.
+- [ ] **B137. One shutdown test holds a save through shutdown without releasing it in a finally.**
+  Found: review of PR #87. Fix at: the PR for #83, before merge.
+  Problem: `test_shutdown_waits_for_saves_but_not_for_ever` (tests/test_runner.py:919-938) keeps `blocking_saver` held through `runner.aclose()` and releases it at line 933, after `assert took < ...`. The `blocking_saver` fixture's docstring (tests/test_runner.py:640-643) says such a test "must release it itself, in a finally", as `test_a_save_that_never_ends_does_not_hold_shutdown` does (line 900). If the assertion fails, the worker thread waits up to `HANG_GUARD_S` (10 s) during the loop's teardown and the hearing task stays stuck in `StubbornClient`. Low (tests).
+  Fix: wrap the `aclose()` call and the timing assertion in `try`/`finally` that sets `client.let_go` and `blocking_saver.release`.
+- [ ] **B138. Step 9's verification for PR #87 does not say a Safari check is not needed.**
+  Found: review of PR #87. Fix at: the PR for #83, before merge.
+  Problem: the PR #86 part of docs/verification/step-9-saving.md says "Safari check: not needed (no change to the pages in this PR)", but the PR #87 "Review" part (line 115) has only "Independent review of PR #87: to come." PR #87 changes no page, so the file should say the Safari check was not needed rather than leave it out. Low (docs only).
+  Fix: add "Safari check: not needed (no change to the pages in this PR)." under the PR #87 "Review" heading, with the review's result.
