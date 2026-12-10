@@ -9,6 +9,7 @@ import logging
 import re
 import threading
 import time
+from datetime import timedelta
 
 import pytest
 from pydantic import TypeAdapter
@@ -940,3 +941,66 @@ async def test_shutdown_waits_for_saves_but_not_for_ever(blocking_saver):
             await task
     await wait_for_saves(runner)
     assert blocking_saver.ids() == [hearing_id]
+
+
+# --- An ended hearing's record can be read by id (reopen-hearings, design D6) ------------------
+
+
+async def test_the_record_of_a_running_hearing_is_nothing(runners):
+    release = asyncio.Event()
+    s = settings()
+    runner = runners(held(every_model(s), release), s)
+    hearing_id = await runner.start(seed=1)
+    await asyncio.sleep(0.01)
+
+    assert runner.snapshot(hearing_id) is None
+    release.set()
+    await events_of(runner, hearing_id)
+    assert runner.snapshot(hearing_id) is not None
+
+
+async def test_the_record_after_the_end(runners):
+    runner = runners()
+    hearing_id = await runner.start(seed=3)
+    events = await events_of(runner, hearing_id)
+
+    record = runner.snapshot(hearing_id)
+
+    assert record.id == hearing_id
+    assert record.state is RunState.FINISHED
+    assert list(record.events) == events
+    assert record.result == runner.result(hearing_id)
+    assert record.ended_at.utcoffset() == timedelta(0)
+    assert record.ended_at >= record.created_at
+    assert runner.snapshot(hearing_id) == record  # the end time is recorded once, not per call
+
+
+async def test_the_record_read_is_the_record_the_store_got(runners):
+    saver = RecordingSaver()
+    runner = runners(saver=saver)
+    hearing_id = await runner.start(seed=4)
+    await events_of(runner, hearing_id)
+    await wait_for_saves(runner)
+
+    [saved] = saver.saved
+    assert runner.snapshot(hearing_id) == saved
+
+
+async def test_the_record_of_a_stopped_hearing():
+    release = asyncio.Event()
+    s = settings()
+    runner = make_runner(held(every_model(s), release), s)
+    hearing_id = await runner.start(seed=1)
+    await asyncio.sleep(0.01)
+
+    await runner.aclose()
+    record = runner.snapshot(hearing_id)
+
+    assert record.state is RunState.STOPPED
+    assert record.events[-1] == HearingStopped(reason="shutdown", message=SHUTDOWN_MESSAGE)
+    assert record.result is None
+
+
+def test_the_record_of_an_unknown_id_is_named():
+    with pytest.raises(UnknownHearing, match="nope"):
+        make_runner().snapshot("nope")

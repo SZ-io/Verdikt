@@ -18,7 +18,9 @@ Given a saver (the storage package, when DATABASE_URL is set), the runner hands 
 it exactly once, when it ends, in any of the four end states. The save runs in a worker thread,
 so it never makes a hearing or a reader wait, and shutdown waits at most SAVE_WAIT_S for the
 saves still pending (docs/adr/0011-saving-hearings.md). The memory of hearings is the same with
-or without a saver: a saved hearing is not reopened from the database yet (#84).
+or without a saver. The runner never reads the database: a saved hearing that has left its
+memory is reopened by verdikt.reopen, which asks the runner first and the store second (#84).
+snapshot gives an ended hearing as the same EndedHearing a saver gets, for the export.
 """
 
 import asyncio
@@ -128,6 +130,7 @@ class _Run:
     mode: HearingMode
     seed: int
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    ended_at: datetime | None = None  # UTC, set by HearingRunner._end
     state: RunState = RunState.RUNNING
     events: list[RunnerEvent] = field(default_factory=list)
     result: HearingResult | None = None
@@ -282,13 +285,22 @@ class HearingRunner:
         """
         if not run.end(state):
             return
+        run.ended_at = datetime.now(UTC)
         if self._saver is None:
             return
-        ended = EndedHearing(
+        ended = self._snapshot(run)
+        task = asyncio.create_task(self._save(ended), name=f"save-{run.id}")
+        self._saves[task] = run.id
+        task.add_done_callback(self._saves.pop)
+
+    def _snapshot(self, run: _Run) -> EndedHearing:
+        """The ended hearing as one frozen record: what the saver gets, and what snapshot gives
+        for the export, so the two always hold the same values."""
+        return EndedHearing(
             id=run.id,
             state=run.state,
             created_at=run.created_at,
-            ended_at=datetime.now(UTC),
+            ended_at=run.ended_at,
             mode=run.mode,
             seed=run.seed,
             case_id=self._case.charge_sheet.case_id,
@@ -299,9 +311,6 @@ class HearingRunner:
             events=tuple(run.events),  # final: add() refuses events once a hearing has ended
             result=run.result,
         )
-        task = asyncio.create_task(self._save(ended), name=f"save-{run.id}")
-        self._saves[task] = run.id
-        task.add_done_callback(self._saves.pop)
 
     async def _save(self, ended: EndedHearing) -> None:
         """Run the saver in a worker thread. A failure is logged and never raised (the storage
@@ -342,6 +351,14 @@ class HearingRunner:
 
     def status(self, hearing_id: str) -> RunState:
         return self._get(hearing_id).state
+
+    def snapshot(self, hearing_id: str) -> EndedHearing | None:
+        """The ended hearing's record, the same as a saver gets; None while it runs. Raises
+        UnknownHearing for an id this runner does not hold."""
+        run = self._get(hearing_id)
+        if not run.ended:
+            return None
+        return self._snapshot(run)
 
     def result(self, hearing_id: str) -> HearingResult | None:
         """The engine's record, once it has ended the hearing; None while running, or when the

@@ -25,7 +25,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - an error holding the full URL with a fake password logs no line holding the password.
 
   `tests/test_packages.py` covers the new re-exports.
-- [ ] 1.2 In `runner.py`, add `_Run.ended_at`, set in `_end`. Move the `EndedHearing` building into `_snapshot(run)`, and add `snapshot(id)` (design D6). Update the module docstring: saved hearings are reopened by `reopen.py`, not by the runner. Verify:
+- [x] 1.2 In `runner.py`, add `_Run.ended_at`, set in `_end`. Move the `EndedHearing` building into `_snapshot(run)`, and add `snapshot(id)` (design D6). Update the module docstring: saved hearings are reopened by `reopen.py`, not by the runner. Verify:
   - every existing runner test passes unchanged;
   - new tests in `tests/test_runner.py`, one per scenario of the runner delta: `None` while running, the record after the end, equal to what a recording store got, stopped, unknown id;
   - `tests/test_architecture.py`'s "storage not in graph['runner']" still passes.
