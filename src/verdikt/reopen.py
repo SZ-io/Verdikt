@@ -10,6 +10,7 @@ store's own errors (UnreadableHearing, StorageUnavailable) pass through to them 
 """
 
 import asyncio
+import re
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,6 +20,15 @@ from pydantic import BaseModel, ConfigDict
 from verdikt.hearing import HearingResult
 from verdikt.runner import EndedHearing, HearingRunner, RunnerEvent, RunState, UnknownHearing
 from verdikt.storage import HearingStore, SavedHearing
+
+# A hearing's id is the runner's uuid4().hex: exactly 32 lowercase hex characters. Any other id
+# can't name a hearing, so it is not found without asking the runner or the store (B143: an id
+# holding a NUL byte made Postgres refuse the query, which looked like a database fault).
+_HEARING_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def is_hearing_id(hearing_id: str) -> bool:
+    return _HEARING_ID.fullmatch(hearing_id) is not None
 
 
 class HearingNotFound(LookupError):
@@ -95,10 +105,13 @@ async def find_hearing(
 ) -> FoundHearing:
     """The hearing: from memory first, then from the store (in a worker thread, as saves run).
 
-    Raises HearingNotFound when neither holds it. The store's UnreadableHearing and
-    StorageUnavailable pass through. A hearing found in memory is returned without an await,
-    so the caller's next call on it sees the same runner state.
+    An id that is not 32 lowercase hex characters raises HearingNotFound at once: neither the
+    runner nor the store is asked (B143). Raises HearingNotFound when neither holds it. The
+    store's UnreadableHearing and StorageUnavailable pass through. A hearing found in memory is
+    returned without an await, so the caller's next call on it sees the same runner state.
     """
+    if not is_hearing_id(hearing_id):
+        raise HearingNotFound(hearing_id)
     try:
         runner.status(hearing_id)
     except UnknownHearing:

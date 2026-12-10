@@ -986,3 +986,67 @@ def test_a_real_restart_reopens_a_saved_hearing(tmp_path, monkeypatch):
     assert sse_events(after.content)[-1]["event"] == "hearing_finished"
     assert page_after.status_code == 200
     assert page_after.text == page_before.text
+
+
+# --- B143: an id that can't be a hearing's never reaches the runner or the store -----------------
+
+
+class RecordingStore:
+    """A store that only records the ids it is asked for (and saves nothing)."""
+
+    def __init__(self):
+        self.finds: list[str] = []
+
+    def find(self, hearing_id):
+        self.finds.append(hearing_id)
+        return None
+
+    def save(self, ended) -> None:
+        pass
+
+
+# Percent-encoded as a browser sends them: a NUL byte, too long, upper case, not hex, too short.
+JUNK_IDS = ["%00", "a%00b", "a" * 33, "A" * 32, "g" * 32, "does-not-exist", "0" * 31]
+
+
+@pytest.mark.parametrize("junk", JUNK_IDS)
+async def test_a_junk_id_is_404_without_asking_the_runner_or_the_store(serve, junk, monkeypatch):
+    recording = RecordingStore()
+    runner = serve(store=recording)
+    asked = []
+    monkeypatch.setattr(runner, "status", lambda i: asked.append(i))
+    monkeypatch.setattr(runner, "follow", lambda i, start=0: asked.append(i))
+    client = TestClient(app)  # no "with": the lifespan does not run, so serve's state stays
+
+    page = client.get(f"/hearings/{junk}")
+    events = client.get(f"/hearings/{junk}/events")
+    export = client.get(f"/hearings/{junk}/export.json")
+
+    assert page.status_code == 404 and page.headers["content-type"].startswith("text/html")
+    assert LABELS.not_found_body_saved in page.text
+    for reply in (events, export):
+        assert reply.status_code == 404
+        assert reply.headers["content-type"] == "application/json"
+        assert reply.json() == {"detail": LABELS.not_found_body_saved}
+    assert recording.finds == []
+    assert asked == []
+
+
+async def test_a_junk_id_keeps_the_last_event_id_400_first(serve):
+    recording = RecordingStore()
+    serve(store=recording)
+
+    status, _ = await stream_bytes("does-not-exist", "abc")
+
+    assert status == 400
+    assert recording.finds == []
+
+
+async def test_a_well_formed_unknown_id_still_asks_the_store(serve):
+    recording = RecordingStore()
+    serve(store=recording)
+
+    status, _ = await stream_bytes("0" * 32)
+
+    assert status == 404
+    assert recording.finds == ["0" * 32]
