@@ -224,7 +224,7 @@ Wait for the owner's go-ahead.
 
 ## 9. Archive
 
-- [ ] 9.1 Archive the OpenSpec change (`openspec archive save-hearings`) as the last commit: the new `storage` spec and the `runner` delta go into `openspec/specs/`. Verify: `openspec validate --specs --strict` passes, and `openspec/specs/storage/spec.md` has the Purpose from the delta.
+- [x] 9.1 Archive the OpenSpec change (`openspec archive save-hearings`) as the last commit: the new `storage` spec and the `runner` delta go into `openspec/specs/`. Verify: `openspec validate --specs --strict` passes, and `openspec/specs/storage/spec.md` has the Purpose from the delta.
 
 ## Workflow follow-up
 
