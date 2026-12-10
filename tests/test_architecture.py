@@ -90,6 +90,23 @@ def httpx_outside_llm(sources: dict[str, str]) -> list[str]:
     )
 
 
+DATABASE_LIBRARIES = ("sqlmodel", "sqlalchemy")
+
+
+def database_imports_outside_storage(sources: dict[str, str]) -> list[str]:
+    """The files outside storage/ that import sqlmodel or sqlalchemy."""
+    return sorted(
+        path
+        for path, source in sources.items()
+        if package_of(path) != "storage"
+        and any(
+            m == library or m.startswith(f"{library}.")
+            for m in imported_modules(path, source)
+            for library in DATABASE_LIBRARIES
+        )
+    )
+
+
 # --- The rules, on the real source ---------------------------------------------------------
 
 
@@ -116,6 +133,20 @@ def test_only_llm_imports_httpx():
 
     assert httpx_outside_llm(sources) == []
     assert "import httpx" in sources["llm/openrouter.py"]  # the check sees real imports
+
+
+def test_only_storage_imports_the_database_libraries():
+    sources = our_sources()
+
+    assert database_imports_outside_storage(sources) == []
+    assert "from sqlmodel import" in sources["storage/models.py"]  # the check sees real imports
+
+
+def test_storage_sits_between_main_and_the_runner():
+    graph = package_imports(our_sources())
+
+    assert "runner" in graph["storage"]
+    assert "storage" not in graph["runner"]  # the runner hands over EndedHearing, unaware
 
 
 # --- The checks fail on bad examples, so a broken check cannot pass silently ---------------
@@ -161,3 +192,14 @@ def test_the_httpx_check_finds_a_fake_import_outside_llm():
     }
 
     assert httpx_outside_llm(sources) == ["hearing/engine.py", "runner.py"]
+
+
+def test_the_database_check_finds_a_fake_import_outside_storage():
+    sources = {
+        "storage/db.py": "from sqlalchemy import create_engine\n",
+        "runner.py": "def save():\n    import sqlmodel\n",
+        "main.py": "from sqlalchemy.orm import Session\n",
+        "page/data.py": "import sqlalchemylike\n",  # a different module
+    }
+
+    assert database_imports_outside_storage(sources) == ["main.py", "runner.py"]

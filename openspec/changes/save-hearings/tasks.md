@@ -89,7 +89,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   Also measure the size of one demo hearing's row (the length of `events` and `result`) and note it for the verification file (design, Risks).
 
   Done, with the owner's addition: a malformed or unsupported URL (garbage text, a bad scheme, mysql, http, psycopg2, in-memory SQLite) gives `error` with one loud `STORAGE ERROR` line and no password, never a crash. Measured (seeds 1-3, fake client): about 470-500 events, `events` 66-70 kB and `result` 27-28 kB, so about 95 kB per demo row.
-- [ ] 3.7 Create `storage/__init__.py`, re-exporting `StorageState`, `HearingStore`, `SavedHearing` and `open_store`. Add the rule "only `storage/` imports sqlmodel or sqlalchemy" to `tests/test_architecture.py`, with a bad example that must fail. Verify:
+- [x] 3.7 Create `storage/__init__.py`, re-exporting `StorageState`, `HearingStore`, `SavedHearing` and `open_store`. Add the rule "only `storage/` imports sqlmodel or sqlalchemy" to `tests/test_architecture.py`, with a bad example that must fail. Verify:
   - `tests/test_packages.py` covers the storage package's re-exports;
   - the new rule passes, and fails on its bad example;
   - `find_cycle` finds no cycle (`main → storage → runner`).

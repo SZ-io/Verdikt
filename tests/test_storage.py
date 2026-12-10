@@ -43,16 +43,20 @@ from verdikt.runner import EndedHearing, HearingStopped, RunState
 from verdikt.storage import (
     HIDDEN,
     POSTGRES_DRIVER,
+    STORAGE_VERSION,
     TIMEOUT_S,
+    EventLog,
+    HearingRow,
+    HearingStore,
+    StorageState,
     UnsupportedDatabase,
     engine_options,
     engine_url,
     hidden_url,
     make_engine,
+    open_store,
     redact,
 )
-from verdikt.storage.models import STORAGE_VERSION, HearingRow
-from verdikt.storage.store import EventLog, HearingStore, StorageState, open_store
 
 ROOT = Path(__file__).parents[1]
 

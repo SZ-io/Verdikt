@@ -121,6 +121,38 @@ OLD_PUBLIC_NAMES = {
 }
 
 
+# Packages added after the split: every public name each one hands out.
+NEW_PUBLIC_NAMES = {
+    "verdikt.storage": [
+        "EventLog",
+        "HIDDEN",
+        "HearingRow",
+        "HearingStore",
+        "POSTGRES_DRIVER",
+        "STORAGE_VERSION",
+        "SavedHearing",
+        "StorageState",
+        "TIMEOUT_S",
+        "UnsupportedDatabase",
+        "engine_options",
+        "engine_url",
+        "hidden_url",
+        "make_engine",
+        "open_store",
+        "redact",
+        "row_from",
+    ],
+}
+
+
+@pytest.mark.parametrize("package", NEW_PUBLIC_NAMES)
+def test_every_public_name_of_a_new_package_imports_from_it(package):
+    module = importlib.import_module(package)
+
+    assert sorted(module.__all__) == sorted(NEW_PUBLIC_NAMES[package])
+    assert all(hasattr(module, name) for name in module.__all__)
+
+
 @pytest.mark.parametrize("package", OLD_PUBLIC_NAMES)
 def test_every_old_public_name_still_imports_from_its_package(package):
     module = importlib.import_module(package)
