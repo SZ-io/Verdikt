@@ -138,13 +138,13 @@ Wait for the owner's go-ahead.
   - with a short save wait and a save held for ever, `aclose()` returns within the wait plus 2 s, and a line with that id is logged;
   - with nothing pending, `aclose()` returns at once (well under the save wait);
   - the runner delta's "Shutdown waits for saves, but not for ever".
-- [ ] 5.2 In `main.py`:
+- [x] 5.2 In `main.py`:
   - the lifespan calls `open_store(settings)`, keeps `app.state.storage`, passes `saver=store`, and at shutdown closes the runner, then the store (`to_thread(store.close)`), then the client;
   - `/healthz` returns `{"status": "ok", "storage": ...}`;
   - update the module and lifespan docstrings.
 
   Verify: `uv run uvicorn verdikt.main:app` with no URL answers `/healthz` with `storage: off`, and with `DATABASE_URL=sqlite:///<tmp>/v.db` it answers `on`, and a demo hearing started with `POST /hearings` appears in the file after it ends.
-- [ ] 5.3 Update `tests/test_app.py`:
+- [x] 5.3 Update `tests/test_app.py`:
   - `test_healthz_reports_ok` and `test_pages_still_work_with_the_lifespan` expect `{"status": "ok", "storage": "off"}`;
   - add the three-state `/healthz` test (off, on, and error with a missing folder);
   - add "the store is closed after the runner and before the client" (extend the recording test's log);

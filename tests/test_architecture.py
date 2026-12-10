@@ -145,6 +145,7 @@ def test_only_storage_imports_the_database_libraries():
 def test_storage_sits_between_main_and_the_runner():
     graph = package_imports(our_sources())
 
+    assert "storage" in graph["main"]  # the lifespan opens the store
     assert "runner" in graph["storage"]
     assert "storage" not in graph["runner"]  # the runner hands over EndedHearing, unaware
 

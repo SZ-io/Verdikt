@@ -1,5 +1,8 @@
 import asyncio
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,9 +13,10 @@ from pydantic import ValidationError
 from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.lineup import ModelCatalog
-from verdikt.llm import FakeClient, OpenRouterClient
+from verdikt.llm import FakeClient, Hold, OpenRouterClient
 from verdikt.main import app
 from verdikt.runner import HearingRunner, RunnerClosed, RunState
+from verdikt.storage import HearingStore, open_store
 
 
 def get(path: str):
@@ -26,7 +30,7 @@ def test_healthz_reports_ok():
     response = get("/healthz")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "storage": "off"}
 
 
 def test_index_shows_the_charge_sheet():
@@ -141,6 +145,94 @@ def test_shutdown_closes_the_runner_then_the_client(monkeypatch):
         asyncio.run(runner.start(seed=1))
 
 
+def test_shutdown_closes_the_store_between_the_runner_and_the_client(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/hearings.db")
+    log = []
+    monkeypatch.setattr("verdikt.main.get_client", lambda settings: RecordingClient(log))
+    original_aclose, original_close = HearingRunner.aclose, HearingStore.close
+
+    async def noting_aclose(self):
+        await original_aclose(self)
+        log.append("runner closed")
+
+    def noting_close(self):
+        original_close(self)
+        log.append("store closed")
+
+    monkeypatch.setattr(HearingRunner, "aclose", noting_aclose)
+    monkeypatch.setattr(HearingStore, "close", noting_close)
+
+    with TestClient(app) as started:
+        assert started.get("/healthz").json()["storage"] == "on"
+
+    assert log == ["runner closed", "store closed", "client closed"]
+
+
+def healthz_with(monkeypatch, url: str | None) -> dict:
+    if url is not None:
+        monkeypatch.setenv("DATABASE_URL", url)
+    with TestClient(app) as started:
+        response = started.get("/healthz")
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_healthz_reports_each_storage_state(monkeypatch, tmp_path):
+    assert healthz_with(monkeypatch, None) == {"status": "ok", "storage": "off"}
+    assert healthz_with(monkeypatch, f"sqlite:///{tmp_path}/hearings.db") == {
+        "status": "ok",
+        "storage": "on",
+    }
+    assert healthz_with(monkeypatch, f"sqlite:///{tmp_path}/missing/hearings.db") == {
+        "status": "ok",
+        "storage": "error",
+    }
+
+
+def test_a_malformed_database_url_still_starts_the_app(monkeypatch):
+    assert healthz_with(monkeypatch, "junk-database-url-for-ci")["storage"] == "error"
+
+
+def test_the_app_stops_with_two_running_hearings_both_saved_as_stopped(monkeypatch, tmp_path):
+    url = f"sqlite:///{tmp_path}/hearings.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    release = asyncio.Event()
+    settings = Settings(_env_file=None)
+    models = [*settings.judge_models, *settings.representative_models]
+    monkeypatch.setattr(
+        "verdikt.main.get_client",
+        lambda s: FakeClient({model: [Hold(release)] * 2 for model in models}),
+    )
+
+    with TestClient(app) as started:
+        ids = [started.post("/hearings", json={"mode": "multi"}).json()["id"] for _ in range(2)]
+        assert all(app.state.runner.status(i) is RunState.RUNNING for i in ids)
+
+    # The app has stopped: read the file with a new store.
+    store, _ = asyncio.run(open_store(Settings(_env_file=None, database_url=url)))
+    for hearing_id in ids:
+        saved = store.load(hearing_id)
+        assert saved.state is RunState.STOPPED
+        assert saved.events[-1].reason == "shutdown"
+    store.close()
+
+
+def test_settings_are_read_only_at_startup():
+    """Importing the app with an unusable DATABASE_URL works: nothing reads settings at import.
+    A fresh interpreter, so every module is imported for the first time."""
+    env = {**os.environ, "DATABASE_URL": "junk-database-url-for-ci", "HEARING_MODE": "junk"}
+
+    done = subprocess.run(
+        [sys.executable, "-c", "import verdikt.main"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert done.returncode == 0, done.stderr
+
+
 def test_the_app_does_not_start_with_one_single_model(monkeypatch):
     # B87: two entries, but only one different model.
     monkeypatch.setenv("SINGLE_MODELS", '["a/x", "a/x"]')
@@ -153,7 +245,7 @@ def test_the_app_does_not_start_with_one_single_model(monkeypatch):
 def test_pages_still_work_with_the_lifespan():
     with TestClient(app) as started:
         assert started.get("/").status_code == 200
-        assert started.get("/healthz").json() == {"status": "ok"}
+        assert started.get("/healthz").json() == {"status": "ok", "storage": "off"}
 
 
 # --- DEMO_PACE_S: the demo pace (demo-pace) ---------------------------------------------------
