@@ -1,0 +1,219 @@
+"""Saving an ended hearing as one row, and reading it back.
+
+HearingStore is plain, synchronous code: the runner calls save in a worker thread
+(asyncio.to_thread), so a save never blocks a stream. A failed save is logged with the
+hearing's id and never raised, so it can never stop a hearing or the app.
+
+open_store, called once by the app's lifespan, decides the storage state: off (no
+DATABASE_URL), on (the table is there), or error (the database could not be opened; the app
+runs without saving).
+
+Every message that holds error text goes through redact, so the database password never
+reaches a log line, not even inside a traceback.
+"""
+
+import asyncio
+import logging
+import traceback
+from datetime import UTC, datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, RootModel
+from sqlalchemy import Engine
+from sqlmodel import Session
+
+from verdikt.config import HearingMode, Settings
+from verdikt.hearing import HearingResult, HearingStarted
+from verdikt.prompts import PROMPT_VERSION
+from verdikt.runner import EndedHearing, RunnerEvent, RunState
+from verdikt.storage.db import engine_url, hidden_url, make_engine, redact
+from verdikt.storage.models import STORAGE_VERSION, HearingRow
+
+log = logging.getLogger(__name__)
+
+NOT_GIVEN_KEY = "not given"  # the count's own wording, as the page shows it
+
+
+class StorageState(StrEnum):
+    """Whether ended hearings are saved in this run of the app. Decided once, at startup."""
+
+    ON = "on"  # saved
+    OFF = "off"  # no DATABASE_URL: nothing is saved, as before saving existed
+    ERROR = "error"  # DATABASE_URL is set, but the database could not be opened at startup
+
+
+class EventLog(RootModel[list[RunnerEvent]]):
+    """A hearing's events as one JSON array: each item exactly as the live stream sends it."""
+
+
+class SavedHearing(BaseModel):
+    """A saved hearing, read back: every column, with the events and the result parsed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    created_at: datetime  # UTC
+    ended_at: datetime  # UTC
+    state: RunState
+    mode: HearingMode
+    seed: int
+    prompt_version: str
+    case_id: str
+    simulated: bool
+    total_input_tokens: int | None
+    total_output_tokens: int | None
+    total_cost_usd: float | None
+    cost_complete: bool | None
+    ruling_counts: dict[str, int] | None
+    event_count: int
+    events: list[RunnerEvent]
+    result: HearingResult | None
+    storage_version: int
+
+
+def _prompt_version(ended: EndedHearing) -> str:
+    """From "hearing started"; a hearing cancelled before its first step has none, and then
+    the engine would have written the current PROMPT_VERSION."""
+    for event in ended.events:
+        if isinstance(event, HearingStarted):
+            return event.prompt_version
+    return PROMPT_VERSION
+
+
+def row_from(ended: EndedHearing) -> HearingRow:
+    """The row for an ended hearing. Reads only the hearing, never the settings, so no key or
+    URL can end up in it."""
+    result = ended.result
+    count = result.count if result else None
+    return HearingRow(
+        id=ended.id,
+        created_at=ended.created_at,
+        ended_at=ended.ended_at,
+        state=ended.state.value,
+        mode=HearingMode(ended.mode).value,
+        seed=ended.seed,
+        prompt_version=_prompt_version(ended),
+        case_id=ended.case_id,
+        simulated=ended.simulated,
+        total_input_tokens=result.total_input_tokens if result else None,
+        total_output_tokens=result.total_output_tokens if result else None,
+        total_cost_usd=result.total_cost_usd if result else None,
+        cost_complete=result.cost_complete if result else None,
+        ruling_counts={**count.counts, NOT_GIVEN_KEY: count.not_given} if count else None,
+        event_count=len(ended.events),
+        events=EventLog(list(ended.events)).model_dump_json(),
+        result=result.model_dump_json() if result else None,
+        storage_version=STORAGE_VERSION,
+    )
+
+
+def _utc(moment: datetime) -> datetime:
+    """SQLite keeps no time zone, so a time read back from it is naive: it was saved as UTC."""
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
+
+
+def _error_text(exc: BaseException) -> str:
+    return "".join(traceback.format_exception(exc)).rstrip()
+
+
+class HearingStore:
+    """Saves ended hearings to the database, and reads one back by id."""
+
+    def __init__(self, engine: Engine, raw_url: str):
+        self._engine = engine
+        self._raw_url = raw_url  # only to take it out of error messages (redact)
+
+    def __repr__(self) -> str:
+        return f"HearingStore({hidden_url(self._raw_url)})"
+
+    def save(self, ended: EndedHearing) -> None:
+        """Insert one row for the hearing. Never raises: a failure is logged with the id."""
+        try:
+            row = row_from(ended)
+            with Session(self._engine) as session:
+                session.add(row)
+                session.commit()
+        except Exception as exc:
+            log.error(
+                "Hearing %s could not be saved; it stays in memory only. %s",
+                ended.id,
+                redact(_error_text(exc), self._raw_url),
+            )
+
+    def load(self, hearing_id: str) -> SavedHearing | None:
+        """The saved hearing, or None for an id that was never saved.
+
+        Only the tests use this for now; #84 (reopen and export) will. The events and the
+        result are read with model_validate_json, so a saved record that breaks a rule of the
+        records (for example a checked answer with both errors and an answer, B50) is refused
+        with a ValidationError. An unknown storage_version raises a ValueError.
+        """
+        with Session(self._engine) as session:
+            row = session.get(HearingRow, hearing_id)
+        if row is None:
+            return None
+        if row.storage_version != STORAGE_VERSION:
+            raise ValueError(
+                f"Hearing {hearing_id} was saved with storage version {row.storage_version}; "
+                f"this app reads version {STORAGE_VERSION}."
+            )
+        return SavedHearing(
+            id=row.id,
+            created_at=_utc(row.created_at),
+            ended_at=_utc(row.ended_at),
+            state=RunState(row.state),
+            mode=HearingMode(row.mode),
+            seed=row.seed,
+            prompt_version=row.prompt_version,
+            case_id=row.case_id,
+            simulated=row.simulated,
+            total_input_tokens=row.total_input_tokens,
+            total_output_tokens=row.total_output_tokens,
+            total_cost_usd=row.total_cost_usd,
+            cost_complete=row.cost_complete,
+            ruling_counts=row.ruling_counts,
+            event_count=row.event_count,
+            events=EventLog.model_validate_json(row.events).root,
+            result=None if row.result is None else HearingResult.model_validate_json(row.result),
+            storage_version=row.storage_version,
+        )
+
+    def close(self) -> None:
+        """Close the database connections. Safe to call more than once."""
+        self._engine.dispose()
+
+
+def _create_table(engine: Engine) -> None:
+    HearingRow.metadata.create_all(engine, tables=[HearingRow.__table__])
+
+
+async def open_store(settings: Settings) -> tuple[HearingStore | None, StorageState]:
+    """Decide the storage state once, at startup, and open the store when it is on.
+
+    No DATABASE_URL: (None, off). The table created (or already there): (store, on). Anything
+    that goes wrong (a malformed or unsupported URL, a database that can't be reached, a
+    refused login): one loud error line with the password hidden, and (None, error), so the
+    app starts and runs without saving. Never raises an Exception.
+    """
+    if settings.database_url is None or not settings.database_url.get_secret_value():
+        log.info("Storage is off: DATABASE_URL is not set, so hearings are not saved.")
+        return None, StorageState.OFF
+    raw = settings.database_url.get_secret_value()
+    engine = None
+    try:
+        engine = make_engine(engine_url(raw))
+        await asyncio.to_thread(_create_table, engine)
+    except Exception as exc:
+        log.error(
+            "STORAGE ERROR: the database at %s could not be opened, so hearings will NOT be "
+            "saved until the app restarts with a working DATABASE_URL. %s",
+            hidden_url(raw),
+            redact(_error_text(exc), raw),
+        )
+        if engine is not None:
+            await asyncio.to_thread(engine.dispose)
+        return None, StorageState.ERROR
+    log.info("Storage is on: hearings are saved to %s.", hidden_url(raw))
+    return HearingStore(engine, raw), StorageState.ON

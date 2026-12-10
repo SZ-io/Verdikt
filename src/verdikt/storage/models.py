@@ -44,8 +44,11 @@ class HearingRow(SQLModel, table=True):
     total_cost_usd: float | None = Field(default=None, sa_column=Column(Float))
     cost_complete: bool | None = Field(default=None, sa_column=Column(Boolean))
     # {"JUSTIFIED": 2, "NOT JUSTIFIED": 1, "not given": 0}, from the result's count; empty
-    # when there is no count (a failed, crashed or stopped hearing).
-    ruling_counts: dict[str, int] | None = Field(default=None, sa_column=Column(JSON))
+    # when there is no count (a failed, crashed or stopped hearing). none_as_null: without it,
+    # SQLAlchemy saves None as the JSON text 'null', not SQL NULL.
+    ruling_counts: dict[str, int] | None = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True))
+    )
     event_count: int = Field(sa_column=Column(Integer, nullable=False))
     # A JSON array of every event, each exactly as the live stream sent it.
     events: str = Field(sa_column=Column(Text, nullable=False))

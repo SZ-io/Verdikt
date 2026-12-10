@@ -49,7 +49,7 @@ Tests use SQLite in `tmp_path` only. No test or doc holds a Postgres URL with a 
   - each nullable flag;
   - the primary key;
   - no column named after a verdict (from `JUDGE_FORMAT`'s choices, compared case-insensitively, underscores for spaces).
-- [ ] 3.3 Create `storage/store.py`:
+- [x] 3.3 Create `storage/store.py`:
   - `EventLog`;
   - `row_from(ended)`, with the sources of design D2, including the `prompt_version` fallback when there is no `hearing_started`;
   - `HearingStore` with `save`, `load` and `close`;

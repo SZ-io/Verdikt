@@ -5,18 +5,38 @@ Every test uses SQLite in tmp_path. No test makes a Postgres engine connect: psy
 through its own C library, which the no_network fixture in conftest.py cannot block.
 """
 
+import json
 import re
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
 import pytest
 from conftest import CLEARED_SETTINGS
 from pydantic import SecretStr
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    text,
+)
 from sqlalchemy.exc import ArgumentError
 
+from verdikt.case import CASE
 from verdikt.config import Settings
+from verdikt.hearing import HearingStarted, HearingStatus, run_hearing
+from verdikt.lineup import draw_lineup
+from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.outputs import JUDGE_FORMAT
+from verdikt.prompts import PROMPT_VERSION
+from verdikt.runner import EndedHearing, HearingStopped, RunState
 from verdikt.storage import (
     HIDDEN,
     POSTGRES_DRIVER,
@@ -29,6 +49,7 @@ from verdikt.storage import (
     redact,
 )
 from verdikt.storage.models import STORAGE_VERSION, HearingRow
+from verdikt.storage.store import StorageState, open_store
 
 ROOT = Path(__file__).parents[1]
 
@@ -238,6 +259,7 @@ def test_the_table_has_exactly_the_planned_columns():
         assert column.nullable is nullable, column.name
     assert [column.name for column in table.primary_key.columns] == ["id"]
     assert table.columns["id"].type.length == 32
+    assert table.columns["ruling_counts"].type.none_as_null is True  # SQL NULL, not 'null'
 
 
 def test_times_keep_their_time_zone_and_the_seed_is_a_bigint():
@@ -262,3 +284,212 @@ def test_no_column_is_named_after_a_verdict():
 def test_the_storage_version_starts_at_1():
     assert STORAGE_VERSION == 1
     assert HearingRow.model_fields["storage_version"].default == 1
+
+
+# --- Ended hearings from real offline runs -----------------------------------------------------
+
+ADVOCATES = [rep.key for rep in CASE.representatives]
+JUDGES = [judge.key for judge in CASE.judges]
+CREATED = datetime(2026, 12, 9, 10, 0, 0, tzinfo=UTC)
+ENDED = datetime(2026, 12, 9, 10, 0, 14, tzinfo=UTC)
+
+
+def multi_lineup(seed=1):
+    settings = Settings(_env_file=None)
+    return draw_lineup(CASE, settings.judge_models, settings.representative_models, seed=seed)
+
+
+async def engine_run(client=None, seed=1):
+    """The events and result of a real offline hearing, as the runner would hold them."""
+    lineup = multi_lineup(seed)
+    events = []
+    result = await run_hearing(client or FakeClient(), lineup, emit=events.append)
+    return lineup, events, result
+
+
+def ended(lineup, events, result, state, hearing_id=None) -> EndedHearing:
+    return EndedHearing(
+        id=hearing_id or uuid.uuid4().hex,
+        state=state,
+        created_at=CREATED,
+        ended_at=ENDED,
+        mode=lineup.mode,
+        seed=lineup.seed,
+        case_id=CASE.charge_sheet.case_id,
+        simulated=True,
+        events=tuple(events),
+        result=result,
+    )
+
+
+async def finished_hearing(seed=1) -> EndedHearing:
+    lineup, events, result = await engine_run(seed=seed)
+    assert result.status is HearingStatus.FINISHED
+    return ended(lineup, events, result, RunState.FINISHED)
+
+
+async def failed_hearing() -> EndedHearing:
+    lineup = multi_lineup()
+    client = FakeClient({lineup.model_for(ADVOCATES[0]): [Fail(FailureKind.AUTH, status=401)]})
+    lineup, events, result = await engine_run(client)
+    assert result.status is HearingStatus.FAILED
+    return ended(lineup, events, result, RunState.FAILED)
+
+
+async def cut_hearing(reason: str, keep: int = 3) -> EndedHearing:
+    """A crashed or stopped hearing: the first events of a real run, then the runner's final
+    event, and no result (as the runner keeps them)."""
+    lineup, events, _ = await engine_run()
+    state = RunState.CRASHED if reason == "crashed" else RunState.STOPPED
+    final = HearingStopped(reason=reason, message=f"{reason} in a test")
+    return ended(lineup, [*events[:keep], final], None, state)
+
+
+async def every_end_state() -> list[EndedHearing]:
+    return [
+        await finished_hearing(),
+        await failed_hearing(),
+        await cut_hearing("crashed"),
+        await cut_hearing("shutdown"),
+    ]
+
+
+@pytest.fixture
+def database_url(tmp_path) -> str:
+    return f"sqlite:///{tmp_path}/hearings.db"
+
+
+@pytest.fixture
+async def store(database_url):
+    opened, state = await open_store(Settings(_env_file=None, database_url=database_url))
+    assert state is StorageState.ON
+    yield opened
+    opened.close()
+
+
+def rows(database_url: str) -> list[dict]:
+    """Every saved row, read with plain SQL (not through the store)."""
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        found = [dict(row._mapping) for row in connection.execute(text("SELECT * FROM hearings"))]
+    engine.dispose()
+    return found
+
+
+# --- A row from an ended hearing (design D2, D3) -----------------------------------------------
+
+
+async def test_each_end_state_saves_one_row_with_its_state(store, database_url):
+    hearings = await every_end_state()
+
+    for hearing in hearings:
+        store.save(hearing)
+
+    saved = {row["id"]: row["state"] for row in rows(database_url)}
+    assert saved == {hearing.id: hearing.state.value for hearing in hearings}
+    assert sorted(saved.values()) == ["crashed", "failed", "finished", "stopped"]
+
+
+async def test_the_summary_of_a_finished_hearing(store, database_url):
+    hearing = await finished_hearing()
+    result = hearing.result
+
+    store.save(hearing)
+
+    [row] = rows(database_url)
+    assert row["mode"] == result.mode.value
+    assert row["seed"] == result.seed
+    assert row["prompt_version"] == result.prompt_version == PROMPT_VERSION
+    assert row["case_id"] == result.case_id
+    assert row["total_input_tokens"] == result.total_input_tokens
+    assert row["total_output_tokens"] == result.total_output_tokens
+    assert row["total_cost_usd"] == pytest.approx(result.total_cost_usd)
+    assert bool(row["cost_complete"]) is result.cost_complete
+    assert bool(row["simulated"]) is True
+    assert row["event_count"] == len(hearing.events)
+    assert row["storage_version"] == 1
+
+
+async def test_ruling_counts_follow_the_case_order_with_not_given(store):
+    hearing = await finished_hearing()
+    count = hearing.result.count
+
+    store.save(hearing)
+
+    counts = store.load(hearing.id).ruling_counts
+    assert list(counts) == [*count.counts, "not given"]
+    assert counts == {**count.counts, "not given": count.not_given}
+    assert sum(counts.values()) == len(JUDGES)
+
+
+async def test_failed_crashed_and_stopped_have_no_count(store, database_url):
+    hearings = [await failed_hearing(), await cut_hearing("crashed"), await cut_hearing("shutdown")]
+
+    for hearing in hearings:
+        store.save(hearing)
+
+    for row in rows(database_url):
+        assert row["ruling_counts"] is None
+
+
+async def test_a_failed_hearing_keeps_its_totals(store, database_url):
+    hearing = await failed_hearing()
+
+    store.save(hearing)
+
+    [row] = rows(database_url)
+    assert row["total_input_tokens"] == hearing.result.total_input_tokens
+    assert row["result"] is not None
+
+
+async def test_crashed_and_stopped_have_no_result_or_totals(store, database_url):
+    hearings = [await cut_hearing("crashed"), await cut_hearing("shutdown")]
+
+    for hearing in hearings:
+        store.save(hearing)
+
+    for row in rows(database_url):
+        for column in ("result", "total_input_tokens", "total_output_tokens", "total_cost_usd"):
+            assert row[column] is None, column
+        assert row["cost_complete"] is None
+        assert row["event_count"] == 4
+
+
+async def test_a_stopped_hearing_takes_its_summary_from_hearing_started(store, database_url):
+    hearing = await cut_hearing("shutdown")
+    started = hearing.events[0]
+
+    store.save(hearing)
+
+    [row] = rows(database_url)
+    assert isinstance(started, HearingStarted)
+    assert (row["mode"], row["seed"], row["prompt_version"]) == (
+        started.mode.value,
+        started.seed,
+        started.prompt_version,
+    )
+
+
+async def test_no_hearing_started_gives_the_current_prompt_version(store, database_url):
+    hearing = await cut_hearing("shutdown", keep=0)  # cancelled before its first step (B81)
+
+    store.save(hearing)
+
+    [row] = rows(database_url)
+    assert row["prompt_version"] == PROMPT_VERSION
+    assert row["event_count"] == 1
+
+
+async def test_events_are_saved_exactly_as_streamed(store, database_url):
+    hearings = await every_end_state()
+
+    for hearing in hearings:
+        store.save(hearing)
+
+    saved = {row["id"]: row["events"] for row in rows(database_url)}
+    for hearing in hearings:
+        items = json.loads(saved[hearing.id])
+        assert items == [json.loads(event.model_dump_json()) for event in hearing.events]
+        # Byte for byte: the same text the stream sends for each event (main.sse_bytes).
+        streamed = ",".join(event.model_dump_json() for event in hearing.events)
+        assert saved[hearing.id] == f"[{streamed}]"
