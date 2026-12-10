@@ -187,3 +187,24 @@ async def test_memory_comes_first_for_the_export(serve, store, monkeypatch):  # 
 
     assert reply.status == 200
     assert reads == []
+
+
+async def test_a_saved_hearing_edited_to_running_is_500_not_running(serve, store, store_url):  # noqa: F811
+    # B144: the page, the stream and the export all refuse it as unreadable.
+    runner = serve(store=store)
+    hearing_id, _ = await finished(runner)
+    await wait_for_saves(runner)
+    edit_rows(store_url, "UPDATE hearings SET state = 'running'")
+    serve(store=store)  # the restart
+
+    reply, body = await export(hearing_id)
+    async with Request("GET", f"/hearings/{hearing_id}") as page:
+        await page.body_bytes()
+    async with Request("GET", f"/hearings/{hearing_id}/events") as events:
+        events_body = await events.body_bytes()
+
+    assert reply.status == 500
+    assert json.loads(body) == {"detail": LABELS.reopen_unreadable_body}
+    assert page.status == 500
+    assert events.status == 500
+    assert json.loads(events_body) == {"detail": LABELS.reopen_unreadable_body}

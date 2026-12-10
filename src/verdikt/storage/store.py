@@ -163,8 +163,8 @@ class HearingStore:
         The strict form: errors are raised as they are. The routes use find instead, which
         wraps this. The events and the result are read with model_validate_json, so a saved
         record that breaks a rule of the records (for example a checked answer with both errors
-        and an answer, B50) is refused with a ValidationError. An unknown storage_version
-        raises a ValueError.
+        and an answer, B50) is refused with a ValidationError. An unknown storage_version, or a
+        state of running (B144: only ended hearings are saved), raises a ValueError.
         """
         with Session(self._engine) as session:
             row = session.get(HearingRow, hearing_id)
@@ -175,6 +175,8 @@ class HearingStore:
                 f"Hearing {hearing_id} was saved with storage version {row.storage_version}; "
                 f"this app reads version {STORAGE_VERSION}."
             )
+        if row.state == RunState.RUNNING:  # only ended hearings are saved (B144)
+            raise ValueError(f"Hearing {hearing_id} was saved as running, which no hearing is.")
         return SavedHearing(
             id=row.id,
             created_at=_utc(row.created_at),

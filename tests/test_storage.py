@@ -1145,3 +1145,18 @@ async def test_the_storage_error_line_holds_no_query_password(base, tmp_path, ca
     [record] = storage_errors(caplog)
     assert "STORAGE ERROR" in record.getMessage()
     assert_no_query_password(caplog.text)
+
+
+async def test_find_of_a_row_saved_as_running_is_unreadable(store, database_url, caplog):
+    # B144: only ended hearings are saved, so a running state means a damaged row.
+    hearing = await finished_hearing()
+    store.save(hearing)
+    edit_rows(database_url, "UPDATE hearings SET state = 'running'")
+
+    with pytest.raises(ValueError, match="running"):
+        store.load(hearing.id)
+    with pytest.raises(UnreadableHearing):
+        store.find(hearing.id)
+
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
