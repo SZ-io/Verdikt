@@ -1170,3 +1170,26 @@ def test_the_status_line_check_catches_bad_samples():
     assert status_line_problems(beside, tokens) == [
         "on a phone the status text does not take the first row"
     ]
+
+
+ROLE_LINE = ".chat .role"
+
+
+def role_line_problems(css: str) -> list[str]:
+    """A bubble's role line keeps two lines at every width (#95), so every bubble's head is the
+    same height whether its line wraps or not."""
+    if rules_in(css, None).get(ROLE_LINE, {}).get("min-height") != TWO_LINES:
+        return ["a bubble's role line does not keep two lines"]
+    return []
+
+
+def test_a_bubbles_role_line_keeps_two_lines():
+    assert role_line_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_role_line_check_catches_bad_samples():
+    good = f"{ROLE_LINE} {{ min-height: {TWO_LINES}; line-height: var(--leading-snug); }}"
+    assert role_line_problems(good) == []
+    assert role_line_problems(good.replace(TWO_LINES, "var(--one-line)")) != []
+    assert role_line_problems(f"@media {PHONE} {{ {good} }}") != []  # at every width
+    assert role_line_problems(good.replace(ROLE_LINE, ".role")) != []

@@ -395,7 +395,10 @@ p {
   gap: var(--space-1);
 }
 
+/* The role line keeps two lines at every width (#95), whether it wraps or not, so every bubble's
+   head is the same height. */
 .chat .role {
+  min-height: calc(2 * var(--one-line));
   line-height: var(--leading-snug);
 }
 
