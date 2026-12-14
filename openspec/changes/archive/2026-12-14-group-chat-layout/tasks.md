@@ -157,4 +157,4 @@ Wait for the owner's go-ahead.
 - [x] The independent fresh-session review runs in a separate session; its findings go to docs/bug-report.md. (Done: NOT READY only because of B151, fixed in 8.3; B152 deferred by owner.)
 - [x] The owner checks the hearing page in Safari (desktop and phone width, each filter, a reopened hearing, reduced motion). (Done: the owner's check and what it covered are recorded in `docs/verification/ui-polish.md`.)
 - [x] Tick the first item of #91's checklist and docs/status.md.
-- [ ] The owner archives the change (`openspec archive group-chat-layout`) as the last commit.
+- [x] The owner archives the change (`openspec archive group-chat-layout`) as the last commit.
