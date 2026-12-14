@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
 {% block content %}
+  {# The way to the Characters page (#93): first, above the case header, with a row of portraits. #}
+  {% with card = {"title": labels.characters_card_title, "text": labels.characters_card_text, "url": "/characters", "button": labels.characters_card_button, "portraits": speakers, "seats": seats} %}{% include "partials/entry_card.html" %}{% endwith %}
   {% include "partials/case_header.html" %}
   {% include "partials/charge_sheet.html" %}
   {% include "partials/start_form.html" %}
