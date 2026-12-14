@@ -361,6 +361,27 @@ p {
   translate: 50% 0;
 }
 
+/* A bubble's head and text (#90), advocates only: the name and the side/role line read as one
+   block; the model and usage lines sit together; the spoken text starts on the same edge as
+   the head and the model line, with no extra inset, so a line holds more words. */
+.chat .who {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.chat .role {
+  line-height: var(--leading-snug);
+}
+
+.chat .meta + .meta {
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+.chat .text-box,
+.chat .text-area > .typing {
+  padding-inline: 0;
+}
+
 .card-head {
   display: flex;
   gap: var(--space-3);
@@ -979,6 +1000,11 @@ p {
 
   .card-head .pill {
     margin-left: calc(var(--avatar-size) + var(--space-3));
+  }
+
+  /* A bubble on a phone keeps its lean and tail; a narrower inside gives its text the room. */
+  .chat .card {
+    padding-inline: var(--space-3);
   }
 
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,

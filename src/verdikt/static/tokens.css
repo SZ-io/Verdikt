@@ -49,6 +49,7 @@
   --text-h1: clamp(2rem, 1.4rem + 2.6vw, 2.875rem);
   --leading: 1.6;
   --leading-tight: 1.15;
+  --leading-snug: 1.35; /* a bubble's side and role line (#90), when it wraps to two lines */
 
   /* Spacing */
   --space-1: 0.25rem;
