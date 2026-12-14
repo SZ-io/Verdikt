@@ -838,6 +838,8 @@ def typing_problems(css: str) -> list[str]:
     name = animation.split()[0] if animation else ""
     if not name or not re.search(rf"@keyframes\s+{re.escape(name)}\s*\{{", css):
         problems.append("the dots are not a keyframe animation")
+    if rules.get(".text-area:has(> .text-box[hidden])", {}).get("display") != "none":
+        problems.append("the wrapper stays when the box is hidden")  # B149
     return problems
 
 
@@ -851,9 +853,12 @@ def test_the_typing_check_catches_bad_samples():
         ".text-area > .text-box,\n.text-area > .typing { grid-area: 1 / 1; }\n"
         ".text-box { height: var(--box-height); }\n"
         ".typing::after { animation: dots 1s steps(1) infinite; }\n"
-        "@keyframes dots { 50% { opacity: 0; } }"
+        "@keyframes dots { 50% { opacity: 0; } }\n"
+        ".text-area:has(> .text-box[hidden]) { display: none; }"
     )
     assert typing_problems(good) == []
+    kept = good.replace(".text-area:has(> .text-box[hidden]) { display: none; }", "")
+    assert typing_problems(kept) == ["the wrapper stays when the box is hidden"]
     assert typing_problems(good.replace("display: grid", "display: block")) == [
         ".text-area is not a grid"
     ]

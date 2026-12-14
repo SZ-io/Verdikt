@@ -564,6 +564,12 @@ p {
   grid-area: 1 / 1;
 }
 
+/* Once a judge's full ruling replaces the text, the box is hidden: the wrapper goes too, or the
+   card would keep an empty grid item and one gap more than before the wrapper (B149). */
+.text-area:has(> .text-box[hidden]) {
+  display: none;
+}
+
 .typing {
   align-self: start;
   justify-self: start;

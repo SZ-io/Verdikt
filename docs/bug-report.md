@@ -727,3 +727,12 @@ Bugs we found and how we fixed them.
   Problem: `css_rules_in_media` (tests/test_hearing_page.py) entered only `@media` blocks by matching braces. Any other block ended at the first "}", which inside `@keyframes` is the end of its first step. So the next steps came out as rules, and the rule after the block got the selector `}\n.after` (checked in a scratch run). page.css has `@keyframes caret-blink` and `@keyframes typing-dots`, so `.show-more` and the rule after the caret's keyframes were invisible to any check that looks up a selector. No check looked them up yet, so no test passed wrongly. Low (tests only).
   Fix: skip any at-rule block whole by matching braces, entering only `@media`; a test of the helper with a `@keyframes` block before a rule.
   Fixed: the PR for #90.
+- [ ] **B148. The cards move down a few pixels when the mode and seed chips arrive.**
+  Found: build of the PR for #90 (browser checks). Fix at: a later UI polish PR (#91).
+  Problem: on the script's first events the status line grows when its mode and seed chips appear (25.6 to 32.4 px tall at 1280 px; 47 px of shift at 375 px, where it wraps), so everything below it, every card included, moves down once, before any argument text. Measured in headless Chrome on main's code and on this branch alike, so it predates #90. Low (one small jump at the start).
+  Fix: give the status line the chips' height from the start (keep their space, as `.keep-space` does for a card's usage line), with a browser check that no card moves from the first render to the end.
+- [ ] **B149. A judge's card is one gap taller once its full ruling shows.**
+  Found: build of the PR for #90 (browser checks, judges before and after). Fix at: the PR for #90.
+  Problem: Half A put the text box in a `.text-area` wrapper (for "typing"). When a judge's full ruling replaces the text, `render.js` hides the box, but the empty wrapper stayed in the card's grid, so the card kept one `--space-3` gap more than on main: each judge's card was 12 px taller (measured on the same saved hearing with main's code and this branch, at 1280 and 375 px). Low (look only).
+  Fix: `.text-area:has(> .text-box[hidden]) { display: none; }`, read by the typing CSS check with a bad sample.
+  Fixed: the PR for #90.
