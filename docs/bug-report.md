@@ -736,3 +736,8 @@ Bugs we found and how we fixed them.
   Problem: Half A put the text box in a `.text-area` wrapper (for "typing"). When a judge's full ruling replaces the text, `render.js` hides the box, but the empty wrapper stayed in the card's grid, so the card kept one `--space-3` gap more than on main: each judge's card was 12 px taller (measured on the same saved hearing with main's code and this branch, at 1280 and 375 px). Low (look only).
   Fix: `.text-area:has(> .text-box[hidden]) { display: none; }`, read by the typing CSS check with a bad sample.
   Fixed: the PR for #90.
+- [ ] **B150. On a phone an advocate's bubble grows when its speaker finishes.**
+  Found: build of the PR for #90 (browser checks, after the avatar moved outside the bubble). Fix at: the PR for #90.
+  Problem: with the avatar beside the bubble, the bubble's inside at 375 px is 227 px (273 px before). The demo usage line ("1,439 in · 197 out · $0.00 · 6.6 s · simulated") no longer fits on the one line `.keep-space` keeps for it, so when a speaker finishes the card grows by one line (20.8 px) and every card below it moves (62 px by the end, measured in headless Chrome in a 375 px iframe). At 1280 px nothing moves. Low (one jump per card on a phone).
+  Fix: on a phone the usage line in a bubble keeps two lines from the start (`.chat .meta.keep-space`, `min-height: calc(2 * var(--one-line))` in the 600 px query), read by a CSS check with a bad sample; re-measured in the browser: no card moves from the first render to the end.
+  Fixed: the PR for #90.

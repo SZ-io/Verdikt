@@ -768,6 +768,45 @@ def test_the_lane_check_catches_bad_samples():
     assert lane_problems(two_columns, tokens) == ["the judges are not three columns"]
 
 
+PHONE = "(max-width: 600px)"
+PHONE_USAGE = ".chat .meta.keep-space"
+
+
+def phone_bubble_problems(css: str) -> list[str]:
+    """On a phone (#90, B150) a bubble's avatar is the smaller token and its usage line keeps two
+    lines from the start, so the card never grows when its speaker finishes."""
+    phone: dict[str, dict[str, str]] = {}
+    for media, sels, body in css_rules_in_media(css):
+        if media == PHONE:
+            for s in sels:
+                phone.setdefault(s, {}).update(declared(body))
+    problems = []
+    if phone.get(BUBBLE, {}).get("--bubble-avatar") != "var(--avatar-size-phone)":
+        problems.append("the phone's avatar is not --avatar-size-phone")
+    if phone.get(PHONE_USAGE, {}).get("min-height") != "calc(2 * var(--one-line))":
+        problems.append("the phone's usage line does not keep two lines")
+    return problems
+
+
+def test_a_phone_bubble_has_a_smaller_avatar_and_room_for_its_usage():
+    assert phone_bubble_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_phone_bubble_check_catches_bad_samples():
+    good = (
+        f"@media {PHONE} {{ {BUBBLE} {{ --bubble-avatar: var(--avatar-size-phone); }}\n"
+        f"  {PHONE_USAGE} {{ min-height: calc(2 * var(--one-line)); }} }}"
+    )
+    assert phone_bubble_problems(good) == []
+    one_line = good.replace("calc(2 * var(--one-line))", "var(--one-line)")
+    assert phone_bubble_problems(one_line) == ["the phone's usage line does not keep two lines"]
+    everywhere = good.replace(f"@media {PHONE} {{", "").rstrip("} ") + "}"
+    assert phone_bubble_problems(everywhere) == [
+        "the phone's avatar is not --avatar-size-phone",
+        "the phone's usage line does not keep two lines",
+    ]
+
+
 # --- The link back to the case (group-chat-layout, #90) -------------------------------------------
 
 

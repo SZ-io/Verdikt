@@ -1044,6 +1044,13 @@ p {
     margin-left: 0;
   }
 
+  /* The bubble's inside is narrower than the whole column (the avatar is beside it), so a usage
+     line may take two lines there: it keeps two from the start, and the card never grows when
+     a speaker finishes (B150). */
+  .chat .meta.keep-space {
+    min-height: calc(2 * var(--one-line));
+  }
+
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,
      count and cost on one flowing line, then Open. The headings stay for screen readers. */
   .past-table,
