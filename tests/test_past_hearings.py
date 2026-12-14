@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from markupsafe import escape
+from test_hearing_page import rules_in
 from test_runner import settings
 from test_storage import at, cut_hearing, failed_hearing, finished_hearing, save_many
 from test_stream import (
@@ -528,6 +529,55 @@ def test_the_phone_layout_stacks_each_row_and_keeps_the_headings_for_screen_read
     for rule in (".past-table thead", ".past-row {", ".past-row::before", ".past-table .past-open"):
         assert rule in phone, rule
     assert "display: none" not in phone[phone.index(".past-table thead") :].split("}")[0]
+
+
+def row_part_problems(css: str) -> list[str]:
+    """On a phone (#95) mode, count and cost are parted by a gap, not by "·": a dot drawn before
+    a cell could start a wrapped line. Each part keeps its words on one line, so one that does
+    not fit moves down whole; their order stays mode, count, cost."""
+    outside = rules_in(css, None)
+    phone = rules_in(css, "(max-width: 600px)")
+    problems = []
+    for cell in ("past-mode", "past-count", "past-cost"):
+        if outside.get(f".{cell}", {}).get("white-space") != "nowrap":
+            problems.append(f".{cell} wraps inside itself")
+        for selector, values in phone.items():
+            if f".{cell}::" in selector and "content" in values:
+                problems.append(f"a separator drawn on {selector}")
+        if phone.get(f".past-table .{cell}", {}).get("order") != "4":
+            problems.append(f".{cell} is out of its place")
+    gap = phone.get(".past-row", {}).get("column-gap", "")
+    if not re.fullmatch(r"var\(--space-\d\)", gap):
+        problems.append("the parts are not parted by a token gap")
+    return problems
+
+
+def test_on_a_phone_a_rows_parts_are_parted_by_a_gap_not_by_dots():
+    css = (Path(__file__).parents[1] / "src/verdikt/static/page.css").read_text(encoding="utf-8")
+
+    assert row_part_problems(css) == []
+
+
+def test_the_row_part_check_catches_bad_samples():
+    good = (
+        ".past-mode, .past-state, .past-count, .past-cost { white-space: nowrap; }\n"
+        "@media (max-width: 600px) { .past-row { display: flex; column-gap: var(--space-4); }\n"
+        "  .past-table .past-mode, .past-table .past-count, .past-table .past-cost { order: 4; } }"
+    )
+    assert row_part_problems(good) == []
+    dots = good.replace(
+        "order: 4; }", 'order: 4; }\n  .past-table .past-cost::before { content: "·" / ""; }'
+    )
+    assert row_part_problems(dots) == ["a separator drawn on .past-table .past-cost::before"]
+    assert row_part_problems(good.replace(".past-count, .past-cost {", ".past-cost {")) == [
+        ".past-count wraps inside itself"
+    ]
+    assert row_part_problems(good.replace("var(--space-4)", "8px")) == [
+        "the parts are not parted by a token gap"
+    ]
+    assert row_part_problems(good.replace(".past-table .past-count,", "")) == [
+        ".past-count is out of its place"
+    ]
 
 
 async def test_the_list_links_back_to_the_case_at_the_top_and_the_bottom(serve, store):  # noqa: F811
