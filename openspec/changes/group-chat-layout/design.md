@@ -27,7 +27,7 @@ See proposal.md (Why). What exists today:
 - `partials/back_link.html` holds exactly the current line: `<p class="past-back"><a class="back-link" href="/"><span aria-hidden="true">{{ labels.back_arrow }}</span> {{ labels.home }}</a></p>`.
 - `hearings.html` includes it in place of line 15. The hearing page includes it as the first line of its `content` block, before the demo notice and the case header. A visitor always finds the way back in the same place.
 - The class name `past-back` stays, even though the hearing page now uses it too. Renaming it would change the /hearings HTML, which must stay byte-identical. A short comment in the partial says why.
-- Jinja whitespace: the include must not add or drop a newline. A test compares the /hearings HTML before and after: the existing `test_past_hearings.py:402-404`, plus a fixture snapshot taken before the change.
+- Jinja whitespace: the include must not add or drop a newline. No snapshot is committed. During the build, the /hearings HTML of three states (a list page, "No hearings on this page", the no-database page) is saved before and after the change into `~/verdikt-scratch/group-chat-layout/` and compared. The result (identical or not) goes in the verification file. The existing `test_past_hearings.py:402-404` stays unchanged and keeps checking the link's exact string and place.
 - Alternative rejected: a new class for the hearing page. It would put two copies of the same markup in the code.
 
 **D2. The lanes are the existing seat columns, restyled.**
@@ -75,7 +75,7 @@ See proposal.md (Why). What exists today:
 
 ## Risks / Trade-offs
 
-- [The include changes /hearings' whitespace] → Snapshot the /hearings HTML (list, empty, unavailable, past the end) before the change and compare it byte for byte after. The existing tests also check the exact string and its position.
+- [The include changes /hearings' whitespace] → Save the /hearings HTML of three states (list, "No hearings on this page", no database) before and after, outside the repo, and compare them byte for byte; the result is recorded in the verification file. The existing tests also check the exact string and its position.
 - [The tail overflows the lane at 375 px and causes sideways scroll] → The tail sits inside the lean margin. The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
 - [Fixed order looks like turn-taking] → This is the owner's accepted trade-off. The status line still says "n of 4 arguments", and all four bubbles show "typing…" at once, which shows they argue at the same time.
 - [The judges change slightly through shared styles] → A screenshot before and after at 1280 and 375 px, kept in the verification file.

@@ -21,9 +21,9 @@ Rules for every task:
 
 ## 1. The back link (first change)
 
-- [ ] 1.1 Before any edit, save the current /hearings HTML for the list, empty, "aren't available" and "No hearings on this page" states to a scratch folder outside the repo (design D1). Verify: four files exist.
+- [ ] 1.1 Before any edit, save the current /hearings HTML of three states (a list page, "No hearings on this page", the no-database page) into `~/verdikt-scratch/group-chat-layout/` (design D1). No snapshot is committed. Verify: three `before` files exist.
 - [ ] 1.2 Add `templates/partials/back_link.html` with exactly the current line from `hearings.html:15`, and a comment saying why the class stays `past-back`. `hearings.html` includes it. Verify:
-  - each of the four states' HTML is byte-identical to the 1.1 snapshot;
+  - the same three states saved again after the change (`after` files) compare identical to the 1.1 files (`cmp`); the result is recorded for the verification file;
   - `tests/test_past_hearings.py` (402-404, 556) passes **unchanged**.
 - [ ] 1.3 `hearing.html` includes the partial as the first line of `content`. Verify with new tests in `tests/test_hearing_page.py`, one per scenario of "The hearing page links back to the case at the top":
   - a running hearing (held), and saved hearings after a restart in every end state (extend the loop of `test_a_saved_hearings_page_after_a_restart_in_every_end_state`): the link to `/` comes before the `<h1>`, with its arrow in an `aria-hidden` span;
@@ -57,7 +57,7 @@ Rules for every task:
 Stop here and report to the owner before starting Half B:
 - what was built, file by file;
 - the test counts (pytest and Node) before and after, and the pre-commit chain's result;
-- the 1.2 byte comparison result;
+- the 1.2 before/after comparison result;
 - a desktop screenshot with cards showing "typing…";
 - any new bug, logged in docs/bug-report.md.
 
@@ -111,7 +111,7 @@ Wait for the owner's go-ahead.
   - the PR and branch rows with "Merge: see PR #<N>";
   - the checks at merge: pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged;
   - what changed, file by file;
-  - the 1.2 byte comparison and the 4.2 browser checks with their screenshots;
+  - the 1.2 before/after comparison of /hearings and the 4.2 browser checks with their screenshots;
   - **PR #89's live check**, in the text the owner gives at build time.
 
   Add one line to `docs/verification/step-9-saving.md` pointing to that live check. Verify: every link resolves.
@@ -139,7 +139,7 @@ Wait for the owner's go-ahead.
 
 ## New tests (summary)
 
-- The back link on the hearing page in every state; /hearings byte-identical.
+- The back link on the hearing page in every state. /hearings unchanged: no committed snapshot; a before/after comparison during the build (1.1, 1.2), recorded in the verification file.
 - "typing…": a JS view test (shown, hidden, retry, other states, replay) and a template test (markup, hidden, `aria-hidden`, the page word).
 - The lane and tail CSS rules, the offset only in the wide query, the lean at every width, no tail on the judges, lean ≥ tail: each read by a test with a bad sample.
 - `.text-area` shares one cell, and the box height stays fixed (CSS test), plus the browser check that typing turning into text moves nothing.
