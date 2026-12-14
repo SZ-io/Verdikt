@@ -378,11 +378,11 @@ card, so no OpenSpec change.
   `test_a_bubbles_role_line_keeps_two_lines`,
   `test_a_judges_state_label_sits_under_the_name_where_the_judges_are_side_by_side`
   (`tests/test_hearing_page.py`),
-  `test_the_judges_names_keep_two_lines_where_they_sit_side_by_side`
+  `test_the_judges_heads_keep_a_two_line_names_room_where_they_sit_side_by_side`
   (`tests/test_characters_page.py`) and
   `test_on_a_phone_a_rows_parts_are_parted_by_a_gap_not_by_dots`
   (`tests/test_past_hearings.py`). Each was checked once against a copy of `page.css` without
-  its rule (seven removals: the judges' label, the judges' names, the role line, the wide and
+  its rule (seven removals: the judges' label, the judges' `.character-head` block, the role line, the wide and
   the phone status line, the dots put back, the count's `nowrap`): every one failed, and
   `page.css` was restored byte for byte.
 - `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed.

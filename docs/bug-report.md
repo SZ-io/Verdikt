@@ -772,3 +772,4 @@ Bugs we found and how we fixed them.
   Found: review of PR #96. Fix at: the PR for #95, before merge.
   Problem: docs/verification/ui-polish.md:381 lists `test_the_judges_names_keep_two_lines_where_they_sit_side_by_side` (tests/test_characters_page.py) as one of the new tests, and line 385 counts "the judges' names" among the rules removed in the mutation check. After round 2 that test is `test_the_judges_heads_keep_a_two_line_names_room_where_they_sit_side_by_side` and the rule is the `.character-head` block's `min-height`, so a grader who searches for the named test finds nothing. Low (docs only).
   Fix: name the current test and say "the judges' head block" in the removals list.
+  Fixed in PR #96 (docs); re-check skipped by owner, diff checked.
