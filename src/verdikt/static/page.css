@@ -7,9 +7,18 @@
   box-sizing: border-box;
 }
 
+/* The page's background (#97): the theme's color, with a soft glow at the top that scrolls with
+   the page (background-attachment: fixed is broken on iOS Safari). The color alone is the
+   fallback. */
 body {
   margin: 0;
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(
+    var(--glow-size) at var(--glow-at),
+    var(--color-glow),
+    transparent
+  );
+  background-repeat: no-repeat;
   color: var(--color-ink);
   font-family: var(--font-ui);
   font-size: var(--text-base);
@@ -49,6 +58,17 @@ p {
   margin: 0;
 }
 
+/* Every card is lifted (#97): one rule gives each the same radius and shadow. Their backgrounds
+   stay solid, so a bubble's tail (a --color-panel square) still matches its bubble. */
+.panel,
+.card,
+.count,
+.entry-card,
+.character-card {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
 /* The case header: case number, title, about the judges */
 .case-header {
   margin-bottom: var(--space-6);
@@ -72,7 +92,6 @@ p {
   padding: var(--space-5);
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .charge-sheet {
@@ -311,7 +330,6 @@ p {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-top: var(--accent-width) solid var(--accent);
-  border-radius: var(--radius);
 }
 
 .side-defense {
@@ -707,7 +725,6 @@ p {
   padding: var(--space-5);
   background: var(--color-bg-2);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .count-text {
@@ -745,7 +762,6 @@ p {
   padding: var(--space-5);
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .entry-card-title {
@@ -843,7 +859,6 @@ p {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-top: var(--accent-width) solid var(--accent);
-  border-radius: var(--radius);
 }
 
 /* The name and the role line, as one block (#95): the same gap between them as between the

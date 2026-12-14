@@ -11,6 +11,7 @@
 - Every declared text/background pair in tokens.css meets WCAG AA, in every theme (#97): :root
   is the home theme, and each .theme-<name> block is read over it. Text on the page's background
   also passes on its glow, and the focus ring is the theme's brass.
+- The page's glow scrolls with it, and every card is lifted by one rule, on a solid background.
 
 Each check is a function that returns what it found, run once on the real files and once on a
 bad sample it must catch, so a broken check cannot pass silently.
@@ -891,3 +892,160 @@ def test_the_rule_reader_finds_a_selector_in_a_list():
     assert rule_for(css, ".c") == {"color": "blue"}
     assert rule_for(css, ".a") == {}
 
+
+# --- The page's glow and the lifted cards (#97) -----------------------------------------------
+
+
+def glow_problems(css: str) -> list[str]:
+    """The body's background: the theme's color as a fallback, and a radial glow from the glow
+    tokens on top, that scrolls with the page. background-attachment: fixed is broken on iOS
+    Safari, so no rule may use it."""
+    body = rule_for(css, "body")
+    problems = []
+    if body.get("background-color") != "var(--color-bg)":
+        problems.append("body has no background-color: var(--color-bg)")
+    image = re.sub(r"\s+", " ", body.get("background-image", ""))
+    for part in ("radial-gradient(", "var(--glow-size)", "var(--glow-at)", "var(--color-glow)"):
+        if part not in image:
+            problems.append(f"the body's background-image has no {part}")
+    if body.get("background-repeat") != "no-repeat":
+        problems.append("the glow repeats")
+    for prop, value in declarations(css):
+        if prop in ("background", "background-attachment") and "fixed" in value.split():
+            problems.append(f"{prop}: {value}")
+    return problems
+
+
+GOOD_GLOW = (
+    "body {\n  margin: 0;\n  background-color: var(--color-bg);\n"
+    "  background-image: radial-gradient(\n    var(--glow-size) at var(--glow-at),\n"
+    "    var(--color-glow),\n    transparent\n  );\n  background-repeat: no-repeat;\n}"
+)
+
+
+def assert_glow_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_GLOW) == []
+    assert check(GOOD_GLOW.replace("background-color: var(--color-bg);", "")) == [
+        "body has no background-color: var(--color-bg)"
+    ]
+    assert check(GOOD_GLOW.replace("var(--color-glow)", "var(--color-panel)")) == [
+        "the body's background-image has no var(--color-glow)"
+    ]
+    assert check(GOOD_GLOW.replace("no-repeat", "repeat")) == ["the glow repeats"]
+    fixed = GOOD_GLOW + "\n.page { background-attachment: fixed; }"
+    assert check(fixed) == ["background-attachment: fixed"]
+
+
+def test_the_page_has_a_glow_that_scrolls_with_it():
+    assert glow_problems(read("static/page.css")) == []
+    for theme in THEMES:
+        values = tokens(TOKENS_CSS, theme)
+        assert {"color-glow", "glow-size", "glow-at"} <= set(values), theme
+
+
+def test_the_glow_check_catches_bad_samples():
+    assert_glow_check_catches_bad_samples(glow_problems)
+
+
+def test_a_removed_glow_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_glow_check_catches_bad_samples(lambda css: [])
+
+
+# Every card on the pages: the case file's panels, a speaker's card, the count band, an entry card
+# and a Characters card. Each has one solid background token.
+LIFTED = {
+    ".panel": "var(--color-panel)",
+    ".card": "var(--color-panel)",
+    ".count": "var(--color-bg-2)",
+    ".entry-card": "var(--color-panel)",
+    ".character-card": "var(--color-panel)",
+}
+LIFT_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+
+
+def lift_problems(css: str, token_css: str) -> list[str]:
+    """One grouped rule gives every card the card radius and shadow; no other rule sets either
+    on a card. Each card's background is its one solid token, in every theme, and a bubble's tail
+    is the bubble's own color, so it has no seam."""
+    problems = []
+    groups = [
+        [s.strip() for s in selectors.split(",")]
+        for selectors, block in LIFT_RULE.findall(without_comments(css))
+        if ("box-shadow", "var(--shadow-card)") in declarations("{" + block + "}")
+    ]
+    if not any(set(LIFTED) <= set(group) for group in groups):
+        problems.append("no one rule lifts every card")
+    for selector, background in LIFTED.items():
+        rule = rule_for(css, selector)
+        if rule.get("box-shadow") != "var(--shadow-card)":
+            problems.append(f"{selector} has no card shadow")
+        if rule.get("border-radius") != "var(--radius)":
+            problems.append(f"{selector} has no card radius")
+        if rule.get("background") != background:
+            problems.append(f"{selector}: background {rule.get('background')}")
+    if rule_for(css, ".chat .card::before").get("background") != LIFTED[".card"]:
+        problems.append("the tail is not the bubble's color")
+    for theme in [HOME, *sorted(theme_blocks(token_css))]:
+        values = tokens(token_css, theme)
+        for name in sorted({VAR.fullmatch(b).group(1) for b in LIFTED.values()}):
+            if not OPAQUE_HEX.fullmatch(values[name]):
+                problems.append(f"{theme}: {name} is {values[name]}, not solid")
+        radius = re.fullmatch(r"(\d+)px", values["radius"])
+        if not radius or not 10 <= int(radius.group(1)) <= 14:
+            problems.append(f"{theme}: the card radius is {values['radius']}")
+        if not values.get("shadow-card"):
+            problems.append(f"{theme}: no card shadow token")
+    return problems
+
+
+GOOD_LIFT = (
+    ".panel, .card, .count, .entry-card, .character-card {"
+    " border-radius: var(--radius); box-shadow: var(--shadow-card); }\n"
+    ".panel { background: var(--color-panel); }\n.card { background: var(--color-panel); }\n"
+    ".count { background: var(--color-bg-2); }\n.entry-card { background: var(--color-panel); }\n"
+    ".character-card { background: var(--color-panel); }\n"
+    ".chat .card::before { background: var(--color-panel); }"
+)
+GOOD_LIFT_TOKENS = (
+    ":root { --color-panel: #18202a; --color-bg-2: #131a22; --radius: 12px;"
+    " --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.45); }\n.theme-x { --color-panel: #2f3d4c; }"
+)
+
+
+def assert_lift_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_LIFT, GOOD_LIFT_TOKENS) == []
+    assert check(GOOD_LIFT.replace(".count, ", ""), GOOD_LIFT_TOKENS) == [
+        "no one rule lifts every card",
+        ".count has no card shadow",
+        ".count has no card radius",
+    ]
+    assert check(GOOD_LIFT + "\n.card { box-shadow: none; }", GOOD_LIFT_TOKENS) == [
+        ".card has no card shadow"
+    ]
+    gradient = GOOD_LIFT + "\n.entry-card { background: linear-gradient(var(--color-panel), 0); }"
+    assert check(gradient, GOOD_LIFT_TOKENS) == [
+        ".entry-card: background linear-gradient(var(--color-panel), 0)"
+    ]
+    tail = GOOD_LIFT.replace("::before { background: var(--color-panel)", "::before { color: x")
+    assert check(tail, GOOD_LIFT_TOKENS) == ["the tail is not the bubble's color"]
+    see_through = GOOD_LIFT_TOKENS.replace("#2f3d4c", "rgba(47, 61, 76, 0.8)")
+    assert check(GOOD_LIFT, see_through) == ["x: color-panel is rgba(47, 61, 76, 0.8), not solid"]
+    square = GOOD_LIFT_TOKENS.replace("--radius: 12px;", "--radius: 2px;")
+    assert check(GOOD_LIFT, square) == [
+        "home: the card radius is 2px",
+        "x: the card radius is 2px",
+    ]
+
+
+def test_every_card_is_lifted_and_solid():
+    assert lift_problems(read("static/page.css"), TOKENS_CSS) == []
+
+
+def test_the_lift_check_catches_bad_samples():
+    assert_lift_check_catches_bad_samples(lift_problems)
+
+
+def test_a_removed_lift_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_lift_check_catches_bad_samples(lambda css, token_css: [])
