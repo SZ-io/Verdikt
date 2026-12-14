@@ -615,6 +615,46 @@ async def test_the_back_link_shows_without_javascript(app_runner):
     assert not re.search(r"\shidden[\s>]|js-reveal|sr-only", BACK_LINK)
 
 
+# --- "typing…" on every card (group-chat-layout, #90) -------------------------------------------
+
+TYPING = (
+    f'<span class="typing" data-field="typing" aria-hidden="true" hidden>{escape(LABELS.typing)}'
+    "</span>"
+)
+
+
+async def test_every_card_has_one_hidden_typing_word_beside_its_text_box(app_runner):
+    """One per card, judges included: hidden until the page's script shows it, worded from the
+    page words, hidden from screen readers, and in the text box's wrapper (the same grid cell)
+    rather than inside the box, whose text the script may rewrite whole."""
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    cards = re.findall(r"<article .*?</article>", html, flags=re.DOTALL)
+    assert len(cards) == len(Page(html).cards) == 7
+    for card in cards:
+        assert card.count('data-field="typing"') == 1
+        area = re.search(r'<div class="text-area">(.*?)\n  </div>', card, flags=re.DOTALL)
+        assert area, "the box and the word in one wrapper"
+        box = re.search(r'<div class="text-box" data-field="text"[^>]*></div>', area.group(1))
+        assert box and TYPING in area.group(1)
+        assert area.group(1).index(box.group(0)) < area.group(1).index(TYPING)  # painted over it
+    assert html.count(TYPING) == 7
+
+
+async def test_the_typing_word_is_outside_the_live_region(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    live = re.search(r'<p class="sr-only" data-field="announce" aria-live="polite"></p>', html)
+    assert live, "the one live region is empty in the HTML"
+    assert Page(html).live == ["polite"]
+
+
 # --- A saved hearing reopens on its page (reopen-hearings, #84) ---------------------------------
 
 

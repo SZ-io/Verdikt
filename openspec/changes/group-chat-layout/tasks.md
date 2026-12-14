@@ -44,7 +44,7 @@ Rules for every task:
   - in `reopen.test.js` or `reducer.test.js`: over every fixture, all at once equals one by one, and every card's `typing` is false once ended.
 
   Also update every test that lists the view's keys exactly (check `view.test.js` and `filter.test.js:90` for key lists).
-- [ ] 2.3 `speaker_card.html`: the `.text-area` wrapper (no `data-field`) holding the box and `<span class="typing" data-field="typing" aria-hidden="true" hidden>`. `render.js` `setupCard` and `writeCard` show or hide it with `hidden` only. Verify:
+- [x] 2.3 `speaker_card.html`: the `.text-area` wrapper (no `data-field`) holding the box and `<span class="typing" data-field="typing" aria-hidden="true" hidden>`. `render.js` `setupCard` and `writeCard` show or hide it with `hidden` only. Verify:
   - a new template test in `test_hearing_page.py`: every card has exactly one hidden `data-field="typing"` element with the page word, `aria-hidden="true"`, outside the live region;
   - there is still exactly one `aria-live` element (`test_one_polite_live_region`);
   - `tests/js/hearing/pure.test.js` and the unsafe-JS check pass.
