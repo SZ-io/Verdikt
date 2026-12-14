@@ -1091,7 +1091,8 @@ event twice and starting again from random earlier points.
 - **Screen readers** hear short announcements ("Jon Snow: argument done.", a judge's verdict, the
   end), never the streaming text itself.
 - **Nothing jumps:** text arrives inside boxes of a fixed height, and every line that appears
-  later already has its space kept, so the cards never move while you read.
+  later already has its space kept, so the cards never move while you read. That includes the
+  mode and seed labels at the top, which arrive a moment after the page opens.
 - **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking and the
   "typing" dots stand still (all three shown).
 - **Phones:** the two sides stack into one column, and the page is never wider than the screen.

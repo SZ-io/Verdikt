@@ -547,7 +547,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   measure (`--measure-list`), with a caption, header cells with `scope="col"`, `<time>` for the
   start, and one "Open" button per row whose accessible name includes the start time. Below
   600 px the header row is hidden for the eye (kept for screen readers) and each row becomes a
-  block: time and state, then mode · count · cost, then Open; no sideways scrolling. Every
+  block: time and state, then mode, count and cost parted by a gap (no dots: a dot could start
+  a wrapped line, #95), then Open; no sideways scrolling. Every
   state links back to the case at the top (a quiet brass link, underlined on hover and focus) and
   at the bottom (an outline button left of "Newer" and "Older"), the arrow in an
   `aria-hidden` span. The page has no script.
@@ -654,8 +655,9 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   the connection-lost banner; the page cannot know why, so it says only that.
 - **No layout jumps.** The text boxes have a fixed height, and every part that appears while
   others are still writing (the usage line, "Show all", a judge's verdict and its note) keeps
-  its space while hidden (`.keep-space`); the state label has a fixed width. A paced hearing in
-  Chrome moved no card at 1280 or 375 px (B111).
+  its space while hidden (`.keep-space`); the state label has a fixed width. The status line
+  keeps its chips' room from the start (`--chip-row`; two chip rows on a phone, B148, #95). A
+  paced hearing in Chrome moved no card at 1280 or 375 px (B111, and B148 since #95).
 - **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
 - **Static files are checked on every visit (B125, #79).** `/static` is mounted with
   `verdikt.page.NoCacheStaticFiles`, a small `StaticFiles` subclass whose `file_response` adds
