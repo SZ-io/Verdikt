@@ -287,3 +287,33 @@ def test_the_layout_check_catches_bad_samples():
     assert layout_problems(no_phone) == ["not one column on a phone"]
     literal = good + "\n.page-characters { max-width: 960px; }"
     assert layout_problems(literal) == ["the width is not a token"]
+
+
+# --- The portrait row's divider on a phone (#93) ------------------------------------------------
+
+PHONE_NARROW = "(max-width: 600px)"
+
+
+def divider_problems(css: str) -> list[str]:
+    """The divider shows on a wide screen and is hidden inside the phone query, where the
+    advocates and the judges wrap onto separate lines."""
+    outside, inside = media_blocks(css)
+    problems = []
+    if declarations_of(outside, ".portrait-divider").get("display") == "none":
+        problems.append("the divider is hidden on a wide screen")
+    if declarations_of(inside.get(PHONE_NARROW, ""), ".portrait-divider").get("display") != "none":
+        problems.append("the divider shows on a phone")
+    return problems
+
+
+def test_the_divider_is_hidden_on_a_phone_only():
+    assert divider_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_divider_check_catches_bad_samples():
+    good = PAGE_CSS.read_text()
+    rule = ".portrait-divider {\n    display: none;\n  }"
+    assert rule in good
+    assert divider_problems(good.replace(rule, "")) == ["the divider shows on a phone"]
+    hidden = good + "\n.portrait-divider { display: none; }"
+    assert divider_problems(hidden) == ["the divider is hidden on a wide screen"]

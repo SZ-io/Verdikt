@@ -239,7 +239,7 @@ prompts are byte for byte unchanged.
   in #90.
 
 ### Checks at merge
-- 1372 tests pass offline: 1309 on main, 1334 after Half A (both counted on a `git archive`
+- 1374 tests pass offline: 1309 on main, 1334 after Half A (both counted on a `git archive`
   copy of that commit, run against its own `src`); `ruff check` and `ruff format --check`
   clean; 135 Node tests pass (135 before: no script changed). CI at merge: see PR #94.
 - `PROMPT_VERSION` is unchanged (`v6`): `git diff main -- src/verdikt/prompts` is empty, and
@@ -275,6 +275,7 @@ element's box with the pictures loaded and with them blocked.
   characters", with the brass focus ring (`:focus-visible`, solid). The start button is the only
   solid button. The first run showed two faults, fixed in this PR: B153 (the card nearly
   touching the case number) and B154 (the judges split across two lines at 375 px).
+- **The divider on a phone** (owner's request after the screenshots): inside the existing `@media (max-width: 600px)` the divider is hidden, since there the two groups wrap onto separate lines; retaken `home-375.png` has no divider (0 px box) and `home-1280.png` still has it (x = 521), checked by `test_the_divider_is_hidden_on_a_phone_only` with bad samples.
 - **(b) `/characters` at 1280 px:** the content is 960 px wide (`--measure-list`, 60rem, with
   the page padding), three columns of 299 px (about 18.7rem), the three judges in one row, each
   picture a 265 px square above the name. The text is easy to read and nothing looked tight, so

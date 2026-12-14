@@ -1130,6 +1130,12 @@ p {
     padding-block: var(--space-5);
   }
 
+  /* The Characters card's row (#93): on a phone the advocates and the judges wrap onto separate
+     lines, so the divider would hang at the end of the first line; the line break divides them. */
+  .portrait-divider {
+    display: none;
+  }
+
   .panel {
     padding: var(--space-4);
   }
