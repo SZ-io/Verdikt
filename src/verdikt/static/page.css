@@ -846,6 +846,14 @@ p {
   border-radius: var(--radius);
 }
 
+/* The name and the role line, as one block (#95): the same gap between them as between the
+   card's other parts. */
+.character-head {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
 .character-card h3 {
   margin: var(--space-2) 0 0;
   font-family: var(--font-serif);
@@ -1149,11 +1157,17 @@ p {
   }
 }
 
-/* Where the three judges sit side by side on the Characters page, each judge's name keeps two
-   lines, so a name that wraps does not push its text below the other judges' (#95). */
+/* Where the three judges sit side by side on the Characters page, each judge's head block keeps
+   the room of a two-line name and its one-line role line: the name's top margin, two lines of
+   the name, the gap, one line of the role. The role line stays right under the name, and a
+   judge whose name takes one line gets the spare room under the role line, so the three
+   descriptions start at the same height (#95). */
 @media (min-width: 761px) {
-  .character-card.side-judge h3 {
-    min-height: calc(2 * var(--one-line));
+  .character-card.side-judge .character-head {
+    min-height: calc(
+      var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +
+        var(--text-sm) * var(--leading-snug)
+    );
   }
 }
 

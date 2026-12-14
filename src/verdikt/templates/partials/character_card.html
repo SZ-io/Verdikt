@@ -1,11 +1,15 @@
 {# One speaker on the Characters page (#93). Expects `speaker` (the shared speaker list, plus
    its description). The picture is decorative, since the name is right under it: hidden from
-   screen readers, an empty alt, the initials on the side color when there is no file. #}
+   screen readers, an empty alt, the initials on the side color when there is no file. The name
+   and the role line share one head block, so where the judges sit side by side the room kept
+   for a name that wraps falls under the role line, not between the two (#95). #}
 <article class="character-card side-{{ speaker.side }}">
   <span class="character-picture" aria-hidden="true">
     {%- if speaker.avatar %}<img src="{{ speaker.avatar }}" alt="">{% else %}{{ speaker.initials }}{% endif -%}
   </span>
-  <h3>{{ speaker.name }}</h3>
-  <p class="role">{{ speaker.role_line }}</p>
+  <div class="character-head">
+    <h3>{{ speaker.name }}</h3>
+    <p class="role">{{ speaker.role_line }}</p>
+  </div>
   <p class="character-description">{{ speaker.description }}</p>
 </article>
