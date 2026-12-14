@@ -489,6 +489,64 @@ p {
   }
 }
 
+/* "typing…" (#90): the text box and the word share one grid cell, so the word sits over the
+   empty box and showing or hiding it changes no size (the box's height is fixed). The word is
+   shown only while a speaker has started but written nothing yet; then the caret takes over. */
+.text-area {
+  display: grid;
+  min-width: 0;
+}
+
+.text-area > .text-box,
+.text-area > .typing {
+  grid-area: 1 / 1;
+}
+
+.typing {
+  align-self: start;
+  justify-self: start;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--color-muted);
+  pointer-events: none; /* a click or a scroll reaches the box under it */
+}
+
+/* Three dots after the word, filled one by one. Under reduced motion the animation is off and
+   all three show, still. */
+.typing::after {
+  content: "";
+  display: inline-block;
+  width: var(--typing-dot);
+  height: var(--typing-dot);
+  margin-inline: var(--space-2) calc(4 * var(--typing-dot));
+  vertical-align: middle;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow:
+    calc(2 * var(--typing-dot)) 0 currentColor,
+    calc(4 * var(--typing-dot)) 0 currentColor;
+  animation: typing-dots 1.2s steps(1) infinite;
+}
+
+@keyframes typing-dots {
+  0% {
+    box-shadow:
+      calc(2 * var(--typing-dot)) 0 transparent,
+      calc(4 * var(--typing-dot)) 0 transparent;
+  }
+  33% {
+    box-shadow:
+      calc(2 * var(--typing-dot)) 0 currentColor,
+      calc(4 * var(--typing-dot)) 0 transparent;
+  }
+  66% {
+    box-shadow:
+      calc(2 * var(--typing-dot)) 0 currentColor,
+      calc(4 * var(--typing-dot)) 0 currentColor;
+  }
+}
+
 .show-more {
   justify-self: start;
   padding: var(--space-1) 0;

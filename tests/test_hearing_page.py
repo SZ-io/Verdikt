@@ -655,6 +655,54 @@ async def test_the_typing_word_is_outside_the_live_region(app_runner):
     assert Page(html).live == ["polite"]
 
 
+def typing_problems(css: str) -> list[str]:
+    """ "typing…" moves nothing (#90): the box and the word share one grid cell in .text-area,
+    the box keeps its fixed height, and the dots are a CSS keyframe animation."""
+    rules: dict[str, dict[str, str]] = {}
+    for selectors, body in css_rules(css):
+        for s in selectors:
+            rules.setdefault(s, {}).update(declared(body))
+    problems = []
+    if rules.get(".text-area", {}).get("display") != "grid":
+        problems.append(".text-area is not a grid")
+    for child in (".text-box", ".typing"):
+        if rules.get(f".text-area > {child}", {}).get("grid-area") != "1 / 1":
+            problems.append(f"{child} is not in the text area's one cell")
+    if rules.get(".text-box", {}).get("height") != "var(--box-height)":
+        problems.append(".text-box has no fixed height")
+    animation = rules.get(".typing::after", {}).get("animation", "")
+    name = animation.split()[0] if animation else ""
+    if not name or not re.search(rf"@keyframes\s+{re.escape(name)}\s*\{{", css):
+        problems.append("the dots are not a keyframe animation")
+    return problems
+
+
+def test_typing_moves_nothing_and_its_dots_are_a_css_animation():
+    assert typing_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_typing_check_catches_bad_samples():
+    good = (
+        ".text-area { display: grid; }\n"
+        ".text-area > .text-box,\n.text-area > .typing { grid-area: 1 / 1; }\n"
+        ".text-box { height: var(--box-height); }\n"
+        ".typing::after { animation: dots 1s steps(1) infinite; }\n"
+        "@keyframes dots { 50% { opacity: 0; } }"
+    )
+    assert typing_problems(good) == []
+    assert typing_problems(good.replace("display: grid", "display: block")) == [
+        ".text-area is not a grid"
+    ]
+    beside = good.replace(",\n.text-area > .typing", "")
+    assert typing_problems(beside) == [".typing is not in the text area's one cell"]
+    growing = good.replace("height: var(--box-height)", "min-height: var(--box-height)")
+    assert typing_problems(growing) == [".text-box has no fixed height"]
+    no_keyframes = good.replace("@keyframes dots", "@keyframes other")
+    assert typing_problems(no_keyframes) == ["the dots are not a keyframe animation"]
+    still = good.replace("animation: dots 1s steps(1) infinite;", "")
+    assert typing_problems(still) == ["the dots are not a keyframe animation"]
+
+
 # --- A saved hearing reopens on its page (reopen-hearings, #84) ---------------------------------
 
 

@@ -48,7 +48,7 @@ Rules for every task:
   - a new template test in `test_hearing_page.py`: every card has exactly one hidden `data-field="typing"` element with the page word, `aria-hidden="true"`, outside the live region;
   - there is still exactly one `aria-live` element (`test_one_polite_live_region`);
   - `tests/js/hearing/pure.test.js` and the unsafe-JS check pass.
-- [ ] 2.4 CSS: the `.text-area` grid (one cell for both children) and `.typing` with its dots by `@keyframes`, sizes from `--typing-dot`. Verify:
+- [x] 2.4 CSS: the `.text-area` grid (one cell for both children) and `.typing` with its dots by `@keyframes`, sizes from `--typing-dot`. Verify:
   - a new CSS test in `test_hearing_page.py`, with a bad-sample test: `.typing` and `.text-box` share one grid area inside `.text-area`; `.text-box` keeps a fixed `height`; the dots use `animation` with a `@keyframes` rule;
   - `test_one_reduced_motion_rule_turns_all_motion_off` passes unchanged (still one rule).
 
