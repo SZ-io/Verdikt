@@ -75,7 +75,7 @@ Wait for the owner's go-ahead.
 
 ## 4. The entry card
 
-- [ ] 4.1 `partials/entry_card.html` and the `.entry-card` styles (design D9). Home: `index.html` includes it after the start form. Verify in `tests/test_start_form.py`:
+- [x] 4.1 `partials/entry_card.html` and the `.entry-card` styles (design D9). Home: `index.html` includes it after the start form. Verify in `tests/test_start_form.py`:
   - the card's title, line and a link to `/hearings` with the button text, after the form;
   - exactly one solid `.button` on the home page (the start button); the card's link has `button-quiet`;
   - with a store whose `summaries` raises, `/` is 200 and the store is never called.

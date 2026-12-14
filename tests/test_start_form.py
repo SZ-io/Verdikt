@@ -404,3 +404,27 @@ def test_the_start_form_follows_the_charge_sheet():
     question = page_html.index(str(escape(CASE.charge_sheet.question)))
     assert page_html.index('<form class="start-form"') > question
     assert "Hearings are not available yet." not in page_html
+
+
+# --- The entry card to the past hearings (#85) --------------------------------------------------
+
+
+def test_the_home_page_has_the_past_hearings_card_after_the_form():
+    html = home()
+
+    card = html[html.index('<section class="entry-card">') :]
+    assert html.index('<form class="start-form"') < html.index('<section class="entry-card">')
+    assert f'<h2 class="entry-card-title">{LABELS.past_card_title}</h2>' in card
+    assert f"{escape(LABELS.past_card_home)}</p>" in card
+    assert f'<a class="button button-quiet" href="/hearings">{LABELS.past_card_button}</a>' in card
+
+
+def test_the_start_button_is_the_only_solid_button_on_the_home_page():
+    page = Elements(home())
+
+    solid = [
+        e
+        for e in page.tags
+        if "button" in page.classes(e) and "button-quiet" not in page.classes(e)
+    ]
+    assert [e["attrs"].get("data-field") for e in solid] == ["button"]

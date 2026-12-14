@@ -557,3 +557,23 @@ def test_the_back_link_is_quiet_brass_and_underlined_only_on_hover_and_focus():
     assert "color: var(--color-brass)" in resting and "text-decoration: none" in resting
     assert "text-decoration: underline" in rule(".back-link:hover,\n.back-link:focus-visible")
     assert "flex-wrap: wrap-reverse" in rule(".past-actions")
+
+
+# --- The home page's card never asks the store (design D9) --------------------------------------
+
+
+async def test_the_home_page_shows_the_card_and_never_asks_the_store(serve, store, monkeypatch):  # noqa: F811
+    serve(store=store)
+    calls = []
+
+    def refuse(**kwargs):
+        calls.append(kwargs)
+        raise AssertionError("the home page asked the store")
+
+    monkeypatch.setattr(store, "summaries", refuse)
+
+    status, _, html = await get("/")
+
+    assert status == 200
+    assert 'class="entry-card"' in html and 'href="/hearings"' in html
+    assert calls == []

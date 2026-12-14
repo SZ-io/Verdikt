@@ -578,6 +578,35 @@ p {
   text-decoration: underline;
 }
 
+/* An entry card (#85): a title, one line and a quiet link button to another page. Full width, so
+   cards stack on a phone. On the home page under the start form; on the hearing page in the
+   block shown after the end, under the download link. */
+.entry-card {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.entry-card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.entry-card-text {
+  color: var(--color-muted);
+}
+
+.entry-card .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
 /* The message pages: not found, and a saved hearing that can't be reopened (#84) */
 .empty-state {
   display: grid;
