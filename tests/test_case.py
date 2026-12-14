@@ -1,10 +1,12 @@
 import dataclasses
+import re
 from collections.abc import Iterator
 from enum import Enum
 from pathlib import Path
 
 import pytest
 
+from verdikt.answers import sentence_count
 from verdikt.case import CASE, Seat
 
 DOCS = Path(__file__).parents[1] / "docs"
@@ -24,8 +26,18 @@ PROFILE_PARTS = (
 )
 
 
+# The one text in case.py that is not from the pack (#93): a short neutral description per
+# speaker, for visitors. CLAUDE.md names this exception; no prompt reads it (test_prompts.py).
+PUBLIC_FIELDS = frozenset({"description"})
+
+
+def skips_pack_check(name: str) -> bool:
+    """A field the pack-match check skips: a code-only key id, or a public description."""
+    return name == "key" or name.endswith("_key") or name in PUBLIC_FIELDS
+
+
 def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, str]]:
-    """Yield (path, text) for every string in the case, except the code-only key ids."""
+    """Yield (path, text) for every string in the case, except the skipped fields."""
     if isinstance(value, str):
         yield path, value
     elif isinstance(value, tuple):
@@ -33,7 +45,7 @@ def canonical_texts(value: object, path: str = "CASE") -> Iterator[tuple[str, st
             yield from canonical_texts(item, f"{path}[{index}]")
     elif dataclasses.is_dataclass(value):
         for field in dataclasses.fields(value):
-            if field.name != "key" and not field.name.endswith("_key"):
+            if not skips_pack_check(field.name):
                 yield from canonical_texts(getattr(value, field.name), f"{path}.{field.name}")
     elif not isinstance(value, Enum):
         raise TypeError(f"{path}: unexpected type {type(value).__name__}")
@@ -264,6 +276,69 @@ def test_every_judge_part_sits_in_its_own_asset_section_in_order(judge):
         ],
         judge.key,
     )
+
+
+# --- Public descriptions (#93) -------------------------------------------------------------
+
+SPEAKERS = (*CASE.representatives, *CASE.judges)
+# The advocate's lines written as instructions to the model; a description shares no wording.
+INSTRUCTION_PARTS = ("must_admit", "blind_spots", "must_not")
+RUN = 6  # consecutive words
+
+
+def field_names(value: object) -> set[str]:
+    """Every dataclass field name anywhere in the value."""
+    if isinstance(value, tuple):
+        return set().union(*(field_names(item) for item in value))
+    if dataclasses.is_dataclass(value):
+        names = {field.name for field in dataclasses.fields(value)}
+        for field in dataclasses.fields(value):
+            names |= field_names(getattr(value, field.name))
+        return names
+    return set()
+
+
+def word_runs(text: str, size: int = RUN) -> set[tuple[str, ...]]:
+    """Every run of `size` consecutive words, lowercased, punctuation dropped."""
+    words = re.findall(r"[\w’']+", text.lower())
+    return {tuple(words[i : i + size]) for i in range(len(words) - size + 1)}
+
+
+def shared_wording(description: str, rep) -> list[str]:
+    """The instruction parts that share a run of RUN words with the description."""
+    return [
+        part for part in INSTRUCTION_PARTS if word_runs(description) & word_runs(getattr(rep, part))
+    ]
+
+
+def test_only_the_key_ids_and_the_description_skip_the_pack_check():
+    skipped = {name for name in field_names(CASE) if skips_pack_check(name)}
+
+    assert skipped == {"key", "deceased_key", "description"}
+
+
+def test_without_the_exemption_the_descriptions_fail_the_pack_check():
+    # The exemption is what lets the descriptions in: none of them is pack text.
+    assert all(speaker.description not in PACK for speaker in SPEAKERS)
+
+
+@pytest.mark.parametrize("speaker", SPEAKERS, ids=lambda speaker: speaker.key)
+def test_every_speaker_has_a_description_of_one_or_two_sentences(speaker):
+    assert speaker.description.strip()
+    assert 1 <= sentence_count(speaker.description) <= 2
+
+
+@pytest.mark.parametrize("rep", CASE.representatives, ids=lambda rep: rep.key)
+def test_a_description_shares_no_wording_with_the_instruction_lines(rep):
+    assert shared_wording(rep.description, rep) == []
+
+
+def test_the_wording_check_catches_a_copied_phrase():
+    rep = CASE.representatives[0]
+    copied = " ".join(rep.must_admit.split()[:RUN])
+
+    assert shared_wording(f"{rep.description} {copied}.", rep) == ["must_admit"]
+    assert shared_wording(" ".join(rep.must_admit.split()[: RUN - 1]), rep) == []
 
 
 # --- Shape ---------------------------------------------------------------------------------

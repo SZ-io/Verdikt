@@ -22,21 +22,21 @@ Rules for every task:
 
 ## 1. Descriptions
 
-- [ ] 1.1 The owner approves the seven description texts in design D2, or edits them. Verify: the approved texts are recorded in the verification section (task 7.1).
-- [ ] 1.2 CLAUDE.md first: the "copied word for word from the pack" line names the one exception, `description` (visitor text, never sent to a model). Verify with `grep -n "description" CLAUDE.md`.
-- [ ] 1.3 `case.py`: `description: str` on `Representative` (after `role_line`) and on `JudgeProfile` (after `thinker`), with the seven approved texts. Update the docstrings. Verify: `uv run python -c "from verdikt.case import CASE"` imports.
-- [ ] 1.4 `test_case.py`:
+- [x] 1.1 The owner approves the seven description texts in design D2, or edits them. Verify: the approved texts are recorded in the verification section (task 7.1).
+- [x] 1.2 CLAUDE.md first: the "copied word for word from the pack" line names the one exception, `description` (visitor text, never sent to a model). Verify with `grep -n "description" CLAUDE.md`.
+- [x] 1.3 `case.py`: `description: str` on `Representative` (after `role_line`) and on `JudgeProfile` (after `thinker`), with the seven approved texts. Update the docstrings. Verify: `uv run python -c "from verdikt.case import CASE"` imports.
+- [x] 1.4 `test_case.py`:
   - `PUBLIC_FIELDS = {"description"}`, skipped by `canonical_texts`;
   - a test that the skipped fields are exactly the key fields and `description`;
   - every speaker has a non-empty description of at most two sentences;
   - no six-word run is shared with `must_admit`, `blind_spots` or `must_not`, with a bad-sample test that catches a copied phrase.
 
   Verify: the new tests pass, and `test_text_appears_word_for_word_in_the_pack` fails if the exemption is removed (checked once by hand).
-- [ ] 1.5 `test_prompts.py`: every advocate, judge and repair message (the existing `all_advocate_messages`, `all_judge_messages` and `sample_repairs`) contains no description. Verify:
+- [x] 1.5 `test_prompts.py`: every advocate, judge and repair message (the existing `all_advocate_messages`, `all_judge_messages` and `sample_repairs`) contains no description. Verify:
   - the new test passes;
   - `test_prompt_text_changes_need_a_new_version` passes **unchanged**;
   - `git diff src/verdikt/prompts` is empty and `PROMPT_VERSION` stays.
-- [ ] 1.6 Update the case spec scenarios' tests if any test names "nine labeled parts" by a field count. Verify: `uv run pytest -q tests/test_case.py`.
+- [x] 1.6 Update the case spec scenarios' tests if any test names "nine labeled parts" by a field count. Verify: `uv run pytest -q tests/test_case.py`.
 
 ## 2. Pictures
 

@@ -1056,6 +1056,20 @@ def prompts_fingerprint(case=CASE) -> str:
     return hashlib.sha256(json.dumps(rendered, sort_keys=True).encode()).hexdigest()
 
 
+def test_no_prompt_holds_a_speakers_public_description():
+    # The description is visitor text (#93), not from the pack: no model ever sees it.
+    descriptions = [s.description for s in (*CASE.representatives, *CASE.judges)]
+    rendered = [messages for _, messages in all_advocate_messages()]
+    rendered += [messages for _, messages in all_judge_messages()]
+    rendered += sample_repairs()
+
+    for messages in rendered:
+        text = text_of(messages)
+        assert [d for d in descriptions if d in text] == []
+    # The check would see one: a description's first sentence is long and distinctive.
+    assert all(len(d.split()) > 10 for d in descriptions)
+
+
 def test_prompt_text_changes_need_a_new_version():
     fingerprints = {name: prompts_fingerprint(case) for name, case in ROSTERS.items()}
 

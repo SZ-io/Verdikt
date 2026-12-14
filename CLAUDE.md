@@ -8,6 +8,8 @@ judged by what he knew at that moment and what he could sensibly expect to happe
 The official course material is `docs/case-pack.md` (the Jon Snow Case Asset Pack): charge sheet, agreed facts, open questions,
 evidence rules, the four advocate profiles and the three judge profiles. That file is the source of truth. `src/verdikt/case.py`
 holds the case data in code, copied word for word from the pack (a test checks this). Edit it; do not recreate it, and do not paraphrase.
+One exception: each speaker's `description`, a short neutral text for visitors (the Characters page), is not from the pack.
+It states only facts the pack states, is never sent to a model, and the pack-match test skips that one field by name.
 If the code and the pack ever disagree, the pack wins.
 
 Seven entities. A hearing runs in one of two modes (a lecturer requirement): multi-model, where each entity is backed by a

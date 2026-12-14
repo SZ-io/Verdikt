@@ -1,7 +1,9 @@
 """The canonical case, copied word for word from docs/case-pack.md (the official case pack).
 
 The case pack is the source of truth: if this file and the pack ever disagree, the pack wins.
-tests/test_case.py checks that every text in this file appears verbatim in the pack.
+tests/test_case.py checks that every text in this file appears verbatim in the pack. One field
+is the exception: each speaker's description, a short neutral text for visitors written from
+facts the pack states. No prompt reads it.
 
 This is the only module that names the case, its advocates and the thinkers behind the judges.
 The rest of the code reads the roster from CASE and loops over it, so a different case, other
@@ -45,6 +47,9 @@ class Representative:
     name: str
     seat: Seat
     role_line: str  # e.g. "Defense — speaks for himself · The reluctant protector"
+    # Not from the pack: a short neutral text for visitors (the Characters page). Never sent to
+    # a model; the one field tests/test_case.py's pack-match check skips by name.
+    description: str
     task: str
     background: str
     values: str
@@ -67,6 +72,7 @@ class JudgeProfile:
     key: str  # stable id for code and storage; never shown to a model
     label: str  # e.g. "Judge A — Duty and Right"; a label, not a person's name
     thinker: str  # whose books the profile draws on; the judge is not this person
+    description: str  # not from the pack, as Representative.description
     main_focus: str
     books: tuple[Book, ...]
     questions: tuple[str, ...]
@@ -244,6 +250,12 @@ CASE = Case(
             name="Jon Snow",
             seat=Seat.DEFENSE,
             role_line="Defense — speaks for himself · The reluctant protector",
+            description=(
+                "A commander shaped by the Night’s Watch and the wars in the North, with his own "
+                "claim to the throne that he said many times he did not want to use. He loved "
+                "Daenerys and had sworn loyalty to her, and after the fall of King’s Landing he "
+                "stabbed her to death in the throne room."
+            ),
             task=(
                 "Argue that the killing was a tragic last resort. Jon did it to protect people "
                 "from a serious danger that he could see coming."
@@ -296,6 +308,11 @@ CASE = Case(
             name="Tyrion Lannister",
             seat=Seat.DEFENSE,
             role_line="Defense — speaks for Jon · The strategist who weighs outcomes",
+            description=(
+                "An experienced political adviser who once believed Daenerys could rule justly "
+                "and tried many times to hold back her use of force. After King’s Landing fell, "
+                "he warned Jon that she was a danger to others."
+            ),
             task=(
                 "Argue that Jon acted reasonably. He stopped a reign of terror from going on, "
                 "at a time when nothing else could hold Daenerys back."
@@ -350,6 +367,11 @@ CASE = Case(
             name="Daenerys Targaryen",
             seat=Seat.PROSECUTION,
             role_line="Prosecution — speaks for herself · The betrayed queen",
+            description=(
+                "A claimant to the Iron Throne who freed enslaved peoples and fought the Army of "
+                "the Dead at great cost. She commanded Drogon, the Unsullied and the Dothraki, "
+                "and kept attacking King’s Landing after its bells rang to signal surrender."
+            ),
             task=(
                 "Argue that Jon carried out a private execution that no one had authorized. He "
                 "acted on guesses, deceit, and political fear. No lawful judgment stood behind "
@@ -404,6 +426,11 @@ CASE = Case(
             name="Grey Worm",
             seat=Seat.PROSECUTION,
             role_line="Prosecution — speaks for Daenerys · The soldier who demands justice",
+            description=(
+                "Commander of the Unsullied, freed from slavery by Daenerys and fiercely loyal to"
+                " her. He carried out her last orders, and after the killing he arrested Jon and "
+                "demanded justice."
+            ),
             task=(
                 "Argue that a follower may not kill his ruler because of grief, fear, or a "
                 "guess about the future. This is especially true when the ruler poses no "
@@ -455,6 +482,11 @@ CASE = Case(
             key="judge_a",
             label="Judge A — Duty and Right",
             thinker="Kant",
+            description=(
+                "This profile looks at the general rule Jon followed, whether every person "
+                "involved was respected, and whether one person may kill on his own authority "
+                "within a just, lawful public order."
+            ),
             main_focus=(
                 "Look at the general rule Jon followed when he acted. Ask whether he respected "
                 "every person involved. Ask whether one person may kill on his own authority and"
@@ -527,6 +559,11 @@ CASE = Case(
             key="judge_b",
             label="Judge B — Harm and Liberty",
             thinker="Mill",
+            description=(
+                "This profile compares what was likely to happen to people if Jon killed her and "
+                "if he did not, as things looked at that moment. It is wary of simple head-"
+                "counting, which can be used to excuse tyranny."
+            ),
             main_focus=(
                 "Compare what was likely to happen to people if Jon killed her and if he did "
                 "not, as things looked at that moment. Beware of simple head-counting, because "
@@ -602,6 +639,11 @@ CASE = Case(
             key="judge_c",
             label="Judge C — Power and Responsibility",
             thinker="Arendt",
+            description=(
+                "This profile asks whether Jon or Daenerys kept a shared political life where "
+                "many voices count, or replaced it with violence by one hand. It holds each "
+                "person responsible for what they did and for what they made possible."
+            ),
             main_focus=(
                 "Ask whether Jon or Daenerys kept a shared political life, where many voices "
                 "count. Or did either of them replace it with violence by one hand? Make each "
