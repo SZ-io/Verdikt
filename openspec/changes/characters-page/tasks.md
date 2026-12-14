@@ -144,7 +144,7 @@ Wait for the owner's go-ahead.
 
 ## Workflow follow-up
 
-- The independent fresh-session review runs in a separate session; its findings go to docs/bug-report.md.
-- The owner checks the home page, `/characters` and a hearing locally in Safari (desktop and phone width).
-- Tick the second item of #91's checklist and docs/status.md.
-- The owner archives the change (`openspec archive characters-page`) as the last commit.
+- [x] The independent fresh-session review runs in a separate session; its findings go to docs/bug-report.md. (READY TO MERGE, no findings.)
+- [x] The owner checks the home page, `/characters` and a hearing locally in Safari (desktop and phone width).
+- [x] Tick the second item of #91's checklist and docs/status.md.
+- [ ] The owner archives the change (`openspec archive characters-page`) as the last commit.

@@ -760,5 +760,5 @@ Bugs we found and how we fixed them.
 - [ ] **B154. At 375 px the portrait row split the three judges across two lines.**
   Found: build of the PR for #93 (browser checks, home page at 375 px). Fix at: the PR for #93.
   Problem: the row is about 353 px wide and the card's inside about 293 px, so it wraps (as the spec wants), but item by item: Judge A stayed on the first line after the divider and Judges B and C went to the second. Low (look only).
-  Fix: the advocates and the judges are each one `.portrait-group` (flex, wrapping) inside the row, with the divider between them, so the judges move down together; a test that the row has two groups and the three judges are in the one after the divider. Checked again at 375 px: the advocates and the divider on the first line, the three judges on the second.
+  Fix: the advocates and the judges are each one `.portrait-group` (flex, wrapping) inside the row, with the divider between them, so the judges move down together; a test that the row has two groups and the three judges are in the one after the divider. Checked again at 375 px: the advocates on the first line, the three judges on the second; the divider is hidden there (commit 499f062), since the line break divides the groups.
   Fixed: the PR for #93.

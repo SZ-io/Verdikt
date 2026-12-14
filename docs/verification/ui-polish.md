@@ -253,6 +253,14 @@ prompts are byte for byte unchanged.
   passes unchanged; `test_the_home_page_has_the_past_hearings_card_after_the_form` now cuts from
   the Past hearings card's own title, because the first entry card on the page is now the
   Characters card.
+- **How the pictures were cleaned** (Half A, from the builder's Half A report, pasted by the
+  owner): sips dropped the C2PA (APP11) block but wrote its own EXIF (APP1) and IPTC (APP13
+  "Photoshop 3.0") blocks. A one-off stdlib script in `~/verdikt-scratch/characters-page/` (not
+  committed) removed them by copying the image data byte for byte, with no re-encoding. After
+  that only the JFIF header was left; a search for C2PA, Google, "prompt", Photoshop, EXIF, XMP
+  and every speaker or thinker name found nothing; and the originals in `~/Downloads/avatars/`
+  were unchanged (same checksums). The originals carried Google C2PA content credentials; the
+  owner chose to strip them.
 - **The pictures' metadata** (task 2.1, done in Half A and re-checked here): the scratch segment
   reader (`segments.py`) lists, for each of the seven committed files, only `E0` (JFIF), `C0`,
   `C4`, `DB` and `DD` before start-of-scan: no APP1 (EXIF/XMP), APP11 (JUMBF/C2PA), APP13
@@ -270,8 +278,8 @@ element's box with the pictures loaded and with them blocked.
 
 - **(a) The home page, 1280 and 375 px:** the Characters card is first, above "Case
   TRB-JS-001"; the row is the four advocates, the divider, the three judges, in order. At 375 px
-  the row wraps a group at a time: the advocates and the divider on the first line, the three
-  judges on the second. `scrollWidth` 1280 = 1280 and 375 = 375. One Tab focuses "Meet the
+  the row wraps a group at a time: the advocates on the first line, the three judges on the
+  second, and the divider hidden (commit 499f062, below). `scrollWidth` 1280 = 1280 and 375 = 375. One Tab focuses "Meet the
   characters", with the brass focus ring (`:focus-visible`, solid). The start button is the only
   solid button. The first run showed two faults, fixed in this PR: B153 (the card nearly
   touching the case number) and B154 (the judges split across two lines at 375 px).
@@ -288,7 +296,8 @@ element's box with the pictures loaded and with them blocked.
   `aspect-ratio: 1`).
 - **(d) A demo hearing:** at the Half A stop, a 1280 px screenshot showed the pictures as the
   bubbles' and the judges' avatars (`half-a-hearing-1280.png`); `test_the_hearing_page_shows_every_committed_picture`
-  checks the URLs. Not re-shot at 375 px in Half B.
+  checks the URLs. Not re-shot at 375 px in Half B; the owner's Safari check (below) covers the
+  hearing at 375 px.
 - Screenshots, in `~/verdikt-scratch/characters-page/`: `home-1280.png`, `home-1280-focus.png`,
   `home-375.png`, `home-375-focus.png`, `characters-1280.png`, `characters-1280-focus.png`,
   `characters-375.png`, `characters-375-focus.png`; the numbers in the `.json` file of the same
@@ -322,8 +331,16 @@ element's box with the pictures loaded and with them blocked.
   docs/bug-report.md.
 
 ### Review
-- Independent review: to be run in a separate fresh session.
-- Owner's Safari check (home page, `/characters` and a hearing, desktop and phone width): to do.
+- **Independent review** (a separate fresh session): READY TO MERGE, no findings;
+  docs/bug-report.md unchanged. Not filed:
+  - The stale divider wording in B154 and in browser check (a): fixed in this round.
+  - docs/status.md's NEXT line: updated on merge.
+- **Owner's Safari check** (owner's report, no screenshot): local demo on the branch, 14 Dec
+  2026 ~20:24 UTC+2, desktop and 375 px (Responsive Design Mode). The home page's Characters
+  card with the seven portraits; "Meet the characters" opens the Characters page with three
+  groups and pictures; the back link works; a demo hearing shows the pictures in the chat
+  bubbles and on the judges' Rulings cards. All OK, including the hearing at 375 px (this covers
+  task 6.1(d)).
 
 ## PR #92 live check
 
