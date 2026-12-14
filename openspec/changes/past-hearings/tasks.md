@@ -95,7 +95,7 @@ Wait for the owner's go-ahead.
 
 ## 6. Verification and the manual Postgres check
 
-- [ ] 6.1 Manual Postgres-in-Docker check (design D11). One named throwaway container (`verdikt-pg-check`), the password in the shell only, never in a repo file, the verification file or the PR text:
+- [x] 6.1 Manual Postgres-in-Docker check (design D11). One named throwaway container (`verdikt-pg-check`), the password in the shell only, never in a repo file, the verification file or the PR text:
   1. start `postgres:17` as `verdikt-pg-check` on `127.0.0.1:5433` with no named volume;
   2. start uvicorn with `DATABASE_URL` set in the shell only; `/healthz` says `"storage": "on"`;
   3. save at least 21 hearings;
@@ -104,7 +104,7 @@ Wait for the owner's go-ahead.
   6. remove only that container (`docker rm -fv verdikt-pg-check`); remove nothing else.
 
   Verify: the verification file names the date, the image tag and each status code seen.
-- [ ] 6.2 Add a "Past hearings page (#85, PR #<N>)" section to `docs/verification/step-9-saving.md`: the planning (this change, the owner's decisions), the PR and branch rows with "Merge: see PR #<N>", the checks at merge (pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged), what changed file by file, the manual checks (3.2, 4.2, 6.1, with the screenshots in `docs/verification/screenshots/`), and **PR #88's live check** from docs/status.md (2026-12-13, about 10:15 UTC+2, the owner's Safari on the live site: the unknown id's "kept in memory only" text; demo hearing `0088b93a129948a68362393d70106b51`, its download link, and the file `verdikt-hearing-<id>.json` with exactly `id, state, created_at, ended_at, events, result`, state "finished", 08:15:06Z to 08:15:20Z). Update the file's opening paragraph and its "Open items carried forward". Verify: every link resolves.
+- [x] 6.2 Add a "Past hearings page (#85, PR #<N>)" section to `docs/verification/step-9-saving.md`: the planning (this change, the owner's decisions), the PR and branch rows with "Merge: see PR #<N>", the checks at merge (pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged), what changed file by file, the manual checks (3.2, 4.2, 6.1, with the screenshots in `docs/verification/screenshots/`), and **PR #88's live check** from docs/status.md (2026-12-13, about 10:15 UTC+2, the owner's Safari on the live site: the unknown id's "kept in memory only" text; demo hearing `0088b93a129948a68362393d70106b51`, its download link, and the file `verdikt-hearing-<id>.json` with exactly `id, state, created_at, ended_at, events, result`, state "finished", 08:15:06Z to 08:15:20Z). Update the file's opening paragraph and its "Open items carried forward". Verify: every link resolves.
 
 ## 7. Open the PR
 
