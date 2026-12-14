@@ -21,8 +21,8 @@ Rules for every task:
 
 ## 1. The back link (first change)
 
-- [ ] 1.1 Before any edit, save the current /hearings HTML of three states (a list page, "No hearings on this page", the no-database page) into `~/verdikt-scratch/group-chat-layout/` (design D1). No snapshot is committed. Verify: three `before` files exist.
-- [ ] 1.2 Add `templates/partials/back_link.html` with exactly the current line from `hearings.html:15`, and a comment saying why the class stays `past-back`. `hearings.html` includes it. Verify:
+- [x] 1.1 Before any edit, save the current /hearings HTML of three states (a list page, "No hearings on this page", the no-database page) into `~/verdikt-scratch/group-chat-layout/` (design D1). No snapshot is committed. Verify: three `before` files exist.
+- [x] 1.2 Add `templates/partials/back_link.html` with exactly the current line from `hearings.html:15`, and a comment saying why the class stays `past-back`. `hearings.html` includes it. Verify:
   - the same three states saved again after the change (`after` files) compare identical to the 1.1 files (`cmp`); the result is recorded for the verification file;
   - `tests/test_past_hearings.py` (402-404, 556) passes **unchanged**.
 - [ ] 1.3 `hearing.html` includes the partial as the first line of `content`. Verify with new tests in `tests/test_hearing_page.py`, one per scenario of "The hearing page links back to the case at the top":

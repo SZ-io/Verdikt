@@ -12,7 +12,7 @@
 {% block page_class %}{% if not data.message %} page-list{% endif %}{% endblock %}
 
 {% block content %}
-  <p class="past-back"><a class="back-link" href="/"><span aria-hidden="true">{{ labels.back_arrow }}</span> {{ labels.home }}</a></p>
+  {% include "partials/back_link.html" %}
   {% if data.message %}
   <section class="past-message">
     <h1>{{ data.message.title }}</h1>
