@@ -1,7 +1,7 @@
 /* Design tokens: every color, font family, font size, spacing value and radius the pages use.
    Three themes, all dark, in one slate-blue family (the look refresh, #97). :root is the home
    theme, which also covers the past hearings page and the message pages; .theme-winter (the
-   Characters page, the lightest, with an ice accent) and .theme-storm (a hearing's page, the
+   Characters page, the lightest, with a frost accent) and .theme-storm (a hearing's page, the
    darkest) override colors and the card shadow only. base.html names the theme on <body>.
    page.css uses only these variables. tests/test_page_style.py keeps colors and font families
    in this file and checks the text/background pairs for WCAG AA contrast, in every theme. */
@@ -16,7 +16,7 @@
   --color-ink: #e9eef2;
   --color-muted: #a6b3bf;
   /* The focus ring, the verdict, "Show all", the judges' accent, buttons. The name stays "brass"
-     in every theme, though the Characters page's is ice. */
+     in every theme, though the Characters page's is frost. */
   --color-brass: #d6b04f;
   --color-bg-2: #131a22; /* the count band */
   --color-text: #dfe6ec; /* spoken text: arguments and rulings */
@@ -109,7 +109,7 @@
   --focus-offset: 2px;
 }
 
-/* The Characters page (#97): the lightest theme, with an ice accent */
+/* The Characters page (#97): the lightest theme, with a frost accent */
 .theme-winter {
   --color-bg: #26323f;
   --color-glow: #435365;
@@ -117,7 +117,7 @@
   --color-line: #4d6074;
   --color-ink: #f2f6f9;
   --color-muted: #c3ced8;
-  --color-brass: #bcd6e8;
+  --color-brass: #e4ecf2; /* frost: ice (#bcd6e8) looked too close to the defense blue */
   --color-bg-2: #2a3744;
   --color-text: #e9eff4;
   --glow-at: 50% 0;
