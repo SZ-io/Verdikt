@@ -37,7 +37,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - `cost_text`: simulated wins over a total; none recorded; partial; the money format;
   - `started_text`: `2026-12-13 08:15` and the ISO datetime for 08:15:06Z;
   - `build_past_data`: each `kind`, the Newer and Older URLs (page 1 has no `?page=`), no seed and no model id anywhere in the dict.
-- [ ] 2.3 The shared wording fixture `tests/data/count-wording.json` (design D5): counts and money cases with their expected text. Verify:
+- [x] 2.3 The shared wording fixture `tests/data/count-wording.json` (design D5): counts and money cases with their expected text. Verify:
   - pytest: `count_text` and `str(VerdictCount)` give each expected count text, and `cost_text` each expected money text;
   - Node (`tests/js/hearing/wording.test.js`): `pageView` gives each count text and, through `totalsText`, each money text;
   - changing one word in either language makes one test fail (tried once by hand, then reverted).

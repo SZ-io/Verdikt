@@ -7,10 +7,11 @@ tmp_path; no test opens a Postgres connection.
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
-from verdikt.answers import COUNT_LABEL
+from verdikt.answers import COUNT_LABEL, VerdictCount
 from verdikt.case import CASE
 from verdikt.labels import LABELS
 from verdikt.page import (
@@ -210,3 +211,25 @@ def test_the_data_holds_no_seed_or_model_and_is_plain_json():
         "cost",
     }
     assert row["mode"] == LABELS.mode_multi  # the mode's word, never a model id
+
+
+# --- The shared wording fixture (design D5) -----------------------------------------------------
+
+WORDING = json.loads(
+    (Path(__file__).parent / "data" / "count-wording.json").read_text(encoding="utf-8")
+)
+
+
+def test_the_fixtures_verdicts_are_the_cases():
+    assert tuple(WORDING["verdicts"]) == CASE.charge_sheet.allowed_verdicts
+
+
+@pytest.mark.parametrize("case", WORDING["counts"], ids=lambda c: c["text"])
+def test_the_server_writes_each_shared_count_as_the_hearing_page_does(case):
+    assert count_text(case["counts"], case["not_given"]) == case["text"]
+    assert str(VerdictCount(counts=case["counts"], not_given=case["not_given"])) == case["text"]
+
+
+@pytest.mark.parametrize("case", WORDING["money"], ids=lambda c: c["text"])
+def test_the_server_writes_each_shared_amount_as_the_hearing_page_does(case):
+    assert money(case["usd"]) == case["text"]
