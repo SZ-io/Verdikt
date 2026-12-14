@@ -10,6 +10,7 @@ Each piece has its own section below.
 | [#92](https://github.com/SZ-io/Verdikt/pull/92) (group-chat layout) | [#90](https://github.com/SZ-io/Verdikt/issues/90) | `group-chat-layout` | Merge: see PR #92 | See PR #92 |
 | [#94](https://github.com/SZ-io/Verdikt/pull/94) (Characters page) | [#93](https://github.com/SZ-io/Verdikt/issues/93) | `characters-page` | Merge: see PR #94 | See PR #94 |
 | [#96](https://github.com/SZ-io/Verdikt/pull/96) (layout fixes) | [#95](https://github.com/SZ-io/Verdikt/issues/95) | `95-layout-fixes` | Merge: see PR #96 | See PR #96 |
+| [#98](https://github.com/SZ-io/Verdikt/pull/98) (look refresh) | [#97](https://github.com/SZ-io/Verdikt/issues/97) | `look-refresh-97` | Merge: see PR #98 | See PR #98 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -450,6 +451,124 @@ top on every frame and just before and after the mode chip appears, then waits f
   900 and 1100 px.
 - **Owner's Safari check:** deferred to the live site after merge (a small PR); it will be
   recorded in the next PR's section.
+
+## Look refresh (#97, PR #98)
+
+**What it delivers:** three dark page themes in one slate-blue family (home, the Characters page
+and a hearing's page, differing by light level), a soft glow at the top of each page, lifted
+cards, the mode choice as two tiles, and two layout fixes: an advocate's role line in two fixed
+lines (B155), and the status line no longer pushes the cards down between about 600 and 680 px.
+A pure look change: no script, word, prompt or speaker data changed, so no OpenSpec change.
+
+### Planning
+- Issue #97 under umbrella #91, in two halves (A: themes, glow, lifted cards, per-theme contrast
+  check; B: frost accent, B155, mode tiles, the status line, docs). The palette, glow and shadow
+  values are the owner's, from mockups; the derived tokens (`text`, `bg-2`, `avatar-ink`) were
+  chosen to fit and pass contrast.
+- **B155 needed a decision.** Measured first in Chrome at 14 px: Tyrion's tagline (237 px) and
+  Grey Worm's first part (229 px) did not fit a bubble's role box (227 px at 375 px, 228 at
+  1000), and on the Characters page between 761 and 800 px the box is 198–211 px. The owner chose
+  `--text-xs` (13 px) for every role line, plus two Characters columns between 761 and 880 px.
+  The spec asks for three columns "on a wide screen", with one scenario, at 1280 px; no test or
+  spec line pins three columns at 761–880 px, so no OpenSpec change. The role line keeps its
+  whole text from the case data in the HTML: the " · " is in an `.sr-only` span, so screen
+  readers and copying still get it.
+- **Mode tiles:** the spec only stacks the radios at 375 px, so the tiles go side by side from
+  601 px (the existing phone query is 600 px).
+- Screenshots and scripts stay outside the repo, in `~/verdikt-scratch/look-refresh/`.
+
+### Checks at merge
+- 1413 tests pass offline (1384 on main); `ruff check` and `ruff format --check` clean; 135
+  Node tests pass (no script changed). CI at merge: see PR #98.
+- New checks, each with a bad-sample test (and, for the theme, glow, lift, tile and role-line
+  checks, a test that a check finding nothing fails): per-theme contrast (each block read over
+  `:root` as the browser resolves `var()`), text on the page's background also on its glow, the
+  focus ring is each theme's brass, themes and templates match both ways, the glow scrolls with
+  the page, every card and mode tile is lifted on a solid background, the mode tiles, the role
+  line's parts on both pages and its CSS, and the status line up to 760 px.
+- **Removal check:** each new rule was taken out of a copy of `page.css` once (the role parts'
+  `display: block`, the role line's `--text-xs`, the Characters two columns, the chosen tile, the
+  tile's focus ring, the radio's clip, the tiles' two columns, the tile's border width, the tile
+  in the lifted rule, the status text's row up to 760 px, the glow's `no-repeat`): a test failed
+  each time, and `page.css` was restored byte for byte. Taking out a theme block's
+  `--focus-color` line, or `hearing.html`'s theme block, fails a test too.
+- `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed.
+
+### Lowest contrast pair per theme
+| Theme | Lowest pair |
+|---|---|
+| Home (`:root`) | muted on the glow, 5.60 |
+| Characters (`.theme-winter`) | fail on the panel, 4.83 (not used on that page); text on the page: muted on the glow, 4.93 |
+| Hearing (`.theme-storm`) | muted on the glow, 6.30 |
+
+### Browser checks (headless Chrome, 14–15 Dec 2026)
+By scratch scripts (the DevTools protocol, widths set by device-metrics emulation) on a local
+demo server with no key and no database. Dark scheme.
+
+- **The focus ring per theme** (Tab to the first link): gold `rgb(214, 176, 79)` on home and on a
+  hearing's page, and frost `rgb(228, 236, 242)` on the Characters page. The glow's center is
+  `--color-glow` in each theme, scrolling with the page.
+- **B155, role line parts, swept every 20 px from 320 to 1400.** The Characters page: no part
+  wraps at any width; the advocates' descriptions start at the same height at every width (761:
+  641 px for both in a row; 780: 651; 800: 662). The hearing page: all four bubble heads are
+  100.3 px at 375 px and 57.5 px at 1000 px, and 57.5 px from 1000 to 1400 and from 380 to 760.
+  A part still wraps at 320–360 px (the bubble's role box is narrower than 221 px) and at
+  780–980 px (two lanes beside each other, with the state label beside the name), so the heads
+  differ there (for example 92.6 and 110.1 px at 780).
+- **The status line, with the longest real values** (each of the seven status texts, "Mode:
+  Single-model", "Seed 4294967295 · prompts v6"): before, the first part below it moved 40.4 px
+  when the chips arrived at every width from 605 to 675 px (with "Waiting for the hearing to
+  start"). After: 0 px at every width from 320 to 1400 (every 10 px, and every 1 px from 595
+  to 699, including 600, 610, 615 and 620).
+- **The mode tiles:** two columns at 1280 and 610 px, one at 600 and 375 px; side by side both
+  110.4 px tall. A click near a tile's bottom-right corner chooses it, and nothing moves (both
+  tiles, the start button and the card under it: 0 px) at 1280, 610 and 375 px. Tab reaches the
+  checked radio, its tile shows a solid gold outline 2 px outside it, and the right arrow moves
+  the choice to Single-model. The radio's computed `display` is `block` (clipped, not removed).
+- **The bubble tails** (zoomed, both lanes) have no visible seam with the shadow.
+- `scrollWidth` equals the window in every screenshot below.
+- The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`) was
+  taken again once, by the method in [step 10](step-10-hearing-page.md) (headless Chrome, 1280 px
+  wide, 3153 px tall: 20 px of background under the content): a finished demo hearing in the
+  storm theme. It replaces the step 10 picture of the same name.
+- Screenshots, in `~/verdikt-scratch/look-refresh/`: `home-1280.png`, `home-375.png`
+  (Multi-model chosen), `home-1280-single.png`, `home-1280-tile-focus.png`, `hearing-375.png`,
+  `hearing-1000.png`, `hearing-610.png` (a finished demo hearing), `characters-1280.png`,
+  `characters-780.png`, `characters-375.png`; from Half A, `hearing-1280.png`,
+  `focus-home-1280.png`, `focus-characters-1280.png` (taken with the ice accent, before frost),
+  `focus-hearing-1280.png`; crops: `zoom-tail-left.png`, `zoom-tail-right.png`,
+  `zoom-tiles-multi-then-single.png`, `zoom-hearing-1000-heads.png`,
+  `zoom-characters-780-top.png`, `zoom-hearing-375-top.png`, `zoom-characters-375-top.png`,
+  `zoom-readme-top.png`.
+
+### What changed
+- `base.html`: `<body class="theme-{% block theme %}home{% endblock %}">`; `characters.html`
+  names `winter`, `hearing.html` `storm`.
+- `tokens.css`: `:root` is the home theme; `.theme-winter` and `.theme-storm` override colors
+  (storm also `--shadow-card`) and restate `--focus-color`. New tokens: `--color-glow`,
+  `--glow-size`, `--glow-at`, `--shadow-card`, `--color-tile-chosen`, `--tile-border`. The
+  Characters page's brass is frost, `#e4ecf2` (ice, `#bcd6e8`, looked too close to the defense
+  blue).
+- `page.css`: the body's glow; one grouped rule for the radius and the shadow of every card and
+  mode tile; the mode tiles; `.role` at `--text-xs` with `.role-part` blocks; the Characters grid
+  two columns between 761 and 880 px; the status text's own row up to 760 px.
+- `partials/role_line.html` (new), used by `speaker_card.html` and `character_card.html`.
+- Tests: the contrast reader in `tests/test_page_style.py` now reads each block (it used to read
+  every declaration into one table, so a theme block silently overwrote `:root`); the checks
+  above; the hearing page's and the Characters page's HTML readers read a role line's parts as
+  one text.
+- Docs: CLAUDE.md (Layout), architecture.md §8, how-it-works.md ("Three moods, one family"),
+  the roadmap, B155 in docs/bug-report.md, this section.
+
+### Review
+- **Independent review:** to do.
+- **Owner's Safari check:** to do.
+
+## PR #96 live check
+
+PR #96 live check: done 14 Dec 2026 ~22:50 UTC+2, owner's normal Safari on the live site: looks
+good (a demo hearing: cards don't jump when the chips arrive, the three judges line up; phone
+view OK).
 
 ## PR #94 live check
 
