@@ -470,24 +470,42 @@ def test_the_hiding_rule_check_catches_bad_samples():
 
 
 def css_rules_in_media(css: str) -> list[tuple[str | None, list[str], str]]:
-    """(media condition or None, selectors, body) of every rule, entering @media blocks once."""
+    """(media condition or None, selectors, body) of every rule, entering @media blocks once.
+    Any other block with nested braces (@keyframes) is skipped whole: its steps are not rules,
+    and the rule after it is still read with its own selectors."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     found, i = [], 0
     while (start := css.find("{", i)) != -1:
         head = css[i:start].strip()
-        if head.startswith("@media"):
+        if head.startswith("@"):
             depth, j = 1, start + 1
             while depth:
                 depth += {"{": 1, "}": -1}.get(css[j], 0)
                 j += 1
-            condition = re.sub(r"\s+", " ", head[len("@media") :].strip())
-            found += [(condition, s, b) for _, s, b in css_rules_in_media(css[start + 1 : j - 1])]
+            if head.startswith("@media"):
+                condition = re.sub(r"\s+", " ", head[len("@media") :].strip())
+                inner = css_rules_in_media(css[start + 1 : j - 1])
+                found += [(condition, s, b) for _, s, b in inner]
             i = j
         else:
             end = css.index("}", start)
             found.append((None, [s.strip() for s in head.split(",")], css[start + 1 : end]))
             i = end + 1
     return found
+
+
+def test_the_media_reader_skips_keyframes_and_reads_the_rule_after():
+    """A @keyframes block (nested braces) before a rule once ended at its first step's "}", so
+    the next rule's selector came out as "} .after" or its steps as rules."""
+    sample = (
+        "@keyframes blink { 0% { opacity: 0; } 50% { opacity: 1; } }\n"
+        ".after { color: red; }\n"
+        "@media (min-width: 761px) { .wide { gap: 0; } }"
+    )
+    assert css_rules_in_media(sample) == [
+        (None, [".after"], " color: red; "),
+        ("(min-width: 761px)", [".wide"], " gap: 0; "),
+    ]
 
 
 def declared(body: str) -> dict[str, str]:
