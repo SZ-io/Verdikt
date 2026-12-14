@@ -436,8 +436,20 @@ top on every frame and just before and after the mode chip appears, then waits f
   jumps"), the roadmap, and B148, B152 and the new B155 in docs/bug-report.md.
 
 ### Review
-- **Independent review:** to come.
-- **Owner's Safari check:** to come.
+- **Independent review** (a separate fresh session): NOT READY only for B156 (docs: this record
+  named the Characters test and rule from before round 2), fixed in this round; the owner
+  skipped the re-check, the diff was checked. B148 confirmed by the reviewer frame by frame (the
+  first card did not move at 1280, 375, 640, 667, 720 and 768 px) and moved to Fixed. Not filed:
+  - Between about 601 and 615 px the status text and the chips do not fit one row, so the
+    cards can jump about 40 px, up to twice during a hearing (look refresh).
+  - B149, B153 and B154 have "Fixed:" lines but still sit under "Open" (older bookkeeping, left
+    as is).
+  - The advocates' descriptions on the Characters page do not line up between 761 and 800 px,
+    because Grey Worm's role line wraps (with B155, look refresh).
+- **Accepted by the owner:** Judge C sits about 15 px lower on the hearing page between about
+  900 and 1100 px.
+- **Owner's Safari check:** deferred to the live site after merge (a small PR); it will be
+  recorded in the next PR's section.
 
 ## PR #94 live check
 
