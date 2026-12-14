@@ -32,7 +32,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 ## 2. Words and row text
 
 - [x] 2.1 `labels.py`: every word in design D7, with the owner's texts exactly. Verify in `tests/test_page_data.py`: every `RunState` except `running` has a `run_state_*` word; the owner's texts (the shared "aren't available" title and body, card title, home line, hearing line, button) equal their literals.
-- [ ] 2.2 `page/past.py` (re-exported from `page/__init__.py`): `PAGE_SIZE`, `MAX_PAGE`, `parse_page`, `count_text`, `cost_text`, `started_text`, `build_past_data`, rows taken through a `Protocol` (design D2, D4, D5, D6). Verify in `tests/test_past_hearings.py`:
+- [x] 2.2 `page/past.py` (re-exported from `page/__init__.py`): `PAGE_SIZE`, `MAX_PAGE`, `parse_page`, `count_text`, `cost_text`, `started_text`, `build_past_data`, rows taken through a `Protocol` (design D2, D4, D5, D6). Verify in `tests/test_past_hearings.py`:
   - `parse_page`: `None` → 1; `1`, `20`, `MAX_PAGE` valid; `0`, `-1`, `abc`, `1.5`, `01`, `""`, `" 1"`, a 5000-digit string and `MAX_PAGE + 1` → `None`;
   - `cost_text`: simulated wins over a total; none recorded; partial; the money format;
   - `started_text`: `2026-12-13 08:15` and the ISO datetime for 08:15:06Z;
