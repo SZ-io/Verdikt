@@ -9,6 +9,7 @@ Each piece has its own section below.
 |---|---|---|---|---|
 | [#92](https://github.com/SZ-io/Verdikt/pull/92) (group-chat layout) | [#90](https://github.com/SZ-io/Verdikt/issues/90) | `group-chat-layout` | Merge: see PR #92 | See PR #92 |
 | [#94](https://github.com/SZ-io/Verdikt/pull/94) (Characters page) | [#93](https://github.com/SZ-io/Verdikt/issues/93) | `characters-page` | Merge: see PR #94 | See PR #94 |
+| [#96](https://github.com/SZ-io/Verdikt/pull/96) (layout fixes) | [#95](https://github.com/SZ-io/Verdikt/issues/95) | `95-layout-fixes` | Merge: see PR #96 | See PR #96 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -186,8 +187,8 @@ All of it is scoped to `.chat`, so the judges' cards don't change:
     and a new Node test (empty live card: typing on, caret off; first text: typing off, caret
     on) fails without the fix. The owner skipped the re-check; the diff was checked instead.
   - **B152** (on a phone a bubble grows at the start when a long real model id wraps):
-    deferred by owner. Only long real model ids wrap (step 13); fix together with B148 in the
-    look refresh PR.
+    deferred by owner. Only long real model ids wrap (step 13). (Since #95: deferred to step 13,
+    no longer with B148; see docs/bug-report.md.)
   - **B150**: confirmed fixed by the review (0 px from the first render to the end at 375 px).
   - Not filed:
     - About 29 characters a line at 375 px: accepted by the owner.
@@ -199,9 +200,9 @@ All of it is scoped to `.chat`, so the judges' cards don't change:
 
 ### Open items carried forward
 - B148 (the cards move down once when the mode and seed chips arrive): open, fix at a later UI
-  polish PR.
-- B152 (a long real model id wraps on a phone): deferred by owner, with B148 in the look
-  refresh PR.
+  polish PR. (Fixed in PR #96, #95.)
+- B152 (a long real model id wraps on a phone): deferred by owner. (Since #95: to step 13, when
+  real ids exist.)
 - The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`)
   still shows the layout before #90. It is not refreshed here, because this PR keeps
   screenshots out of the repo. Refresh it in a later PR, or in this one if the owner asks.
@@ -341,6 +342,106 @@ element's box with the pictures loaded and with them blocked.
   groups and pictures; the back link works; a demo hearing shows the pictures in the chat
   bubbles and on the judges' Rulings cards. All OK, including the hearing at 375 px (this covers
   task 6.1(d)).
+
+## Layout fixes (#95, PR #96)
+
+**What it delivers:** four small CSS layout fixes before the look refresh. The cards no longer
+move when the mode and seed chips arrive (B148); the three judges' text starts at the same
+height on the hearing page and on the Characters page; every bubble's head is the same height;
+and on a phone the past hearings rows no longer use "·" separators. No template, script, word or
+prompt changed, so no OpenSpec change.
+
+### Planning
+- Issue #95 under umbrella #91 (its item 3 split into "Layout fixes (#95)" and "Look refresh").
+  The owner's decisions: the bubble's role line keeps two lines always; the /hearings rows drop
+  the dots for a gap, in the same order (mode, count, cost); B148's room is reserved from the
+  start; B152 stays deferred, now to step 13 (a reserved line would leave an empty line in every
+  phone bubble while demo ids are short).
+- No spec line or test required the dots: only `docs/architecture.md` described them (updated
+  here); the archived past-hearings change records the old design.
+- **The judges on the hearing page (a change of plan).** The plan was a two-line minimum for
+  the judges' names above 900 px. The first browser run showed it would change nothing: at
+  1280 px all three names already took two lines beside the state label (about 198 px wide),
+  and Judge C sat lower because its *role* line ("Judge profile based on Arendt") wrapped; at
+  1000 px the names took 3, 3 and 4 lines. Two variants were measured in scratch and put to the
+  owner, who chose "the label under the name only": above 900 px the label goes on its own line
+  under the name, as on a phone. Accepted with it: from about 1100 px down Judge C's name wraps
+  (its text 15 px lower), and at 901 px all three names and Judge C's role line wrap.
+- Screenshots and scripts stay outside the repo, in `~/verdikt-scratch/layout-fixes/`.
+
+### Checks at merge
+- 1384 tests pass offline (1374 on main); `ruff check` and `ruff format --check` clean; 135
+  Node tests pass (135 before: no script changed). CI at merge: see PR #96.
+- Ten new tests: one check per fix, each with a bad-sample test. They read the CSS rules:
+  `test_the_status_line_keeps_the_chips_room_from_the_start`,
+  `test_a_bubbles_role_line_keeps_two_lines`,
+  `test_a_judges_state_label_sits_under_the_name_where_the_judges_are_side_by_side`
+  (`tests/test_hearing_page.py`),
+  `test_the_judges_names_keep_two_lines_where_they_sit_side_by_side`
+  (`tests/test_characters_page.py`) and
+  `test_on_a_phone_a_rows_parts_are_parted_by_a_gap_not_by_dots`
+  (`tests/test_past_hearings.py`). Each was checked once against a copy of `page.css` without
+  its rule (seven removals: the judges' label, the judges' names, the role line, the wide and
+  the phone status line, the dots put back, the count's `nowrap`): every one failed, and
+  `page.css` was restored byte for byte.
+- `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed.
+
+### Browser checks (headless Chrome, 14 Dec 2026)
+By a scratch script (`check.mjs`, the DevTools protocol) on a local demo server with
+`DEMO_PACE_S=0.03` and a scratch SQLite database: 1280 and 1000 px, and 375 px through the
+iframe method in [step 10](step-10-hearing-page.md) (a 375 px iframe in a 501 px window, then a
+`sips` center crop). Dark scheme. For a hearing, the script records the first advocate card's
+top on every frame and just before and after the mode chip appears, then waits for the end.
+
+| Check | Before (main's CSS) | After |
+|---|---|---|
+| B148, first card's shift when the chips arrive, 1280 px | 6.8 px (status line 25.6 → 32.4 px) | 0 px (32.4 → 32.4) |
+| B148, the same, 375 px | 47.2 px (25.6 → 72.8 px) | 0 px (106.4 → 106.4) |
+| First card's top, first frame to the end | moved 6.8 / 47.2 px | did not move (0 / 0) |
+| Judges, hearing page, 1280 px: where the model line starts in each card | 90, 90, 113 px | 118, 118, 118 px |
+| Judges, hearing page, 1000 px | 131, 131, 172 px | 118, 118, 133 px (Judge C's name wraps; accepted) |
+| Judges, Characters page, 1280 and 1000 px: where the description starts | 356, 356, 378 px | 378, 378, 378 px |
+| Bubble heads, 1280 px | 60.2 px each (every role line wraps) | 60.2 px each |
+| /hearings, 375 px: the line the cost wraps onto | starts with "·" | starts with the cost, no dot |
+
+- The first try at B148 reserved one chip row under the status text on a phone, and the cards
+  still moved 40.4 px: at 375 px the mode chip ("Mode: Multi-model") and the seed chip ("Seed …
+  · prompts v6") do not fit side by side. The phone rule now keeps two chip rows.
+- **The role line at 375 px:** three of the four bubbles' role lines take two lines; Grey Worm's
+  ("Prosecution — speaks for Daenerys · The soldier who demands justice") takes three, so his
+  head is 121.9 px against 103 px for the others. Also three lines at 1000 px (79.1 against
+  60.2). The same on main. Reported, not fixed, as the owner asked: logged as B155.
+- `scrollWidth` equals the window at every width checked (1280, 1000, 375).
+- Screenshots, in `~/verdikt-scratch/layout-fixes/`: `hearing-1280.png` and `hearing-375.png`
+  (a finished demo hearing), `characters-1280.png` (the judges' row), `hearings-375.png`
+  (/hearings with saved demo hearings); the main-branch runs as `before-*.png`, the 1000 px runs
+  as `after-hearing-1000.png` and `after-characters-1000.png`; the numbers in the `.json` file
+  of the same name.
+
+### What changed
+- `tokens.css`: `--chip-row`, one row of the status line's chips.
+- `page.css`: `.status-line` keeps one chip row, and on a phone the status text takes the first
+  row and the line keeps two chip rows (B148); `.chat .role` keeps two lines; above 900 px a
+  judge's state label wraps under the name (`.judges .card-head`); above 760 px a judge's name on
+  the Characters page keeps two lines (`.character-card.side-judge h3`); on a phone the past
+  hearings rows lose the "·" before the count and the cost, the gap between the parts grows
+  to `--space-4`, and `.past-count` is `nowrap` like the mode and the cost.
+- Tests: five checks with bad samples (above), and `rules_in`, a small reader of one @media
+  condition's rules, in `tests/test_hearing_page.py`.
+- Docs: architecture.md §8 (the phone rows, no layout jumps), how-it-works.md ("Nothing
+  jumps"), the roadmap, and B148, B152 and the new B155 in docs/bug-report.md.
+
+### Review
+- **Independent review:** to come.
+- **Owner's Safari check:** to come.
+
+## PR #94 live check
+
+PR #94 live check (owner's report, no screenshots, 14 Dec 2026 ~22:09 UTC+2, owner's Safari,
+live site): the Characters card with seven portraits at the top of the home page; "Meet the
+characters" opens the page with three groups and pictures; the back link works; the pictures
+show in a demo hearing's bubbles and on the judges' Rulings cards; the phone view (iPhone SE) is
+OK.
 
 ## PR #92 live check
 
