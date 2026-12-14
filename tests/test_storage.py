@@ -1160,3 +1160,184 @@ async def test_find_of_a_row_saved_as_running_is_unreadable(store, database_url,
 
     [record] = storage_errors(caplog)
     assert hearing.id in record.getMessage()
+
+
+# --- summaries: the past hearings page's list (past-hearings, design D3) ------------------------
+
+
+def at(minutes: int) -> datetime:
+    return CREATED + timedelta(minutes=minutes)
+
+
+async def save_many(store, count: int, *, template: EndedHearing | None = None) -> list[str]:
+    """Save `count` copies of one finished hearing, each with its own id and a start time one
+    minute apart (the first is the oldest). Returns their ids, oldest first."""
+    template = template or await finished_hearing()
+    ids = []
+    took = ENDED - CREATED
+    for minute in range(count):
+        hearing_id = uuid.uuid4().hex
+        start = at(minute)
+        store.save(
+            dataclasses.replace(template, id=hearing_id, created_at=start, ended_at=start + took)
+        )
+        ids.append(hearing_id)
+    return ids
+
+
+async def test_summaries_are_newest_first(store):
+    ids = await save_many(store, 3)
+
+    listed = store.summaries(limit=10, offset=0)
+
+    assert [s.id for s in listed] == ids[::-1]
+
+
+async def test_equal_start_times_are_ordered_by_id_every_time(store):
+    template = await finished_hearing()
+    for hearing_id in ("a" * 32, "f" * 32, "0" * 32):
+        store.save(dataclasses.replace(template, id=hearing_id))
+
+    first = [s.id for s in store.summaries(limit=10, offset=0)]
+    again = [s.id for s in store.summaries(limit=10, offset=0)]
+
+    assert first == ["f" * 32, "a" * 32, "0" * 32]
+    assert again == first
+
+
+async def test_limit_and_offset(store):
+    ids = await save_many(store, 25)
+
+    listed = store.summaries(limit=21, offset=20)
+
+    assert [s.id for s in listed] == ids[:5][::-1]
+
+
+async def test_an_offset_past_the_end_gives_nothing(store, caplog):
+    await save_many(store, 3)
+
+    assert store.summaries(limit=21, offset=40) == []
+    assert storage_errors(caplog) == []
+
+
+async def test_summaries_select_neither_the_events_nor_the_result(store):
+    from sqlalchemy import event
+
+    await save_many(store, 2)
+    statements = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(store._engine, "before_cursor_execute", record)
+    try:
+        store.summaries(limit=21, offset=0)
+    finally:
+        event.remove(store._engine, "before_cursor_execute", record)
+
+    selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
+    assert selects  # the listing really ran a query
+    for statement in selects:
+        assert not re.search(r"hearings\.events\b", statement)
+        assert not re.search(r"hearings\.result\b", statement)
+        assert "*" not in statement
+
+
+async def test_a_row_with_broken_events_and_result_still_lists(store, database_url):
+    [hearing_id] = await save_many(store, 1)
+    edit_rows(database_url, "UPDATE hearings SET events = 'not json', result = 'not json'")
+
+    [listed] = store.summaries(limit=21, offset=0)
+
+    assert listed.id == hearing_id
+
+
+async def test_rows_that_cant_be_listed_are_left_out(store, database_url):
+    ids = await save_many(store, 3)
+    edit_rows(database_url, "UPDATE hearings SET storage_version = 2 WHERE id = :i", i=ids[0])
+    edit_rows(database_url, "UPDATE hearings SET state = 'running' WHERE id = :i", i=ids[1])
+
+    listed = store.summaries(limit=21, offset=0)
+
+    assert [s.id for s in listed] == [ids[2]]
+
+
+async def test_a_summary_that_fails_validation_is_skipped_and_logged(store, database_url, caplog):
+    ids = await save_many(store, 2)
+    edit_rows(database_url, "UPDATE hearings SET mode = 'triple' WHERE id = :i", i=ids[0])
+
+    listed = store.summaries(limit=21, offset=0)
+
+    assert [s.id for s in listed] == [ids[1]]
+    [record] = storage_errors(caplog)
+    assert ids[0] in record.getMessage()
+
+
+async def test_the_summary_of_a_listed_finished_demo_hearing(store):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    result = hearing.result
+
+    [summary] = store.summaries(limit=21, offset=0)
+
+    assert summary.id == hearing.id
+    assert summary.state is RunState.FINISHED
+    assert summary.mode is HearingMode(hearing.mode)
+    assert summary.simulated is True
+    assert summary.created_at == CREATED
+    assert summary.ended_at == ENDED
+    assert summary.created_at.tzinfo is not None
+    assert summary.total_cost_usd == result.total_cost_usd
+    assert summary.cost_complete == result.cost_complete
+    assert summary.counts == result.count.counts
+    assert summary.not_given == result.count.not_given
+
+
+async def test_a_listed_stopped_hearing_has_no_count_and_no_cost(store):
+    store.save(await cut_hearing("shutdown"))
+
+    [summary] = store.summaries(limit=21, offset=0)
+
+    assert summary.state is RunState.STOPPED
+    assert summary.counts is None
+    assert summary.not_given is None
+    assert summary.total_cost_usd is None
+
+
+async def test_listing_with_the_table_gone_is_unavailable_not_a_database_error(
+    store, database_url, caplog
+):
+    edit_rows(database_url, "DROP TABLE hearings")
+
+    with pytest.raises(StorageUnavailable) as caught:
+        store.summaries(limit=21, offset=0)
+
+    assert not type(caught.value).__module__.startswith(("sqlalchemy", "sqlmodel"))
+    assert caught.value.__cause__ is None
+    assert len(storage_errors(caplog)) == 1
+
+
+async def test_a_failed_listings_log_never_holds_the_password(database_url, monkeypatch, caplog):
+    raw = "postgresql://verdikt:" + FAKE_PASSWORD + "@db.example:5432/verdikt"
+    store = HearingStore(make_engine(engine_url(database_url)), raw)
+
+    class Failing:
+        def __init__(self, engine):
+            pass
+
+        def __enter__(self):
+            raise RuntimeError(f"could not reach {raw} (password {FAKE_PASSWORD})")
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr("verdikt.storage.store.Session", Failing)
+
+    with pytest.raises(StorageUnavailable):
+        store.summaries(limit=21, offset=0)
+
+    [record] = storage_errors(caplog)
+    assert FAKE_PASSWORD not in caplog.text
+    assert raw not in caplog.text
+    assert HIDDEN in record.getMessage()
+    store.close()

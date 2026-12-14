@@ -128,6 +128,7 @@ NEW_PUBLIC_NAMES = {
         "HIDDEN",
         "HearingRow",
         "HearingStore",
+        "HearingSummary",
         "POSTGRES_DRIVER",
         "STORAGE_VERSION",
         "SavedHearing",

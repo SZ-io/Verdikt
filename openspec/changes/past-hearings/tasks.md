@@ -16,7 +16,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 
 ## 1. The store's list query
 
-- [ ] 1.1 In `storage/store.py`, add `HearingSummary` and `HearingStore.summaries(limit=, offset=)` (design D3): named columns only, the storage-version and end-state filter in SQL, `created_at DESC, id DESC`, a summary that fails validation skipped with one log line, any database error logged redacted and raised as `StorageUnavailable`. Re-export `HearingSummary` from `storage/__init__.py`. Verify with tests in `tests/test_storage.py`, one per scenario of the storage delta:
+- [x] 1.1 In `storage/store.py`, add `HearingSummary` and `HearingStore.summaries(limit=, offset=)` (design D3): named columns only, the storage-version and end-state filter in SQL, `created_at DESC, id DESC`, a summary that fails validation skipped with one log line, any database error logged redacted and raised as `StorageUnavailable`. Re-export `HearingSummary` from `storage/__init__.py`. Verify with tests in `tests/test_storage.py`, one per scenario of the storage delta:
   - newest first; equal start times ordered by id, stable on repeat reads;
   - 25 rows, limit 21 offset 20, gives the 5 oldest;
   - an offset past the end gives `[]`;
