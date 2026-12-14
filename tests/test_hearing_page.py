@@ -1106,3 +1106,141 @@ async def test_the_past_hearings_card_is_inside_the_block_shown_after_the_end(ap
     for attribute in ("data-field", "data-banner", "data-filter"):
         assert attribute not in card  # the page's script looks these up page-wide
     assert html.count('class="entry-card"') == 1
+
+
+# --- Layout fixes (#95) ---------------------------------------------------------------------------
+
+
+def rules_in(css: str, media: str | None) -> dict[str, dict[str, str]]:
+    """Every selector's declarations inside one @media condition (None: outside every @media),
+    merged in file order, each value with its whitespace collapsed (a calc() may span lines)."""
+    found: dict[str, dict[str, str]] = {}
+    for condition, selectors, body in css_rules_in_media(css):
+        if condition == media:
+            for selector in selectors:
+                values = {p: " ".join(v.split()) for p, v in declared(body).items()}
+                found.setdefault(" ".join(selector.split()), {}).update(values)
+    return found
+
+
+TWO_LINES = "calc(2 * var(--one-line))"
+
+CHIP_ROW = "var(--chip-row)"
+
+
+def status_line_problems(css: str, tokens: str) -> list[str]:
+    """B148 (#95): the status line keeps its chips' room from the start, so nothing below it
+    moves when the mode and seed chips arrive. One chip row on a wide screen; on a phone the
+    status text takes the first row and the line keeps two chip rows under it (the two chips do
+    not fit side by side at 375 px). The chip row is a token."""
+    problems = []
+    if "--chip-row:" not in tokens:
+        problems.append("no --chip-row token")
+    if rules_in(css, None).get(".status-line", {}).get("min-height") != CHIP_ROW:
+        problems.append("the status line does not keep one chip row")
+    phone = rules_in(css, PHONE)
+    if f"2 * {CHIP_ROW}" not in phone.get(".status-line", {}).get("min-height", ""):
+        problems.append("on a phone the status line does not keep two chip rows")
+    if phone.get(".status-text", {}).get("flex-basis") != "100%":
+        problems.append("on a phone the status text does not take the first row")
+    return problems
+
+
+def test_the_status_line_keeps_the_chips_room_from_the_start():
+    assert status_line_problems(PAGE_CSS.read_text(), TOKENS_CSS.read_text()) == []
+
+
+def test_the_status_line_check_catches_bad_samples():
+    tokens = ":root { --chip-row: calc(var(--text-sm) * var(--leading) + 2px); }"
+    good = (
+        f".status-line {{ display: flex; min-height: {CHIP_ROW}; }}\n"
+        f"@media {PHONE} {{ .status-line {{ min-height: calc(\n"
+        f"    var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * {CHIP_ROW}\n  ); }}\n"
+        "  .status-text { flex-basis: 100%; } }"
+    )
+    assert status_line_problems(good, tokens) == []
+    assert status_line_problems(good, ":root { --one-line: 1lh; }") == ["no --chip-row token"]
+    no_wide = good.replace(f"display: flex; min-height: {CHIP_ROW};", "display: flex;")
+    assert status_line_problems(no_wide, tokens) == ["the status line does not keep one chip row"]
+    one_row = good.replace(f"2 * {CHIP_ROW}", CHIP_ROW)
+    assert status_line_problems(one_row, tokens) == [
+        "on a phone the status line does not keep two chip rows"
+    ]
+    beside = good.replace("flex-basis: 100%", "flex-basis: auto")
+    assert status_line_problems(beside, tokens) == [
+        "on a phone the status text does not take the first row"
+    ]
+
+
+ROLE_LINE = ".chat .role"
+
+
+def role_line_problems(css: str) -> list[str]:
+    """A bubble's role line keeps two lines at every width (#95), so every bubble's head is the
+    same height whether its line wraps or not."""
+    if rules_in(css, None).get(ROLE_LINE, {}).get("min-height") != TWO_LINES:
+        return ["a bubble's role line does not keep two lines"]
+    return []
+
+
+def test_a_bubbles_role_line_keeps_two_lines():
+    assert role_line_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_role_line_check_catches_bad_samples():
+    good = f"{ROLE_LINE} {{ min-height: {TWO_LINES}; line-height: var(--leading-snug); }}"
+    assert role_line_problems(good) == []
+    assert role_line_problems(good.replace(TWO_LINES, "var(--one-line)")) != []
+    assert role_line_problems(f"@media {PHONE} {{ {good} }}") != []  # at every width
+    assert role_line_problems(good.replace(ROLE_LINE, ".role")) != []
+
+
+JUDGES_ONE_COLUMN = "(max-width: 900px)"
+JUDGES_SIDE_BY_SIDE = "(min-width: 901px)"
+JUDGE_HEAD = ".judges .card-head"
+
+
+def judge_head_problems(css: str) -> list[str]:
+    """Where the three judges sit side by side, a judge's state label wraps under the name, so
+    the name and the role line get the card's width (#95): Judge C's role line wrapped beside
+    the label and its text sat lower than the other judges'. The query starts where the judges'
+    one-column query ends."""
+    problems = []
+    if rules_in(css, JUDGES_ONE_COLUMN).get(".judges", {}).get("grid-template-columns") is None:
+        problems.append(f"the judges are not one column inside {JUDGES_ONE_COLUMN}")
+    wide = rules_in(css, JUDGES_SIDE_BY_SIDE)
+    if wide.get(JUDGE_HEAD, {}).get("flex-wrap") != "wrap":
+        problems.append("a judge's head does not wrap")
+    if "100%" not in wide.get(f"{JUDGE_HEAD} .who", {}).get("flex", ""):
+        problems.append("a judge's name does not fill the head's first row")
+    if "var(--avatar-size)" not in wide.get(f"{JUDGE_HEAD} .pill", {}).get("margin-left", ""):
+        problems.append("a judge's state label is not under the name")
+    return problems
+
+
+def test_a_judges_state_label_sits_under_the_name_where_the_judges_are_side_by_side():
+    assert judge_head_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_judge_head_check_catches_bad_samples():
+    good = (
+        f"@media {JUDGES_ONE_COLUMN} {{ .judges {{ grid-template-columns: minmax(0, 1fr); }} }}\n"
+        f"@media {JUDGES_SIDE_BY_SIDE} {{ {JUDGE_HEAD} {{ flex-wrap: wrap; }}\n"
+        f"  {JUDGE_HEAD} .who {{ flex: 1 1 calc(100% - var(--avatar-size)); }}\n"
+        f"  {JUDGE_HEAD} .pill {{ margin-left: calc(var(--avatar-size) + var(--space-3)); }} }}"
+    )
+    assert judge_head_problems(good) == []
+    assert judge_head_problems(good.replace("flex-wrap: wrap", "flex-wrap: nowrap")) == [
+        "a judge's head does not wrap"
+    ]
+    assert judge_head_problems(good.replace("calc(100% - var(--avatar-size))", "1")) == [
+        "a judge's name does not fill the head's first row"
+    ]
+    assert judge_head_problems(good.replace("margin-left", "margin-right")) == [
+        "a judge's state label is not under the name"
+    ]
+    other_query = good.replace(JUDGES_SIDE_BY_SIDE, "(min-width: 761px)")
+    assert len(judge_head_problems(other_query)) == 3
+    assert judge_head_problems(good.replace(JUDGES_ONE_COLUMN, "(max-width: 760px)")) == [
+        f"the judges are not one column inside {JUDGES_ONE_COLUMN}"
+    ]

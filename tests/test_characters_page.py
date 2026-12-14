@@ -63,8 +63,8 @@ def groups_in(html: str) -> list[tuple[str, list[dict]]]:
                 "description": unescape(description),
             }
             for name, role, description in re.findall(
-                r'<h3>(.*?)</h3>\s*<p class="role">(.*?)</p>\s*'
-                r'<p class="character-description">(.*?)</p>',
+                r'<div class="character-head">\s*<h3>(.*?)</h3>\s*<p class="role">(.*?)</p>'
+                r'\s*</div>\s*<p class="character-description">(.*?)</p>',
                 section,
                 re.S,
             )
@@ -317,3 +317,66 @@ def test_the_divider_check_catches_bad_samples():
     assert divider_problems(good.replace(rule, "")) == ["the divider shows on a phone"]
     hidden = good + "\n.portrait-divider { display: none; }"
     assert divider_problems(hidden) == ["the divider is hidden on a wide screen"]
+
+
+# --- The judges' text lines up (#95) ------------------------------------------------------------
+
+SIDE_BY_SIDE = "(min-width: 761px)"
+JUDGE_HEAD = ".character-card.side-judge .character-head"
+NAME_LINE = "var(--text-lg) * var(--leading-tight)"
+ROLE_LINE = "var(--text-sm) * var(--leading-snug)"
+# The name's top margin, two lines of the name, the gap, one line of the role.
+HEAD_ROOM = f"calc( var(--space-2) + 2 * {NAME_LINE} + var(--space-2) + {ROLE_LINE} )"
+
+
+def judge_name_problems(css: str) -> list[str]:
+    """Where the three judges sit side by side (above the one-column query), each judge's head
+    block (the name and the role line) keeps the room of a two-line name and a one-line role
+    line, so Judge C's name, which wraps, does not push its description below the other
+    judges', and the role line stays right under every name (#95). The name itself keeps no
+    room: that left an empty line between a one-line name and its role line. Selected by side,
+    never by a speaker key."""
+    outside, inside = media_blocks(css)
+    wide = inside.get(SIDE_BY_SIDE, "")
+    problems = []
+    if (
+        declarations_of(inside.get(PHONE, ""), ".character-grid").get("grid-template-columns")
+        != ONE
+    ):
+        problems.append(f"the cards are not one column inside {PHONE}")
+    if " ".join(declarations_of(wide, JUDGE_HEAD).get("min-height", "").split()) != HEAD_ROOM:
+        problems.append("a judge's head does not keep a two-line name's room")
+    if "min-height" in declarations_of(outside, JUDGE_HEAD):
+        problems.append("a judge's head keeps the room on a phone too")
+    for css_part in (outside, wide):
+        if "min-height" in declarations_of(css_part, ".character-card.side-judge h3"):
+            problems.append("a judge's name keeps room of its own, apart from its role line")
+    return problems
+
+
+def test_the_judges_heads_keep_a_two_line_names_room_where_they_sit_side_by_side():
+    assert judge_name_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_judge_head_check_catches_bad_samples():
+    room = (
+        "calc(\n      var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +"
+        "\n        var(--text-sm) * var(--leading-snug)\n    )"
+    )
+    good = (
+        f"@media {PHONE} {{ .character-grid {{ grid-template-columns: {ONE}; }} }}\n"
+        f"@media {SIDE_BY_SIDE} {{ {JUDGE_HEAD} {{ min-height: {room}; }} }}"
+    )
+    assert judge_name_problems(good) == []
+    missing = "a judge's head does not keep a two-line name's room"
+    one_line = good.replace("2 * var(--text-lg)", "var(--text-lg)")
+    assert judge_name_problems(one_line) == [missing]
+    assert judge_name_problems(good.replace(SIDE_BY_SIDE, "(min-width: 901px)")) == [missing]
+    everywhere = good + f"\n{JUDGE_HEAD} {{ min-height: {room}; }}"
+    assert judge_name_problems(everywhere) == ["a judge's head keeps the room on a phone too"]
+    old_rule = (
+        good + f"\n@media {SIDE_BY_SIDE} {{ .character-card.side-judge h3 {{ min-height: 2lh; }} }}"
+    )
+    assert judge_name_problems(old_rule) == [
+        "a judge's name keeps room of its own, apart from its role line"
+    ]
