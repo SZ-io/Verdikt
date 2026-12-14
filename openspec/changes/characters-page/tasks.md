@@ -40,20 +40,20 @@ Rules for every task:
 
 ## 2. Pictures
 
-- [ ] 2.1 Convert with `sips -s format jpeg -s formatOptions 80 -z 512 512` each `~/Downloads/avatars/*.jpeg` into `~/verdikt-scratch/characters-page/avatars/<key>.jpg`, using the mapping in design D3. Run the segment reader (design D3) and `strings | grep -i -E "c2pa|prompt|jumb|<name parts>"` on each output. If a forbidden segment is left, strip it with the scratch script (design D3) and check again. Verify: the reader lists only allowed segments for all seven; the commands and their results are noted for the verification file.
-- [ ] 2.2 Copy the seven into `src/verdikt/static/avatars/`. `page/avatars.py`: `AVATAR_SUFFIXES = (".svg", ".png", ".jpg")`, and the docstring now says the pictures are committed. Verify: `ls src/verdikt/static/avatars` shows exactly seven `<key>.jpg`.
-- [ ] 2.3 Tests in `test_page_data.py`:
+- [x] 2.1 Convert with `sips -s format jpeg -s formatOptions 80 -z 512 512` each `~/Downloads/avatars/*.jpeg` into `~/verdikt-scratch/characters-page/avatars/<key>.jpg`, using the mapping in design D3. Run the segment reader (design D3) and `strings | grep -i -E "c2pa|prompt|jumb|<name parts>"` on each output. If a forbidden segment is left, strip it with the scratch script (design D3) and check again. Verify: the reader lists only allowed segments for all seven; the commands and their results are noted for the verification file.
+- [x] 2.2 Copy the seven into `src/verdikt/static/avatars/`. `page/avatars.py`: `AVATAR_SUFFIXES = (".svg", ".png", ".jpg")`, and the docstring now says the pictures are committed. Verify: `ls src/verdikt/static/avatars` shows exactly seven `<key>.jpg`.
+- [x] 2.3 Tests in `test_page_data.py`:
   - delete `test_no_avatar_folder_is_committed`;
   - extend the SVG-before-PNG test with a `.jpg` (PNG before JPEG; JPEG used alone);
   - a test that the committed folder holds exactly one `<key>.jpg` per speaker, each a 512×512 JPEG whose segments before start-of-scan are only the allowed ones, with a bad-sample test (a JPEG with an APP1 or APP11 segment fails);
   - a test that the hearing page's data gives every speaker `/static/avatars/<key>.jpg`.
 
   `test_static_files.py`: add a `.jpg` case to `test_an_avatar_says_no_cache`. Verify: all pass.
-- [ ] 2.4 Regenerate the fixtures: `uv run python tests/make_event_fixtures.py`. Verify:
+- [x] 2.4 Regenerate the fixtures: `uv run python tests/make_event_fixtures.py`. Verify:
   - `git diff tests/data` shows only the seven avatar values in `page-data.json`;
   - `grep -rn "avatar" tests/js` is still empty (no Node test assumes `avatar: null`);
   - `node --test tests/js/` passes.
-- [ ] 2.5 The page-file checks with real files: `test_every_page_file_is_known_text_or_a_known_binary_type` and the name and id scan pass. Verify with the full chain.
+- [x] 2.5 The page-file checks with real files: `test_every_page_file_is_known_text_or_a_known_binary_type` and the name and id scan pass. Verify with the full chain.
 
 ## STOP: report Half A
 

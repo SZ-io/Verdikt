@@ -10,7 +10,7 @@
       "side": "defense",
       "role_line": "Defense — speaks for himself · The reluctant protector",
       "initials": "JS",
-      "avatar": null
+      "avatar": "/static/avatars/jon_snow.jpg"
     },
     {
       "key": "tyrion_lannister",
@@ -18,7 +18,7 @@
       "side": "defense",
       "role_line": "Defense — speaks for Jon · The strategist who weighs outcomes",
       "initials": "TL",
-      "avatar": null
+      "avatar": "/static/avatars/tyrion_lannister.jpg"
     },
     {
       "key": "daenerys_targaryen",
@@ -26,7 +26,7 @@
       "side": "prosecution",
       "role_line": "Prosecution — speaks for herself · The betrayed queen",
       "initials": "DT",
-      "avatar": null
+      "avatar": "/static/avatars/daenerys_targaryen.jpg"
     },
     {
       "key": "grey_worm",
@@ -34,7 +34,7 @@
       "side": "prosecution",
       "role_line": "Prosecution — speaks for Daenerys · The soldier who demands justice",
       "initials": "GW",
-      "avatar": null
+      "avatar": "/static/avatars/grey_worm.jpg"
     },
     {
       "key": "judge_a",
@@ -42,7 +42,7 @@
       "side": "judge",
       "role_line": "Judge profile based on Kant",
       "initials": "A",
-      "avatar": null
+      "avatar": "/static/avatars/judge_a.jpg"
     },
     {
       "key": "judge_b",
@@ -50,7 +50,7 @@
       "side": "judge",
       "role_line": "Judge profile based on Mill",
       "initials": "B",
-      "avatar": null
+      "avatar": "/static/avatars/judge_b.jpg"
     },
     {
       "key": "judge_c",
@@ -58,7 +58,7 @@
       "side": "judge",
       "role_line": "Judge profile based on Arendt",
       "initials": "C",
-      "avatar": null
+      "avatar": "/static/avatars/judge_c.jpg"
     }
   ],
   "seats": [

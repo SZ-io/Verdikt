@@ -194,21 +194,26 @@ def test_no_avatar_files_means_initials(tmp_path):
     assert all(speaker["avatar"] is None for speaker in data["speakers"])
 
 
-def test_avatar_files_are_used_svg_before_png(tmp_path):
-    first, second, third = (s["key"] for s in build_page_data("x", Settings())["speakers"][:3])
-    (tmp_path / f"{first}.svg").write_text("<svg/>")
-    (tmp_path / f"{second}.png").write_bytes(b"png")
-    (tmp_path / f"{third}.png").write_bytes(b"png")
-    (tmp_path / f"{third}.svg").write_text("<svg/>")
+def test_avatar_files_are_used_svg_then_png_then_jpeg(tmp_path):
+    keys = [s["key"] for s in build_page_data("x", Settings())["speakers"]]
+    (tmp_path / f"{keys[0]}.svg").write_text("<svg/>")
+    (tmp_path / f"{keys[1]}.png").write_bytes(b"png")
+    (tmp_path / f"{keys[2]}.png").write_bytes(b"png")
+    (tmp_path / f"{keys[2]}.svg").write_text("<svg/>")
+    (tmp_path / f"{keys[3]}.jpg").write_bytes(b"jpg")
+    (tmp_path / f"{keys[4]}.jpg").write_bytes(b"jpg")
+    (tmp_path / f"{keys[4]}.png").write_bytes(b"png")
 
     avatars = {
         s["key"]: s["avatar"]
         for s in build_page_data("x", Settings(), avatars_dir=tmp_path)["speakers"]
     }
-    assert avatars[first] == f"/static/avatars/{first}.svg"
-    assert avatars[second] == f"/static/avatars/{second}.png"
-    assert avatars[third] == f"/static/avatars/{third}.svg"  # SVG wins
-    assert sum(value is not None for value in avatars.values()) == 3
+    assert avatars[keys[0]] == f"/static/avatars/{keys[0]}.svg"
+    assert avatars[keys[1]] == f"/static/avatars/{keys[1]}.png"
+    assert avatars[keys[2]] == f"/static/avatars/{keys[2]}.svg"  # SVG wins
+    assert avatars[keys[3]] == f"/static/avatars/{keys[3]}.jpg"  # JPEG alone
+    assert avatars[keys[4]] == f"/static/avatars/{keys[4]}.png"  # PNG before JPEG
+    assert sum(value is not None for value in avatars.values()) == 5
 
 
 def test_a_folder_named_like_an_avatar_is_not_one(tmp_path):
@@ -216,10 +221,85 @@ def test_a_folder_named_like_an_avatar_is_not_one(tmp_path):
     assert find_avatar("judge", tmp_path) is None
 
 
-def test_no_avatar_folder_is_committed():
-    # Added by the owner later; an empty folder would need a placeholder file the page-file
-    # checks refuse. Delete this test when the first avatar is added.
-    assert not AVATARS_DIR.exists()
+# --- The committed pictures (#93) ---------------------------------------------------------------
+
+# The segments a committed JPEG may hold before its image data: start of image, JFIF (APP0), the
+# quantization and Huffman tables, the frame header (baseline or progressive) and the restart
+# interval. Everything else is refused, above all metadata: EXIF and XMP (APP1), C2PA/JUMBF
+# content credentials (APP11), IPTC (APP13), comments (COM) and every other APPn.
+SOI, SOS = 0xD8, 0xDA
+SOF = (0xC0, 0xC2)
+ALLOWED_SEGMENTS = {0xE0, 0xDB, 0xC4, 0xDD, *SOF}
+PICTURE_SIZE = 512
+
+
+def jpeg_segments(data: bytes) -> list[tuple[int, bytes]]:
+    """Each (marker, body) before start-of-scan, which is the last one listed."""
+    assert data[:2] == bytes([0xFF, SOI]), "not a JPEG"
+    found, i = [], 2
+    while True:
+        assert data[i] == 0xFF, f"no marker at byte {i}"
+        marker = data[i + 1]
+        length = int.from_bytes(data[i + 2 : i + 4], "big")
+        found.append((marker, data[i + 4 : i + 2 + length]))
+        if marker == SOS:
+            return found
+        i += 2 + length
+
+
+def picture_problems(data: bytes) -> list[str]:
+    """What makes a committed picture wrong: a forbidden segment, or not 512x512."""
+    segments = jpeg_segments(data)
+    problems = [
+        f"segment {marker:02X}" for marker, _ in segments[:-1] if marker not in ALLOWED_SEGMENTS
+    ]
+    frames = [body for marker, body in segments if marker in SOF]
+    if len(frames) != 1:
+        return [*problems, "no single frame header"]
+    height = int.from_bytes(frames[0][1:3], "big")
+    width = int.from_bytes(frames[0][3:5], "big")
+    if (width, height) != (PICTURE_SIZE, PICTURE_SIZE):
+        problems.append(f"{width}x{height}")
+    return problems
+
+
+def sample_jpeg(*extra: tuple[int, bytes], width: int = PICTURE_SIZE) -> bytes:
+    """A JPEG's segments up to start-of-scan, with extra segments after JFIF."""
+
+    def segment(marker: int, body: bytes) -> bytes:
+        return bytes([0xFF, marker]) + (len(body) + 2).to_bytes(2, "big") + body
+
+    frame = bytes([8]) + PICTURE_SIZE.to_bytes(2, "big") + width.to_bytes(2, "big") + bytes([1])
+    parts = [segment(0xE0, b"JFIF\x00"), *(segment(m, b) for m, b in extra)]
+    parts += [segment(0xDB, b"\x00" * 65), segment(0xC0, frame), segment(SOS, b"\x00" * 8)]
+    return bytes([0xFF, SOI]) + b"".join(parts)
+
+
+def test_the_committed_avatars_are_the_seven_speakers_jpegs():
+    keys = {rep.key for rep in CASE.representatives} | {judge.key for judge in CASE.judges}
+
+    assert sorted(
+        path.name for path in AVATARS_DIR.iterdir() if path.name != ".DS_Store"
+    ) == sorted(f"{key}.jpg" for key in keys)
+
+
+@pytest.mark.parametrize("path", sorted(AVATARS_DIR.glob("*.jpg")), ids=lambda path: path.stem)
+def test_a_committed_picture_is_512_square_with_no_metadata(path):
+    assert picture_problems(path.read_bytes()) == []
+
+
+def test_the_picture_check_refuses_metadata_and_a_wrong_size():
+    assert picture_problems(sample_jpeg()) == []
+    assert picture_problems(sample_jpeg((0xE1, b"Exif\x00\x00"))) == ["segment E1"]
+    assert picture_problems(sample_jpeg((0xEB, b"JP\x00\x00jumb"))) == ["segment EB"]
+    assert picture_problems(sample_jpeg((0xED, b"Photoshop 3.0"))) == ["segment ED"]
+    assert picture_problems(sample_jpeg((0xFE, b"a prompt"))) == ["segment FE"]
+    assert picture_problems(sample_jpeg(width=1024)) == ["1024x512"]
+
+
+def test_the_hearing_page_shows_every_committed_picture(data):
+    for speaker in data["speakers"]:
+        assert speaker["avatar"] == f"/static/avatars/{speaker['key']}.jpg"
 
 
 def test_the_export_url(data):
