@@ -13,9 +13,11 @@ from verdikt.labels import LABELS
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 from verdikt.page import (
     AVATARS_DIR,
+    build_characters_data,
     build_message_data,
     build_not_found_data,
     build_page_data,
+    build_speakers,
     initials_for,
     not_found_text,
 )
@@ -342,3 +344,65 @@ def test_the_owners_texts_for_the_past_hearings_are_exact():
 def test_the_typing_word_is_exact():
     """The owner's word for a speaker that has started but written nothing yet (#90)."""
     assert LABELS.typing == "typing"
+
+
+# --- The shared speaker list and the Characters page's data (#93) --------------------------------
+
+SPEAKER_FIELDS = {"key", "name", "side", "role_line", "initials", "avatar"}
+
+
+def test_the_hearing_pages_speakers_keep_exactly_their_six_fields(data):
+    for speaker in json.loads(json.dumps(data))["speakers"]:
+        assert set(speaker) == SPEAKER_FIELDS  # no description on the hearing page
+
+
+def test_the_hearing_page_uses_the_shared_speaker_list(data):
+    assert data["speakers"] == build_speakers()
+
+
+def test_the_characters_groups_are_each_seat_then_the_judges():
+    groups = build_characters_data()["groups"]
+
+    seats = [seat.value for seat in CASE.seats]
+    assert [g["side"] for g in groups] == [*seats, "judge"]
+    assert [g["words_key"] for g in groups] == [f"filter_{s}" for s in seats] + ["filter_judges"]
+    assert [g["heading"] for g in groups] == [
+        LABELS.filter_defense,
+        LABELS.filter_prosecution,
+        LABELS.filter_judges,
+    ]
+    assert [len(g["speakers"]) for g in groups] == [2, 2, 3]
+
+
+def test_the_characters_speakers_are_the_shared_list_plus_a_description():
+    groups = build_characters_data()["groups"]
+    speakers = [speaker for group in groups for speaker in group["speakers"]]
+    descriptions = {rep.key: rep.description for rep in CASE.representatives}
+    descriptions |= {judge.key: judge.description for judge in CASE.judges}
+
+    assert [{k: s[k] for k in SPEAKER_FIELDS} for s in speakers] == build_speakers()
+    for speaker in speakers:
+        assert set(speaker) == SPEAKER_FIELDS | {"description"}
+        assert speaker["description"] == descriptions[speaker["key"]]
+
+
+def test_a_judges_character_has_its_label_and_the_thinker_line():
+    judges = build_characters_data()["groups"][-1]["speakers"]
+    for judge, speaker in zip(CASE.judges, judges, strict=True):
+        assert speaker["name"] == judge.label
+        assert speaker["role_line"] == f"Judge profile based on {judge.thinker}"
+
+
+def test_the_characters_page_with_no_pictures_has_initials(tmp_path):
+    groups = build_characters_data(avatars_dir=tmp_path)["groups"]
+    for speaker in (s for group in groups for s in group["speakers"]):
+        assert speaker["avatar"] is None and speaker["initials"]
+
+
+def test_the_owners_characters_words_are_exact():
+    assert LABELS.characters_title == "Characters"
+    assert LABELS.characters_card_title == "Characters"
+    assert LABELS.characters_card_text == (
+        "Meet the four advocates and the three judges before you start a hearing."
+    )
+    assert LABELS.characters_card_button == "Meet the characters"

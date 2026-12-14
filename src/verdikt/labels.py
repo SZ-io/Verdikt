@@ -213,5 +213,13 @@ class Labels:
     past_card_hearing: str = "See this hearing next to the others that ran on this site."
     past_card_button: str = "Browse past hearings"
 
+    # --- The Characters page and its entry card on the home page (#93) ---
+    characters_title: str = "Characters"  # the browser tab's title and the page's heading
+    characters_card_title: str = "Characters"
+    characters_card_text: str = (
+        "Meet the four advocates and the three judges before you start a hearing."
+    )
+    characters_card_button: str = "Meet the characters"
+
 
 LABELS = Labels()

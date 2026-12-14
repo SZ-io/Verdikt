@@ -14,9 +14,9 @@ from verdikt.case import CASE, Case
 from verdikt.config import Settings
 from verdikt.labels import LABELS, Labels
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
-from verdikt.page.avatars import AVATARS_DIR, find_avatar, initials_for
+from verdikt.page.avatars import AVATARS_DIR
+from verdikt.page.speakers import build_speakers
 
-JUDGE_SIDE = "judge"  # the side of a judge's card; an advocate's side is its seat
 # The speaker filter (#73): Everyone first, then one filter per seat, then the judges.
 FILTER_EVERYONE = "everyone"
 FILTER_JUDGES = "judges"
@@ -27,35 +27,6 @@ def _headings(fmt: OutputFormat) -> list[dict[str, Any]]:
         {"key": section.key, "label": section.label, "is_list": section.is_list}
         for section in fmt.sections
     ]
-
-
-def _speakers(case: Case, labels: Labels, avatars_dir: Path) -> list[dict[str, Any]]:
-    """Every speaker in the case's order: the advocates grouped by seat, then the judges."""
-    speakers = []
-    for seat in case.seats:
-        for rep in case.representatives_for(seat):
-            speakers.append(
-                {
-                    "key": rep.key,
-                    "name": rep.name,
-                    "side": seat.value,
-                    "role_line": rep.role_line,
-                    "initials": initials_for(rep.name),
-                    "avatar": find_avatar(rep.key, avatars_dir),
-                }
-            )
-    for judge in case.judges:
-        speakers.append(
-            {
-                "key": judge.key,
-                "name": judge.label,
-                "side": JUDGE_SIDE,
-                "role_line": f"{labels.judge_subtitle} {judge.thinker}",
-                "initials": initials_for(judge.label, judge=True),
-                "avatar": find_avatar(judge.key, avatars_dir),
-            }
-        )
-    return speakers
 
 
 def build_page_data(
@@ -72,7 +43,7 @@ def build_page_data(
         "events_url": f"/hearings/{hearing_id}/events",
         "export_url": f"/hearings/{hearing_id}/export.json",
         "demo": settings.demo_mode,
-        "speakers": _speakers(case, labels, avatars_dir),
+        "speakers": build_speakers(case, labels, avatars_dir),
         "seats": [seat.value for seat in case.seats],
         "filters": [FILTER_EVERYONE, *(seat.value for seat in case.seats), FILTER_JUDGES],
         "headings": {"argument": _headings(ADVOCATE_FORMAT), "ruling": _headings(JUDGE_FORMAT)},

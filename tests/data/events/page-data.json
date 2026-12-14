@@ -253,6 +253,10 @@
     "past_card_title": "Past hearings",
     "past_card_home": "Open a hearing that already ran: read its arguments and rulings, or download it.",
     "past_card_hearing": "See this hearing next to the others that ran on this site.",
-    "past_card_button": "Browse past hearings"
+    "past_card_button": "Browse past hearings",
+    "characters_title": "Characters",
+    "characters_card_title": "Characters",
+    "characters_card_text": "Meet the four advocates and the three judges before you start a hearing.",
+    "characters_card_button": "Meet the characters"
   }
 }
