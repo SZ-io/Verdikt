@@ -468,8 +468,16 @@ p {
 }
 
 .role {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   color: var(--color-muted);
+}
+
+/* An advocate's role line in two fixed lines (#97, B155): the side and who they speak for, then
+   the tagline. At --text-xs each part fits one line in every bubble and Characters card from
+   320 to 1400 px (measured), so every head is the same height. The " · " between the parts is
+   .sr-only. */
+.role-part {
+  display: block;
 }
 
 .pill {
@@ -878,7 +886,7 @@ p {
 
 .character-card .role {
   color: var(--color-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
@@ -1172,8 +1180,17 @@ p {
   }
 }
 
-/* Where the three judges sit side by side on the Characters page, each judge's head block keeps
-   the room of a two-line name and its one-line role line: the name's top margin, two lines of
+/* The Characters page between the phone query and 880 px (#97, B155): two columns, not three.
+   Three columns there leave a card's role line 198-237 px, too narrow for its longer part on one
+   line; from 881 px three columns give at least 238 px. */
+@media (min-width: 761px) and (max-width: 880px) {
+  .character-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Where the judges sit side by side on the Characters page (two or three a row), each judge's
+   head block keeps the room of a two-line name and its one-line role line: the name's top margin, two lines of
    the name, the gap, one line of the role. The role line stays right under the name, and a
    judge whose name takes one line gets the spare room under the role line, so the three
    descriptions start at the same height (#95). */
@@ -1181,7 +1198,7 @@ p {
   .character-card.side-judge .character-head {
     min-height: calc(
       var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +
-        var(--text-sm) * var(--leading-snug)
+        var(--text-xs) * var(--leading-snug)
     );
   }
 }

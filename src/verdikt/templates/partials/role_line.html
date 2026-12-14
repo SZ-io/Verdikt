@@ -1,0 +1,14 @@
+{# A speaker's role line (#97, B155). Expects `speaker`. An advocate's role line from the case
+   data is "<side and who they speak for> · <tagline>": each part is shown on its own line, and
+   the " · " between them stays in the text for screen readers and copying, hidden from the eye
+   by a clip (.sr-only, never display: none). A judge's role line has no tagline and is shown
+   whole. The words are the case data's, unchanged. #}
+{%- set separator = " · " -%}
+{%- set side_part, found, tagline = speaker.role_line.partition(separator) -%}
+<p class="role">
+  {%- if found -%}
+  <span class="role-part">{{ side_part }}</span><span class="sr-only">{{ separator }}</span><span class="role-part">{{ tagline }}</span>
+  {%- else -%}
+  {{ speaker.role_line }}
+  {%- endif -%}
+</p>

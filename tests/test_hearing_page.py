@@ -58,6 +58,7 @@ class Page(HTMLParser):
         self.noscript = ""
         self.data_text = ""
         self._field = None
+        self._role = ""
         self._in = None
         self.feed(html)
 
@@ -79,18 +80,23 @@ class Page(HTMLParser):
         if self.cards and tag == "h3":
             self._field = "name"
         if self.cards and a.get("class") == "role":
-            self._field = "role"
+            self._field, self._role = "role", ""
 
     def handle_endtag(self, tag):
         if tag in ("script", "noscript"):
             self._in = None
+        if self._field == "role" and tag == "p":  # the role line's parts, read as one text (B155)
+            self.cards[-1]["role"] = self._role.strip()
+            self._field = None
 
     def handle_data(self, data):
         if self._in == "data":
             self.data_text += data
         elif self._in == "noscript":
             self.noscript += data
-        if self._field and data.strip():
+        if self._field == "role":
+            self._role += data
+        elif self._field and data.strip():
             self.cards[-1][self._field] = data.strip()
             self._field = None
 

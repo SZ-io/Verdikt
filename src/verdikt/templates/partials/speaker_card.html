@@ -8,7 +8,7 @@
     </span>
     <div class="who">
       <h3>{{ speaker.name }}</h3>
-      <p class="role">{{ speaker.role_line }}</p>
+      {% include "partials/role_line.html" %}
     </div>
     <span class="pill" data-field="label">{{ words.state_waiting }}</span>
   </div>

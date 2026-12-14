@@ -12,6 +12,7 @@ from test_start_form import Elements
 from test_stream import (
     Request,
     serve,  # noqa: F401 (a fixture: a fresh runner and storage state on the app)
+    start,
 )
 
 import verdikt.main
@@ -59,7 +60,7 @@ def groups_in(html: str) -> list[tuple[str, list[dict]]]:
         cards = [
             {
                 "name": unescape(name),
-                "role": unescape(role),
+                "role": unescape(re.sub(r"<[^>]+>", "", role)),  # its parts' text (B155)
                 "description": unescape(description),
             }
             for name, role, description in re.findall(
@@ -324,7 +325,7 @@ def test_the_divider_check_catches_bad_samples():
 SIDE_BY_SIDE = "(min-width: 761px)"
 JUDGE_HEAD = ".character-card.side-judge .character-head"
 NAME_LINE = "var(--text-lg) * var(--leading-tight)"
-ROLE_LINE = "var(--text-sm) * var(--leading-snug)"
+ROLE_LINE = "var(--text-xs) * var(--leading-snug)"  # #97: the role line is --text-xs
 # The name's top margin, two lines of the name, the gap, one line of the role.
 HEAD_ROOM = f"calc( var(--space-2) + 2 * {NAME_LINE} + var(--space-2) + {ROLE_LINE} )"
 
@@ -361,7 +362,7 @@ def test_the_judges_heads_keep_a_two_line_names_room_where_they_sit_side_by_side
 def test_the_judge_head_check_catches_bad_samples():
     room = (
         "calc(\n      var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +"
-        "\n        var(--text-sm) * var(--leading-snug)\n    )"
+        "\n        var(--text-xs) * var(--leading-snug)\n    )"
     )
     good = (
         f"@media {PHONE} {{ .character-grid {{ grid-template-columns: {ONE}; }} }}\n"
@@ -380,3 +381,101 @@ def test_the_judge_head_check_catches_bad_samples():
     assert judge_name_problems(old_rule) == [
         "a judge's name keeps room of its own, apart from its role line"
     ]
+
+
+# --- The role line in two fixed lines (#97, B155) ---------------------------------------------
+
+SEPARATOR = " · "
+MEDIUM = "(min-width: 761px) and (max-width: 880px)"
+TWO = "repeat(2, minmax(0, 1fr))"
+ROLE = re.compile(r'<p class="role">(.*?)</p>', re.S)
+
+
+def role_lines_in(html: str) -> list[str]:
+    return ROLE.findall(html)
+
+
+def expected_role_html(role_line: str) -> str:
+    """An advocate's role line: its two parts as blocks, the separator kept for screen readers
+    only; a judge's (no separator) as plain text."""
+    side, found, tagline = role_line.partition(SEPARATOR)
+    if not found:
+        return role_line
+    return (
+        f'<span class="role-part">{side}</span><span class="sr-only">{SEPARATOR}</span>'
+        f'<span class="role-part">{tagline}</span>'
+    )
+
+
+@pytest.mark.parametrize("path", ["/characters", "/hearings/{id}"])
+async def test_each_role_line_shows_its_two_parts_and_keeps_its_whole_text(serve, path):  # noqa: F811
+    serve()
+    if "{id}" in path:
+        path = path.format(id=await start())
+    _, _, html = await get(path)
+    advocates = [r.role_line for seat in CASE.seats for r in CASE.representatives_for(seat)]
+    judges = [f"{LABELS.judge_subtitle} {j.thinker}" for j in CASE.judges]
+
+    assert all(SEPARATOR in line for line in advocates)  # the case data has the separator
+    found = [unescape(line) for line in role_lines_in(html)]
+    assert found == [expected_role_html(line) for line in advocates + judges]
+    assert [re.sub(r"<[^>]+>", "", line) for line in found] == advocates + judges
+
+
+def role_css_problems(css: str) -> list[str]:
+    """Each part is a block at --text-xs (a bubble's and a Characters card's role line); the
+    separator is clipped by .sr-only, never display: none; the Characters grid has two columns
+    between the phone query and 880 px."""
+    outside, inside = media_blocks(css)
+    problems = []
+    if declarations_of(outside, ".role-part").get("display") != "block":
+        problems.append("a role line's parts are not blocks")
+    for selector in (".role", ".character-card .role"):
+        if declarations_of(outside, selector).get("font-size") != "var(--text-xs)":
+            problems.append(f"{selector} is not --text-xs")
+    sr_only = declarations_of(outside, ".sr-only")
+    if sr_only.get("clip-path") != "inset(50%)" or sr_only.get("display") == "none":
+        problems.append(".sr-only does not clip")
+    if (
+        declarations_of(inside.get(MEDIUM, ""), ".character-grid").get("grid-template-columns")
+        != TWO
+    ):
+        problems.append(f"the Characters grid is not two columns inside {MEDIUM}")
+    return problems
+
+
+def test_the_role_lines_parts_are_blocks_at_the_small_size():
+    assert role_css_problems(PAGE_CSS.read_text()) == []
+
+
+GOOD_ROLE_CSS = (
+    ".role { font-size: var(--text-xs); }\n.role-part { display: block; }\n"
+    ".character-card .role { font-size: var(--text-xs); }\n"
+    ".sr-only { position: absolute; clip-path: inset(50%); }\n"
+    f"@media {MEDIUM} {{ .character-grid {{ grid-template-columns: {TWO}; }} }}"
+)
+
+
+def assert_role_css_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_ROLE_CSS) == []
+    assert check(GOOD_ROLE_CSS.replace("display: block", "display: inline")) == [
+        "a role line's parts are not blocks"
+    ]
+    assert check(GOOD_ROLE_CSS.replace(".role { font-size: var(--text-xs)", ".role { x: y", 1)) == [
+        ".role is not --text-xs"
+    ]
+    assert check(GOOD_ROLE_CSS.replace("clip-path: inset(50%)", "display: none")) == [
+        ".sr-only does not clip"
+    ]
+    assert check(GOOD_ROLE_CSS.replace(MEDIUM, "(min-width: 761px)")) == [
+        f"the Characters grid is not two columns inside {MEDIUM}"
+    ]
+
+
+def test_the_role_css_check_catches_bad_samples():
+    assert_role_css_check_catches_bad_samples(role_css_problems)
+
+
+def test_a_removed_role_css_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_role_css_check_catches_bad_samples(lambda css: [])
