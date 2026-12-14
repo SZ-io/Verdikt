@@ -251,7 +251,7 @@ const started = (key, attempt) => ({ type: "attempt_started", speaker_key: key, 
 const piece = (key, attempt, text) => ({ type: "text", speaker_key: key, attempt, text });
 const failed = (key, attempt) => ({ type: "attempt_failed", speaker_key: key, attempt, outcome: "error", usage: null });
 
-test("typing shows after a speaker starts, before any text, with the caret", () => {
+test("typing shows after a speaker starts, before any text, without the caret", () => {
   const state = initialState(pageData());
   const key = state.advocates[0];
   assert.equal(cardView(state, key).typing, false); // waiting
@@ -259,7 +259,20 @@ test("typing shows after a speaker starts, before any text, with the caret", () 
   apply(state, 0, started(key, 1));
 
   assert.equal(cardView(state, key).typing, true);
-  assert.equal(cardView(state, key).caret, true);
+  assert.equal(cardView(state, key).caret, false);
+});
+
+test("typing and the caret never show together: typing while empty, the caret once text comes (B151)", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  apply(state, 0, started(key, 1));
+  const empty = cardView(state, key);
+  assert.deepEqual([empty.typing, empty.caret], [true, false]);
+
+  apply(state, 1, piece(key, 1, "First words."));
+
+  const writing = cardView(state, key);
+  assert.deepEqual([writing.typing, writing.caret], [false, true]);
 });
 
 test("typing hides once text comes; the caret stays", () => {
@@ -307,7 +320,12 @@ test("typing follows the events one by one in every fixture, and is off for ever
       apply(state, index, event);
       for (const key of state.order) {
         const view = cardView(state, key);
-        assert.equal(view.typing, view.caret && state.speakers[key].text === "", `${name} #${index} ${key}`);
+        const card = state.speakers[key];
+        const live = (card.state === "speaking" || card.state === "retrying") && !state.connectionLost;
+        const where = `${name} #${index} ${key}`;
+        assert.equal(view.typing, live && card.text === "", where);
+        assert.equal(view.caret, live && card.text !== "", where);
+        assert.ok(!(view.typing && view.caret), where); // never both (B151)
       }
     });
     const whole = replay(list);
