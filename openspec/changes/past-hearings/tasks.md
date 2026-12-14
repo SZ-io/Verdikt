@@ -79,7 +79,7 @@ Wait for the owner's go-ahead.
   - the card's title, line and a link to `/hearings` with the button text, after the form;
   - exactly one solid `.button` on the home page (the start button); the card's link has `button-quiet`;
   - with a store whose `summaries` raises, `/` is 200 and the store is never called.
-- [ ] 4.2 Hearing page: the `data-field="export"` element becomes the `after-end` wrapper holding the download link and the card (design D9); no script change. Regenerate the page-data fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
+- [x] 4.2 Hearing page: the `data-field="export"` element becomes the `after-end` wrapper holding the download link and the card (design D9); no script change. Regenerate the page-data fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
   - `tests/test_hearing_page.py`: the card's link to `/hearings` and the download link are both inside the one hidden element;
   - the existing download-link tests (Python and Node) pass unchanged;
   - `git diff tests/data` shows only the new label keys;

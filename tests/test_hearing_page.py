@@ -624,8 +624,34 @@ async def test_the_download_link_is_in_the_page_hidden(app_runner):
     url = f"/hearings/{hearing_id}/export.json"
     assert html.count(f'href="{url}"') == 1
     match = re.search(
-        r"<p ([^>]*)>\s*<a href=\"" + re.escape(url) + r"\" download>([^<]*)</a>", html
+        r"<div ([^>]*)>\s*<p class=\"export\"><a href=\""
+        + re.escape(url)
+        + r"\" download>([^<]*)</a>",
+        html,
     )
-    assert match, "the link, with download, inside its own element"
+    assert match, "the link, with download, first in the block shown after the end"
     assert 'data-field="export"' in match.group(1) and "hidden" in match.group(1)
     assert match.group(2) == LABELS.export_link
+
+
+# --- The entry card to the past hearings, after the end (#85) -----------------------------------
+
+
+async def test_the_past_hearings_card_is_inside_the_block_shown_after_the_end(app_runner):
+    """The block is hidden in the HTML, and the page's script shows it only once a final event
+    is applied (view.js exportShown; its Node tests cover finished, failed, stopped, before the
+    end and a lost connection). So the card is hidden until the end, with the download link."""
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    start = html.index('<div class="after-end" data-field="export" hidden>')
+    block = html[start : html.index("</div>", start)]
+    assert '<section class="entry-card">' in block
+    assert f"{escape(LABELS.past_card_hearing)}</p>" in block
+    assert f'<a class="button button-quiet" href="/hearings">{LABELS.past_card_button}</a>' in block
+    card = block[block.index('<section class="entry-card">') :]
+    for attribute in ("data-field", "data-banner", "data-filter"):
+        assert attribute not in card  # the page's script looks these up page-wide
+    assert html.count('class="entry-card"') == 1

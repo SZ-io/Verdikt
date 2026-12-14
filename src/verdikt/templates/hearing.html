@@ -40,8 +40,13 @@
 
   {% include "partials/count.html" %}
   <p class="totals" data-field="totals" hidden></p>
-  {# The export (#84): hidden until a final event; the page's script shows it. #}
-  <p class="export" data-field="export" hidden><a href="{{ data.export_url }}" download>{{ data.words.export_link }}</a></p>
+  {# After the end: the download link (#84) and the card to the past hearings (#85), in one block
+     hidden until a final event. The page's script only shows or hides this block
+     (render.js, exportShown), so both appear together. #}
+  <div class="after-end" data-field="export" hidden>
+    <p class="export"><a href="{{ data.export_url }}" download>{{ data.words.export_link }}</a></p>
+    {% with card = {"title": data.words.past_card_title, "text": data.words.past_card_hearing, "url": "/hearings", "button": data.words.past_card_button} %}{% include "partials/entry_card.html" %}{% endwith %}
+  </div>
 
   <p class="sr-only" data-field="announce" aria-live="polite"></p>
   <script type="application/json" id="page-data">{{ data | tojson }}</script>
