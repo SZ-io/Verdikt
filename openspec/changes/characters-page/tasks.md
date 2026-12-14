@@ -140,7 +140,7 @@ Wait for the owner's go-ahead.
 
 ## 8. Open the PR
 
-- [ ] 8.1 Push the branch and open the PR ("Closes #93", referencing #91) with CI green (test, docker, secrets). Verify: `gh pr checks` is all green. The build stops here.
+- [x] 8.1 Push the branch and open the PR ("Closes #93", referencing #91) with CI green (test, docker, secrets). Verify: `gh pr checks` is all green. The build stops here.
 
 ## Workflow follow-up
 
