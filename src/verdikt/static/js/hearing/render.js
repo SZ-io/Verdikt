@@ -35,6 +35,7 @@ function setupCard(element, words) {
     verdictNote: field(element, "verdict-note"),
     sections: field(element, "sections"),
     text: field(element, "text"),
+    typing: field(element, "typing"),
     more: field(element, "more"),
     baseClass: [...element.classList].filter((name) => !name.startsWith("s-")).join(" "),
     shownText: "",
@@ -236,6 +237,7 @@ function writeCard(card, view) {
   if (view.text) card.text.setAttribute("tabindex", "0");
   else card.text.removeAttribute("tabindex");
   card.text.classList.toggle("is-live", view.caret);
+  show(card.typing, view.typing); // over the empty box, in the same cell: nothing moves
   show(card.more, view.showMore);
 }
 

@@ -114,7 +114,7 @@ src/verdikt/
     static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
-  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page
+  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page and of a hearing's page
   static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js       the starting state, from the page data            (pure)

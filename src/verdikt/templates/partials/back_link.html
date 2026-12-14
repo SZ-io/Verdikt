@@ -1,0 +1,5 @@
+{# The quiet brass link back to the case (#85, #90), at the top of the past hearings page and of
+   a hearing's page. The arrow is in an aria-hidden span, so a screen reader reads only "Back to
+   the case". The class stays past-back on both pages: renaming it would change the past
+   hearings page's HTML. It carries no data-field or other hook the hearing page's script finds. -#}
+<p class="past-back"><a class="back-link" href="/"><span aria-hidden="true">{{ labels.back_arrow }}</span> {{ labels.home }}</a></p>

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { apply, streamClosed } from "../../../src/verdikt/static/js/hearing/reducer.js";
 import { CARD_STATES, initialState } from "../../../src/verdikt/static/js/hearing/state.js";
 import { announcements, cardView, fill, pageView } from "../../../src/verdikt/static/js/hearing/view.js";
-import { events, pageData, replay } from "./fixtures.js";
+import { events, FIXTURES, pageData, replay } from "./fixtures.js";
 
 const words = pageData().words;
 
@@ -242,4 +242,103 @@ test("the download link stays hidden after a connection lost before the end", ()
 
   assert.equal(state.connectionLost, true);
   assert.equal(pageView(state).exportShown, false);
+});
+
+// --- "typing" (group-chat-layout, #90) ------------------------------------------------------
+
+// One advocate's attempts, by hand: the fields the handlers read.
+const started = (key, attempt) => ({ type: "attempt_started", speaker_key: key, attempt, model: "m", purpose: "argue" });
+const piece = (key, attempt, text) => ({ type: "text", speaker_key: key, attempt, text });
+const failed = (key, attempt) => ({ type: "attempt_failed", speaker_key: key, attempt, outcome: "error", usage: null });
+
+test("typing shows after a speaker starts, before any text, without the caret", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  assert.equal(cardView(state, key).typing, false); // waiting
+
+  apply(state, 0, started(key, 1));
+
+  assert.equal(cardView(state, key).typing, true);
+  assert.equal(cardView(state, key).caret, false);
+});
+
+test("typing and the caret never show together: typing while empty, the caret once text comes (B151)", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  apply(state, 0, started(key, 1));
+  const empty = cardView(state, key);
+  assert.deepEqual([empty.typing, empty.caret], [true, false]);
+
+  apply(state, 1, piece(key, 1, "First words."));
+
+  const writing = cardView(state, key);
+  assert.deepEqual([writing.typing, writing.caret], [false, true]);
+});
+
+test("typing hides once text comes; the caret stays", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  apply(state, 0, started(key, 1));
+
+  apply(state, 1, piece(key, 1, "First words."));
+
+  assert.equal(cardView(state, key).typing, false);
+  assert.equal(cardView(state, key).caret, true);
+});
+
+test("typing shows again on a retry after an attempt with text failed, until the new text", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  [started(key, 1), piece(key, 1, "Lost words."), failed(key, 1)].forEach((e, i) => apply(state, i, e));
+  assert.equal(state.speakers[key].state, "retrying");
+  assert.equal(cardView(state, key).typing, true);
+
+  apply(state, 3, started(key, 2));
+  assert.equal(cardView(state, key).typing, true);
+  apply(state, 4, piece(key, 2, "New words."));
+  assert.equal(cardView(state, key).typing, false);
+});
+
+test("typing only while speaking or retrying with no text, never after a lost connection", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  for (const name of CARD_STATES) {
+    state.speakers[key].state = name;
+    state.speakers[key].text = "";
+    assert.equal(cardView(state, key).typing, ["speaking", "retrying"].includes(name), name);
+  }
+  state.speakers[key].state = "speaking";
+  streamClosed(state);
+  assert.equal(cardView(state, key).typing, false);
+});
+
+test("typing follows the events one by one in every fixture, and is off for every card at the end", () => {
+  for (const name of FIXTURES) {
+    const list = events(name);
+    const state = initialState(pageData());
+    list.forEach((event, index) => {
+      apply(state, index, event);
+      for (const key of state.order) {
+        const view = cardView(state, key);
+        const card = state.speakers[key];
+        const live = (card.state === "speaking" || card.state === "retrying") && !state.connectionLost;
+        const where = `${name} #${index} ${key}`;
+        assert.equal(view.typing, live && card.text === "", where);
+        assert.equal(view.caret, live && card.text !== "", where);
+        assert.ok(!(view.typing && view.caret), where); // never both (B151)
+      }
+    });
+    const whole = replay(list);
+    for (const key of state.order) {
+      assert.equal(cardView(state, key).typing, false, `${name} ${key}`);
+      assert.deepEqual(cardView(whole, key), cardView(state, key), `${name} ${key}`);
+    }
+  }
+});
+
+test("typing adds no announcement", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  apply(state, 0, started(key, 1));
+  assert.deepEqual(announcements(state), []);
 });

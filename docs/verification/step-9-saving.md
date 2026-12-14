@@ -375,6 +375,9 @@ Which part rests on what:
   `created_at`, `ended_at`, `events` and `result`; state `finished`; created
   2026-12-13T08:15:06Z, ended 08:15:20Z.
 
+### Live check of PR #89 (#85), on the live site
+Recorded in [ui-polish.md](ui-polish.md#pr-89-live-check) (written in the PR for #90).
+
 ### What changed
 - `storage/store.py`: `HearingSummary` and `HearingStore.summaries(limit, offset)`: named summary
   columns only, newest first with the id as tie-break, rows of another `storage_version` or a

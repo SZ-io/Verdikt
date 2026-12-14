@@ -500,7 +500,7 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
 ## 8. Front end
 
 The foundations come from #72; the hearing page from #68; the start form from #76; the speaker
-filter from #73.
+filter from #73; the group-chat layout from #90.
 
 - **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
   `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
@@ -521,9 +521,11 @@ filter from #73.
   for a wider page). `partials/` holds one file per page part: `case_header.html`,
   `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
   `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` (each page
-  passes its own notice), `empty_state.html`, `start_form.html` and `entry_card.html` (#85: a
+  passes its own notice), `empty_state.html`, `start_form.html`, `entry_card.html` (#85: a
   title, one line and a quiet button to another page; reusable, the caller passes the four
-  values). A page extends the base and includes partials: `index.html` is the home
+  values) and `back_link.html` (#90: the quiet "← Back to the case" link, the first line of both
+  the past hearings page and a hearing's page; its class stays `past-back`, so the past hearings
+  page's HTML did not change). A page extends the base and includes partials: `index.html` is the home
   page (the start form, then the past hearings card, always shown: the home page never asks the
   store), `hearing.html` a hearing's page, `hearings.html` the past hearings page,
   `message.html` a page with only a message (not found, or a saved hearing that can't be
@@ -585,6 +587,27 @@ filter from #73.
   stopped without finishing, B129) or where it was. The status
   line, banners, count and totals are outside the filter. The group carries `js-reveal`
   (visibility, keeps its space) until the script runs.
+- **The group-chat layout** (#90). The two seat columns are the bubble lanes: `hearing.html`
+  gives `.sides` the class `chat`, and the rest is CSS on the existing side classes. `.chat .card`
+  keeps `--bubble-gutter` (its avatar, `--space-2` and `--tail-size`) free on its tail's side and
+  `--bubble-lean` on the other (outside any query, so a phone keeps the lean). Its avatar is
+  placed in that gutter, outside the bubble, by CSS only (`position: absolute`; the template and
+  every hook are unchanged), and its tail is a `::before` square turned 45 degrees at the
+  avatar's middle, pointing at it; `.chat .side-prosecution` mirrors all three. A phone only
+  sets `--bubble-avatar` to `--avatar-size-phone`, and keeps two lines for a bubble's usage
+  line (B150). The right lane's
+  `padding-block-start: var(--lane-offset)` sits on the pinned rule inside
+  `@media (min-width: 761px)`, so it holds when that lane is shown alone. The judges' cards are
+  outside `.chat`: no tail, no lean. The filter, its pin and `is-filtered-out` are unchanged, and
+  no script moves a card. "typing": each card has a hidden, `aria-hidden` span
+  (`data-field="typing"`, worded `typing` in `labels.py`) in a `.text-area` grid with the text
+  box, both in one cell, so showing it changes no size; `view.js`'s card view says
+  `typing` while the card is speaking or retrying, its text is empty and the connection is not
+  lost, and `render.js` only toggles `hidden`. Its three dots are a `::after` with a
+  `@keyframes` animation; the one reduced-motion rule stops it, and the dots' own rule paints
+  all three. The wrapper hides with the box (`:has(> .text-box[hidden])`), so a judge's card
+  keeps its height once the full ruling shows (B149). New tokens: `--tail-size`,
+  `--bubble-lean`, `--avatar-size-phone`, `--lane-offset`, `--typing-dot`, `--leading-snug`.
 - **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The
   form is `action="/" method="get"`, so without JavaScript Enter only reloads the home page, and
   the button is hidden by the `js-reveal` class (`visibility: hidden`, so it keeps its space)
@@ -642,6 +665,8 @@ filter from #73.
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
 | The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| The lanes (#90): the first seat's tail and avatar on the left and the second's on the right, the avatar outside its bubble (and moved nowhere outside `.chat`), on a phone the smaller avatar and a two-line usage line (B150), each seat's lean outside any query, the right lane's offset only on the pinned rule inside `@media (min-width: 761px)`, no tail outside `.chat`, `--bubble-lean` at least `--tail-size`, the judges three columns; `.sides` has the class `chat` and holds the two lanes, with the count, totals and download outside | `test_the_lanes_tails_lean_and_offset`, `test_the_lane_check_catches_bad_samples`, `test_a_phone_bubble_has_a_smaller_avatar_and_room_for_its_usage`, `test_the_phone_bubble_check_catches_bad_samples`, `test_the_seat_columns_are_the_chats_two_lanes` and `test_the_count_the_totals_and_the_download_are_outside_the_chat` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| "typing" moves nothing (#90): the box and the word share one grid cell, the box keeps a fixed height, the wrapper hides with the box (B149), the dots are a `@keyframes` animation, and with the animation off all three dots are painted | `test_typing_moves_nothing_and_its_dots_are_a_css_animation`, `test_with_the_animation_off_all_three_dots_show` and their bad-sample tests in the same file |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in

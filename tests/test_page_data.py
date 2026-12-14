@@ -257,3 +257,8 @@ def test_the_owners_texts_for_the_past_hearings_are_exact():
     assert LABELS.past_out_of_range_title == "No hearings on this page"
     assert LABELS.past_empty_title == "No saved hearings yet"
     assert LABELS.past_no_count == "no count"
+
+
+def test_the_typing_word_is_exact():
+    """The owner's word for a speaker that has started but written nothing yet (#90)."""
+    assert LABELS.typing == "typing"

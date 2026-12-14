@@ -4,6 +4,7 @@
 {% block page_class %} page-wide{% endblock %}
 
 {% block content %}
+  {% include "partials/back_link.html" %}
   {% if data.demo %}<p class="notice notice-demo">{{ data.words.demo_notice }}</p>{% endif %}
   {% with notice = data.words.noscript_notice %}{% include "partials/noscript.html" %}{% endwith %}
   {% include "partials/case_header.html" %}
@@ -17,7 +18,8 @@
 
   <section class="hearing-part" data-part="arguments" aria-labelledby="arguments-heading">
     <h2 id="arguments-heading">{{ data.words.arguments_heading }}</h2>
-    <div class="sides">
+    {# The two seat columns are the chat's bubble lanes (#90): CSS only, the filter unchanged. #}
+    <div class="sides chat">
       {% for seat in data.seats %}
       <div class="side" data-seat="{{ seat }}">
         {% for speaker in data.speakers if speaker.side == seat %}
