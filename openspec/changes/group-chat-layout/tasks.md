@@ -67,11 +67,11 @@ Wait for the owner's go-ahead.
 
 ## 3. The bubble lanes
 
-- [ ] 3.1 `tokens.css`: `--lane-offset`, `--bubble-lean`, `--tail-size` (and `--measure-bubble` if used). `hearing.html`: add the chat class to `.sides`. Verify:
+- [x] 3.1 `tokens.css`: `--lane-offset`, `--bubble-lean`, `--tail-size` (and `--measure-bubble` if used). `hearing.html`: add the chat class to `.sides`. Verify:
   - a new template test: `.sides` has the chat class and still holds exactly the two `data-seat` lanes;
   - the count, the totals and `data-field="export"` are outside it (spec "Outside the chat");
   - `test_every_seat_has_its_column_and_both_parts_their_hook` (:388) passes unchanged.
-- [ ] 3.2 `page.css`: the tails (`::before`), the side flip on `.side-prosecution`, and the lean at every width (design D3). The lane offset goes on `.sides > .side:nth-child(2)` inside `@media (min-width: 761px)` only (design D4). Verify with new CSS tests in `test_hearing_page.py`, each with a bad-sample test:
+- [x] 3.2 `page.css`: the tails (`::before`), the side flip on `.side-prosecution`, and the lean at every width (design D3). The lane offset goes on `.sides > .side:nth-child(2)` inside `@media (min-width: 761px)` only (design D4). Verify with new CSS tests in `test_hearing_page.py`, each with a bad-sample test:
   - the first seat's bubbles have the tail on the left and the second seat's on the right;
   - the offset uses `var(--lane-offset)` and appears only inside the wide query;
   - the lean uses `var(--bubble-lean)` outside any query (so the phone keeps it);
@@ -82,11 +82,11 @@ Wait for the owner's go-ahead.
 
 ## 4. Card polish
 
-- [ ] 4.1 Head, spacing and text-box readability (design D5), tokens only. If a bubble gets its own background, add its pairs to `PAIRS` in `tests/test_page_style.py` (every text color used on it at 4.5:1, the focus ring at 3:1). Verify:
+- [x] 4.1 Head, spacing and text-box readability (design D5), tokens only. If a bubble gets its own background, add its pairs to `PAIRS` in `tests/test_page_style.py` (every text color used on it at 4.5:1, the focus ring at 3:1). Verify:
   - `test_declared_pairs_meet_wcag_aa` and `test_every_text_color_in_the_pages_has_a_declared_text_pair` pass;
   - the no-literal-lengths and no-colors checks pass;
   - `test_the_filters_look` passes unchanged.
-- [ ] 4.2 Browser checks with headless Chrome (the iframe method at 375 px), with screenshots saved under `docs/verification/screenshots/`:
+- [x] 4.2 Browser checks with headless Chrome (the iframe method at 375 px), with screenshots saved under `docs/verification/screenshots/` (changed by the owner at the stop: screenshots and scripts stay in `~/verdikt-scratch/group-chat-layout/`, listed by name in the verification file):
   - (a) 1280 px: Defense left with tails left, Prosecution right with tails right, the right lane lower by the offset, the judges side by side below with no tails;
   - (b) a paced demo hearing at 1280 and 375 px: each card's height and every card's position are the same before and after it goes from "typing" to its first text; no card moves between start and end;
   - (c) Defense, Prosecution, Everyone at 1280 px: the shown cards keep their positions and sizes;
@@ -99,14 +99,14 @@ Wait for the owner's go-ahead.
 
 ## 5. Docs and records
 
-- [ ] 5.1 `docs/architecture.md` §8: the back-link partial on both pages, the chat lanes (CSS on the seat columns; the filter and pin unchanged), the typing span and its view flag, the new tokens. Add rows to the rules table for the new CSS tests. Verify: every file it names exists.
-- [ ] 5.2 `docs/how-it-works.md`: the hearing page section in plain language (the bubbles, which side, "typing", the way back). `docs/design/hearing-page.md`: the layout lines this change makes stale. Verify: `grep -n "column\|card" docs/how-it-works.md` shows no stale line about the layout.
-- [ ] 5.3 `docs/roadmap.md`: a UI polish row (#91, this PR for #90). `README.md`: refresh the screenshot if it shows the hearing page, and fix any stale line. `CLAUDE.md` Layout: `partials/back_link.html`. Verify with `grep -rn "back_link\|#90\|#91" README.md CLAUDE.md docs`.
-- [ ] 5.4 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has one.
+- [x] 5.1 `docs/architecture.md` §8: the back-link partial on both pages, the chat lanes (CSS on the seat columns; the filter and pin unchanged), the typing span and its view flag, the new tokens. Add rows to the rules table for the new CSS tests. Verify: every file it names exists.
+- [x] 5.2 `docs/how-it-works.md`: the hearing page section in plain language (the bubbles, which side, "typing", the way back). `docs/design/hearing-page.md`: the layout lines this change makes stale. Verify: `grep -n "column\|card" docs/how-it-works.md` shows no stale line about the layout.
+- [x] 5.3 `docs/roadmap.md`: a UI polish row (#91, this PR for #90). `README.md`: refresh the screenshot if it shows the hearing page, and fix any stale line. (The README's screenshot does show the hearing page, but is not refreshed: this PR keeps screenshots out of the repo. Carried forward in the verification file.) `CLAUDE.md` Layout: `partials/back_link.html`. Verify with `grep -rn "back_link\|#90\|#91" README.md CLAUDE.md docs`.
+- [x] 5.4 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has one.
 
 ## 6. Verification
 
-- [ ] 6.1 Create `docs/verification/ui-polish.md` with a "Hearing page: group-chat layout (#90, PR #<N>)" section. It holds:
+- [x] 6.1 Create `docs/verification/ui-polish.md` with a "Hearing page: group-chat layout (#90, PR #<N>)" section. It holds:
   - the planning (this change, the owner's decisions);
   - the PR and branch rows with "Merge: see PR #<N>";
   - the checks at merge: pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged;

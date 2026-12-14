@@ -80,6 +80,31 @@ as drawn, with these changes:
 Screenshots of the built filter are in the
 [verification notes](../verification/step-10-hearing-page.md#speaker-filter-73-pr-81).
 
+## The group-chat layout as built (#90)
+
+The mockup draws the arguments as plain cards in two columns. Since #90 (OpenSpec change
+`group-chat-layout`) the page reads like a group chat:
+
+- **A way back.** A quiet brass "← Back to the case" link is the page's first line, in every
+  state, the same partial (`partials/back_link.html`) as the past hearings page's top link.
+- **Bubble lanes.** The two seat columns are the lanes (`.sides.chat`). Defense bubbles lean left
+  with a tail on the left, at the avatar's middle; Prosecution bubbles mirror it. On a wide
+  screen the right lane starts lower (`--lane-offset`), so the sides read like replies; a phone
+  stacks the lanes, Defense first, and keeps each bubble's lean. The judges' cards are not
+  bubbles: no tail, no lean, three side by side as before.
+- **Fixed order.** The bubbles stay in the case's order. No event, finish order, filter choice or
+  replay moves one; with one side shown, its lane keeps its place and its offset.
+- **"typing".** While a speaker has started but written nothing, "typing" and three CSS dots sit
+  over the empty text box, in the same grid cell, so showing or hiding it moves nothing. The
+  caret takes over with the first text. Under reduced motion the dots stand still, all three
+  shown.
+- **The bubble's inside.** The name and the side/role line read as one block, the model and
+  usage lines sit together, and the text starts on the same edge as the head (about 67
+  characters a line at 1280 px, 35 at 375 px), with the line height unchanged.
+
+The browser checks and screenshots are in the
+[verification notes](../verification/ui-polish.md).
+
 ## Speaker states
 
 Each card is in one of seven states. Every state shows a text label, so color is never the only
@@ -116,7 +141,7 @@ alike.
 |---|---|
 | page load | The template draws the cast from `case.py` (keys, names, sides, role lines, judge labels, initials or avatar file), the labels and section headings, and the demo-mode flag. Every card shows "Waiting". |
 | `hearing_started` | The mode chip (`mode`), the seed chip (`seed`, `prompt_version`), and each card's model line (`models`: each speaker's starting model). |
-| `attempt_started` | That card shows "Speaking". Its model line keeps the model from `hearing_started` or the last `substitution`: the engine runs every attempt on that model, so the event's `model` is the same. A repair (`purpose: "repair"`) keeps the repair note. |
+| `attempt_started` | That card shows "Speaking", and "typing" over its empty text box until its first `text` (#90). Its model line keeps the model from `hearing_started` or the last `substitution`: the engine runs every attempt on that model, so the event's `model` is the same. A repair (`purpose: "repair"`) keeps the repair note. |
 | `text` | Added to that speaker's text for that `attempt`. Text tagged with an older attempt is ignored. |
 | `attempt_finished` | The card's usage line adds `usage`: tokens in and out, cost, latency, marked "simulated" when `usage.simulated` is true. |
 | `attempt_failed` | Outcome `call_failed` or `unreadable`: that attempt's text is dropped (kept folded and struck through), the card shows "Retrying", and the failed call's `usage`, if any, is added to the usage line. Outcome `cancelled`: the text is dropped and the card shows "Stopped". |

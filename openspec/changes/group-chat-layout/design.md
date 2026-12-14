@@ -40,6 +40,7 @@ See proposal.md (Why). What exists today:
 - The tail is a `::before` on `.chat .card`: a small rotated square, or border triangle, in the card's own panel color, with a hairline border on its two outer edges.
 - `.side-prosecution` in the chat flips the tail to the right edge and the lean to the right. The default (the first seat, Defense) is the left. Seat names already appear in the CSS (`.side-prosecution`), so nothing new is named.
 - The lean is a `margin-inline-end` (left lane) or `margin-inline-start` (right lane) of `--bubble-lean`. It applies at every width, so the phone keeps the lean (owner decision 3).
+- As built: the bubble also keeps `--tail-size` free on its tail's side (`margin-inline: var(--tail-size) var(--bubble-lean)`, mirrored on `.side-prosecution`), so the tail, which reaches out about 0.7 of `--tail-size`, stays inside its lane and can never widen the page.
 - The tail's offset from the bubble's top aligns with the avatar's center. Its size is `--tail-size`.
 - The judges' cards are outside `.chat`, so they get no tail and no lean.
 
@@ -49,7 +50,7 @@ See proposal.md (Why). What exists today:
 - The existing pin test reads declarations by name, so an extra declaration in that rule keeps it green. The new lane test checks the offset inside that query only.
 
 **D5. Card polish: tokens only.**
-- The new tokens are `--lane-offset`, `--bubble-lean`, `--tail-size`, `--typing-dot` and, if needed, `--measure-bubble`, a maximum line length for the text box.
+- The new tokens are `--lane-offset`, `--bubble-lean`, `--tail-size`, `--typing-dot` and, if needed, `--measure-bubble`, a maximum line length for the text box. As built: no `--measure-bubble` (the column already gives about 67 characters a line at 1280 px), and one more token, `--leading-snug` (1.35), for a role line that wraps.
 - The head gets a little more gap and a two-line name block (name, role line in muted text). The text box gets more inner padding.
 - The text box keeps `--leading` (1.6) and `--text-md`. Its width is capped by the column, roughly 60–70 characters a line at 1280 px.
 - If a bubble gets its own background (for example a slightly lifted panel color, `--color-bubble`), its text pairs are added to `PAIRS`: ink, muted, text, ok, warn, fail and brass on it, and the focus ring at 3:1. Otherwise there is no new pair.
@@ -77,7 +78,7 @@ See proposal.md (Why). What exists today:
 ## Risks / Trade-offs
 
 - [The include changes /hearings' whitespace] → Save the /hearings HTML of three states (list, "No hearings on this page", no database) before and after, outside the repo, and compare them byte for byte; the result is recorded in the verification file. The existing tests also check the exact string and its position.
-- [The tail overflows the lane at 375 px and causes sideways scroll] → The tail sits inside the lean margin. The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
+- [The tail overflows the lane at 375 px and causes sideways scroll] → The tail sits inside the bubble's tail-side margin (`--tail-size`). The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
 - [Fixed order looks like turn-taking] → This is the owner's accepted trade-off. The status line still says "n of 4 arguments", and all four bubbles show "typing" at once, which shows they argue at the same time.
 - [The judges change slightly through shared styles] → A screenshot before and after at 1280 and 375 px, kept in the verification file.
 - [The right lane's offset leaves an empty band at the top right] → This is intended (it reads as a reply). The offset is a token, so it is easy to tune.

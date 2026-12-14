@@ -991,11 +991,27 @@ Each check is also run on a deliberately bad example, to prove it would catch th
 
 Every hearing has its own page, at `/hearings/<id>`. It shows the hearing as it happens: the four
 characters write their arguments, then the three judges write their rulings, and the words appear
-on the page as the models produce them. The page is the case header, a status line, an
-"Arguments" section with one column per side, a "Rulings" section with the three judges, and, at
-the end, the count of the rulings. Nothing has to be installed and nothing is built in advance:
+on the page as the models produce them. The page is a "← Back to the case" link at the top (the
+same quiet gold link as on the past hearings page), the case header, a status line, an
+"Arguments" section laid out like a group chat, a "Rulings" section with the three judges, and,
+at the end, the count of the rulings. Nothing has to be installed and nothing is built in advance:
 the server sends the page with every card already in place, and a small script fills it in. A
 hearing is started from the home page (see "Starting a hearing from the home page").
+
+### The arguments read like a group chat
+
+The four characters' cards are chat bubbles. The defense (Jon Snow and Tyrion Lannister) is on
+the left: their bubbles lean left, with a small tail on the left pointing at their picture. The
+prosecution (Daenerys Targaryen and Grey Worm) is on the right, mirrored. On a computer screen the
+right side starts a little lower than the left, so the two sides read like replies. The bubbles
+stay in the case's order the whole time: no bubble ever moves, whoever finishes first. On a phone
+the sides stack (the defense first), and each bubble still leans to its own side. The judges'
+cards are not bubbles: they stay side by side in the Rulings section below.
+
+While a character has started but has not written a word yet, their bubble says "typing" with
+three dots after it, in the place where the text will appear. As soon as the first words arrive,
+the words replace it and the blinking cursor takes over. Nothing on the page moves when that
+happens. Screen readers don't hear it: the card's state already says "Speaking".
 
 ### One card per speaker
 
@@ -1074,8 +1090,9 @@ event twice and starting again from random earlier points.
   end), never the streaming text itself.
 - **Nothing jumps:** text arrives inside boxes of a fixed height, and every line that appears
   later already has its space kept, so the cards never move while you read.
-- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking.
-- **Phones:** the columns stack into one.
+- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking and the
+  "typing" dots stand still (all three shown).
+- **Phones:** the two sides stack into one column, and the page is never wider than the screen.
 - **Without JavaScript** the page says it needs JavaScript to follow the hearing.
 
 ### How the script is built
