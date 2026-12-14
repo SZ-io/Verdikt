@@ -61,6 +61,9 @@ export function cardView(state, key) {
     showText: card.sections === null,
     sections: card.sections,
     caret: live,
+    // "typing…" (#90): the speaker has started but its current attempt has no text yet. Once
+    // text comes, the caret alone says text is arriving.
+    typing: live && card.text === "",
     showMore: card.state === "done" && card.text !== "",
   };
 }
