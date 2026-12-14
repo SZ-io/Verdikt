@@ -348,8 +348,9 @@ element's box with the pictures loaded and with them blocked.
 **What it delivers:** four small CSS layout fixes before the look refresh. The cards no longer
 move when the mode and seed chips arrive (B148); the three judges' text starts at the same
 height on the hearing page and on the Characters page; every bubble's head is the same height;
-and on a phone the past hearings rows no longer use "·" separators. No template, script, word or
-prompt changed, so no OpenSpec change.
+and on a phone the past hearings rows no longer use "·" separators. No script, word or prompt
+changed, and the one template change is a wrapper around the name and role line of a Characters
+card, so no OpenSpec change.
 
 ### Planning
 - Issue #95 under umbrella #91 (its item 3 split into "Layout fixes (#95)" and "Look refresh").
@@ -404,6 +405,8 @@ top on every frame and just before and after the mode chip appears, then waits f
 | Bubble heads, 1280 px | 60.2 px each (every role line wraps) | 60.2 px each |
 | /hearings, 375 px: the line the cost wraps onto | starts with "·" | starts with the cost, no dot |
 
+- **Second round (owner's request):** the Characters page's judges first kept two lines for the name, which left an empty line between Judge A's and Judge B's names and their role lines at 1280 px; the room now belongs to a `.character-head` block (the name and the role line, a new wrapper in `partials/character_card.html`), so the role line sits 8 px under every name and the spare room falls below it: the three descriptions start at 378 px at 1280 and 1000 px (the advocates' still at 375); `characters-1280.png` and `after-characters-1000.png` retaken.
+
 - The first try at B148 reserved one chip row under the status text on a phone, and the cards
   still moved 40.4 px: at 375 px the mode chip ("Mode: Multi-model") and the seed chip ("Seed …
   · prompts v6") do not fit side by side. The phone rule now keeps two chip rows.
@@ -422,8 +425,9 @@ top on every frame and just before and after the mode chip appears, then waits f
 - `tokens.css`: `--chip-row`, one row of the status line's chips.
 - `page.css`: `.status-line` keeps one chip row, and on a phone the status text takes the first
   row and the line keeps two chip rows (B148); `.chat .role` keeps two lines; above 900 px a
-  judge's state label wraps under the name (`.judges .card-head`); above 760 px a judge's name on
-  the Characters page keeps two lines (`.character-card.side-judge h3`); on a phone the past
+  judge's state label wraps under the name (`.judges .card-head`); above 760 px a judge's head block
+  on the Characters page (the name and the role line, `.character-head`, a new wrapper in
+  `partials/character_card.html`) keeps the room of a two-line name and a one-line role line; on a phone the past
   hearings rows lose the "·" before the count and the cost, the gap between the parts grows
   to `--space-4`, and `.past-count` is `nowrap` like the mode and the cost.
 - Tests: five checks with bad samples (above), and `rules_in`, a small reader of one @media

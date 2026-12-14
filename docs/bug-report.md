@@ -764,6 +764,6 @@ Bugs we found and how we fixed them.
   Fix: the advocates and the judges are each one `.portrait-group` (flex, wrapping) inside the row, with the divider between them, so the judges move down together; a test that the row has two groups and the three judges are in the one after the divider. Checked again at 375 px: the advocates on the first line, the three judges on the second; the divider is hidden there (commit 499f062), since the line break divides the groups.
   Fixed: the PR for #93.
 - [ ] **B155. Grey Worm's role line takes three lines on a phone and at about 1000 px, so his bubble's head is taller than the others'.**
-  Found: build of the PR for #95 (browser checks). Fix at: owner's decision (look refresh, or not at all).
+  Found: build of the PR for #95 (browser checks). Fix at: look refresh.
   Problem: since #95 a bubble's role line keeps two lines at every width, so the four heads match when a line takes one or two. "Prosecution — speaks for Daenerys · The soldier who demands justice" (67 characters) takes three lines at 375 px (head 121.9 px, the others 103) and at 1000 px (79.1 px, the others 60.2); at 1280 px all four take two. It predates #95 (the same three lines on main). Low (look only; nothing moves during a hearing).
   Fix: not chosen. Options: three lines for every role line on a phone and at medium widths, or a narrower role font; the owner asked for no further fix in #95.
