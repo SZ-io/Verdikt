@@ -154,12 +154,14 @@ p {
   border-color: var(--color-demo-line);
 }
 
-/* The status line: where the hearing is, its mode and seed. Plain, not sticky. */
+/* The status line: where the hearing is, its mode and seed. Plain, not sticky. It keeps one
+   chip row from the start, so nothing below it moves when the chips arrive (#95, B148). */
 .status-line {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   align-items: center;
+  min-height: var(--chip-row);
   margin-bottom: var(--space-5);
 }
 
@@ -1175,6 +1177,19 @@ p {
      a speaker finishes (B150). */
   .chat .meta.keep-space {
     min-height: calc(2 * var(--one-line));
+  }
+
+  /* On a phone the status text takes the whole first row and the chips sit under it. At 375 px
+     the mode chip and the seed chip do not fit side by side, so the line keeps the text's row
+     and two chip rows from the start (#95, B148). */
+  .status-line {
+    min-height: calc(
+      var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * var(--chip-row)
+    );
+  }
+
+  .status-text {
+    flex-basis: 100%;
   }
 
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,

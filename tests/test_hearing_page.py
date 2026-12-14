@@ -1106,3 +1106,67 @@ async def test_the_past_hearings_card_is_inside_the_block_shown_after_the_end(ap
     for attribute in ("data-field", "data-banner", "data-filter"):
         assert attribute not in card  # the page's script looks these up page-wide
     assert html.count('class="entry-card"') == 1
+
+
+# --- Layout fixes (#95) ---------------------------------------------------------------------------
+
+
+def rules_in(css: str, media: str | None) -> dict[str, dict[str, str]]:
+    """Every selector's declarations inside one @media condition (None: outside every @media),
+    merged in file order, each value with its whitespace collapsed (a calc() may span lines)."""
+    found: dict[str, dict[str, str]] = {}
+    for condition, selectors, body in css_rules_in_media(css):
+        if condition == media:
+            for selector in selectors:
+                values = {p: " ".join(v.split()) for p, v in declared(body).items()}
+                found.setdefault(" ".join(selector.split()), {}).update(values)
+    return found
+
+
+TWO_LINES = "calc(2 * var(--one-line))"
+
+CHIP_ROW = "var(--chip-row)"
+
+
+def status_line_problems(css: str, tokens: str) -> list[str]:
+    """B148 (#95): the status line keeps its chips' room from the start, so nothing below it
+    moves when the mode and seed chips arrive. One chip row on a wide screen; on a phone the
+    status text takes the first row and the line keeps two chip rows under it (the two chips do
+    not fit side by side at 375 px). The chip row is a token."""
+    problems = []
+    if "--chip-row:" not in tokens:
+        problems.append("no --chip-row token")
+    if rules_in(css, None).get(".status-line", {}).get("min-height") != CHIP_ROW:
+        problems.append("the status line does not keep one chip row")
+    phone = rules_in(css, PHONE)
+    if f"2 * {CHIP_ROW}" not in phone.get(".status-line", {}).get("min-height", ""):
+        problems.append("on a phone the status line does not keep two chip rows")
+    if phone.get(".status-text", {}).get("flex-basis") != "100%":
+        problems.append("on a phone the status text does not take the first row")
+    return problems
+
+
+def test_the_status_line_keeps_the_chips_room_from_the_start():
+    assert status_line_problems(PAGE_CSS.read_text(), TOKENS_CSS.read_text()) == []
+
+
+def test_the_status_line_check_catches_bad_samples():
+    tokens = ":root { --chip-row: calc(var(--text-sm) * var(--leading) + 2px); }"
+    good = (
+        f".status-line {{ display: flex; min-height: {CHIP_ROW}; }}\n"
+        f"@media {PHONE} {{ .status-line {{ min-height: calc(\n"
+        f"    var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * {CHIP_ROW}\n  ); }}\n"
+        "  .status-text { flex-basis: 100%; } }"
+    )
+    assert status_line_problems(good, tokens) == []
+    assert status_line_problems(good, ":root { --one-line: 1lh; }") == ["no --chip-row token"]
+    no_wide = good.replace(f"display: flex; min-height: {CHIP_ROW};", "display: flex;")
+    assert status_line_problems(no_wide, tokens) == ["the status line does not keep one chip row"]
+    one_row = good.replace(f"2 * {CHIP_ROW}", CHIP_ROW)
+    assert status_line_problems(one_row, tokens) == [
+        "on a phone the status line does not keep two chip rows"
+    ]
+    beside = good.replace("flex-basis: 100%", "flex-basis: auto")
+    assert status_line_problems(beside, tokens) == [
+        "on a phone the status text does not take the first row"
+    ]
