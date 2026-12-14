@@ -689,12 +689,9 @@ python -m verdikt.demos.fake
 It reads each simulated answer back, prints "Read back: OK" for each, and ends with the count
 of the rulings.
 
-### Not built yet
-
-- A page listing past hearings, to find one and read its answers again (#85). A saved hearing
-  can already be reopened from its own link, and downloaded (see "Saving hearings").
-  (The hearing page shows the checked rulings and the count since step 10: see "Watching a
-  hearing" below.)
+(Past hearings can be found on their own page, and each one reopened, since #85: see "Finding a
+past hearing" below. The hearing page shows the checked rulings and the count since step 10: see
+"Watching a hearing" below.)
 
 ## Running a hearing (the hearing engine)
 
@@ -797,8 +794,6 @@ picks another seed.
 
 ### Not built yet
 
-- A page of past hearings (#85). Saved hearings already reopen from their own link (see
-  "Saving hearings").
 - A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
   two minutes each per speaker.
 
@@ -1107,11 +1102,6 @@ curl -s -X POST localhost:8000/hearings -H 'content-type: application/json' -d '
 Then open the `url` from the reply (`/hearings/<id>`) in a browser. With `DEMO_PACE_S=0.1` set,
 the text arrives piece by piece, as on the live site.
 
-### Not built yet
-
-- A page listing past hearings (#85). A saved hearing already reopens from its own link after
-  a restart (see "Saving hearings").
-
 ## Starting a hearing from the home page (the start form)
 
 ### What it is
@@ -1175,8 +1165,8 @@ restarts. Everything is saved: the lineup's seed and mode, every event the page 
 piece of text, every retry and switch), the full record with each argument and ruling, the
 tokens and cost, and a plain count of the rulings. Saving is the first half of being able to
 reopen a past hearing without running it again. The second half is built too (#84): a saved
-hearing reopens from its own link, and can be downloaded as a file. A page that lists past
-hearings comes next (#85).
+hearing reopens from its own link, and can be downloaded as a file. And a page lists the saved
+hearings, so a visitor can find one without knowing its link (#85: see "Finding a past hearing").
 
 ### Turned on by one setting
 
@@ -1253,9 +1243,69 @@ not finished yet.
 
 ### Not built yet
 
-- A page listing past hearings (#85).
 - Connecting the live site to its Postgres database (after step 9).
 - Trying a failed save again: a hearing whose save failed is kept in memory only.
+
+## Finding a past hearing (the past hearings page)
+
+### What it is
+
+A page at `/hearings` that lists the hearings saved on the site, newest first, so a visitor can
+find one and read it again without knowing its link. Each row shows when the hearing started
+(in UTC, the same clock for every visitor), its mode, how it ended, the plain count of the
+rulings, what it cost, and an "Open" button that goes to the hearing's own page (see "Reopening a
+saved hearing"). Twenty hearings fit on a page; "Newer" and "Older" move between pages.
+
+The home page has a card, "Past hearings", under the start form, with a "Browse past hearings"
+button. The hearing page shows the same card, under the download link, once the hearing has
+ended. The home page never asks the database anything: the card is always there, and only the
+list page reads the list.
+
+### What each row says
+
+- **The count** uses exactly the same words as the hearing page ("1 justified, 2 not justified,
+  0 not given"), under the same label, "Count of rulings (not the court's verdict)". It is never a
+  winner or a majority. A hearing that stopped or crashed before the judges spoke has
+  "no count".
+- **The cost** is the hearing's own: "simulated" for a demo hearing (taken from the saved row,
+  not from how the site runs today), a dollar amount for a real one, and "(partial)" after it
+  when some call's cost wasn't reported.
+- **The state** is one of finished, failed, crashed or stopped. Hearings still running are not
+  listed: they are not saved yet.
+
+The list reads only these few summary columns from the database, never the hearing's full
+events or record, so it stays quick however long the hearings were. A test checks the database
+query itself.
+
+### When there is nothing to list
+
+Every one of these answers is a normal page with a way back to the case, never an error:
+
+- **No saved hearings yet**: the database is on, but empty.
+- **No hearings on this page**: the page number in the address isn't one the list has (a word,
+  0, a page past the end, or a number over 1000). It links to the first page. The number is
+  checked before the database is asked, so a strange address can never break the page.
+- **Past hearings aren't available**: the site runs without a database, or its database
+  couldn't be opened when the site started. The same short message covers both, and the database
+  isn't asked.
+
+Only if the database is on but can't be read at that moment does the page say so with a "try
+again shortly" message (status 503), as reopening a saved hearing does.
+
+### On a phone
+
+Below about 600 pixels wide, the table turns into a list of small blocks, one per hearing: the
+time and the state on top, then mode, count and cost, then "Open". Nothing scrolls sideways.
+The "Back to the case" button moves under "Newer" and "Older" when they don't fit on one line.
+
+### How it is tested
+
+Tests cover the page-number check (every kind of bad number), the text of each row (with the same
+wording file the hearing page's own tests use, so the two can't drift apart), paging (exactly 20,
+21, a page past the end), each state of the page, the 503, that the database is never asked when
+it shouldn't be, and the table's structure for screen readers. The list query was also run once
+by hand against a real Postgres database in Docker; the result is in the
+[verification notes](verification/step-9-saving.md#past-hearings-page-85).
 
 ## How the code is organized (folders by job)
 
@@ -1271,9 +1321,11 @@ the demos print exactly what they printed before, and the case text and prompts 
 The proof is in [`docs/verification/refactor-1-packages.md`](verification/refactor-1-packages.md)
 and [`docs/verification/refactor-2-packages.md`](verification/refactor-2-packages.md).
 
-Three rules, checked by ten automatic tests, keep this layout tidy: no two folders may depend on
-each other in a circle, only the folder that talks to the AI models may make web requests, and
-only the folder that saves hearings may talk to the database. A diagram of which folder
+Three rules keep this layout tidy: no two folders may depend on each other in a circle, only the
+folder that talks to the AI models may make web requests, and only the folder that saves hearings
+may talk to the database. A few more say who may use the saving folder: the code that builds the
+pages never does, so the past hearings page gets its list handed to it. Twelve automatic tests
+check all of this. A diagram of which folder
 uses which is in [`architecture.md`](architecture.md#1-packages-and-what-depends-on-what).
 
 ## How work is planned (OpenSpec)

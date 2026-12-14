@@ -27,10 +27,10 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `answers/` | Reading an answer back against `outputs.py`, and the count of rulings | [Reading the answers back](how-it-works.md#reading-the-answers-back-checking-the-format) |
 | `hearing/` | The engine that runs one hearing, its record and its events | [The hearing engine](how-it-works.md#running-a-hearing-the-hearing-engine) |
 | `runner.py` | Running hearings in the background inside the app, and handing each ended hearing to a saver | [The runner](how-it-works.md#running-hearings-in-the-app-the-runner) |
-| `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save, load and find (reopening, with typed errors), and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
+| `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save, load and find (reopening, with typed errors), the list of saved hearings' summaries (`summaries`, #85), and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `reopen.py` | Finding a hearing in memory first, then in the store, and building its JSON export (#84) | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
-| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form) |
+| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the past hearings page (`past.py`, #85: the page check, each row's text, the paging links); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form), [past hearings](how-it-works.md#finding-a-past-hearing-the-past-hearings-page) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
@@ -77,14 +77,18 @@ Notes on the diagram:
 
 - `case.py`, `config.py` and `labels.py` import nothing from the app; only `main.py` and
   `page/` import `labels.py`. `page/` also imports `case.py`, `outputs.py`, `config.py` and
-  `answers/` (for the count label); only `main.py` imports `page/`. `outputs.py` imports only `case.py`.
+  `answers/` (for the count label); only `main.py` imports `page/`. `page/` never imports
+  `storage/` or `runner.py`: the past hearings page takes the store's summaries through a small
+  protocol (`page/past.py`), so it builds data from what it is given and never reads the
+  database (`test_the_page_package_never_imports_the_store`). `outputs.py` imports only `case.py`.
 - `llm/` imports `config.py` (for `get_client`) and `outputs.py`, the latter only under
   `if TYPE_CHECKING:` for a type hint. At run time `llm/` loads neither `outputs.py` nor
   `case.py`.
 - `main.py` gets `ModelCatalog` through `verdikt.lineup`, which re-exports it from `llm/`. Its
-  routes (`POST /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`,
+  routes (`POST /hearings`, `GET /hearings`, `GET /hearings/{id}`, `GET /hearings/{id}/events`,
   `GET /hearings/{id}/export.json`) use only the runner's public methods, and reach saved
-  hearings only through `reopen.py`.
+  hearings only through `reopen.py`, except the past hearings list (`GET /hearings`, #85), which
+  asks the store's `summaries` directly: it lists saved hearings only, never the runner's memory.
 - `storage/` imports `runner.py` (for `EndedHearing` and the event types), `hearing/` (for
   `HearingResult`), `prompts/` (for `PROMPT_VERSION`) and `config.py`. The runner never imports
   `storage/`: it defines what it hands over (`EndedHearing`, and the `HearingSaver` interface
@@ -101,6 +105,7 @@ Notes on the diagram:
 | No import cycles between parts | Each part can be read and tested on its own; the diagram stays a tree | `test_no_import_cycles_between_packages` in [`tests/test_architecture.py`](../tests/test_architecture.py) |
 | Only `llm/` imports httpx, so only `llm/` talks to OpenRouter | One place for the key, retries, streaming and cost ([ADR 0003](adr/0003-openrouter-gateway-and-two-modes.md)) | `test_only_llm_imports_httpx` in the same file |
 | Only `storage/` imports sqlmodel or sqlalchemy, so only `storage/` talks to the database | One place for the URL and its password, the table and its timeouts ([ADR 0011](adr/0011-saving-hearings.md)) | `test_only_storage_imports_the_database_libraries` in the same file |
+| `page/` never imports `storage/` or `runner.py` | The pages' data is built from what the route hands over, so no page can read the database or a running hearing on its own (#85) | `test_the_page_package_never_imports_the_store` in the same file |
 | Only `case.py` names the case and its people | The case stays swappable and word for word from the pack | `test_no_names_or_banned_words_in_our_source` in [`tests/test_prompts.py`](../tests/test_prompts.py) (case spec: "Only the case module names the case and its people") |
 | Import from a package, not its files | The files inside a package can move without breaking callers | Each `__init__.py` re-exports its public names; [`tests/test_packages.py`](../tests/test_packages.py) checks them |
 
@@ -271,7 +276,13 @@ the app is one process; the [runner spec](../openspec/specs/runner/spec.md) has 
   early exit. The 404 text follows the storage state: on gives `not_found_body_saved`, off or
   error gives `not_found_body` (B135). `GET /hearings/{id}/export.json` uses the same lookup:
   200 with `Content-Disposition: attachment; filename="verdikt-hearing-<id>.json"`, 409 while
-  the hearing runs, and the same 404, 500 and 503.
+  the hearing runs, and the same 404, 500 and 503. `GET /hearings` (#85) is the past hearings
+  page: `page` is read as plain text and checked first (`page.parse_page`: 1 to `MAX_PAGE` =
+  1000, digits only, no leading zero), so a bad value never reaches the store and never gets a
+  JSON 422; it gets 200 with "No hearings on this page". Storage off or error gives one shared
+  200 message without asking the store; storage on asks `store.summaries(limit=21, offset=…)`
+  in a worker thread (21: one more than a page tells whether "Older" shows), and a
+  `StorageUnavailable` gives the 503 message page with `Retry-After: 30`.
 - **The stream:** our own `EventStreamResponse`, not `fastapi.sse`, which in FastAPI 0.148 logged
   a `BrokenResourceError` traceback on every early disconnect (design D6 of the change). A reader
   task alone reads the follower, inside `aclosing`, and fills a queue; the body waits on the
@@ -403,6 +414,17 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   lifespan instead. The fixture `reopened-finished-multi.json` is a hearing saved and read back
   that way; the page's Node tests replay it to the same state as the live hearing. Postgres is
   checked by hand, in Docker (step 9's verification).
+- **The list's SQL** (#85). `test_summaries_select_neither_the_events_nor_the_result` records
+  every statement the store sends (SQLAlchemy's `before_cursor_execute`) and checks that the
+  list never names `hearings.events` or `hearings.result`; a second test overwrites both
+  columns with text that is not JSON and the list still works. The past hearings route's tests
+  wrap the store's `summaries` in a spy, so they prove a bad `page`, storage off or error, and
+  the home page never ask the store.
+- **One wording, two languages** (#85). `tests/data/count-wording.json` holds counts and amounts
+  with the exact text the hearing page shows. pytest checks the server's `count_text`, `money`
+  and `VerdictCount` against it, and `tests/js/hearing/wording.test.js` checks `view.js`'s
+  `pageView` against the same file, so the past hearings page and the hearing page can't drift
+  apart. Money rounds an exact half up, as JavaScript's `toFixed` does (0.125 gives $0.13).
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
   `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
@@ -438,9 +460,9 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | answers | `test_answers.py`, `test_outputs.py` | Reading answers back, forgiven noise, errors versus warnings, the count; the one format definition and the fake client answering in it |
 | hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings; each ended hearing handed to the saver once (a late finish too), saves that never delay a reader, failed saves, the bounded wait for saves at shutdown |
-| storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner |
+| storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner; the list of summaries (newest first, the id tie-break, limit and offset, rows left out, summary columns only, unavailable) |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz` with the storage state, the lifespan (client, store, runner, shutdown order, hearings saved as stopped at shutdown); settings and the network block |
-| page | `test_page_data.py`, `test_hearing_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the event fixtures; the page-file checks |
+| page | `test_page_data.py`, `test_hearing_page.py`, `test_past_hearings.py`, `test_start_form.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the past hearings page (the page check, row text, paging, storage states, the 503, the way back, the table's roles) and the entry cards; the event fixtures; the page-file checks |
 | page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection); the speaker filter (`filter.test.js`): each choice's pressed flag and hidden parts, an unknown choice, the state and the announcements untouched, hidden cards kept up to date, where a shown box goes |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
@@ -467,7 +489,9 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
   runner where a hearing ends (section 4), with the row in section 5. Reopening and the export
   are built (#84): `reopen.py`, the page and stream routes falling back to the store, and
   `GET /hearings/{id}/export.json` (section 4), checked once by hand against Postgres in Docker.
-  Still to come: the past hearings page (#85).
+  The past hearings page is built (#85): `HearingStore.summaries`, `page/past.py`, `GET
+  /hearings` (section 4) and the entry cards (section 8), with its list query checked by hand
+  against Postgres in Docker. Step 9 is done once #85 merges.
 - **Step 11, limits.** `budget.py` (planned, names may change): a per-hearing cost ceiling,
   checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
   a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or
@@ -487,15 +511,35 @@ filter from #73.
   with 500, and a database that can't be read gets it with 503 and `Retry-After: 30` (#84). These
   are answered from inside that route, not from an app-wide handler, so the API's errors
   (`/hearings/{id}/events`, `/hearings/{id}/export.json`, unknown paths) stay JSON.
+  `GET /hearings` is the past hearings page (#85), thin as well: it checks `page`, asks the
+  store's `summaries` when storage is on, calls `verdikt.page.build_past_data` and renders
+  `hearings.html`. Its states are the list, an empty list, "No hearings on this page" and "Past
+  hearings aren't available" (storage off or error), all 200; a list that can't be read gets
+  `message.html` with 503. `POST /hearings` on the same path is unchanged.
 - **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
   and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
   for a wider page). `partials/` holds one file per page part: `case_header.html`,
   `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
   `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` (each page
-  passes its own notice), `empty_state.html` and `start_form.html`. A page extends the base and includes partials: `index.html` is the home
-  page, `hearing.html` a hearing's page, `message.html` a page with only a message (not found,
-  or a saved hearing that can't be reopened). `hearing.html` holds the download link to the
-  export, hidden until the page's script applies a final event (`view.js`'s `exportShown`).
+  passes its own notice), `empty_state.html`, `start_form.html` and `entry_card.html` (#85: a
+  title, one line and a quiet button to another page; reusable, the caller passes the four
+  values). A page extends the base and includes partials: `index.html` is the home
+  page (the start form, then the past hearings card, always shown: the home page never asks the
+  store), `hearing.html` a hearing's page, `hearings.html` the past hearings page,
+  `message.html` a page with only a message (not found, or a saved hearing that can't be
+  reopened). `hearing.html` holds one block, `data-field="export"`, with the download link to the
+  export and the past hearings card, hidden until the page's script applies a final event
+  (`view.js`'s `exportShown`); the script only shows or hides that block, and the card inside
+  carries no `data-field`, `data-banner` or `data-filter`, since the script looks those up
+  page-wide.
+- **The past hearings page** (`hearings.html`, data from `page/past.py`): a table on a wider
+  measure (`--measure-list`), with a caption, header cells with `scope="col"`, `<time>` for the
+  start, and one "Open" button per row whose accessible name includes the start time. Below
+  600 px the header row is hidden for the eye (kept for screen readers) and each row becomes a
+  block: time and state, then mode · count · cost, then Open; no sideways scrolling. Every
+  state links back to the case at the top (a quiet brass link, underlined on hover and focus) and
+  at the bottom (an outline button left of "Newer" and "Older"), the arrow in an
+  `aria-hidden` span. The page has no script.
 - **Data in:** the home page gets `case` (from `case.py`), `labels` (`LABELS` from
   `labels.py`) and `data` from `build_start_data`: the two modes with their labels and hints,
   the default mode (from `HEARING_MODE`), the start URL (`/hearings`) and every word. It never
