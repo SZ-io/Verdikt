@@ -43,6 +43,14 @@ See proposal.md (Why). What exists today:
 - As built: the bubble also keeps `--tail-size` free on its tail's side (`margin-inline: var(--tail-size) var(--bubble-lean)`, mirrored on `.side-prosecution`), so the tail, which reaches out about 0.7 of `--tail-size`, stays inside its lane and can never widen the page.
 - The tail's offset from the bubble's top aligns with the avatar's center. Its size is `--tail-size`.
 - The judges' cards are outside `.chat`, so they get no tail and no lean.
+- **Revised after the owner saw the screenshots (avatar outside, a clearer tail).** The bubbles still read as two columns of cards, so:
+  - The avatar sits outside the bubble, on the lane side (Defense left, Prosecution right), its top level with the bubble's top edge. The name, role line, state label, model and usage lines and the text stay inside.
+  - It is placed by CSS only: `.chat .avatar` is `position: absolute` with `inset-inline-start: calc(-1 * var(--bubble-gutter))` (mirrored on `.chat .side-prosecution .avatar`), relative to the card. The template is unchanged, so `card-<key>`, `writeCard`'s `className`, the filter's `[data-seat]`/`[data-part]` containers and the hook-order tests are all untouched; the avatar's `--accent` background still comes from the card. A picture (`static/avatars/<key>.png` or `.svg`) still fills the circle (`.avatar img`, `object-fit: cover`), with the initials as the fallback.
+  - The bubble's tail-side margin becomes `--bubble-gutter` = `--bubble-avatar` + `--space-2` + `--tail-size` (`margin-inline: var(--bubble-gutter) var(--bubble-lean)`, mirrored), so the avatar and the tail stay inside the lane and never widen the page.
+  - The tail is the same turned square (fill plus the bubble's hairline on its two outer edges), larger (`--tail-size` 0.875rem, was 0.75rem), its middle level with the avatar's middle, pointing at it.
+  - On a phone the avatar is `--avatar-size-phone` (2.25rem): the phone query sets only `--bubble-avatar`, never a margin, so the lean and tail side hold at every width. The head's phone rules that made room for the avatar (the pill's left margin, the name's flex basis) are reset inside `.chat`.
+  - The narrower phone bubble made the demo usage line wrap when a speaker finished (B150), so on a phone a bubble's usage line keeps two lines (`min-height: calc(2 * var(--one-line))`).
+  - Alternative rejected: moving the avatar out of `.card` in the template. It would change the card's markup and its hook-order tests for no gain, since CSS can place it.
 
 **D4. The right lane's offset sits in the wide-screen query.**
 - `padding-block-start: var(--lane-offset)` goes on the same pinned selector, `.sides > .side:nth-child(2)` inside `@media (min-width: 761px)`. On a phone the lanes stack, so there is no offset there.
@@ -78,7 +86,7 @@ See proposal.md (Why). What exists today:
 ## Risks / Trade-offs
 
 - [The include changes /hearings' whitespace] → Save the /hearings HTML of three states (list, "No hearings on this page", no database) before and after, outside the repo, and compare them byte for byte; the result is recorded in the verification file. The existing tests also check the exact string and its position.
-- [The tail overflows the lane at 375 px and causes sideways scroll] → The tail sits inside the bubble's tail-side margin (`--tail-size`). The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
+- [The tail or the avatar overflows the lane at 375 px and causes sideways scroll] → Both sit inside the bubble's tail-side margin (`--bubble-gutter`). The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
 - [Fixed order looks like turn-taking] → This is the owner's accepted trade-off. The status line still says "n of 4 arguments", and all four bubbles show "typing" at once, which shows they argue at the same time.
 - [The judges change slightly through shared styles] → A screenshot before and after at 1280 and 375 px, kept in the verification file.
 - [The right lane's offset leaves an empty band at the top right] → This is intended (it reads as a reply). The offset is a token, so it is easy to tune.

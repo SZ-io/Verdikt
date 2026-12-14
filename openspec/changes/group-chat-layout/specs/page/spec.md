@@ -22,11 +22,11 @@ The hearing page SHALL show a quiet brass "← Back to the case" link to `/` as 
 - **THEN** the link and its paragraph carry no `data-field`, `data-banner`, `data-filter`, `data-seat` or `data-part` attribute
 
 ### Requirement: Advocates are shown as bubbles in their seat's lane
-Each seat's column SHALL be a bubble lane. On a wide screen the first seat's lane SHALL be on the left, its bubbles with a tail on the left, and the second seat's lane SHALL be on the right, its bubbles with a tail on the right; the right lane SHALL start lower than the left by a fixed token length. The judges' cards SHALL keep their layout in the Rulings section below.
+Each seat's column SHALL be a bubble lane. On a wide screen the first seat's lane SHALL be on the left, its bubbles' avatar and tail on the left, and the second seat's on the right, mirrored; the right lane SHALL start lower by a fixed token length. Each advocate's avatar SHALL sit outside its bubble, the tail pointing at it. The judges' cards SHALL keep their layout in the Rulings section below.
 
 #### Scenario: Which side, which tail
 - **WHEN** in a real browser at 1280 px wide a hearing's page is open
-- **THEN** each Defense card is in the left lane with its tail on its left edge, and each Prosecution card is in the right lane with its tail on its right edge
+- **THEN** each Defense card is in the left lane with its tail on its left edge and its avatar outside it on the left, and each Prosecution card is in the right lane with its tail on its right edge and its avatar outside it on the right, each avatar within its lane
 
 #### Scenario: The right lane starts lower
 - **WHEN** in a real browser at 1280 px wide the first card of each lane is measured
@@ -34,11 +34,11 @@ Each seat's column SHALL be a bubble lane. On a wide screen the first seat's lan
 
 #### Scenario: The lane rules are in the styles
 - **WHEN** the styles are read
-- **THEN** each seat's tail side, the lane offset (inside the wide-screen query only) and the bubble lean use token lengths only
+- **THEN** each seat's tail side, avatar side, the lane offset (inside the wide-screen query only) and the bubble lean use token lengths only
 
 #### Scenario: Judges keep their layout
 - **WHEN** in a real browser at 1280 px wide a finished hearing's page is open
-- **THEN** the three judges' cards are side by side in one row in the Rulings section, below both lanes, with no tail
+- **THEN** the three judges' cards are side by side in one row in the Rulings section, below both lanes, with no tail and with their avatar inside the card
 
 #### Scenario: Outside the chat
 - **WHEN** a hearing's page is requested
@@ -64,7 +64,7 @@ On a narrow screen the lanes SHALL stack in one column, the first seat's bubbles
 
 #### Scenario: 375 px wide
 - **WHEN** in a real browser at 375 px wide a hearing's page is open, under each of the four filters
-- **THEN** the cards are in one column, Defense bubbles lean left and Prosecution bubbles lean right, and the page's scroll width equals the window's width
+- **THEN** the cards are in one column, Defense bubbles lean left with their avatar outside on the left and Prosecution bubbles lean right with their avatar outside on the right, and the page's scroll width equals the window's width
 
 ### Requirement: "typing" shows while a speaker has started but written nothing yet
 A card SHALL show "typing", worded in the page words, only while its speaker is speaking or retrying and its current text is empty and the connection is not lost. It SHALL be hidden while waiting, once the current attempt's text is not empty (the caret then shows), and in every finished state. It SHALL never be announced.

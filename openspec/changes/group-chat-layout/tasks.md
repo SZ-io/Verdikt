@@ -120,6 +120,11 @@ Wait for the owner's go-ahead.
 
 - [x] 7.1 Open the PR ("Closes #90", referencing #91) with CI green (test, docker, secrets). Verify: `gh pr checks` is all green, gitleaks included. The build stops here. (PR #92: test, docker and secrets passed.)
 
+## 8. The avatar outside the bubble (owner's request after the screenshots)
+
+- [x] 8.1 A clearly visible tail on every advocate bubble (fill and hairline, `--tail-size` larger), pointing at the avatar; the avatar outside the bubble on its lane side, top-aligned with the tail, by CSS only (design D3, "Revised"); a smaller avatar on a phone (`--avatar-size-phone`). Verify: the lane CSS tests read the avatar's side per seat and no moved avatar outside `.chat`, with bad samples; `openspec validate group-chat-layout --strict`.
+- [x] 8.2 Redo the browser checks: no jump when "typing" turns into text (1280 and 375 px), no sideways scroll at 375 px under each filter, every shown card keeps its place under the filters; two new screenshots (wide and 375 px). A bug found here is logged and fixed (B150). Verify: the results in `docs/verification/ui-polish.md`.
+
 ## Tests expected to change or be re-checked (survey section H)
 
 - `tests/test_hearing_page.py`:
