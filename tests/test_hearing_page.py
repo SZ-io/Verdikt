@@ -583,6 +583,152 @@ def test_the_filter_look_check_catches_bad_samples():
     ]
 
 
+# --- The bubble lanes (group-chat-layout, #90) ----------------------------------------------------
+
+
+def lanes_container(html: str) -> str:
+    """The arguments' lanes container, from its opening tag to the end of the arguments part."""
+    start = html.index('<div class="sides chat">')
+    return html[start : html.index("</section>", start)]
+
+
+async def test_the_seat_columns_are_the_chats_two_lanes(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert html.count('<div class="sides chat">') == 1
+    lanes = lanes_container(html)
+    seats = [seat.value for seat in CASE.seats]
+    assert re.findall(r'<div class="side" data-seat="([^"]+)">', lanes) == seats
+    assert lanes.count("data-seat=") == 2
+    for seat in seats:  # each lane holds its seat's advocates only
+        lane = lanes.split(f'data-seat="{seat}"')[1].split("data-seat=")[0]
+        assert re.findall(r'<article class="card side-(\w+)', lane) == [seat, seat]
+
+
+async def test_the_count_the_totals_and_the_download_are_outside_the_chat(app_runner):
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    lanes = lanes_container(html)
+    for hook in ('data-field="count"', 'data-field="totals"', 'data-field="export"'):
+        assert html.count(hook) == 1 and hook not in lanes, hook
+    assert 'class="judges"' not in lanes
+
+
+TOKENS_CSS = PAGE_CSS.with_name("tokens.css")
+TAIL = ".chat .card::before"
+TAIL_RIGHT = ".chat .side-prosecution::before"
+BUBBLE = ".chat .card"
+BUBBLE_RIGHT = ".chat .side-prosecution"
+
+
+def token_rem(tokens: str, name: str) -> float | None:
+    found = re.search(rf"{re.escape(name)}:\s*([\d.]+)rem;", tokens)
+    return float(found.group(1)) if found else None
+
+
+def lane_problems(css: str, tokens: str) -> list[str]:
+    """The lanes (#90, design D3-D4): each seat's tail side and lean, outside any query so the
+    phone keeps them; the right lane's offset only inside the wide query, on the pinned rule;
+    no tail outside .chat (the judges' cards); token lengths, the lean at least the tail."""
+    top: dict[str, dict[str, str]] = {}
+    problems = []
+    for media, sels, body in css_rules_in_media(css):
+        d = declared(body)
+        for s in sels:
+            if media is None:
+                top.setdefault(s, {}).update(d)
+            elif s in (BUBBLE, BUBBLE_RIGHT) and any(p.startswith("margin") for p in d):
+                problems.append(f"{s} changes its lean inside {media}")
+            if (
+                s.endswith("::before")
+                and ("card" in s or "side-" in s)
+                and not s.startswith(".chat ")
+            ):
+                problems.append(f"a tail outside the chat: {s}")
+        offsets = [s for s in sels if d.get("padding-block-start") == "var(--lane-offset)"]
+        if offsets and (media != WIDE or offsets != [PIN]):
+            problems.append(f"the lane offset is on {offsets} in {media}")
+    if top.get(TAIL, {}).get("inset-inline-start") != "0":
+        problems.append("the first seat's tail is not on the left")
+    if not (
+        top.get(TAIL, {}).get("width") == top.get(TAIL, {}).get("height") == "var(--tail-size)"
+    ):
+        problems.append("the tail is not --tail-size")
+    if top.get(TAIL_RIGHT, {}).get("inset-inline") != "auto 0":
+        problems.append("the second seat's tail is not on the right")
+    if top.get(BUBBLE, {}).get("margin-inline") != "var(--tail-size) var(--bubble-lean)":
+        problems.append("the first seat's bubbles do not lean left")
+    if top.get(BUBBLE_RIGHT, {}).get("margin-inline") != "var(--bubble-lean) var(--tail-size)":
+        problems.append("the second seat's bubbles do not lean right")
+    pinned = [
+        d
+        for m, sels, b in css_rules_in_media(css)
+        if m == WIDE and PIN in sels
+        for d in [declared(b)]
+    ]
+    if not any(d.get("padding-block-start") == "var(--lane-offset)" for d in pinned):
+        problems.append(f"no lane offset on {PIN} inside {WIDE}")
+    lean, tail = token_rem(tokens, "--bubble-lean"), token_rem(tokens, "--tail-size")
+    if token_rem(tokens, "--lane-offset") is None or lean is None or tail is None:
+        problems.append("a lane token is missing")
+    elif lean < tail:
+        problems.append("--bubble-lean is narrower than --tail-size")
+    if top.get(".judges", {}).get("grid-template-columns") != "repeat(3, minmax(0, 1fr))":
+        problems.append("the judges are not three columns")
+    return problems
+
+
+def test_the_lanes_tails_lean_and_offset():
+    assert lane_problems(PAGE_CSS.read_text(), TOKENS_CSS.read_text()) == []
+
+
+def test_the_lane_check_catches_bad_samples():
+    tokens = ":root { --tail-size: 0.75rem; --bubble-lean: 2rem; --lane-offset: 3rem; }"
+    good = (
+        ".judges { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n"
+        f"{BUBBLE} {{ margin-inline: var(--tail-size) var(--bubble-lean); }}\n"
+        f"{BUBBLE_RIGHT} {{ margin-inline: var(--bubble-lean) var(--tail-size); }}\n"
+        f"{TAIL} {{ inset-inline-start: 0; width: var(--tail-size); height: var(--tail-size); }}\n"
+        f"{TAIL_RIGHT} {{ inset-inline: auto 0; }}\n"
+        f"@media {WIDE} {{ {PIN} {{ grid-column: 2; padding-block-start: var(--lane-offset); }} }}"
+    )
+    assert lane_problems(good, tokens) == []
+    flipped = good.replace("inset-inline: auto 0", "inset-inline: 0 auto")
+    assert lane_problems(flipped, tokens) == ["the second seat's tail is not on the right"]
+    no_left = good.replace("inset-inline-start: 0;", "")
+    assert lane_problems(no_left, tokens) == ["the first seat's tail is not on the left"]
+    same_lean = good.replace(
+        "margin-inline: var(--bubble-lean) var(--tail-size)",
+        "margin-inline: var(--tail-size) var(--bubble-lean)",
+    )
+    assert lane_problems(same_lean, tokens) == ["the second seat's bubbles do not lean right"]
+    literal = good.replace("var(--tail-size) var(--bubble-lean)", "12px 32px")
+    assert lane_problems(literal, tokens) == ["the first seat's bubbles do not lean left"]
+    wide_only_lean = good + f"\n@media (max-width: 760px) {{ {BUBBLE} {{ margin-inline: 0; }} }}"
+    assert lane_problems(wide_only_lean, tokens) == [
+        f"{BUBBLE} changes its lean inside (max-width: 760px)"
+    ]
+    offset_everywhere = good + f"\n{PIN} {{ padding-block-start: var(--lane-offset); }}"
+    assert lane_problems(offset_everywhere, tokens) == [f"the lane offset is on {[PIN]} in None"]
+    no_offset = good.replace(" padding-block-start: var(--lane-offset);", "")
+    assert lane_problems(no_offset, tokens) == [f"no lane offset on {PIN} inside {WIDE}"]
+    judges_tail = good + "\n.judges .card::before { content: ''; }"
+    assert lane_problems(judges_tail, tokens) == ["a tail outside the chat: .judges .card::before"]
+    any_card_tail = good + "\n.card::before { content: ''; }"
+    assert lane_problems(any_card_tail, tokens) == ["a tail outside the chat: .card::before"]
+    wide_tail = tokens.replace("--bubble-lean: 2rem", "--bubble-lean: 0.5rem")
+    assert lane_problems(good, wide_tail) == ["--bubble-lean is narrower than --tail-size"]
+    assert lane_problems(good, ":root { --tail-size: 0.75rem; }") == ["a lane token is missing"]
+    two_columns = good.replace("repeat(3,", "repeat(2,")
+    assert lane_problems(two_columns, tokens) == ["the judges are not three columns"]
+
+
 # --- The link back to the case (group-chat-layout, #90) -------------------------------------------
 
 

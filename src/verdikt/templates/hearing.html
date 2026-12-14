@@ -18,7 +18,8 @@
 
   <section class="hearing-part" data-part="arguments" aria-labelledby="arguments-heading">
     <h2 id="arguments-heading">{{ data.words.arguments_heading }}</h2>
-    <div class="sides">
+    {# The two seat columns are the chat's bubble lanes (#90): CSS only, the filter unchanged. #}
+    <div class="sides chat">
       {% for seat in data.seats %}
       <div class="side" data-seat="{{ seat }}">
         {% for speaker in data.speakers if speaker.side == seat %}

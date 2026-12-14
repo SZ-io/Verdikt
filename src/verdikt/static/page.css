@@ -320,6 +320,47 @@ p {
   --accent: var(--color-brass);
 }
 
+/* The bubble lanes (#90): the two seat columns, restyled. The first seat's bubbles (Defense)
+   have their tail on the left and lean left; the second seat's (.side-prosecution) mirror it.
+   Each bubble keeps --tail-size free on its tail's side, so the tail stays inside its lane and
+   never widens the page, and --bubble-lean free on the other side. Both hold at every width,
+   so a phone keeps the lean. The judges' cards are outside .chat: no tail, no lean. */
+.chat .card {
+  position: relative; /* the tail's anchor */
+  margin-inline: var(--tail-size) var(--bubble-lean);
+  border-start-start-radius: var(--radius-sm); /* the corner by the tail is tighter */
+}
+
+.chat .side-prosecution {
+  margin-inline: var(--bubble-lean) var(--tail-size);
+  border-start-start-radius: var(--radius);
+  border-start-end-radius: var(--radius-sm);
+}
+
+/* The tail: a square turned 45 degrees, half out of the bubble at the avatar's middle, in the
+   bubble's own color, with a hairline on its two outer edges. */
+.chat .card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--space-4) + (var(--avatar-size) - var(--tail-size)) / 2);
+  inset-inline-start: 0;
+  width: var(--tail-size);
+  height: var(--tail-size);
+  background: var(--color-panel);
+  border-inline-start: 1px solid var(--color-line);
+  border-block-end: 1px solid var(--color-line);
+  translate: -50% 0;
+  rotate: 45deg;
+}
+
+.chat .side-prosecution::before {
+  inset-inline: auto 0;
+  border: 0;
+  border-inline-end: 1px solid var(--color-line);
+  border-block-start: 1px solid var(--color-line);
+  translate: 50% 0;
+}
+
 .card-head {
   display: flex;
   gap: var(--space-3);
@@ -908,10 +949,12 @@ p {
 
 /* Each side keeps its place (#73): with the first column hidden, the second stays on the right
    instead of sliding left, so no card moves. Only on a wide screen: on a phone the page is one
-   column and this rule must not make a second one. */
+   column and this rule must not make a second one. The right lane also starts lower, so the
+   sides read like replies (#90); it keeps that offset when it is shown alone. */
 @media (min-width: 761px) {
   .sides > .side:nth-child(2) {
     grid-column: 2;
+    padding-block-start: var(--lane-offset);
   }
 }
 
