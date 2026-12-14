@@ -758,10 +758,19 @@ p {
   min-height: var(--tap-min);
 }
 
+/* The Characters card (#93) is the home page's first part: no space above it (the page's own
+   padding is enough), and the case header's space below it. */
+.page > .entry-card:first-child {
+  margin-top: 0;
+  margin-bottom: var(--space-6);
+}
+
 /* The Characters card's row of portraits (#93): seven small round pictures, the advocates, a
-   thin divider, then the judges. It wraps on a narrow screen. A portrait with no file shows the
+   thin divider, then the judges. It wraps on a narrow screen, a group at a time, so the three
+   judges stay together. A portrait with no file shows the
    initials on the side color, as the hearing page's avatar does. */
-.portrait-row {
+.portrait-row,
+.portrait-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -790,7 +799,6 @@ p {
 
 .portrait-divider {
   align-self: stretch;
-  margin-inline: var(--space-2);
   border-inline-start: 1px solid var(--color-line);
 }
 

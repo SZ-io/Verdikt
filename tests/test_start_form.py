@@ -468,6 +468,12 @@ def test_the_portrait_row_is_the_case_order_with_one_divider():
     parts = [e for e in row.tags if {"portrait", "portrait-divider"} & set(row.classes(e))]
     kinds = ["divider" if "portrait-divider" in row.classes(e) else "portrait" for e in parts]
     assert kinds == ["portrait"] * 4 + ["divider"] + ["portrait"] * 3
+    # Two groups (the advocates, the judges), so a wrapped row keeps the three judges together.
+    assert len([e for e in row.tags if "portrait-group" in row.classes(e)]) == 2
+    html = characters_card(home())
+    judges = html[html.index('class="portrait-divider"') :]
+    assert judges.count('<span class="portrait-group">') == 1
+    assert judges.count('class="portrait side-judge"') == 3
     portraits = [e for e in parts if "portrait" in row.classes(e)]
     images = row.by_tag("img")
     assert [img["attrs"]["src"] for img in images] == [

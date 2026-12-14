@@ -1,14 +1,19 @@
 {# The Characters card's row of portraits (#93). Expects `card.portraits` (the shared speaker
    list) and `card.seats`. Decorative: the whole row is hidden from screen readers and every
    image has an empty alt. The one divider is written where the list moves from the advocates
-   to the first judge, so no seat or key is named here. #}
+   to the first judge, so no seat or key is named here. The advocates and the judges are each
+   one group, so when the row wraps on a phone the three judges move down together. #}
 <div class="portrait-row" aria-hidden="true">
+  <span class="portrait-group">
   {%- for speaker in card.portraits %}
     {%- if not loop.first and loop.previtem.side in card.seats and speaker.side not in card.seats %}
-    <span class="portrait-divider"></span>
+  </span>
+  <span class="portrait-divider"></span>
+  <span class="portrait-group">
     {%- endif %}
     <span class="portrait side-{{ speaker.side }}">
       {%- if speaker.avatar %}<img src="{{ speaker.avatar }}" alt="">{% else %}{{ speaker.initials }}{% endif -%}
     </span>
   {%- endfor %}
+  </span>
 </div>
