@@ -569,8 +569,9 @@ p {
   font-size: var(--text-sm);
 }
 
-/* The download link (#84) is the one plain link on the site: brass, as "Show all", and the same
-   once visited, so no browser blue or purple (B145). The underline says it is a link; the
+/* The download link (#84) is one of the site's two plain links (the other is the past hearings
+   page's "Back to the case", .back-link): brass, as "Show all", and the same once visited, so no
+   browser blue or purple (B145). The underline says it is a link; the
    focus ring is the global one. */
 .export a,
 .export a:visited {

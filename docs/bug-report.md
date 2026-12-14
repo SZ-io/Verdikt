@@ -688,6 +688,12 @@ Bugs we found and how we fixed them.
 
 ## Open
 
+- [ ] **B146. A how-it-works line gives the wrong number of architecture tests.**
+  Found: build of PR #89 (stale-line search). Fix at: the PR for #85.
+  Problem: docs/how-it-works.md ("How the code is organized") said the layout rules are "checked by ten automatic tests", but tests/test_architecture.py already had 11 on main, and #85 adds a twelfth (`test_the_page_package_never_imports_the_store`). Its comment in page.css also called the download link "the one plain link on the site", which the past hearings page's "Back to the case" link makes untrue.
+  Fix: say twelve, and name the newer rule (the page code never uses the saving folder); say the download link is one of two plain links.
+  Fixed: PR #89 (waiting for the review to confirm).
+
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.

@@ -99,6 +99,12 @@ the app working when no database is set, and when the database fails.
   crashing (500 and 503). The not-found text now follows the storage state (B135). Checked once
   by hand against Postgres 17 in Docker. See the `reopen-hearings` change in
   `openspec/changes/` (archived after merge).
+  *Note, 2026-12-14 (PR #89 for #85):* the saved hearings are now listed too, at `/hearings`,
+  newest first, 20 a page. The list reads only the summary columns this decision added
+  (`HearingStore.summaries`, never `events` or `result`), and skips rows of another
+  `storage_version` or a state that isn't an ending. So the summary columns paid off as planned:
+  the list never parses a hearing's events. Checked once by hand against Postgres 17 in Docker.
+  See the `past-hearings` change in `openspec/changes/` (archived after merge).
 - Bad: `/healthz` shows how the app started, not how the last save went.
 - Bad: the app configures no logging, so only warnings and errors from storage (the startup
   error, a failed save, a save cut off at shutdown) reach the host's log, through Python's
