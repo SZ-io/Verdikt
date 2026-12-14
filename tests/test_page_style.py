@@ -540,6 +540,10 @@ PAIRS = [
     ("focus-color", "color-note-bg", NON_TEXT),
     ("focus-color", "color-fail-bg", NON_TEXT),
     ("focus-color", "color-bg-2", NON_TEXT),
+    # The chosen mode tile (#97): its name and hint on the warm tint, and its brass border:
+    ("color-ink", "color-tile-chosen", TEXT),
+    ("color-muted", "color-tile-chosen", TEXT),
+    ("color-brass", "color-tile-chosen", NON_TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 
@@ -953,13 +957,14 @@ def test_a_removed_glow_check_fails_the_test():
 
 
 # Every card on the pages: the case file's panels, a speaker's card, the count band, an entry card
-# and a Characters card. Each has one solid background token.
+# a Characters card and a mode tile (unchosen). Each has one solid background token.
 LIFTED = {
     ".panel": "var(--color-panel)",
     ".card": "var(--color-panel)",
     ".count": "var(--color-bg-2)",
     ".entry-card": "var(--color-panel)",
     ".character-card": "var(--color-panel)",
+    ".mode": "var(--color-panel)",  # a mode tile, unchosen
 }
 LIFT_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 
@@ -1000,11 +1005,12 @@ def lift_problems(css: str, token_css: str) -> list[str]:
 
 
 GOOD_LIFT = (
-    ".panel, .card, .count, .entry-card, .character-card {"
+    ".panel, .card, .count, .entry-card, .character-card, .mode {"
     " border-radius: var(--radius); box-shadow: var(--shadow-card); }\n"
     ".panel { background: var(--color-panel); }\n.card { background: var(--color-panel); }\n"
     ".count { background: var(--color-bg-2); }\n.entry-card { background: var(--color-panel); }\n"
     ".character-card { background: var(--color-panel); }\n"
+    ".mode { background: var(--color-panel); }\n"
     ".chat .card::before { background: var(--color-panel); }"
 )
 GOOD_LIFT_TOKENS = (

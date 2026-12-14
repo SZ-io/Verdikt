@@ -58,13 +58,14 @@ p {
   margin: 0;
 }
 
-/* Every card is lifted (#97): one rule gives each the same radius and shadow. Their backgrounds
+/* Every card, and each mode tile, is lifted (#97): one rule gives each the same radius and shadow. Their backgrounds
    stay solid, so a bubble's tail (a --color-panel square) still matches its bubble. */
 .panel,
 .card,
 .count,
 .entry-card,
-.character-card {
+.character-card,
+.mode {
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
@@ -1024,8 +1025,11 @@ p {
   margin-top: var(--space-6);
 }
 
+/* The two mode tiles (#97): one column on a phone (the spec stacks them at 375 px), two equal
+   columns from 601 px, as tall as each other (a grid row stretches its items). */
 .modes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
   padding: 0;
@@ -1040,23 +1044,42 @@ p {
   font-weight: 600;
 }
 
-/* One row per mode at every width (so a phone needs no breakpoint); the whole row is the
-   tap target. */
+/* A tile is the whole label, so a click anywhere on it chooses its mode. Lifted like a card (the
+   grouped rule). Its border is --tile-border wide whether chosen or not, so choosing changes only
+   colors and nothing moves. */
 .mode {
+  position: relative; /* the anchor of the clipped radio */
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 var(--space-3);
-  align-items: baseline;
-  padding: var(--space-3) var(--space-4);
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
   background: var(--color-panel);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
+  border: var(--tile-border) solid var(--color-line);
   cursor: pointer;
 }
 
+/* The chosen tile: a brass border and a warm tint, colors only. */
+.mode:has(input:checked) {
+  background: var(--color-tile-chosen);
+  border-color: var(--color-brass);
+}
+
+/* Keyboard focus on a radio rings its whole tile, outside it. */
+.mode:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* The radio is hidden from the eye by a clip, as .sr-only, never display: none, so Tab, the arrow
+   keys, the form's value and a restored choice after Back all keep working. */
 .mode input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  accent-color: var(--color-brass);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .mode-name {
@@ -1064,7 +1087,6 @@ p {
 }
 
 .mode-hint {
-  grid-column: 2;
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
@@ -1200,6 +1222,12 @@ p {
       var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +
         var(--text-xs) * var(--leading-snug)
     );
+  }
+}
+
+@media (min-width: 601px) {
+  .modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

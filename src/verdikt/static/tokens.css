@@ -20,6 +20,7 @@
   --color-brass: #d6b04f;
   --color-bg-2: #131a22; /* the count band */
   --color-text: #dfe6ec; /* spoken text: arguments and rulings */
+  --color-tile-chosen: #2a2a22; /* the chosen mode tile's warm tint (#97) */
 
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
@@ -88,7 +89,8 @@
      its two 1px borders. The status line keeps this room before the chips arrive. */
   --chip-row: calc(var(--text-sm) * var(--leading) + 2 * var(--space-1) + 2px);
   --one-line: 1lh; /* the height of one line of the element's own text */
-  --accent-width: 3px; /* the side color along a card's top */
+  --accent-width: 3px;
+  --tile-border: 2px; /* a mode tile's border, chosen or not, so choosing moves nothing (#97) */ /* the side color along a card's top */
   --tap-min: 2.75rem; /* 44 px: the smallest height of a button a finger presses */
 
   /* The glow (#97): an ellipse this size, centered here, fading from --color-glow to nothing */
