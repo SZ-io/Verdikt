@@ -1171,6 +1171,19 @@ p {
   .character-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The status text takes the whole first row and the chips sit under it (#97). With the
+     longest status text, the mode chip and the longest seed do not fit one row below about
+     680 px, so between 601 and 675 px the chips' arrival pushed the cards down 40 px. Here the
+     line keeps the text's row and one chip row from the start (both chips fit side by side
+     above 600 px); a phone keeps two chip rows (below). */
+  .status-line {
+    min-height: calc(var(--text-base) * var(--leading) + var(--space-2) + var(--chip-row));
+  }
+
+  .status-text {
+    flex-basis: 100%;
+  }
 }
 
 /* Each side keeps its place (#73): with the first column hidden, the second stays on the right
@@ -1283,17 +1296,13 @@ p {
     min-height: calc(2 * var(--one-line));
   }
 
-  /* On a phone the status text takes the whole first row and the chips sit under it. At 375 px
-     the mode chip and the seed chip do not fit side by side, so the line keeps the text's row
-     and two chip rows from the start (#95, B148). */
+  /* On a phone the status text takes the whole first row (the 760 px query) and the chips sit
+     under it. At 375 px the mode chip and the seed chip do not fit side by side, so the line
+     keeps the text's row and two chip rows from the start (#95, B148). */
   .status-line {
     min-height: calc(
       var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * var(--chip-row)
     );
-  }
-
-  .status-text {
-    flex-basis: 100%;
   }
 
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,
