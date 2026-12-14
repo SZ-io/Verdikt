@@ -1326,6 +1326,50 @@ it shouldn't be, and the table's structure for screen readers. The list query wa
 by hand against a real Postgres database in Docker; the result is in the
 [verification notes](verification/step-9-saving.md#past-hearings-page-85).
 
+## Meeting the speakers (the Characters page)
+
+### What it is
+
+A page at `/characters` that introduces the seven speakers before a visitor starts a hearing. It
+starts with the same "← Back to the case" link as the past hearings page, then three groups:
+**Defense** (Jon Snow, Tyrion Lannister), **Prosecution** (Daenerys Targaryen, Grey Worm) and
+**Judges** (A, B and C). Each speaker has a card with a square picture on top, the name, the
+role line (for a judge, "Judge profile based on Kant", Mill or Arendt) and a short description.
+On a computer screen the cards sit three to a row, so the three judges fill one row; on a phone
+they stack, one card a row, each picture above its name. The page has no script and never asks
+the database, so it always works.
+
+The home page now opens with a "Characters" card, above the case title: one line ("Meet the
+four advocates and the three judges before you start a hearing."), a row of seven small round
+pictures (the four advocates, a thin line, then the three judges) and a "Meet the characters"
+button. On a phone the row wraps, and the three judges move to the next line together. The
+"Start the hearing" button is still the only filled-in button on the page, and the Past hearings
+card under the form did not change.
+
+### Where the words and pictures come from
+
+- **The descriptions** are the one piece of text in the case file that is not copied from the
+  course's case pack. They are written for visitors, state only facts the pack states, and are
+  never sent to any model: a test renders every prompt and checks that no description is in it,
+  and the prompts' fingerprints did not change.
+- **The pictures** are seven files, one per speaker, 512 by 512 pixels. A test reads each file
+  and refuses any hidden metadata (camera data, editing history or "content credentials"). The
+  same pictures are the speakers' round avatars on the hearing page. If a picture is missing,
+  the speaker's initials are shown on the side's color instead (two letters for an advocate, one
+  for a judge).
+- **One list of speakers** feeds the hearing page, the home page's row and the Characters page,
+  so the three always show the same names, roles and pictures in the same order.
+
+### How it is tested
+
+Tests check the three groups and their order, each card's name, role line and description, a
+judge's card, that the pictures are hidden from screen readers (the name is right under them),
+the initials when there are no pictures, the back link, that the page has no script, and that a
+database which fails on every call is never asked. On the home page they check the card comes
+first, the row's order and its one line, and that the Past hearings card's HTML is exactly what
+it was. The layout was also checked in a real browser at 1280 and 375 pixels wide (see the
+[verification notes](verification/ui-polish.md#characters-page-93-pr-94)).
+
 ## How the code is organized (folders by job)
 
 The biggest parts of the code each started as one long file that did several jobs. Each is now

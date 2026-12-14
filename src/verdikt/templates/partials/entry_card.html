@@ -1,11 +1,14 @@
 {# An entry card (#85): a title, one line of text and a link button to another page. Expects
    `card` with title, text, url and button, built by the page that includes it from labels.py.
-   Reusable: a later Characters card passes its own four values. The button is the quiet
+   Reusable: the Characters card (#93) passes its own four values, plus `portraits` (the shared
+   speaker list) and `seats`, which add a row of portraits under the line. A card with no
+   portraits gets exactly the HTML it had before (the Past hearings card). The button is the quiet
    outline style, so the start form's button stays the only solid one on the home page. The
    card carries no data-field, data-banner or data-filter attribute: the hearing page's script
    looks those up page-wide. #}
 <section class="entry-card">
   <h2 class="entry-card-title">{{ card.title }}</h2>
-  <p class="entry-card-text">{{ card.text }}</p>
+  <p class="entry-card-text">{{ card.text }}</p>{% if card.portraits %}
+  {% include "partials/portrait_row.html" %}{% endif %}
   <p><a class="button button-quiet" href="{{ card.url }}">{{ card.button }}</a></p>
 </section>

@@ -18,7 +18,7 @@ from verdikt.case import CASE
 from verdikt.config import Settings
 from verdikt.labels import LABELS
 from verdikt.main import app
-from verdikt.page import build_start_data
+from verdikt.page import build_start_data, initials_for
 
 PAGE_CSS = Path(__file__).parents[1] / "src" / "verdikt" / "static" / "page.css"
 PAGE_URL = re.compile(r"/hearings/[0-9a-f]{32}")
@@ -409,12 +409,16 @@ def test_the_start_form_follows_the_charge_sheet():
 # --- The entry card to the past hearings (#85) --------------------------------------------------
 
 
+PAST_TITLE = f'<h2 class="entry-card-title">{LABELS.past_card_title}</h2>'
+
+
 def test_the_home_page_has_the_past_hearings_card_after_the_form():
+    # Cut from the Past hearings card's own title: since #93 the Characters card is the first
+    # entry card on the page, above the case header.
     html = home()
 
-    card = html[html.index('<section class="entry-card">') :]
-    assert html.index('<form class="start-form"') < html.index('<section class="entry-card">')
-    assert f'<h2 class="entry-card-title">{LABELS.past_card_title}</h2>' in card
+    card = html[html.index(PAST_TITLE) :]
+    assert html.index('<form class="start-form"') < html.index(PAST_TITLE)
     assert f"{escape(LABELS.past_card_home)}</p>" in card
     assert f'<a class="button button-quiet" href="/hearings">{LABELS.past_card_button}</a>' in card
 
@@ -428,3 +432,112 @@ def test_the_start_button_is_the_only_solid_button_on_the_home_page():
         if "button" in page.classes(e) and "button-quiet" not in page.classes(e)
     ]
     assert [e["attrs"].get("data-field") for e in solid] == ["button"]
+
+
+# --- The Characters card at the top, with its row of portraits (#93) ----------------------------
+
+CHARACTERS_TITLE = f'<h2 class="entry-card-title">{LABELS.characters_card_title}</h2>'
+
+
+def characters_card(html: str) -> str:
+    start = html.rindex('<section class="entry-card">', 0, html.index(CHARACTERS_TITLE))
+    return html[start : html.index("</section>", start)]
+
+
+def speakers_in_case_order() -> list[tuple[str, str]]:
+    """(key, side) of every speaker: the advocates by seat, then the judges."""
+    advocates = [(r.key, s.value) for s in CASE.seats for r in CASE.representatives_for(s)]
+    return advocates + [(j.key, "judge") for j in CASE.judges]
+
+
+def test_the_characters_card_is_first_above_the_case_header():
+    html = home()
+    card = characters_card(html)
+
+    assert html.index(CHARACTERS_TITLE) < html.index('<header class="case-header">')
+    assert html.index('<section class="entry-card">') == html.index(card)
+    assert f'<p class="entry-card-text">{escape(LABELS.characters_card_text)}</p>' in card
+    link = f'<a class="button button-quiet" href="/characters">{LABELS.characters_card_button}</a>'
+    assert link in card
+    assert html.index('<form class="start-form"') < html.index(PAST_TITLE)
+
+
+def test_the_portrait_row_is_the_case_order_with_one_divider():
+    row = Elements(characters_card(home()))
+
+    parts = [e for e in row.tags if {"portrait", "portrait-divider"} & set(row.classes(e))]
+    kinds = ["divider" if "portrait-divider" in row.classes(e) else "portrait" for e in parts]
+    assert kinds == ["portrait"] * 4 + ["divider"] + ["portrait"] * 3
+    # Two groups (the advocates, the judges), so a wrapped row keeps the three judges together.
+    assert len([e for e in row.tags if "portrait-group" in row.classes(e)]) == 2
+    html = characters_card(home())
+    judges = html[html.index('class="portrait-divider"') :]
+    assert judges.count('<span class="portrait-group">') == 1
+    assert judges.count('class="portrait side-judge"') == 3
+    portraits = [e for e in parts if "portrait" in row.classes(e)]
+    images = row.by_tag("img")
+    assert [img["attrs"]["src"] for img in images] == [
+        f"/static/avatars/{key}.jpg" for key, _ in speakers_in_case_order()
+    ]
+    assert [row.classes(e)[1] for e in portraits] == [
+        f"side-{side}" for _, side in speakers_in_case_order()
+    ]
+
+
+def test_the_portrait_row_is_decorative():
+    row = Elements(characters_card(home()))
+
+    (container,) = [e for e in row.tags if "portrait-row" in row.classes(e)]
+    assert container["attrs"].get("aria-hidden") == "true"
+    assert row.by_tag("img") and all(img["attrs"].get("alt") == "" for img in row.by_tag("img"))
+
+
+def test_the_portrait_row_shows_initials_with_no_pictures(monkeypatch, tmp_path):
+    import verdikt.main
+
+    monkeypatch.setattr(verdikt.main, "AVATARS_DIR", tmp_path)
+    row = Elements(characters_card(home()))
+
+    assert row.by_tag("img") == []
+    portraits = [e for e in row.tags if "portrait" in row.classes(e)]
+    advocates = [r for s in CASE.seats for r in CASE.representatives_for(s)]
+    expected = [initials_for(r.name) for r in advocates]
+    expected += [initials_for(j.label, judge=True) for j in CASE.judges]
+    assert [e["text"].strip() for e in portraits] == expected
+
+
+def test_the_start_data_carries_no_speakers():
+    """The portraits are drawn in the template only; the start script's JSON does not get them."""
+    assert "speakers" not in build_start_data(Settings())
+
+
+def test_the_portrait_row_wraps_and_uses_tokens():
+    assert portrait_row_problems(PAGE_CSS.read_text()) == []
+
+
+def portrait_row_problems(css: str) -> list[str]:
+    """The row wraps on a phone, and its portraits are round and sized by a token."""
+    rules = css_rules(css)
+    problems = []
+    if rules.get(".portrait-row", {}).get("flex-wrap") != "wrap":
+        problems.append("the row does not wrap")
+    portrait = rules.get(".portrait", {})
+    if (
+        portrait.get("width") != "var(--portrait-size)"
+        or portrait.get("height") != "var(--portrait-size)"
+    ):
+        problems.append("the portrait size is not the token")
+    if portrait.get("border-radius") != "50%":
+        problems.append("the portrait is not round")
+    return problems
+
+
+def test_the_portrait_row_check_catches_bad_samples():
+    good = PAGE_CSS.read_text()
+    nowrap = good + "\n.portrait-row { flex-wrap: nowrap; }"
+    assert portrait_row_problems(nowrap) == ["the row does not wrap"]
+    assert portrait_row_problems(drop_rule(good, ".portrait-row")) == ["the row does not wrap"]
+    sized = good + "\n.portrait { width: 40px; }"
+    assert portrait_row_problems(sized) == ["the portrait size is not the token"]
+    square = good + "\n.portrait { border-radius: var(--radius); }"
+    assert portrait_row_problems(square) == ["the portrait is not round"]

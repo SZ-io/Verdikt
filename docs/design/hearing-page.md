@@ -36,7 +36,8 @@ repair is asked for.
   (for example "Defense — speaks for himself · The reluctant protector"), and each judge's
   label with the subtitle "Judge profile based on Kant" (Mill, Arendt). No judge is presented
   as the thinker. Avatars are initials in a circle colored by side; a file in
-  `static/avatars/<key>.svg` or `.png` replaces them.
+  `static/avatars/<key>.svg`, `.png` or `.jpg` replaces them (since #93 the seven pictures are
+  committed as `<key>.jpg`).
 - **The mode** (multi-model or single-model), chosen before the hearing starts. Visitors choose
   only the mode, never a model.
 - **Which model each speaker used,** including a switch to a spare (`model-f → model-h`).

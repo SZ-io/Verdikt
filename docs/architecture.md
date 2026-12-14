@@ -30,7 +30,7 @@ one file per job inside each (CLAUDE.md, Layout); the small ones are single modu
 | `storage/` | Saving every ended hearing to a database (optional, `DATABASE_URL`): the URL and engine, the `hearings` table, the store's save, load and find (reopening, with typed errors), the list of saved hearings' summaries (`summaries`, #85), and the storage state at startup | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `reopen.py` | Finding a hearing in memory first, then in the store, and building its JSON export (#84) | [Saving hearings](how-it-works.md#saving-hearings-storage) |
 | `main.py` | The FastAPI app, its lifespan, its routes and the live event stream | [Starting and following a hearing from the web](how-it-works.md#starting-and-following-a-hearing-from-the-web-the-routes-and-the-live-stream) |
-| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the past hearings page (`past.py`, #85: the page check, each row's text, the paging links); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form), [past hearings](how-it-works.md#finding-a-past-hearing-the-past-hearings-page) |
+| `page/` | The pages' data, built on the server: the hearing page's cast from `case.py`, headings from `outputs.py`, the words, avatars or initials; the home page's start form (modes, default mode, start URL, words); the past hearings page (`past.py`, #85: the page check, each row's text, the paging links); the one speaker list (`speakers.py`, #93) and the Characters page's groups (`characters.py`, #93); the `/static` mount that says `no-cache` (B125) | [The hearing page](how-it-works.md#watching-a-hearing-the-hearing-page), [the start form](how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form), [past hearings](how-it-works.md#finding-a-past-hearing-the-past-hearings-page), [the Characters page](how-it-works.md#meeting-the-speakers-the-characters-page) |
 | `labels.py` | The words on the pages (titles, headings, status texts); words only | [How the pages get their look](how-it-works.md#how-the-pages-get-their-look-page-foundations) |
 | `demos/` | Offline scripts: `python -m verdikt.demos.<name>` | [Offline demos](../README.md#offline-demos) |
 
@@ -462,7 +462,7 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings; each ended hearing handed to the saver once (a late finish too), saves that never delay a reader, failed saves, the bounded wait for saves at shutdown |
 | storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner; the list of summaries (newest first, the id tie-break, limit and offset, rows left out, summary columns only, unavailable) |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz` with the storage state, the lifespan (client, store, runner, shutdown order, hearings saved as stopped at shutdown); settings and the network block |
-| page | `test_page_data.py`, `test_hearing_page.py`, `test_past_hearings.py`, `test_start_form.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials); the page route, its HTML and the not-found page; the past hearings page (the page check, row text, paging, storage states, the 503, the way back, the table's roles) and the entry cards; the event fixtures; the page-file checks |
+| page | `test_page_data.py`, `test_hearing_page.py`, `test_past_hearings.py`, `test_start_form.py`, `test_characters_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials, the shared speaker list, the Characters groups, the committed pictures' size and segments); the page route, its HTML and the not-found page; the past hearings page (the page check, row text, paging, storage states, the 503, the way back, the table's roles) and the entry cards; the Characters page (groups, cards, the back link, no script, the store never asked, the layout) and the home page's Characters card and portrait row; the event fixtures; the page-file checks |
 | page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection); the speaker filter (`filter.test.js`): each choice's pressed flag and hidden parts, an unknown choice, the state and the announcements untouched, hidden cards kept up to date, where a shown box goes |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
@@ -500,7 +500,7 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
 ## 8. Front end
 
 The foundations come from #72; the hearing page from #68; the start form from #76; the speaker
-filter from #73; the group-chat layout from #90.
+filter from #73; the group-chat layout from #90; the Characters page from #93.
 
 - **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
   `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
@@ -516,6 +516,10 @@ filter from #73; the group-chat layout from #90.
   `hearings.html`. Its states are the list, an empty list, "No hearings on this page" and "Past
   hearings aren't available" (storage off or error), all 200; a list that can't be read gets
   `message.html` with 503. `POST /hearings` on the same path is unchanged.
+  `GET /characters` is the Characters page (#93), thin and with no script: it calls
+  `verdikt.page.build_characters_data` and renders `characters.html`; it never asks the store or
+  the runner. The home page's context also gets `speakers` (from `build_speakers`) and the seat
+  values, for the Characters card's portrait row only.
 - **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
   and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
   for a wider page). `partials/` holds one file per page part: `case_header.html`,
@@ -525,9 +529,14 @@ filter from #73; the group-chat layout from #90.
   title, one line and a quiet button to another page; reusable, the caller passes the four
   values) and `back_link.html` (#90: the quiet "← Back to the case" link, the first line of both
   the past hearings page and a hearing's page; its class stays `past-back`, so the past hearings
-  page's HTML did not change). A page extends the base and includes partials: `index.html` is the home
-  page (the start form, then the past hearings card, always shown: the home page never asks the
-  store), `hearing.html` a hearing's page, `hearings.html` the past hearings page,
+  page's HTML did not change). #93 adds `character_card.html` (one speaker on the Characters
+  page: a square, `aria-hidden` picture or the initials, the name, the role line, the
+  description) and `portrait_row.html` (the Characters card's decorative row: the advocates'
+  group, one divider, the judges' group); `entry_card.html` includes the row only when the card
+  passes `portraits`, so the Past hearings card's HTML is unchanged. A page extends the base and
+  includes partials: `index.html` is the home page (the Characters card first, above the case
+  header; then the start form, then the past hearings card, always shown: the home page never
+  asks the store), `characters.html` the Characters page, `hearing.html` a hearing's page, `hearings.html` the past hearings page,
   `message.html` a page with only a message (not found, or a saved hearing that can't be
   reopened). `hearing.html` holds one block, `data-field="export"`, with the download link to the
   export and the past hearings card, hidden until the page's script applies a final event
@@ -542,12 +551,22 @@ filter from #73; the group-chat layout from #90.
   state links back to the case at the top (a quiet brass link, underlined on hover and focus) and
   at the bottom (an outline button left of "Newer" and "Older"), the arrow in an
   `aria-hidden` span. The page has no script.
+- **The Characters page** (`characters.html`, data from `page/characters.py`): the back link,
+  the heading, then one group per seat and one for the judges, each headed by the speaker
+  filter's word (`filter_defense`, `filter_prosecution`, `filter_judges`). Every speaker comes
+  from `page/speakers.py:build_speakers`, the one list the hearing page and the home page's row
+  also use, plus its `description` from `case.py`; the hearing page's data keeps its six fields.
+  The grid is three columns inside `--measure-list`, one column inside the 760 px query, the
+  square picture on top (`aspect-ratio: 1`). The home card's portraits are `--portrait-size`,
+  round, on the side colors (`.side-defense` now sets `--accent` too), and wrap a group at a time.
 - **Data in:** the home page gets `case` (from `case.py`), `labels` (`LABELS` from
   `labels.py`) and `data` from `build_start_data`: the two modes with their labels and hints,
   the default mode (from `HEARING_MODE`), the start URL (`/hearings`) and every word. It never
   holds a model id. A hearing's page also gets `data`, from the `page/` package: the cast in the
   case's order (key, name, side, role line, initials, avatar file), the section headings from
   `outputs.py`, the count label, every word from `labels.py`, the demo flag and the events URL.
+  The cast comes from `page/speakers.py:build_speakers` (#93), shared with the home page's
+  portrait row and the Characters page.
   The template draws the cards (or the start form) from `data`, and the same dict goes into
   the page as one
   `<script type="application/json" id="page-data">` block (Jinja's `tojson`, which escapes `<`,
@@ -667,6 +686,7 @@ filter from #73; the group-chat layout from #90.
 | The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | The lanes (#90): the first seat's tail and avatar on the left and the second's on the right, the avatar outside its bubble (and moved nowhere outside `.chat`), on a phone the smaller avatar and a two-line usage line (B150), each seat's lean outside any query, the right lane's offset only on the pinned rule inside `@media (min-width: 761px)`, no tail outside `.chat`, `--bubble-lean` at least `--tail-size`, the judges three columns; `.sides` has the class `chat` and holds the two lanes, with the count, totals and download outside | `test_the_lanes_tails_lean_and_offset`, `test_the_lane_check_catches_bad_samples`, `test_a_phone_bubble_has_a_smaller_avatar_and_room_for_its_usage`, `test_the_phone_bubble_check_catches_bad_samples`, `test_the_seat_columns_are_the_chats_two_lanes` and `test_the_count_the_totals_and_the_download_are_outside_the_chat` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | "typing" moves nothing (#90): the box and the word share one grid cell, the box keeps a fixed height, the wrapper hides with the box (B149), the dots are a `@keyframes` animation, and with the animation off all three dots are painted | `test_typing_moves_nothing_and_its_dots_are_a_css_animation`, `test_with_the_animation_off_all_three_dots_show` and their bad-sample tests in the same file |
+| The Characters page (#93): three columns outside any query, one inside the 760 px query, the width a token; the home card's portrait row wraps, its portraits round and `--portrait-size` | `test_three_columns_one_on_a_phone_and_a_token_width` and `test_the_layout_check_catches_bad_samples` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_portrait_row_wraps_and_uses_tokens` and `test_the_portrait_row_check_catches_bad_samples` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in

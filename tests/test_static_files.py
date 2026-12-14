@@ -89,7 +89,7 @@ def test_a_missing_static_file_is_still_404():
     assert get("/static/no-such-file.css").status_code == 404
 
 
-# --- Avatars: no avatar file is committed yet, so a tiny app serves a scratch folder -----------
+# --- Avatars: a tiny app serves a scratch folder, so each picture type is tried --------------
 
 
 @pytest.fixture
@@ -98,6 +98,7 @@ def avatar_client(tmp_path):
     avatars.mkdir()
     (avatars / "a.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
     (avatars / "b.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (avatars / "c.jpg").write_bytes(b"\xff\xd8\xff\xd9")
     tiny = FastAPI()
     tiny.mount("/static", NoCacheStaticFiles(directory=tmp_path), name="static")
     with TestClient(tiny) as client:
@@ -106,7 +107,11 @@ def avatar_client(tmp_path):
 
 @pytest.mark.parametrize(
     ("path", "content_type"),
-    [("/static/avatars/a.svg", "image/svg+xml"), ("/static/avatars/b.png", "image/png")],
+    [
+        ("/static/avatars/a.svg", "image/svg+xml"),
+        ("/static/avatars/b.png", "image/png"),
+        ("/static/avatars/c.jpg", "image/jpeg"),
+    ],
 )
 def test_an_avatar_says_no_cache(avatar_client, path, content_type):
     response = avatar_client.get(path)
