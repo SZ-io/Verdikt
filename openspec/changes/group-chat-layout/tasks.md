@@ -33,7 +33,7 @@ Rules for every task:
 
 ## 2. "typing…"
 
-- [ ] 2.1 `labels.py`: `typing: str = "typing…"`. Regenerate the fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
+- [x] 2.1 `labels.py`: `typing: str = "typing…"`. Regenerate the fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
   - `git diff tests/data` shows only the new key in `page-data.json` and `start-data.json`;
   - `tests/test_page_data.py` asserts the word.
 - [ ] 2.2 `view.js` `cardView`: add `typing` (design D6). Verify with new tests in `tests/js/hearing/view.test.js`, one per scenario:
