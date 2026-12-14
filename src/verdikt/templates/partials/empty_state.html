@@ -1,7 +1,8 @@
-{# A page with nothing to show: a heading, why, and the way home. Expects `data` with title,
-   body and home_url. #}
+{# A page with nothing to show: a heading, why, and a way on. Expects `data` with title and body,
+   and either link_url and link_label (the past hearings page, #85) or home_url (the way home,
+   with the words "Back to the case"). #}
 <section class="empty-state">
   <h1>{{ data.title }}</h1>
   <p>{{ data.body }}</p>
-  <p><a class="button" href="{{ data.home_url }}">{{ labels.home }}</a></p>
+  <p><a class="button" href="{{ data.link_url or data.home_url }}">{{ data.link_label or labels.home }}</a></p>
 </section>

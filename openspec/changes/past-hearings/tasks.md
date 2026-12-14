@@ -45,7 +45,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
 
 ## 3. The route and the page
 
-- [ ] 3.1 `main.py`: `GET /hearings` (design D1): `page` read as raw text; `parse_page` first; off and error answered with the one shared message, without the store; `summaries(limit=PAGE_SIZE + 1, offset=...)` in `asyncio.to_thread`; `StorageUnavailable` → the 503 message page with `Retry-After: 30`. Update the module docstring. Verify with tests in `tests/test_past_hearings.py`, one per scenario of the page delta's list, paging, page-check, storage-state and 503 requirements:
+- [x] 3.1 `main.py`: `GET /hearings` (design D1): `page` read as raw text; `parse_page` first; off and error answered with the one shared message, without the store; `summaries(limit=PAGE_SIZE + 1, offset=...)` in `asyncio.to_thread`; `StorageUnavailable` → the 503 message page with `Retry-After: 30`. Update the module docstring. Verify with tests in `tests/test_past_hearings.py`, one per scenario of the page delta's list, paging, page-check, storage-state and 503 requirements:
   - three saved demo hearings listed newest first, each linking to its page;
   - a held running hearing is not listed;
   - 21 saved: page 1 has 20 rows, Older and no Newer; page 2 has 1 row, Newer and no Older; 20 saved: no links;

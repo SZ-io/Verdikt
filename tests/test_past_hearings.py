@@ -4,16 +4,32 @@ The store's own list is tested in test_storage.py. Every database here is a SQLi
 tmp_path; no test opens a Postgres connection.
 """
 
+import asyncio
+import dataclasses
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from markupsafe import escape
+from test_runner import settings
+from test_storage import at, cut_hearing, failed_hearing, finished_hearing, save_many
+from test_stream import (
+    Request,
+    edit_rows,
+    held_judges,
+    serve,  # noqa: F401 (a fixture: a fresh runner and storage state on the app)
+    start,
+    store,  # noqa: F401 (a fixture: a store on a SQLite file in tmp_path)
+    store_url,  # noqa: F401 (a fixture: that store's URL)
+)
 
 from verdikt.answers import COUNT_LABEL, VerdictCount
 from verdikt.case import CASE
 from verdikt.labels import LABELS
+from verdikt.main import RETRY_AFTER_S
 from verdikt.page import (
     MAX_PAGE,
     PAGE_SIZE,
@@ -26,6 +42,7 @@ from verdikt.page import (
     parse_page,
     started_text,
 )
+from verdikt.storage import StorageState
 
 STARTED = datetime(2026, 12, 13, 8, 15, 6, tzinfo=UTC)
 
@@ -233,3 +250,233 @@ def test_the_server_writes_each_shared_count_as_the_hearing_page_does(case):
 @pytest.mark.parametrize("case", WORDING["money"], ids=lambda c: c["text"])
 def test_the_server_writes_each_shared_amount_as_the_hearing_page_does(case):
     assert money(case["usd"]) == case["text"]
+
+
+# --- The route (design D1, D2) ------------------------------------------------------------------
+
+
+async def get(path: str) -> tuple[int, dict, str]:
+    async with Request("GET", path) as reply:
+        body = (await reply.body_bytes()).decode()
+    return reply.status, reply.headers, body
+
+
+def listed_ids(html: str) -> list[str]:
+    """The hearing ids the table links to, in order."""
+    return re.findall(r'<td class="past-open"[^>]*><a [^>]*href="/hearings/([0-9a-f]{32})"', html)
+
+
+def message_of(html: str) -> str:
+    [title] = re.findall(r"<h1>(.*?)</h1>", html)
+    return title
+
+
+class Spy:
+    """Wraps a store's summaries to count the calls."""
+
+    def __init__(self, watched):
+        self.calls = 0
+        self._summaries = watched.summaries
+
+    def __call__(self, **kwargs):
+        self.calls += 1
+        return self._summaries(**kwargs)
+
+
+@pytest.fixture
+def spied(store, monkeypatch):  # noqa: F811
+    spy = Spy(store)
+    monkeypatch.setattr(store, "summaries", spy)
+    return spy
+
+
+async def test_saved_hearings_are_listed_newest_first(serve, store):  # noqa: F811
+    serve(store=store)
+    ids = await save_many(store, 3)
+
+    status, headers, html = await get("/hearings")
+
+    assert status == 200 and headers["content-type"].startswith("text/html")
+    assert listed_ids(html) == ids[::-1]
+    assert f"<h1>{LABELS.past_title}</h1>" in html
+    assert f"<title>{LABELS.past_title} · {LABELS.site_name}</title>" in html
+
+
+async def test_every_end_state_and_its_row_text(serve, store):  # noqa: F811
+    serve(store=store)
+    hearings = [
+        await finished_hearing(),
+        await failed_hearing(),
+        await cut_hearing("crashed"),
+        await cut_hearing("shutdown"),
+    ]
+    for minute, hearing in enumerate(hearings):
+        store.save(dataclasses.replace(hearing, created_at=at(minute)))
+
+    _, _, html = await get("/hearings")
+
+    states = re.findall(r'<td class="past-state" role="cell">(.*?)</td>', html)
+    assert states == ["Stopped", "Crashed", "Failed", "Finished"]
+    counts = re.findall(r'<td class="past-count" role="cell">(.*?)</td>', html)
+    finished = hearings[0].result.count
+    assert counts == ["no count", "no count", "no count", count_text(finished.counts, 0)]
+    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["simulated"] * 4
+    assert '<time datetime="2026-12-09T10:03:00+00:00">2026-12-09 10:03</time>' in html
+    assert f">{escape(COUNT_LABEL)}</th>" in html
+
+
+async def test_a_running_hearing_is_not_listed(serve, store):  # noqa: F811
+    release = asyncio.Event()
+    runner = serve(held_judges(release), store=store)
+    running_id = await start()
+    [saved_id] = await save_many(store, 1)
+
+    _, _, html = await get("/hearings")
+
+    assert listed_ids(html) == [saved_id]
+    assert running_id not in html
+    release.set()
+    await runner.aclose()
+
+
+async def test_two_pages(serve, store):  # noqa: F811
+    serve(store=store)
+    ids = await save_many(store, 21)
+
+    _, _, first = await get("/hearings")
+    _, _, second = await get("/hearings?page=2")
+
+    assert listed_ids(first) == ids[1:][::-1]
+    assert 'href="/hearings?page=2" rel="next"' in first
+    assert 'rel="prev"' not in first
+    assert listed_ids(second) == [ids[0]]
+    assert 'href="/hearings" rel="prev"' in second
+    assert 'rel="next"' not in second
+
+
+async def test_exactly_one_page_has_no_paging_links(serve, store):  # noqa: F811
+    serve(store=store)
+    await save_many(store, PAGE_SIZE)
+
+    _, _, html = await get("/hearings")
+
+    assert len(listed_ids(html)) == PAGE_SIZE
+    assert "past-pages" not in html
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "abc", "1.5", "01", "", "%201", "9" * 5000, str(MAX_PAGE + 1), "%00"],
+)
+async def test_a_value_that_is_not_a_page_never_reaches_the_store(serve, store, spied, value):  # noqa: F811
+    serve(store=store)
+    await save_many(store, 1)
+
+    status, _, html = await get(f"/hearings?page={value}")
+
+    assert status == 200
+    assert message_of(html) == LABELS.past_out_of_range_title
+    assert f'href="/hearings">{LABELS.past_first_page}</a>' in html
+    assert spied.calls == 0
+    assert "past-table" not in html
+
+
+async def test_a_page_past_the_end(serve, store, spied):  # noqa: F811
+    serve(store=store)
+    await save_many(store, 3)
+
+    status, _, html = await get("/hearings?page=2")
+
+    assert status == 200
+    assert message_of(html) == LABELS.past_out_of_range_title
+    assert spied.calls == 1
+
+
+def unavailable(status: int, html: str) -> None:
+    assert status == 200
+    assert message_of(html) == escape(LABELS.past_unavailable_title)
+    assert escape(LABELS.past_unavailable_body) in html
+    assert f'href="/">{LABELS.home}</a>' in html
+    assert "past-table" not in html
+
+
+async def test_storage_off_shows_the_shared_message(serve):  # noqa: F811
+    serve()
+
+    status, _, html = await get("/hearings")
+
+    unavailable(status, html)
+    async with Request("GET", "/healthz") as reply:
+        assert json.loads(await reply.body_bytes())["storage"] == "off"
+
+
+async def test_storage_error_shows_the_same_message_and_never_asks_the_store(serve, store, spied):  # noqa: F811
+    serve(store=store, storage=StorageState.ERROR)
+
+    status, _, html = await get("/hearings")
+
+    unavailable(status, html)
+    assert spied.calls == 0
+    async with Request("GET", "/healthz") as reply:
+        assert json.loads(await reply.body_bytes())["storage"] == "error"
+    serve()  # storage off
+    assert (await get("/hearings"))[2] == html  # off and error: the same page
+
+
+async def test_nothing_saved_yet(serve, store):  # noqa: F811
+    serve(store=store)
+
+    status, _, html = await get("/hearings")
+
+    assert status == 200
+    assert message_of(html) == LABELS.past_empty_title
+    assert LABELS.past_empty_body in html
+    assert f'href="/">{LABELS.home}</a>' in html
+
+
+async def test_a_database_that_fails_while_listing_gets_the_503_page(serve, store, store_url):  # noqa: F811
+    serve(store=store)
+    edit_rows(store_url, "DROP TABLE hearings")
+
+    status, headers, html = await get("/hearings")
+
+    assert status == 503 and headers["content-type"].startswith("text/html")
+    assert headers["retry-after"] == str(RETRY_AFTER_S)
+    assert message_of(html) == escape(LABELS.reopen_unavailable_title)
+    assert "Traceback" not in html and "sqlalchemy" not in html.lower()
+
+
+async def test_a_demo_hearing_says_simulated_whatever_the_settings_say_now(serve, store):  # noqa: F811
+    serve(s=settings(openrouter_api_key="sk-or-" + "fake" * 4), store=store)
+    await save_many(store, 1)
+
+    _, _, html = await get("/hearings")
+
+    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["simulated"]
+
+
+async def test_no_seed_model_id_or_database_url_in_the_page(serve, store, store_url):  # noqa: F811
+    serve(store=store)
+    [hearing] = [await finished_hearing(seed=4242)]
+    store.save(hearing)
+    s = settings()
+
+    _, _, html = await get("/hearings")
+
+    assert "4242" not in html
+    for model in {*s.judge_models, *s.representative_models, *s.single_models}:
+        assert model not in html
+    assert store_url not in html and "sqlite" not in html
+
+
+async def test_the_other_hearings_routes_do_not_change(serve):  # noqa: F811
+    serve()
+    unknown = "0" * 32
+
+    assert await start()  # POST /hearings still answers 201
+    for path in (f"/hearings/{unknown}/events", f"/hearings/{unknown}/export.json", "/no-such"):
+        status, headers, _ = await get(path)
+        assert status == 404 and headers["content-type"] == "application/json", path
+    status, headers, _ = await get("/hearings/")
+    assert status in (307, 308)
+    assert headers["location"].endswith("/hearings")

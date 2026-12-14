@@ -21,6 +21,13 @@ that can't be read gets 503 with Retry-After: HTML on the page, JSON on the stre
 Every status code of the stream (400, 404, 500, 503, 204) is decided in open_stream, before the
 stream's 200 is sent. The engine does not change for this.
 
+GET /hearings is the past hearings page (#85): saved hearings, 20 a page, newest first, drawn
+from the store's summary columns only. Its `page` value is checked before the store is asked,
+and any value that isn't a page this list has gets 200 with a plain message. With storage off or
+error the page says so (200) without asking the store; a database that can't be read gets 503
+with Retry-After, as reopening does. It does not clash with POST /hearings (another method) or
+with /hearings/{id} (another path).
+
 GET /hearings/{id}/export.json gives an ended hearing, in memory or saved, as a JSON download
 (verdikt.reopen.HearingExport): 409 while it runs, and 404, 500 or 503 as the stream gives them.
 
@@ -52,12 +59,16 @@ from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
 from verdikt.page import (
+    PAGE_SIZE,
     NoCacheStaticFiles,
+    PastKind,
     build_message_data,
     build_not_found_data,
     build_page_data,
+    build_past_data,
     build_start_data,
     not_found_text,
+    parse_page,
 )
 from verdikt.reopen import FoundHearing, HearingNotFound, find_hearing
 from verdikt.runner import (
@@ -179,6 +190,47 @@ async def start_hearing(body: StartRequest, request: Request, response: Response
     url = f"/hearings/{hearing_id}"
     response.headers["Location"] = url
     return StartReply(id=hearing_id, url=url)
+
+
+# --- The past hearings page (#85) ----------------------------------------------------------------
+
+
+@app.get("/hearings", response_class=HTMLResponse)
+async def past_hearings(request: Request, page: str | None = None) -> HTMLResponse:
+    """The saved hearings, newest first, a page at a time (design D1-D4 of past-hearings).
+
+    `page` is read as plain text, so FastAPI never answers it with a JSON 422: parse_page
+    decides, before the store is asked. Storage off or error gets one shared message, and the
+    store is not asked. A database that fails while listing gets the 503 page of #84.
+    """
+    state = request.app.state
+    number = parse_page(page)
+    if state.storage is not StorageState.ON or state.store is None:
+        data = build_past_data(PastKind.UNAVAILABLE)
+    elif number is None:
+        data = build_past_data(PastKind.OUT_OF_RANGE)
+    else:
+        try:
+            # One row more than a page: if it is there, an older page exists.
+            rows = await asyncio.to_thread(
+                state.store.summaries, limit=PAGE_SIZE + 1, offset=(number - 1) * PAGE_SIZE
+            )
+        except StorageUnavailable:
+            message = build_message_data(
+                LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body
+            )
+            return _message_page(request, message, 503, {"Retry-After": str(RETRY_AFTER_S)})
+        if rows:
+            data = build_past_data(
+                PastKind.LIST,
+                rows=rows[:PAGE_SIZE],
+                page=number,
+                has_older=len(rows) > PAGE_SIZE,
+            )
+        else:
+            data = build_past_data(PastKind.EMPTY if number == 1 else PastKind.OUT_OF_RANGE)
+    context = {"labels": LABELS, "data": data}
+    return templates.TemplateResponse(request, "hearings.html", context)
 
 
 # --- A hearing's page --------------------------------------------------------------------------
