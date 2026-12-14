@@ -691,6 +691,12 @@ Bugs we found and how we fixed them.
   Fix: say twelve, and name the newer rule (the page code never uses the saving folder); say the download link is one of two plain links.
   Fixed: PR #89.
   Note: confirmed by the review of PR #89. tests/test_architecture.py has 12 tests; docs/how-it-works.md:1327 says "Twelve automatic tests"; the page.css comment (src/verdikt/static/page.css:572) says the download link is "one of the site's two plain links", and no "one plain link" wording is left in src or docs.
+- [x] **B150. On a phone an advocate's bubble grows when its speaker finishes.**
+  Found: build of the PR for #90 (browser checks, after the avatar moved outside the bubble). Fix at: the PR for #90.
+  Problem: with the avatar beside the bubble, the bubble's inside at 375 px is 227 px (273 px before). The demo usage line ("1,439 in · 197 out · $0.00 · 6.6 s · simulated") no longer fits on the one line `.keep-space` keeps for it, so when a speaker finishes the card grows by one line (20.8 px) and every card below it moves (62 px by the end, measured in headless Chrome in a 375 px iframe). At 1280 px nothing moves. Low (one jump per card on a phone).
+  Fix: on a phone the usage line in a bubble keeps two lines from the start (`.chat .meta.keep-space`, `min-height: calc(2 * var(--one-line))` in the 600 px query), read by a CSS check with a bad sample; re-measured in the browser: no card moves from the first render to the end.
+  Fixed: PR #92.
+  Note: confirmed by the review of PR #92. `.chat .meta.keep-space` (src/verdikt/static/page.css, the 600 px query) keeps two lines; in a paced demo hearing in a 375 px iframe (headless Chrome) no advocate card moved or changed size from the first render to the end (0 px), and the two-line rule's CSS check fails on its bad sample.
 
 ## Open
 
@@ -736,8 +742,11 @@ Bugs we found and how we fixed them.
   Problem: Half A put the text box in a `.text-area` wrapper (for "typing"). When a judge's full ruling replaces the text, `render.js` hides the box, but the empty wrapper stayed in the card's grid, so the card kept one `--space-3` gap more than on main: each judge's card was 12 px taller (measured on the same saved hearing with main's code and this branch, at 1280 and 375 px). Low (look only).
   Fix: `.text-area:has(> .text-box[hidden]) { display: none; }`, read by the typing CSS check with a bad sample.
   Fixed: the PR for #90.
-- [ ] **B150. On a phone an advocate's bubble grows when its speaker finishes.**
-  Found: build of the PR for #90 (browser checks, after the avatar moved outside the bubble). Fix at: the PR for #90.
-  Problem: with the avatar beside the bubble, the bubble's inside at 375 px is 227 px (273 px before). The demo usage line ("1,439 in · 197 out · $0.00 · 6.6 s · simulated") no longer fits on the one line `.keep-space` keeps for it, so when a speaker finishes the card grows by one line (20.8 px) and every card below it moves (62 px by the end, measured in headless Chrome in a 375 px iframe). At 1280 px nothing moves. Low (one jump per card on a phone).
-  Fix: on a phone the usage line in a bubble keeps two lines from the start (`.chat .meta.keep-space`, `min-height: calc(2 * var(--one-line))` in the 600 px query), read by a CSS check with a bad sample; re-measured in the browser: no card moves from the first render to the end.
-  Fixed: the PR for #90.
+- [ ] **B151. The blinking caret is drawn through the "t" of "typing".**
+  Found: review of PR #92. Fix at: the PR for #90, before merge.
+  Problem: while a speaker has started but written nothing, `cardView` (src/verdikt/static/js/hearing/view.js:63-66) sets both `caret` and `typing`, so the empty text box gets `is-live` and the "typing" word shows over it in the same grid cell. The caret (`.text-box.is-live::after`, page.css:557-566) is drawn at the box's text start plus `--space-1`, and the word (`.typing`, page.css:593-601) starts at the same text start (in a bubble both have `padding-inline: 0`, page.css:400-403), so the 2 px accent bar sits on the word's first letter. Seen in a 3x headless Chrome shot at 1280 px with a card set to its live, empty state (`is-live` on the box, the word shown): the blue bar crosses the "t". The builder's motion check forced the word visible without `is-live`, so it never showed the two together. Every visitor sees it on every card at the start of each hearing, longer with real models (time to the first words). Low (look).
+  Fix: show only one of them while the box is empty, e.g. `caret: live && card.text !== ""` (and update the "with the caret" view test), or hide the caret in CSS while the word is shown; a browser check of the live, empty state.
+- [ ] **B152. On a phone a bubble grows at the start when a long model name arrives.**
+  Found: review of PR #92. Fix at: a later UI polish PR (#91), with B148.
+  Problem: the model line (`data-field="model"`, src/verdikt/templates/partials/speaker_card.html:15) starts as "Model: not chosen yet" and gets the id from `hearing_started`. With the avatar outside the bubble, the bubble's inside at 375 px is 227 px (293 px on main), so an id longer than about 30 characters wraps: measured in headless Chrome in a 375 px iframe, "Model: meta-llama/llama-3.3-70b-instruct" and "Model: google/gemini-2.5-flash-preview-09-2025" take two lines (20.8 to 41.6 px), "anthropic/claude-sonnet-4.5" and "deepseek/deepseek-chat" one. Each such advocate card then grows one line and every card below it moves, on the same first event as B148's shift. B148's planned fix (reserving the chips' height) does not cover it. Depends on the configured model ids; demo ids are short. Low (one jump at the start, on a phone).
+  Fix: on a phone keep two lines for a bubble's model line from the start (as B150 does for the usage line), or let a long id break inside one line; a browser check with a long id.
