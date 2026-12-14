@@ -97,15 +97,30 @@ With storage "off" or "error" the page SHALL reply 200 with one shared message: 
 
 #### Scenario: Storage off
 - **WHEN** `/hearings` is requested with no `DATABASE_URL`
-- **THEN** the reply is 200 with the shared "aren't available" title and text, a link to `/`, and no table
+- **THEN** the reply is 200 with the shared "aren't available" title and text, the links back to the case, and no table
 
 #### Scenario: Storage error
 - **WHEN** `/hearings` is requested with a SQLite file in a folder that does not exist
-- **THEN** the reply is 200 with the same title and text as with storage off, a link to `/`, and no table, while `/healthz` still says "error"
+- **THEN** the reply is 200 with the same title and text as with storage off, the links back to the case, and no table, while `/healthz` still says "error"
 
 #### Scenario: Nothing saved yet
 - **WHEN** `/hearings` is requested with a working, empty SQLite file
-- **THEN** the reply is 200 with "No saved hearings yet" and a link to `/`
+- **THEN** the reply is 200 with "No saved hearings yet" and the links back to the case
+
+### Requirement: Every state of the list page links back to the case at the top and the bottom
+Every state of `GET /hearings` (the list, nothing saved yet, past hearings aren't available, no hearings on this page) SHALL show a quiet brass link "← Back to the case" above its heading, underlined only on hover and focus, and an outline button "← Back to the case" at the bottom, left of any paging links. The arrow SHALL be hidden from screen readers. The 404, 500 and 503 message pages SHALL keep their solid button.
+
+#### Scenario: The list
+- **WHEN** a page of the list with an Older link is requested
+- **THEN** the quiet link comes before the heading, and the outline button comes after the table, before the paging links, both to `/`, each with its arrow in an `aria-hidden` element
+
+#### Scenario: Each message
+- **WHEN** the empty, the "aren't available" and the "No hearings on this page" states are requested
+- **THEN** each has the same two links back to the case and no solid button; "No hearings on this page" also has its outline link to the first page
+
+#### Scenario: The resting and the focused link
+- **WHEN** the styles are read
+- **THEN** the quiet link is brass with no underline, and is underlined on hover and on keyboard focus, with the usual focus ring
 
 ### Requirement: A database that fails during the list gets the unavailable page
 When storage is "on" but the list can't be read, `GET /hearings` SHALL reply 503 with `Retry-After: 30` and the same HTML page as a saved hearing that can't be reached, with no error details.

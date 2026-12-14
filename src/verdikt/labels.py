@@ -187,6 +187,9 @@ class Labels:
     past_out_of_range_title: str = "No hearings on this page"
     past_out_of_range_body: str = "The page number is not one this list has."
     past_first_page: str = "Go to the first page"
+    # The arrow before "Back to the case" at the top and the bottom of the page (option 3). It
+    # sits in an aria-hidden span, so a screen reader reads only "Back to the case".
+    back_arrow: str = "←"
     # The row text. The count's own words are count_not_given (above) and the verdicts.
     past_no_count: str = "no count"
     past_cost_none: str = "none recorded"

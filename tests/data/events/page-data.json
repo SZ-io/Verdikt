@@ -241,6 +241,7 @@
     "past_out_of_range_title": "No hearings on this page",
     "past_out_of_range_body": "The page number is not one this list has.",
     "past_first_page": "Go to the first page",
+    "back_arrow": "←",
     "past_no_count": "no count",
     "past_cost_none": "none recorded",
     "past_cost_partial": "{cost} (partial)",

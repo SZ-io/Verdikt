@@ -640,9 +640,10 @@ p {
 }
 
 .past-open .button,
-.past-pages .button {
+.past-actions .button {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--tap-min);
 }
 
@@ -650,23 +651,42 @@ p {
   font-size: var(--text-sm);
 }
 
-.past-pages {
+/* The way back to the case (option 3): a quiet brass link above the heading, and an outline
+   button on the left of the bottom row. The paging links sit on the right of that row; when
+   the row is too narrow, they go on top and the way back wraps under them (wrap-reverse). */
+.past-back {
+  margin-bottom: var(--space-2);
+}
+
+.back-link,
+.back-link:visited {
+  color: var(--color-brass);
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  text-decoration: underline;
+}
+
+.past-message {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.past-actions {
   display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.past-older {
-  margin-left: auto; /* Older keeps its place on the right, with or without Newer */
-}
-
-.past-home {
   margin-top: var(--space-6);
 }
 
-.past-home a,
-.past-home a:visited {
-  color: var(--color-ink);
+.past-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-left: auto;
 }
 
 /* --- The start form on the home page (#76) ----------------------------------------------------

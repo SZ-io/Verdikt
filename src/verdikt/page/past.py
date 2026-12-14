@@ -131,17 +131,18 @@ def _row(summary: SavedSummary, labels: Labels) -> dict[str, str]:
     }
 
 
-def _message(kind: PastKind, labels: Labels) -> dict[str, str] | None:
-    """The message shown instead of the table, with its own link."""
+def _message(kind: PastKind, labels: Labels) -> dict[str, str | None] | None:
+    """The message shown instead of the table. Every state links back to the case at the top
+    and the bottom of the page (the template); only "no hearings on this page" has a link of its
+    own, to the first page."""
+    link_url = link_label = None
     if kind is PastKind.EMPTY:
         title, body = labels.past_empty_title, labels.past_empty_body
-        link_url, link_label = "/", labels.home
     elif kind is PastKind.OUT_OF_RANGE:
         title, body = labels.past_out_of_range_title, labels.past_out_of_range_body
         link_url, link_label = PAST_URL, labels.past_first_page
     elif kind is PastKind.UNAVAILABLE:
         title, body = labels.past_unavailable_title, labels.past_unavailable_body
-        link_url, link_label = "/", labels.home
     else:
         return None
     return {"title": title, "body": body, "link_url": link_url, "link_label": link_label}

@@ -193,9 +193,9 @@ def test_paging_links():
 @pytest.mark.parametrize(
     ("kind", "title", "link_url", "link_label"),
     [
-        (PastKind.EMPTY, "No saved hearings yet", "/", LABELS.home),
+        (PastKind.EMPTY, "No saved hearings yet", None, None),
         (PastKind.OUT_OF_RANGE, "No hearings on this page", "/hearings", LABELS.past_first_page),
-        (PastKind.UNAVAILABLE, "Past hearings aren't available", "/", LABELS.home),
+        (PastKind.UNAVAILABLE, "Past hearings aren't available", None, None),
     ],
 )
 def test_each_message(kind, title, link_url, link_label):
@@ -377,6 +377,7 @@ async def test_a_value_that_is_not_a_page_never_reaches_the_store(serve, store, 
     assert status == 200
     assert message_of(html) == LABELS.past_out_of_range_title
     assert f'href="/hearings">{LABELS.past_first_page}</a>' in html
+    assert_back_to_the_case(html)
     assert spied.calls == 0
     assert "past-table" not in html
 
@@ -392,11 +393,23 @@ async def test_a_page_past_the_end(serve, store, spied):  # noqa: F811
     assert spied.calls == 1
 
 
+BACK = f'<span aria-hidden="true">{LABELS.back_arrow}</span> {LABELS.home}</a>'
+
+
+def assert_back_to_the_case(html: str) -> None:
+    """Option 3: a quiet link above the heading and an outline button at the bottom, both to
+    the case, the arrow hidden from screen readers; no solid button on the page."""
+    assert f'<a class="back-link" href="/">{BACK}' in html
+    assert f'<a class="button button-quiet past-home" href="/">{BACK}' in html
+    assert html.index('class="back-link"') < html.index("<h1>") < html.index("past-home")
+    assert not re.search(r'class="button"', html)
+
+
 def unavailable(status: int, html: str) -> None:
     assert status == 200
     assert message_of(html) == escape(LABELS.past_unavailable_title)
     assert escape(LABELS.past_unavailable_body) in html
-    assert f'href="/">{LABELS.home}</a>' in html
+    assert_back_to_the_case(html)
     assert "past-table" not in html
 
 
@@ -431,7 +444,7 @@ async def test_nothing_saved_yet(serve, store):  # noqa: F811
     assert status == 200
     assert message_of(html) == LABELS.past_empty_title
     assert LABELS.past_empty_body in html
-    assert f'href="/">{LABELS.home}</a>' in html
+    assert_back_to_the_case(html)
 
 
 async def test_a_database_that_fails_while_listing_gets_the_503_page(serve, store, store_url):  # noqa: F811
@@ -515,3 +528,32 @@ def test_the_phone_layout_stacks_each_row_and_keeps_the_headings_for_screen_read
     for rule in (".past-table thead", ".past-row {", ".past-row::before", ".past-table .past-open"):
         assert rule in phone, rule
     assert "display: none" not in phone[phone.index(".past-table thead") :].split("}")[0]
+
+
+async def test_the_list_links_back_to_the_case_at_the_top_and_the_bottom(serve, store):  # noqa: F811
+    serve(store=store)
+    await save_many(store, PAGE_SIZE + 1)
+
+    _, _, html = await get("/hearings")
+
+    assert_back_to_the_case(html)
+    # The way back sits left of the paging links, in one row.
+    actions = html[html.index('class="past-actions"') :]
+    assert (
+        actions.index("past-home")
+        < actions.index('class="past-pages"')
+        < actions.index('rel="next"')
+    )
+
+
+def test_the_back_link_is_quiet_brass_and_underlined_only_on_hover_and_focus():
+    css = (Path(__file__).parents[1] / "src/verdikt/static/page.css").read_text(encoding="utf-8")
+
+    def rule(selector: str) -> str:
+        start = css.index(selector + " {") if selector + " {" in css else css.index(selector + ",")
+        return css[start : css.index("}", start)]
+
+    resting = rule(".back-link,\n.back-link:visited")
+    assert "color: var(--color-brass)" in resting and "text-decoration: none" in resting
+    assert "text-decoration: underline" in rule(".back-link:hover,\n.back-link:focus-visible")
+    assert "flex-wrap: wrap-reverse" in rule(".past-actions")
