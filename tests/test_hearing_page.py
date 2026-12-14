@@ -633,7 +633,7 @@ async def test_the_back_link_shows_without_javascript(app_runner):
     assert not re.search(r"\shidden[\s>]|js-reveal|sr-only", BACK_LINK)
 
 
-# --- "typing…" on every card (group-chat-layout, #90) -------------------------------------------
+# --- "typing" on every card (group-chat-layout, #90) -------------------------------------------
 
 TYPING = (
     f'<span class="typing" data-field="typing" aria-hidden="true" hidden>{escape(LABELS.typing)}'
@@ -674,7 +674,7 @@ async def test_the_typing_word_is_outside_the_live_region(app_runner):
 
 
 def typing_problems(css: str) -> list[str]:
-    """ "typing…" moves nothing (#90): the box and the word share one grid cell in .text-area,
+    """ "typing" moves nothing (#90): the box and the word share one grid cell in .text-area,
     the box keeps its fixed height, and the dots are a CSS keyframe animation."""
     rules: dict[str, dict[str, str]] = {}
     for selectors, body in css_rules(css):
@@ -719,6 +719,53 @@ def test_the_typing_check_catches_bad_samples():
     assert typing_problems(no_keyframes) == ["the dots are not a keyframe animation"]
     still = good.replace("animation: dots 1s steps(1) infinite;", "")
     assert typing_problems(still) == ["the dots are not a keyframe animation"]
+
+
+def still_dots_problems(css: str) -> list[str]:
+    """Under reduced motion the animation is off, so the dots' own rule is what shows (#90,
+    owner's decision): all three dots painted in the text color, still, never blank. Only the
+    keyframe steps may make a dot transparent; css_rules_in_media skips them (B147)."""
+    own: dict[str, str] = {}
+    for media, sels, body in css_rules_in_media(css):
+        if media is None and ".typing::after" in sels:
+            own.update(declared(body))
+    problems = []
+    if own.get("background") != "currentColor":
+        problems.append("the first dot is not painted in the text color")
+    shadows = own.get("box-shadow", "")
+    if shadows.count("currentColor") != 2 or "transparent" in shadows:
+        problems.append("the second and third dots are not both painted in the text color")
+    if own.get("width") != "var(--typing-dot)" or own.get("height") != "var(--typing-dot)":
+        problems.append("the dots are not --typing-dot wide and tall")
+    if any(own.get(p) for p in ("opacity", "visibility")):
+        problems.append("the dots' own rule hides them")
+    return problems
+
+
+def test_with_the_animation_off_all_three_dots_show():
+    assert still_dots_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_still_dots_check_catches_bad_samples():
+    two = "calc(2 * var(--typing-dot)) 0 currentColor, calc(4 * var(--typing-dot)) 0 currentColor"
+    good = (
+        ".typing::after { width: var(--typing-dot); height: var(--typing-dot);"
+        f" background: currentColor; box-shadow: {two}; animation: dots 1s infinite; }}\n"
+        "@keyframes dots { 0% { box-shadow: 0 0 transparent; } }\n"
+        "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
+    )
+    assert still_dots_problems(good) == []
+    blank_start = good.replace(f"box-shadow: {two}", "box-shadow: 0 0 transparent, 0 0 transparent")
+    assert still_dots_problems(blank_start) == [
+        "the second and third dots are not both painted in the text color"
+    ]
+    no_fill = good.replace("background: currentColor;", "")
+    assert still_dots_problems(no_fill) == ["the first dot is not painted in the text color"]
+    faded = good.replace("animation:", "opacity: 0; animation:")
+    assert still_dots_problems(faded) == ["the dots' own rule hides them"]
+    assert still_dots_problems(good.replace("width: var(--typing-dot)", "width: 0")) == [
+        "the dots are not --typing-dot wide and tall"
+    ]
 
 
 # --- A saved hearing reopens on its page (reopen-hearings, #84) ---------------------------------

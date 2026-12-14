@@ -66,12 +66,12 @@ On a narrow screen the lanes SHALL stack in one column, the first seat's bubbles
 - **WHEN** in a real browser at 375 px wide a hearing's page is open, under each of the four filters
 - **THEN** the cards are in one column, Defense bubbles lean left and Prosecution bubbles lean right, and the page's scroll width equals the window's width
 
-### Requirement: "typing…" shows while a speaker has started but written nothing yet
-A card SHALL show "typing…", worded in the page words, only while its speaker is speaking or retrying and its current text is empty and the connection is not lost. It SHALL be hidden while waiting, once the current attempt's text is not empty (the caret then shows), and in every finished state. It SHALL never be announced.
+### Requirement: "typing" shows while a speaker has started but written nothing yet
+A card SHALL show "typing", worded in the page words, only while its speaker is speaking or retrying and its current text is empty and the connection is not lost. It SHALL be hidden while waiting, once the current attempt's text is not empty (the caret then shows), and in every finished state. It SHALL never be announced.
 
 #### Scenario: Shown after the start
 - **WHEN** a speaker's `attempt_started` is applied and no `text` has come yet
-- **THEN** the card's view says typing, and the card shows "typing…"
+- **THEN** the card's view says typing, and the card shows "typing"
 
 #### Scenario: Hidden once text comes
 - **WHEN** a `text` event for that attempt is applied
@@ -79,7 +79,7 @@ A card SHALL show "typing…", worded in the page words, only while its speaker 
 
 #### Scenario: Shown again on a retry
 - **WHEN** an attempt fails with text, so its text is dropped, and the speaker is retrying
-- **THEN** the card shows "typing…" again until the new attempt's text comes
+- **THEN** the card shows "typing" again until the new attempt's text comes
 
 #### Scenario: Hidden in every other state
 - **WHEN** a card is waiting, done, failed, not given or stopped, or the connection is lost
@@ -87,19 +87,23 @@ A card SHALL show "typing…", worded in the page words, only while its speaker 
 
 #### Scenario: The words and the markup
 - **WHEN** a hearing's page is requested
-- **THEN** every card has one hidden "typing…" element whose words are the page words' `typing`, hidden from screen readers, and the live region's announcements are unchanged by it
+- **THEN** every card has one hidden "typing" element whose words are the page words' `typing`, hidden from screen readers, and the live region's announcements are unchanged by it
 
 #### Scenario: Replay
 - **WHEN** a fixture is applied all at once and one event at a time
 - **THEN** each card's typing flag is the same at the end, and false for every card once the hearing has ended
 
-### Requirement: "typing…" moves nothing and respects reduced motion
-Showing or hiding "typing…" SHALL NOT change any card's size or move anything on the page. Its dots SHALL be animated by CSS only, and the page's one reduced-motion rule SHALL stop that animation.
+### Requirement: "typing" moves nothing and respects reduced motion
+Showing or hiding "typing" SHALL NOT change any card's size or move anything on the page. The word SHALL be followed by three dots, animated by CSS only, and the page's one reduced-motion rule SHALL stop that animation. With the animation stopped, all three dots SHALL show, still and fully visible, never blank.
 
 #### Scenario: No jump when text arrives
-- **WHEN** in a real browser at 1280 and at 375 px wide a paced demo hearing runs, and a card goes from "typing…" to its first text
+- **WHEN** in a real browser at 1280 and at 375 px wide a paced demo hearing runs, and a card goes from "typing" to its first text
 - **THEN** that card's height and every card's position are the same before and after
 
 #### Scenario: Reduced motion
 - **WHEN** the styles are read
 - **THEN** the dots' animation is a CSS keyframe animation, no script animates it, and the one `prefers-reduced-motion` rule still turns every animation off
+
+#### Scenario: The dots without the animation
+- **WHEN** the styles are read with the animation off
+- **THEN** the dots' own rule (outside the keyframes) paints all three dots in the text color, none transparent

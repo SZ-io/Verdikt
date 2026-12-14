@@ -3,7 +3,7 @@
 Before each commit, run this as a plain `&&` chain with no pipe: `uv run ruff check . && uv run ruff format --check . && uv run pytest -q && node --test tests/js/`.
 
 The work is in two halves.
-- **Half A:** the back link, "typing…" and their tests.
+- **Half A:** the back link, "typing" and their tests.
 - **Half B:** the lanes, the card polish, the browser checks, the docs, the verification and the PR. Half B ends when the PR is open with CI green.
 
 Between the halves is a STOP: report, then wait for the owner.
@@ -17,7 +17,7 @@ Rules for every task:
 - Every new length is a token, and every new text/background pair is declared.
 - American spelling, no "tribunal", and no attribution lines.
 
-# Half A: back link and "typing…"
+# Half A: back link and "typing"
 
 ## 1. The back link (first change)
 
@@ -31,9 +31,9 @@ Rules for every task:
   - the link has no `data-*` hook;
   - `test_the_filter_sits_after_the_banners_and_before_the_arguments` (:397-404) still passes unchanged, since the link has no hook.
 
-## 2. "typing…"
+## 2. "typing"
 
-- [x] 2.1 `labels.py`: `typing: str = "typing…"`. Regenerate the fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
+- [x] 2.1 `labels.py`: `typing: str = "typing"`. Regenerate the fixtures (`uv run python tests/make_event_fixtures.py`). Verify:
   - `git diff tests/data` shows only the new key in `page-data.json` and `start-data.json`;
   - `tests/test_page_data.py` asserts the word.
 - [x] 2.2 `view.js` `cardView`: add `typing` (design D6). Verify with new tests in `tests/js/hearing/view.test.js`, one per scenario:
@@ -58,7 +58,7 @@ Stop here and report to the owner before starting Half B:
 - what was built, file by file;
 - the test counts (pytest and Node) before and after, and the pre-commit chain's result;
 - the 1.2 before/after comparison result;
-- a desktop screenshot with cards showing "typing…";
+- a desktop screenshot with cards showing "typing";
 - any new bug, logged in docs/bug-report.md.
 
 Wait for the owner's go-ahead.
@@ -88,7 +88,7 @@ Wait for the owner's go-ahead.
   - `test_the_filters_look` passes unchanged.
 - [ ] 4.2 Browser checks with headless Chrome (the iframe method at 375 px), with screenshots saved under `docs/verification/screenshots/`:
   - (a) 1280 px: Defense left with tails left, Prosecution right with tails right, the right lane lower by the offset, the judges side by side below with no tails;
-  - (b) a paced demo hearing at 1280 and 375 px: each card's height and every card's position are the same before and after it goes from "typing…" to its first text; no card moves between start and end;
+  - (b) a paced demo hearing at 1280 and 375 px: each card's height and every card's position are the same before and after it goes from "typing" to its first text; no card moves between start and end;
   - (c) Defense, Prosecution, Everyone at 1280 px: the shown cards keep their positions and sizes;
   - (d) 375 px under each of the four filters: one column, the lean kept, `scrollWidth` equals the window's width;
   - (e) reduced motion emulated: no animation runs;
@@ -100,7 +100,7 @@ Wait for the owner's go-ahead.
 ## 5. Docs and records
 
 - [ ] 5.1 `docs/architecture.md` §8: the back-link partial on both pages, the chat lanes (CSS on the seat columns; the filter and pin unchanged), the typing span and its view flag, the new tokens. Add rows to the rules table for the new CSS tests. Verify: every file it names exists.
-- [ ] 5.2 `docs/how-it-works.md`: the hearing page section in plain language (the bubbles, which side, "typing…", the way back). `docs/design/hearing-page.md`: the layout lines this change makes stale. Verify: `grep -n "column\|card" docs/how-it-works.md` shows no stale line about the layout.
+- [ ] 5.2 `docs/how-it-works.md`: the hearing page section in plain language (the bubbles, which side, "typing", the way back). `docs/design/hearing-page.md`: the layout lines this change makes stale. Verify: `grep -n "column\|card" docs/how-it-works.md` shows no stale line about the layout.
 - [ ] 5.3 `docs/roadmap.md`: a UI polish row (#91, this PR for #90). `README.md`: refresh the screenshot if it shows the hearing page, and fix any stale line. `CLAUDE.md` Layout: `partials/back_link.html`. Verify with `grep -rn "back_link\|#90\|#91" README.md CLAUDE.md docs`.
 - [ ] 5.4 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has one.
 
@@ -140,7 +140,7 @@ Wait for the owner's go-ahead.
 ## New tests (summary)
 
 - The back link on the hearing page in every state. /hearings unchanged: no committed snapshot; a before/after comparison during the build (1.1, 1.2), recorded in the verification file.
-- "typing…": a JS view test (shown, hidden, retry, other states, replay) and a template test (markup, hidden, `aria-hidden`, the page word).
+- "typing": a JS view test (shown, hidden, retry, other states, replay) and a template test (markup, hidden, `aria-hidden`, the page word).
 - The lane and tail CSS rules, the offset only in the wide query, the lean at every width, no tail on the judges, lean ≥ tail: each read by a test with a bad sample.
 - `.text-area` shares one cell, and the box height stays fixed (CSS test), plus the browser check that typing turning into text moves nothing.
 - 375 px: no sideways scroll under each filter (browser check, recorded).

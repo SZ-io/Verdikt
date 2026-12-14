@@ -261,4 +261,4 @@ def test_the_owners_texts_for_the_past_hearings_are_exact():
 
 def test_the_typing_word_is_exact():
     """The owner's word for a speaker that has started but written nothing yet (#90)."""
-    assert LABELS.typing == "typing…"
+    assert LABELS.typing == "typing"

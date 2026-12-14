@@ -19,7 +19,7 @@
   <p class="verdict" data-field="verdict" hidden></p>
   {% if speaker.side not in data.seats %}<p class="verdict-note" data-field="verdict-note" hidden></p>{% endif %}
   {% if speaker.side not in data.seats %}{% include "partials/ruling_sections.html" %}{% endif %}
-  {# The text box and "typing…" share one grid cell (#90): the word sits over the empty box, so
+  {# The text box and "typing" share one grid cell (#90): the word sits over the empty box, so
      showing or hiding it changes no size. It is not inside the box, whose text the script may
      rewrite whole. Hidden from screen readers: the state label already says "Speaking". #}
   <div class="text-area">

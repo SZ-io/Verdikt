@@ -13,9 +13,9 @@ The hearing page shows the four advocates as plain cards in two columns. It read
   - On a wide screen the right lane starts a little lower than the left, by a token length, so the sides read like replies.
 - **Fixed order.** No card ever moves. The speaker filter, "Each side keeps its place", replay and the announcements behave exactly as today.
 - **Phone (375 px).** One column as today: all Defense, then all Prosecution. Bubbles keep their left or right lean, and there is no sideways scroll.
-- **"typing…"** shows while a card is speaking or retrying and its text is still empty. Once text arrives, the existing caret takes over.
+- **"typing"** shows while a card is speaking or retrying and its text is still empty. Once text arrives, the existing caret takes over.
   - Its words come from a new `labels.py` entry.
-  - The dots are animated by CSS keyframes only, and the existing reduced-motion rule switches them off.
+  - The word is "typing", followed by three dots animated by CSS keyframes only. The existing reduced-motion rule switches the animation off, and then all three dots show, still.
   - Showing or hiding it moves nothing.
 - **Speaker card polish.** Better spacing in the advocate bubble's head (name, role line), better spacing overall, and a more readable text box (line length, line height).
   - Shared card styles may change the judges' cards slightly, but the judges' layout does not change.
@@ -37,7 +37,7 @@ None.
 - `page`: new requirements for:
   - the back link on the hearing page;
   - the bubble lanes (which side, the tails, the wide-screen offset, fixed order, the phone lean);
-  - "typing…" (when shown, when hidden, no layout jump, reduced motion).
+  - "typing" (when shown, when hidden, no layout jump, reduced motion).
 
   No existing requirement's text changes.
 
@@ -61,7 +61,7 @@ None.
   - A Node test of the page's `render` for the span, if the existing test setup allows it.
   - Regenerated `tests/data/events/page-data.json`.
   - `test_past_hearings.py` stays unchanged and green.
-- **Manual checks:** headless Chrome at 1280 and 375 px for no sideways scroll, no jump when "typing…" turns into text, the lane offset, and the filter keeping places. The owner checks in Safari.
+- **Manual checks:** headless Chrome at 1280 and 375 px for no sideways scroll, no jump when "typing" turns into text, the lane offset, and the filter keeping places. The owner checks in Safari.
 - **Docs:**
   - `docs/how-it-works.md` (the hearing page section) and `docs/architecture.md` §8.
   - `docs/design/hearing-page.md`, where it describes the layout.

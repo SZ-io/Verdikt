@@ -55,7 +55,7 @@ See proposal.md (Why). What exists today:
 - If a bubble gets its own background (for example a slightly lifted panel color, `--color-bubble`), its text pairs are added to `PAIRS`: ink, muted, text, ok, warn, fail and brass on it, and the focus ring at 3:1. Otherwise there is no new pair.
 - The judges' cards share `.card`, `.card-head` and `.text-box`, so they may change slightly, but `.judges` keeps its grid.
 
-**D6. "typing…": one span, one derived flag, CSS for the dots.**
+**D6. "typing": one span, one derived flag, CSS for the dots.**
 - `speaker_card.html` gets `<span class="typing" data-field="typing" aria-hidden="true" hidden>{{ words.typing }}</span>`, on every card. The judges' cards get it too, because the partial is shared and decision 4 says "a card".
 - The span is `aria-hidden` because the state pill already says "Speaking". It is outside the live region, so it is never announced.
 - `view.js` `cardView` adds `typing: (state is speaking or retrying) && card.text === "" && !state.connectionLost`. This is the same condition as `caret`, plus the empty text. It is derived, so the state's shape does not change and replay equals live.
@@ -66,7 +66,8 @@ See proposal.md (Why). What exists today:
   - The box's height is fixed, so the card's height never depends on the span.
 - The wrapper gets no `data-field`, so `field(element, "text")` still finds the box.
 - The dots are three `::after` steps or a `@keyframes` on `content`-free inline dots of `--typing-dot`. The animation is plain `@keyframes`. The one reduced-motion rule (`animation: none !important`) already covers it, so no second motion rule is added (`test_one_reduced_motion_rule_turns_all_motion_off`).
-- The words are `labels.py` `typing: str = "typing…"`. The page-data fixture is regenerated.
+- The words are `labels.py` `typing: str = "typing"`, with no ellipsis: the animated dots follow the word (owner's decision after Half A). The page-data fixture is regenerated.
+- Under reduced motion the animation is off and the dots' own rule applies: all three dots show, still and fully visible, never blank. Only the keyframe steps make dots transparent. A CSS test reads the dots' own rule (owner's decision after Half A).
 
 **D7. The verification file.**
 - Work under the UI polish umbrella gets one verification file, `docs/verification/ui-polish.md`. This PR writes its first section.
@@ -77,7 +78,7 @@ See proposal.md (Why). What exists today:
 
 - [The include changes /hearings' whitespace] → Save the /hearings HTML of three states (list, "No hearings on this page", no database) before and after, outside the repo, and compare them byte for byte; the result is recorded in the verification file. The existing tests also check the exact string and its position.
 - [The tail overflows the lane at 375 px and causes sideways scroll] → The tail sits inside the lean margin. The lean is wider than the tail (a test checks that `--bubble-lean` ≥ `--tail-size` in the tokens). Check by hand with the iframe and `sips` method at 375 px: `scrollWidth` equals the window's width.
-- [Fixed order looks like turn-taking] → This is the owner's accepted trade-off. The status line still says "n of 4 arguments", and all four bubbles show "typing…" at once, which shows they argue at the same time.
+- [Fixed order looks like turn-taking] → This is the owner's accepted trade-off. The status line still says "n of 4 arguments", and all four bubbles show "typing" at once, which shows they argue at the same time.
 - [The judges change slightly through shared styles] → A screenshot before and after at 1280 and 375 px, kept in the verification file.
 - [The right lane's offset leaves an empty band at the top right] → This is intended (it reads as a reply). The offset is a token, so it is easy to tune.
 - [The typing span on the judges' cards] → They pass through Speaking too, so it is consistent. If the owner prefers advocates only, a CSS rule (`.judges .typing`) can hide it with no spec change beyond the scenario wording.

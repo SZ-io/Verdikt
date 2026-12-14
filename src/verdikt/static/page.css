@@ -489,7 +489,7 @@ p {
   }
 }
 
-/* "typing…" (#90): the text box and the word share one grid cell, so the word sits over the
+/* "typing" (#90): the text box and the word share one grid cell, so the word sits over the
    empty box and showing or hiding it changes no size (the box's height is fixed). The word is
    shown only while a speaker has started but written nothing yet; then the caret takes over. */
 .text-area {

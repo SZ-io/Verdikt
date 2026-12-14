@@ -187,7 +187,7 @@
     "usage_simulated": "simulated",
     "usage_incomplete": "cost incomplete: a call reported no usage",
     "text_box": "Text of {name}",
-    "typing": "typing…",
+    "typing": "typing",
     "show_all": "Show all",
     "show_less": "Show less",
     "discarded_attempt": "Discarded attempt {attempt} (not used)",

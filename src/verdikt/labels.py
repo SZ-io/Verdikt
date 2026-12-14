@@ -95,9 +95,10 @@ class Labels:
     usage_simulated: str = "simulated"
     usage_incomplete: str = "cost incomplete: a call reported no usage"
     text_box: str = "Text of {name}"  # the scrolling text box's accessible name
-    # Over the empty text box while a speaker has started but written nothing yet (#90); the
-    # caret takes over once text comes. Hidden from screen readers: the state label says it.
-    typing: str = "typing…"
+    # Over the empty text box while a speaker has started but written nothing yet (#90), followed
+    # by three dots drawn in CSS (so no ellipsis in the word); the caret takes over once text
+    # comes. Hidden from screen readers: the state label says it.
+    typing: str = "typing"
     show_all: str = "Show all"
     show_less: str = "Show less"
     discarded_attempt: str = "Discarded attempt {attempt} (not used)"

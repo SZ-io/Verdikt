@@ -244,7 +244,7 @@ test("the download link stays hidden after a connection lost before the end", ()
   assert.equal(pageView(state).exportShown, false);
 });
 
-// --- "typing…" (group-chat-layout, #90) ------------------------------------------------------
+// --- "typing" (group-chat-layout, #90) ------------------------------------------------------
 
 // One advocate's attempts, by hand: the fields the handlers read.
 const started = (key, attempt) => ({ type: "attempt_started", speaker_key: key, attempt, model: "m", purpose: "argue" });
