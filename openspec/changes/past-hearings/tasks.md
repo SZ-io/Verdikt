@@ -41,7 +41,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - pytest: `count_text` and `str(VerdictCount)` give each expected count text, and `cost_text` each expected money text;
   - Node (`tests/js/hearing/wording.test.js`): `pageView` gives each count text and, through `totalsText`, each money text;
   - changing one word in either language makes one test fail (tried once by hand, then reverted).
-- [ ] 2.4 `tests/test_architecture.py`: `storage` is not in `graph["page"]`. Verify: the architecture tests pass.
+- [x] 2.4 `tests/test_architecture.py`: `storage` is not in `graph["page"]`. Verify: the architecture tests pass.
 
 ## 3. The route and the page
 

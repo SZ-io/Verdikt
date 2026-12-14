@@ -159,6 +159,15 @@ def test_reopen_joins_the_runner_and_the_store_and_the_runner_knows_neither():
     assert "reopen" not in graph["storage"]
 
 
+def test_the_page_package_never_imports_the_store():
+    """The past hearings page (#85) takes the store's summaries through a protocol: the page
+    package builds data from what it is given and never reads the database itself."""
+    graph = package_imports(our_sources())
+
+    assert "storage" not in graph["page"]
+    assert "runner" not in graph["page"]
+
+
 # --- The checks fail on bad examples, so a broken check cannot pass silently ---------------
 
 
