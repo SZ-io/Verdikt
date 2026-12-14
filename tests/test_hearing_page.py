@@ -625,6 +625,10 @@ TAIL = ".chat .card::before"
 TAIL_RIGHT = ".chat .side-prosecution::before"
 BUBBLE = ".chat .card"
 BUBBLE_RIGHT = ".chat .side-prosecution"
+AVATAR = ".chat .avatar"
+AVATAR_RIGHT = ".chat .side-prosecution .avatar"
+GUTTER = "calc(var(--bubble-avatar) + var(--space-2) + var(--tail-size))"
+OUTSIDE = "calc(-1 * var(--bubble-gutter))"
 
 
 def token_rem(tokens: str, name: str) -> float | None:
@@ -633,9 +637,10 @@ def token_rem(tokens: str, name: str) -> float | None:
 
 
 def lane_problems(css: str, tokens: str) -> list[str]:
-    """The lanes (#90, design D3-D4): each seat's tail side and lean, outside any query so the
-    phone keeps them; the right lane's offset only inside the wide query, on the pinned rule;
-    no tail outside .chat (the judges' cards); token lengths, the lean at least the tail."""
+    """The lanes (#90, design D3-D4): each seat's tail side, avatar side and lean, outside any
+    query so the phone keeps them; the right lane's offset only inside the wide query, on the
+    pinned rule; no tail and no moved avatar outside .chat (the judges' cards); token lengths,
+    the lean at least the tail."""
     top: dict[str, dict[str, str]] = {}
     problems = []
     for media, sels, body in css_rules_in_media(css):
@@ -651,6 +656,8 @@ def lane_problems(css: str, tokens: str) -> list[str]:
                 and not s.startswith(".chat ")
             ):
                 problems.append(f"a tail outside the chat: {s}")
+            if s.endswith(".avatar") and not s.startswith(".chat ") and "position" in d:
+                problems.append(f"an avatar moved outside the chat: {s}")
         offsets = [s for s in sels if d.get("padding-block-start") == "var(--lane-offset)"]
         if offsets and (media != WIDE or offsets != [PIN]):
             problems.append(f"the lane offset is on {offsets} in {media}")
@@ -662,10 +669,17 @@ def lane_problems(css: str, tokens: str) -> list[str]:
         problems.append("the tail is not --tail-size")
     if top.get(TAIL_RIGHT, {}).get("inset-inline") != "auto 0":
         problems.append("the second seat's tail is not on the right")
-    if top.get(BUBBLE, {}).get("margin-inline") != "var(--tail-size) var(--bubble-lean)":
+    if top.get(BUBBLE, {}).get("--bubble-gutter") != GUTTER:
+        problems.append("the gutter does not hold the avatar and the tail")
+    if top.get(BUBBLE, {}).get("margin-inline") != "var(--bubble-gutter) var(--bubble-lean)":
         problems.append("the first seat's bubbles do not lean left")
-    if top.get(BUBBLE_RIGHT, {}).get("margin-inline") != "var(--bubble-lean) var(--tail-size)":
+    if top.get(BUBBLE_RIGHT, {}).get("margin-inline") != "var(--bubble-lean) var(--bubble-gutter)":
         problems.append("the second seat's bubbles do not lean right")
+    avatar = top.get(AVATAR, {})
+    if avatar.get("position") != "absolute" or avatar.get("inset-inline-start") != OUTSIDE:
+        problems.append("the first seat's avatar is not outside its bubble on the left")
+    if top.get(AVATAR_RIGHT, {}).get("inset-inline") != f"auto {OUTSIDE}":
+        problems.append("the second seat's avatar is not outside its bubble on the right")
     pinned = [
         d
         for m, sels, b in css_rules_in_media(css)
@@ -692,8 +706,11 @@ def test_the_lane_check_catches_bad_samples():
     tokens = ":root { --tail-size: 0.75rem; --bubble-lean: 2rem; --lane-offset: 3rem; }"
     good = (
         ".judges { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n"
-        f"{BUBBLE} {{ margin-inline: var(--tail-size) var(--bubble-lean); }}\n"
-        f"{BUBBLE_RIGHT} {{ margin-inline: var(--bubble-lean) var(--tail-size); }}\n"
+        f"{BUBBLE} {{ --bubble-gutter: {GUTTER}; }}\n"
+        f"{BUBBLE} {{ margin-inline: var(--bubble-gutter) var(--bubble-lean); }}\n"
+        f"{BUBBLE_RIGHT} {{ margin-inline: var(--bubble-lean) var(--bubble-gutter); }}\n"
+        f"{AVATAR} {{ position: absolute; inset-inline-start: {OUTSIDE}; }}\n"
+        f"{AVATAR_RIGHT} {{ inset-inline: auto {OUTSIDE}; }}\n"
         f"{TAIL} {{ inset-inline-start: 0; width: var(--tail-size); height: var(--tail-size); }}\n"
         f"{TAIL_RIGHT} {{ inset-inline: auto 0; }}\n"
         f"@media {WIDE} {{ {PIN} {{ grid-column: 2; padding-block-start: var(--lane-offset); }} }}"
@@ -704,12 +721,34 @@ def test_the_lane_check_catches_bad_samples():
     no_left = good.replace("inset-inline-start: 0;", "")
     assert lane_problems(no_left, tokens) == ["the first seat's tail is not on the left"]
     same_lean = good.replace(
-        "margin-inline: var(--bubble-lean) var(--tail-size)",
-        "margin-inline: var(--tail-size) var(--bubble-lean)",
+        "margin-inline: var(--bubble-lean) var(--bubble-gutter)",
+        "margin-inline: var(--bubble-gutter) var(--bubble-lean)",
     )
     assert lane_problems(same_lean, tokens) == ["the second seat's bubbles do not lean right"]
-    literal = good.replace("var(--tail-size) var(--bubble-lean)", "12px 32px")
+    literal = good.replace("var(--bubble-gutter) var(--bubble-lean)", "12px 32px")
     assert lane_problems(literal, tokens) == ["the first seat's bubbles do not lean left"]
+    no_avatar_room = good.replace(GUTTER, "var(--tail-size)")
+    assert lane_problems(no_avatar_room, tokens) == [
+        "the gutter does not hold the avatar and the tail"
+    ]
+    avatar_inside = good.replace(f"inset-inline-start: {OUTSIDE}", "inset-inline-start: 0")
+    assert lane_problems(avatar_inside, tokens) == [
+        "the first seat's avatar is not outside its bubble on the left"
+    ]
+    avatar_in_flow = good.replace("position: absolute;", "")
+    assert lane_problems(avatar_in_flow, tokens) == [
+        "the first seat's avatar is not outside its bubble on the left"
+    ]
+    avatar_same_side = good.replace(
+        f"inset-inline: auto {OUTSIDE}", f"inset-inline: {OUTSIDE} auto"
+    )
+    assert lane_problems(avatar_same_side, tokens) == [
+        "the second seat's avatar is not outside its bubble on the right"
+    ]
+    judges_avatar = good + "\n.judges .avatar { position: absolute; }"
+    assert lane_problems(judges_avatar, tokens) == [
+        "an avatar moved outside the chat: .judges .avatar"
+    ]
     wide_only_lean = good + f"\n@media (max-width: 760px) {{ {BUBBLE} {{ margin-inline: 0; }} }}"
     assert lane_problems(wide_only_lean, tokens) == [
         f"{BUBBLE} changes its lean inside (max-width: 760px)"

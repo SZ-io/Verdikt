@@ -321,28 +321,48 @@ p {
 }
 
 /* The bubble lanes (#90): the two seat columns, restyled. The first seat's bubbles (Defense)
-   have their tail on the left and lean left; the second seat's (.side-prosecution) mirror it.
-   Each bubble keeps --tail-size free on its tail's side, so the tail stays inside its lane and
-   never widens the page, and --bubble-lean free on the other side. Both hold at every width,
-   so a phone keeps the lean. The judges' cards are outside .chat: no tail, no lean. */
+   have their avatar and tail on the left and lean left; the second seat's (.side-prosecution)
+   mirror it. A bubble keeps --bubble-gutter free on its tail's side, where its round avatar
+   sits outside it and the tail points at it, so neither ever widens the page, and --bubble-lean
+   free on the other side. Both hold at every width, so a phone keeps the lean (its avatar is
+   smaller there: --bubble-avatar). The judges' cards are outside .chat: no tail, no lean, and
+   their avatar stays inside the card. */
 .chat .card {
-  position: relative; /* the tail's anchor */
-  margin-inline: var(--tail-size) var(--bubble-lean);
+  --bubble-avatar: var(--avatar-size);
+  --bubble-gutter: calc(var(--bubble-avatar) + var(--space-2) + var(--tail-size));
+  position: relative; /* the anchor of the avatar and the tail */
+  margin-inline: var(--bubble-gutter) var(--bubble-lean);
   border-start-start-radius: var(--radius-sm); /* the corner by the tail is tighter */
 }
 
 .chat .side-prosecution {
-  margin-inline: var(--bubble-lean) var(--tail-size);
+  margin-inline: var(--bubble-lean) var(--bubble-gutter);
   border-start-start-radius: var(--radius);
   border-start-end-radius: var(--radius-sm);
 }
 
-/* The tail: a square turned 45 degrees, half out of the bubble at the avatar's middle, in the
-   bubble's own color, with a hairline on its two outer edges. */
+/* The avatar, taken out of the head and set in the gutter, its top level with the bubble's
+   top edge (above the side-color border). The template keeps it where it was, so every hook
+   and the order of the card's parts stay as they are; a picture still fills the circle. */
+.chat .avatar {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--accent-width));
+  inset-inline-start: calc(-1 * var(--bubble-gutter));
+  width: var(--bubble-avatar);
+  height: var(--bubble-avatar);
+}
+
+.chat .side-prosecution .avatar {
+  inset-inline: auto calc(-1 * var(--bubble-gutter));
+}
+
+/* The tail: a square turned 45 degrees, half out of the bubble and level with the avatar's
+   middle, in the bubble's own color, with a hairline on its two outer edges: a triangle with
+   the bubble's border, pointing at the avatar. */
 .chat .card::before {
   content: "";
   position: absolute;
-  inset-block-start: calc(var(--space-4) + (var(--avatar-size) - var(--tail-size)) / 2);
+  inset-block-start: calc((var(--bubble-avatar) - var(--tail-size)) / 2 - var(--accent-width));
   inset-inline-start: 0;
   width: var(--tail-size);
   height: var(--tail-size);
@@ -1008,9 +1028,20 @@ p {
     margin-left: calc(var(--avatar-size) + var(--space-3));
   }
 
-  /* A bubble on a phone keeps its lean and tail; a narrower inside gives its text the room. */
+  /* A bubble on a phone keeps its lean, tail and outside avatar, a little smaller; a narrower
+     inside gives its text the room. Its avatar is out of the head, so the name and the state
+     label take the head's full width. */
   .chat .card {
+    --bubble-avatar: var(--avatar-size-phone);
     padding-inline: var(--space-3);
+  }
+
+  .chat .card-head .who {
+    flex-basis: 100%;
+  }
+
+  .chat .card-head .pill {
+    margin-left: 0;
   }
 
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,

@@ -65,13 +65,15 @@
   --box-height: 12.5rem; /* an argument's text box: fixed, so streaming text never moves the page */
   --box-height-judge: 15rem;
   --avatar-size: 2.75rem;
+  --avatar-size-phone: 2.25rem; /* an advocate's avatar beside its bubble on a phone (#90) */
   --caret-width: 2px;
   --caret-height: 1em;
   --typing-dot: 0.3rem; /* one dot of "typing" (#90); three sit side by side */
-  /* The bubble lanes (#90). A bubble keeps --tail-size free on its tail's side, so the tail
-     stays inside its lane, and --bubble-lean free on the other side, so it leans to its side.
-     The lean is at least the tail (tests/test_hearing_page.py). */
-  --tail-size: 0.75rem;
+  /* The bubble lanes (#90). A bubble keeps its avatar, a small gap and --tail-size free on its
+     tail's side, so the avatar sits outside it and the tail stays inside its lane, and
+     --bubble-lean free on the other side, so it leans to its side. The lean is at least the
+     tail (tests/test_hearing_page.py). */
+  --tail-size: 0.875rem;
   --bubble-lean: 2rem;
   --lane-offset: 3rem; /* how much lower the right lane starts on a wide screen */
   --pill-width: 6.5rem; /* fits the longest state label, so a label change never moves text */
