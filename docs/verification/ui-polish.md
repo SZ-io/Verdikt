@@ -36,7 +36,7 @@ bubble, with a larger tail pointing at it. No event, state rule or order changed
 
 ### Checks at merge
 - 1309 tests pass offline (1288 on main before); `ruff check` and `ruff format --check` clean;
-  134 Node tests pass (128 before). Main's counts come from running both suites on a copy of
+  135 Node tests pass (128 before). Main's counts come from running both suites on a copy of
   main (`git archive`, the PR #89 merge `0c93f55`). CI at merge: see PR #92. `PROMPT_VERSION`
   is unchanged (no prompt text changed).
 - **/hearings unchanged.** Before any edit (task 1.1), the HTML of three states was saved with
@@ -122,7 +122,9 @@ same paced demo and iframe method as above, 14 Dec 2026):
   top level with the bubble's top (0 px), 66 px free on the left (`--bubble-gutter`) and 32 px
   on the right; tail on the left, its middle level with the avatar's (0 px). Daenerys Targaryen
   and Grey Worm: mirrored. Every avatar is inside its lane. The right lane starts 48 px lower.
-  The judges: no tail, avatar inside the card, three side by side, 392 px wide.
+  The judges: no tail, avatar inside the card, three side by side, 392 px wide. The text box
+  holds about 60 characters a line (464 px; about 67 before the avatar moved outside; the
+  independent review also measured about 60).
 - **No jump at 1280 and 375 px.** All seven cards went from "typing" to their first text (7
   changes each run); at each one no card's position, height or width changed (0 px). No
   advocate card moved or changed size between the first render and the end (0 px), apart from
@@ -160,8 +162,8 @@ All of it is scoped to `.chat`, so the judges' cards don't change:
   `hearing.html`); `hearing.html`'s `.sides` gets the class `chat`; `speaker_card.html` holds the
   text box and the hidden `aria-hidden` "typing" span in a `.text-area` wrapper.
 - `labels.py`: `typing`. The page-data fixtures are regenerated with it.
-- `view.js`: the card view's `typing` flag. `render.js`: shows or hides the span with `hidden`
-  only.
+- `view.js`: the card view's `typing` flag, and the caret only once the box has text (B151).
+  `render.js`: shows or hides the span with `hidden` only.
 - `tokens.css`: `--typing-dot`, `--tail-size`, `--bubble-lean`, `--lane-offset`,
   `--leading-snug`, `--avatar-size-phone`. `page.css`: the `.text-area` grid and the dots' keyframes, the wrapper hidden
   with the box (B149), the lanes, tails and lean, each advocate's avatar outside its bubble,
@@ -169,19 +171,36 @@ All of it is scoped to `.chat`, so the judges' cards don't change:
   bubble polish.
 - Tests: `tests/test_hearing_page.py` (the back link in every state, the typing markup and CSS,
   the dots with the animation off, the lanes' template and CSS, each CSS check with bad samples,
-  and the fixed CSS reader with its own test); `tests/js/hearing/view.test.js` (typing);
+  and the fixed CSS reader with its own test); `tests/js/hearing/view.test.js` (typing, and typing and the caret never together, B151);
   `tests/test_page_data.py` (the word).
 - Docs: how-it-works.md (the hearing page section), architecture.md §8, design/hearing-page.md
   (the layout as built, the `attempt_started` row), the roadmap, CLAUDE.md's layout, and B147,
-  B148, B149 and B150 in docs/bug-report.md.
+  B148, B149, B150, B151 and B152 in docs/bug-report.md.
 
 ### Review
-- Independent review: to do (in a separate fresh session).
-- Owner's Safari check: to do (local, before merge).
+- **Independent review** (a separate fresh session): NOT READY only because of B151.
+  - **B151** (the blinking caret drawn through the "t" of "typing": the view set both `caret`
+    and `typing` while a live box was empty): fixed here. `cardView` sets
+    `caret: live && card.text !== ""`; the "with the caret" view test now expects no caret,
+    and a new Node test (empty live card: typing on, caret off; first text: typing off, caret
+    on) fails without the fix. The owner skipped the re-check; the diff was checked instead.
+  - **B152** (on a phone a bubble grows at the start when a long real model id wraps):
+    deferred by owner. Only long real model ids wrap (step 13); fix together with B148 in the
+    look refresh PR.
+  - **B150**: confirmed fixed by the review (0 px from the first render to the end at 375 px).
+  - Not filed:
+    - About 29 characters a line at 375 px: accepted by the owner.
+    - The role line's wrapping and line height: left for the look refresh.
+- **Owner's Safari check** (2026-12-14 ~18:50 UTC+2, local demo on this branch): the owner's
+  two screenshots show the desktop chat area (avatars outside their bubbles, tails pointing at
+  them, the right lane lower) and the 375 px phone view (one column, readable, "Show all"
+  shortens long arguments). The owner reports the phone text is a bit long and accepts it.
 
 ### Open items carried forward
 - B148 (the cards move down once when the mode and seed chips arrive): open, fix at a later UI
   polish PR.
+- B152 (a long real model id wraps on a phone): deferred by owner, with B148 in the look
+  refresh PR.
 - The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`)
   still shows the layout before #90. It is not refreshed here, because this PR keeps
   screenshots out of the repo. Refresh it in a later PR, or in this one if the owner asks.

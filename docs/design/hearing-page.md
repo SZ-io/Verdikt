@@ -98,7 +98,7 @@ The mockup draws the arguments as plain cards in two columns. Since #90 (OpenSpe
   replay moves one; with one side shown, its lane keeps its place and its offset.
 - **"typing".** While a speaker has started but written nothing, "typing" and three CSS dots sit
   over the empty text box, in the same grid cell, so showing or hiding it moves nothing. The
-  caret takes over with the first text. Under reduced motion the dots stand still, all three
+  caret takes over with the first text (never both at once, B151). Under reduced motion the dots stand still, all three
   shown.
 - **The bubble's inside.** The name and the side/role line read as one block, the model and
   usage lines sit together, and the text starts on the same edge as the head (about 67

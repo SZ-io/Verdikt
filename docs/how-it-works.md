@@ -1012,7 +1012,7 @@ cards are not bubbles: they stay side by side in the Rulings section below.
 
 While a character has started but has not written a word yet, their bubble says "typing" with
 three dots after it, in the place where the text will appear. As soon as the first words arrive,
-the words replace it and the blinking cursor takes over. Nothing on the page moves when that
+the words replace it and the blinking cursor takes over (the two never show together). Nothing on the page moves when that
 happens. Screen readers don't hear it: the card's state already says "Speaking".
 
 ### One card per speaker

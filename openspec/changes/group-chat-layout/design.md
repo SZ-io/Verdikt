@@ -67,7 +67,7 @@ See proposal.md (Why). What exists today:
 **D6. "typing": one span, one derived flag, CSS for the dots.**
 - `speaker_card.html` gets `<span class="typing" data-field="typing" aria-hidden="true" hidden>{{ words.typing }}</span>`, on every card. The judges' cards get it too, because the partial is shared and decision 4 says "a card".
 - The span is `aria-hidden` because the state pill already says "Speaking". It is outside the live region, so it is never announced.
-- `view.js` `cardView` adds `typing: (state is speaking or retrying) && card.text === "" && !state.connectionLost`. This is the same condition as `caret`, plus the empty text. It is derived, so the state's shape does not change and replay equals live.
+- `view.js` `cardView` adds `typing: (state is speaking or retrying) && card.text === "" && !state.connectionLost`. This is the same condition as `caret`, plus the empty text. As fixed after the review (B151): `caret` is `live && card.text !== ""`, so the caret and the word never show together (the caret was drawn through the word's first letter). It is derived, so the state's shape does not change and replay equals live.
 - `render.js` `writeCard` does `show(card.typing, view.typing)`. That is a `hidden` flag only, with no `.style` and no DOM move.
 - No jump: the span and the text box share one grid cell, in a wrapper `.text-area` with `display: grid` and both children at `grid-area: 1 / 1`. The span sits at the box's top-left over the empty box.
   - The span cannot go inside `.text-box`, because `writeText` may reset the box's `textContent`, which would remove it.

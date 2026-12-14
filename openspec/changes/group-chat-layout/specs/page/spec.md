@@ -71,7 +71,7 @@ A card SHALL show "typing", worded in the page words, only while its speaker is 
 
 #### Scenario: Shown after the start
 - **WHEN** a speaker's `attempt_started` is applied and no `text` has come yet
-- **THEN** the card's view says typing, and the card shows "typing"
+- **THEN** the card's view says typing and has no caret, and the card shows "typing" with no caret over it
 
 #### Scenario: Hidden once text comes
 - **WHEN** a `text` event for that attempt is applied

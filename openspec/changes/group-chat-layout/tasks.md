@@ -125,6 +125,8 @@ Wait for the owner's go-ahead.
 - [x] 8.1 A clearly visible tail on every advocate bubble (fill and hairline, `--tail-size` larger), pointing at the avatar; the avatar outside the bubble on its lane side, top-aligned with the tail, by CSS only (design D3, "Revised"); a smaller avatar on a phone (`--avatar-size-phone`). Verify: the lane CSS tests read the avatar's side per seat and no moved avatar outside `.chat`, with bad samples; `openspec validate group-chat-layout --strict`.
 - [x] 8.2 Redo the browser checks: no jump when "typing" turns into text (1280 and 375 px), no sideways scroll at 375 px under each filter, every shown card keeps its place under the filters; two new screenshots (wide and 375 px). A bug found here is logged and fixed (B150). Verify: the results in `docs/verification/ui-polish.md`.
 
+- [x] 8.3 Fix B151 from the review: the caret shows only once the box has text, so it and "typing" never show together (`view.js`). Verify: the "with the caret" view test expects no caret; a new Node test fails without the fix; the fixture test checks both flags on every event.
+
 ## Tests expected to change or be re-checked (survey section H)
 
 - `tests/test_hearing_page.py`:
@@ -152,7 +154,7 @@ Wait for the owner's go-ahead.
 
 ## Workflow follow-up
 
-- The independent fresh-session review runs in a separate session; its findings go to docs/bug-report.md.
-- The owner checks the hearing page in Safari (desktop and phone width, each filter, a reopened hearing, reduced motion).
-- Tick the first item of #91's checklist and docs/status.md.
-- The owner archives the change (`openspec archive group-chat-layout`) as the last commit.
+- [x] The independent fresh-session review runs in a separate session; its findings go to docs/bug-report.md. (Done: NOT READY only because of B151, fixed in 8.3; B152 deferred by owner.)
+- [x] The owner checks the hearing page in Safari (desktop and phone width, each filter, a reopened hearing, reduced motion). (Done: the owner's check and what it covered are recorded in `docs/verification/ui-polish.md`.)
+- [x] Tick the first item of #91's checklist and docs/status.md.
+- [ ] The owner archives the change (`openspec archive group-chat-layout`) as the last commit.
