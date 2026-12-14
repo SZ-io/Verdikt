@@ -1001,11 +1001,13 @@ hearing is started from the home page (see "Starting a hearing from the home pag
 ### The arguments read like a group chat
 
 The four characters' cards are chat bubbles. The defense (Jon Snow and Tyrion Lannister) is on
-the left: their bubbles lean left, with a small tail on the left pointing at their picture. The
+the left: each one's round picture sits beside its bubble, outside it, and the bubble leans left
+with a small tail pointing at the picture. The
 prosecution (Daenerys Targaryen and Grey Worm) is on the right, mirrored. On a computer screen the
 right side starts a little lower than the left, so the two sides read like replies. The bubbles
 stay in the case's order the whole time: no bubble ever moves, whoever finishes first. On a phone
-the sides stack (the defense first), and each bubble still leans to its own side. The judges'
+the sides stack (the defense first), and each bubble still leans to its own side, with a
+slightly smaller picture beside it. The judges'
 cards are not bubbles: they stay side by side in the Rulings section below.
 
 While a character has started but has not written a word yet, their bubble says "typing" with

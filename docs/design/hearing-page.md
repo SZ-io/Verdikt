@@ -87,10 +87,12 @@ The mockup draws the arguments as plain cards in two columns. Since #90 (OpenSpe
 
 - **A way back.** A quiet brass "← Back to the case" link is the page's first line, in every
   state, the same partial (`partials/back_link.html`) as the past hearings page's top link.
-- **Bubble lanes.** The two seat columns are the lanes (`.sides.chat`). Defense bubbles lean left
-  with a tail on the left, at the avatar's middle; Prosecution bubbles mirror it. On a wide
+- **Bubble lanes.** The two seat columns are the lanes (`.sides.chat`). Defense bubbles lean left,
+  their round avatar outside the bubble on the left and the tail pointing at it, at the avatar's
+  middle; Prosecution bubbles mirror it (avatar and tail on the right). On a wide
   screen the right lane starts lower (`--lane-offset`), so the sides read like replies; a phone
-  stacks the lanes, Defense first, and keeps each bubble's lean. The judges' cards are not
+  stacks the lanes, Defense first, and keeps each bubble's lean and outside avatar, a little
+  smaller. The judges' cards are not
   bubbles: no tail, no lean, three side by side as before.
 - **Fixed order.** The bubbles stay in the case's order. No event, finish order, filter choice or
   replay moves one; with one side shown, its lane keeps its place and its offset.
