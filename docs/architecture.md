@@ -491,7 +491,7 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
   `GET /hearings/{id}/export.json` (section 4), checked once by hand against Postgres in Docker.
   The past hearings page is built (#85): `HearingStore.summaries`, `page/past.py`, `GET
   /hearings` (section 4) and the entry cards (section 8), with its list query checked by hand
-  against Postgres in Docker. Step 9 is done once #85 merges.
+  against Postgres in Docker. Step 9 is done.
 - **Step 11, limits.** `budget.py` (planned, names may change): a per-hearing cost ceiling,
   checked by the engine as usage arrives and recorded as a failure, plus a limit per visitor and
   a daily cap, checked before `runner.start`. ADR 0009 notes that there is no overall time or

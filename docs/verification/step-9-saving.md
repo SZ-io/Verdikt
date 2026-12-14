@@ -1,7 +1,7 @@
 # Step 9: Saving hearings
 
 **What it delivered:** step 9 is four pull requests (#27): every hearing that ends is saved, so it
-can be reopened without running it again. So far, the B50 fix (#82): a checked answer
+can be reopened without running it again. First, the B50 fix (#82): a checked answer
 (`ParseResult`) refuses contradictory states before any hearing is saved, so a saved hearing can
 never load one. Then saving every ended hearing (#83): when `DATABASE_URL` is set, each hearing
 is saved once when it ends, in every end state. Then reopening and export (#84): a saved
@@ -350,8 +350,17 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   - `hearing-ended-bottom-desktop.png` and `hearing-ended-bottom-phone.png`: a finished demo
     hearing: the count, the totals, "Download this hearing (JSON)" and under it the "Past
     hearings" card ("See this hearing next to the others that ran on this site.").
-- Safari check: **to do by the owner**, locally before merge. *(Placeholder: the owner records
-  the date, what was checked and the screenshots here.)*
+- Safari check: done by the owner on 2026-12-14 at about 16:20 (UTC+2), locally on
+  `feat/past-hearings`, first with saving on (a SQLite file in `~/verdikt-scratch/pr89-safari/`),
+  then without `DATABASE_URL`. All of what follows is **the owner's report**; there is no
+  screenshot. The owner saw:
+  - the "Past hearings" card under the start form on the home page;
+  - the card under the download link after a hearing ended;
+  - the list newest first, with the brass "← Back to the case" link on top and the outline
+    "← Back to the case" button at the bottom;
+  - "Open" reopening a hearing;
+  - the list stacking into blocks at 375 px in Responsive Design Mode;
+  - "Past hearings aren't available" with no database.
 
 ### Live check of PR #88 (#84), on the live site
 Done by the owner on 2026-12-13 at about 10:15 (UTC+2), in their Safari, on the live site.
@@ -388,10 +397,18 @@ Which part rests on what:
   roadmap; a dated note in ADR 0011; issue #85's wording; B146 in docs/bug-report.md.
 
 ### Review
-- *(Placeholder: the independent review of PR #89 and any re-check, with their findings and
-  result.)*
+- Independent review of PR #89: READY TO MERGE, no findings. B146 confirmed fixed (moved to
+  "Fixed" in docs/bug-report.md).
+- Not filed by the reviewer, one line each:
+  - On a phone, a row's cost or count can wrap onto a line starting with "·" (deferred to the
+    look refresh).
+  - "Go to the first page" sits above the back button on a phone (intended).
+  - Light mode shows the dark design (by design).
+  - Repeated `/hearings` requests are not limited (step 11's limits).
+- Result: ready to merge; the owner's Safari check passed.
 
 ### Open items carried forward
 - B146 (a stale test count in how-it-works, and a stale CSS comment): found and fixed in this
-  PR; waiting for the review to confirm.
+  PR, confirmed by the review.
+- The phone rows' "·" wrap: not filed, deferred to the look refresh.
 - B141 and B142: open, deferred by owner. B126: open, fix at step 11.
