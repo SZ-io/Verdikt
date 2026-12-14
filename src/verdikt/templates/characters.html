@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{# The Characters page (#93): the seven speakers in three groups (each seat, then the judges),
+   drawn on the server from the one speaker list plus each description; no script, and the
+   store is never asked. The link back to the case comes first, as on the past hearings page. #}
+{% block title %}{{ data.title }} · {{ labels.site_name }}{% endblock %}
+{% block page_class %} page-characters{% endblock %}
+
+{% block content %}
+  {% include "partials/back_link.html" %}
+  <h1>{{ data.title }}</h1>
+  {% for group in data.groups %}
+  <section class="character-group">
+    <h2>{{ group.heading }}</h2>
+    <div class="character-grid">
+      {% for speaker in group.speakers %}{% include "partials/character_card.html" %}{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+{% endblock %}

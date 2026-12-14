@@ -61,11 +61,12 @@
   --space-7: 3rem;
   --measure: 44rem; /* the widest a column of text gets */
   --measure-wide: 77.5rem; /* the hearing page, with its columns of cards */
-  --measure-list: 60rem; /* the past hearings table: a row's count stays on one line */
+  --measure-list: 60rem; /* the past hearings table (a row's count on one line), the Characters page */
   --box-height: 12.5rem; /* an argument's text box: fixed, so streaming text never moves the page */
   --box-height-judge: 15rem;
   --avatar-size: 2.75rem;
   --avatar-size-phone: 2.25rem; /* an advocate's avatar beside its bubble on a phone (#90) */
+  --portrait-size: 2.5rem; /* one round portrait in the Characters card's row (#93) */
   --caret-width: 2px;
   --caret-height: 1em;
   --typing-dot: 0.3rem; /* one dot of "typing" (#90); three sit side by side */

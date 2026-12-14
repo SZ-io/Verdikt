@@ -1,6 +1,8 @@
 """FastAPI app and routes.
 
 The home page shows the charge sheet and the start form (#76), whose script POSTs to /hearings.
+Above them is a card to GET /characters (#93), the seven speakers drawn on the server, with no
+script; neither page asks the store.
 Besides the home page, a hearing has its own page, and two routes start a hearing and follow it
 live (step 10):
 
@@ -59,13 +61,16 @@ from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
 from verdikt.page import (
+    AVATARS_DIR,
     PAGE_SIZE,
     NoCacheStaticFiles,
     PastKind,
+    build_characters_data,
     build_message_data,
     build_not_found_data,
     build_page_data,
     build_past_data,
+    build_speakers,
     build_start_data,
     not_found_text,
     parse_page,
@@ -142,10 +147,27 @@ templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    """The home page: the charge sheet, then the start form (#76), drawn from the start data."""
+    """The home page: the Characters card with its portraits (#93), the charge sheet, then the
+    start form (#76), drawn from the start data. The portraits come from the shared speaker
+    list, in the template only: the start data's JSON does not carry them."""
     data = build_start_data(request.app.state.settings)
-    context = {"case": CASE, "labels": LABELS, "data": data}
+    context = {
+        "case": CASE,
+        "labels": LABELS,
+        "data": data,
+        "speakers": build_speakers(CASE, LABELS, AVATARS_DIR),
+        "seats": [seat.value for seat in CASE.seats],
+    }
     return templates.TemplateResponse(request, "index.html", context)
+
+
+@app.get("/characters", response_class=HTMLResponse)
+def characters(request: Request) -> HTMLResponse:
+    """The Characters page (#93): the seven speakers in three groups, drawn on the server from
+    the case. It has no script and never asks the store or the runner."""
+    data = build_characters_data(case=CASE, labels=LABELS, avatars_dir=AVATARS_DIR)
+    context = {"labels": LABELS, "data": data}
+    return templates.TemplateResponse(request, "characters.html", context)
 
 
 @app.get("/healthz")
