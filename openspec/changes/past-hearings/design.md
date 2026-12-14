@@ -107,6 +107,8 @@ The exact wording of the owner's texts is kept; the other texts are my proposals
 - `empty_state.html` gets an optional link (`data.link_url`, `data.link_label`), defaulting to home and `labels.home`, so "No hearings on this page" can link to page 1. `message.html` keeps working unchanged.
 - The table: `<table>` with `<caption class="sr-only">`, `thead`, one `tr` per row. Because a phone layout changes `display` on rows and cells, and Safari then drops their table roles, the elements carry explicit `role="table"`, `row`, `columnheader` and `cell`.
 - Phone (`@media (max-width: 600px)`, the breakpoint `page.css` already uses): `thead` becomes visually hidden; each `tr` is a grid block: start time and state, then mode · count · cost, then Open. No fixed widths, so no sideways scroll; long count text wraps.
+- Width (found while building): at the reading width (`--measure`, 44rem) a row's count and "(partial)" wrapped; at `--measure-wide` (77.5rem) the columns sat too far apart. A new token, `--measure-list: 60rem`, and a `page-list` class give the table its own width; a message page keeps the reading width.
+- Phone order (found while building): a plain flex wrap let the mode ride up onto the first line. The cells carry an `order`, and an empty full-width `.past-row::before` ends the first line after the state. The "·" between mode, count and cost is CSS `content: "·" / ""` (empty alternative text, so screen readers skip it).
 - Colors and sizes only from `tokens.css`. Row lines use `--color-line`; text `--color-ink` and `--color-muted`, both already in declared contrast pairs on the page and panel backgrounds. The focus ring is the global brass ring.
 
 ### D9. The entry card: one partial, quiet button

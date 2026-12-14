@@ -60,6 +60,7 @@
   --space-7: 3rem;
   --measure: 44rem; /* the widest a column of text gets */
   --measure-wide: 77.5rem; /* the hearing page, with its columns of cards */
+  --measure-list: 60rem; /* the past hearings table: a row's count stays on one line */
   --box-height: 12.5rem; /* an argument's text box: fixed, so streaming text never moves the page */
   --box-height-judge: 15rem;
   --avatar-size: 2.75rem;

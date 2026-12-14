@@ -55,7 +55,7 @@ Tests use SQLite files in `tmp_path` only. No test opens a Postgres connection. 
   - a demo hearing listed by an app with a fake key set still says "simulated";
   - no seed, model id or database URL in the HTML;
   - `POST /hearings` still 201; the events and export 404s and an unknown path stay JSON; `/hearings/` redirects to `/hearings`.
-- [ ] 3.2 `templates/hearings.html` and `partials/empty_state.html`'s optional link; the table styles and the phone stacking in `static/page.css` (design D8). Verify:
+- [x] 3.2 `templates/hearings.html` and `partials/empty_state.html`'s optional link; the table styles and the phone stacking in `static/page.css` (design D8). Verify:
   - the template and style checks in `tests/test_page_style.py` pass for the new files; every new text color has a declared pair;
   - the HTML has the explicit table roles, the caption, the count label as a heading, and `time` elements;
   - `message.html` pages (not found, 500, 503) are unchanged (their existing tests pass);

@@ -587,6 +587,88 @@ p {
   text-align: center;
 }
 
+/* --- The past hearings page (#85) -------------------------------------------------------------
+   A table on a wide screen; on a phone each row is one block (below). Drawn on the server only. */
+
+.page-list {
+  max-width: var(--measure-list);
+}
+
+.past-header {
+  margin-bottom: var(--space-5);
+}
+
+.past-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.past-table th {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  color: var(--color-muted);
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.past-table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.past-started {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.past-mode,
+.past-state,
+.past-cost {
+  white-space: nowrap;
+}
+
+.past-open {
+  text-align: right;
+}
+
+.past-table th:last-child,
+.past-table td:last-child {
+  padding-right: 0;
+}
+
+.past-open .button,
+.past-pages .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
+.past-open .button {
+  font-size: var(--text-sm);
+}
+
+.past-pages {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.past-older {
+  margin-left: auto; /* Older keeps its place on the right, with or without Newer */
+}
+
+.past-home {
+  margin-top: var(--space-6);
+}
+
+.past-home a,
+.past-home a:visited {
+  color: var(--color-ink);
+}
+
 /* --- The start form on the home page (#76) ----------------------------------------------------
    The script changes only text, the disabled flag and the is-busy class; the look is here. */
 
@@ -746,6 +828,82 @@ p {
 
   .card-head .pill {
     margin-left: calc(var(--avatar-size) + var(--space-3));
+  }
+
+  /* The past hearings page (#85): each row one block: the start time and the state, then mode,
+     count and cost on one flowing line, then Open. The headings stay for screen readers. */
+  .past-table,
+  .past-table tbody {
+    display: block;
+  }
+
+  .past-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .past-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .past-table .past-row td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  /* The order: the start time and the state, an empty full-width item that ends the line,
+     then mode, count and cost, then Open. */
+  .past-table .past-started {
+    order: 1;
+    flex: 1 1 auto; /* fills the first line, so the state sits at its end */
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .past-table .past-state {
+    order: 2;
+    flex: 0 0 auto;
+    font-size: var(--text-base);
+  }
+
+  .past-row::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .past-table .past-mode,
+  .past-table .past-count,
+  .past-table .past-cost {
+    order: 4;
+  }
+
+  .past-table .past-mode,
+  .past-table .past-count,
+  .past-table .past-cost {
+    color: var(--color-muted);
+  }
+
+  .past-table .past-count::before,
+  .past-table .past-cost::before {
+    content: "·" / "";
+    margin-right: var(--space-2);
+  }
+
+  .past-table .past-open {
+    order: 5;
+    flex: 1 0 100%;
+    margin-top: var(--space-2);
+    text-align: left;
   }
 }
 

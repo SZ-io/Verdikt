@@ -6,6 +6,8 @@
    The table's elements carry their roles: the phone layout changes their display, and Safari
    then drops a table's roles unless they are written out. #}
 {% block title %}{{ labels.past_title }} · {{ labels.site_name }}{% endblock %}
+{# Wide for the table, so a row's count stays on one line; a message stays at reading width. #}
+{% block page_class %}{% if not data.message %} page-list{% endif %}{% endblock %}
 
 {% block content %}
   {% if data.message %}

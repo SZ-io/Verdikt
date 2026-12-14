@@ -480,3 +480,38 @@ async def test_the_other_hearings_routes_do_not_change(serve):  # noqa: F811
     status, headers, _ = await get("/hearings/")
     assert status in (307, 308)
     assert headers["location"].endswith("/hearings")
+
+
+# --- The template (design D8) -------------------------------------------------------------------
+
+
+async def test_the_table_keeps_its_roles_caption_and_times(serve, store):  # noqa: F811
+    serve(store=store)
+    await save_many(store, 2)
+
+    _, _, html = await get("/hearings")
+
+    assert '<table class="past-table" role="table">' in html
+    assert f'<caption class="sr-only">{LABELS.past_caption}</caption>' in html
+    assert html.count('role="columnheader"') == 6
+    assert html.count('class="past-row" role="row"') == 2
+    assert html.count('role="cell"') == 12
+    assert html.count("<time datetime=") == 2
+    assert '<main class="page page-list">' in html  # wide enough for a row's count
+
+
+async def test_a_message_keeps_the_reading_width(serve):  # noqa: F811
+    serve()
+
+    _, _, html = await get("/hearings")
+
+    assert '<main class="page">' in html
+
+
+def test_the_phone_layout_stacks_each_row_and_keeps_the_headings_for_screen_readers():
+    css = (Path(__file__).parents[1] / "src/verdikt/static/page.css").read_text(encoding="utf-8")
+    phone = css[css.index("@media (max-width: 600px)") :]
+
+    for rule in (".past-table thead", ".past-row {", ".past-row::before", ".past-table .past-open"):
+        assert rule in phone, rule
+    assert "display: none" not in phone[phone.index(".past-table thead") :].split("}")[0]
