@@ -1130,6 +1130,32 @@ p {
   }
 }
 
+/* Where the three judges sit side by side on the hearing page, each judge's state label goes on
+   its own line under the name, as on a phone, so the name and the role line get the card's
+   width beside the avatar. Beside the label they had about 198 px at 1280 px, and Judge C's
+   role line wrapped, so its text sat lower than the other two judges' (#95). */
+@media (min-width: 901px) {
+  .judges .card-head {
+    flex-wrap: wrap;
+  }
+
+  .judges .card-head .who {
+    flex: 1 1 calc(100% - var(--avatar-size) - var(--space-3)); /* fills the row: the pill wraps */
+  }
+
+  .judges .card-head .pill {
+    margin-left: calc(var(--avatar-size) + var(--space-3));
+  }
+}
+
+/* Where the three judges sit side by side on the Characters page, each judge's name keeps two
+   lines, so a name that wraps does not push its text below the other judges' (#95). */
+@media (min-width: 761px) {
+  .character-card.side-judge h3 {
+    min-height: calc(2 * var(--one-line));
+  }
+}
+
 @media (max-width: 600px) {
   .page {
     padding-block: var(--space-5);

@@ -1193,3 +1193,54 @@ def test_the_role_line_check_catches_bad_samples():
     assert role_line_problems(good.replace(TWO_LINES, "var(--one-line)")) != []
     assert role_line_problems(f"@media {PHONE} {{ {good} }}") != []  # at every width
     assert role_line_problems(good.replace(ROLE_LINE, ".role")) != []
+
+
+JUDGES_ONE_COLUMN = "(max-width: 900px)"
+JUDGES_SIDE_BY_SIDE = "(min-width: 901px)"
+JUDGE_HEAD = ".judges .card-head"
+
+
+def judge_head_problems(css: str) -> list[str]:
+    """Where the three judges sit side by side, a judge's state label wraps under the name, so
+    the name and the role line get the card's width (#95): Judge C's role line wrapped beside
+    the label and its text sat lower than the other judges'. The query starts where the judges'
+    one-column query ends."""
+    problems = []
+    if rules_in(css, JUDGES_ONE_COLUMN).get(".judges", {}).get("grid-template-columns") is None:
+        problems.append(f"the judges are not one column inside {JUDGES_ONE_COLUMN}")
+    wide = rules_in(css, JUDGES_SIDE_BY_SIDE)
+    if wide.get(JUDGE_HEAD, {}).get("flex-wrap") != "wrap":
+        problems.append("a judge's head does not wrap")
+    if "100%" not in wide.get(f"{JUDGE_HEAD} .who", {}).get("flex", ""):
+        problems.append("a judge's name does not fill the head's first row")
+    if "var(--avatar-size)" not in wide.get(f"{JUDGE_HEAD} .pill", {}).get("margin-left", ""):
+        problems.append("a judge's state label is not under the name")
+    return problems
+
+
+def test_a_judges_state_label_sits_under_the_name_where_the_judges_are_side_by_side():
+    assert judge_head_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_judge_head_check_catches_bad_samples():
+    good = (
+        f"@media {JUDGES_ONE_COLUMN} {{ .judges {{ grid-template-columns: minmax(0, 1fr); }} }}\n"
+        f"@media {JUDGES_SIDE_BY_SIDE} {{ {JUDGE_HEAD} {{ flex-wrap: wrap; }}\n"
+        f"  {JUDGE_HEAD} .who {{ flex: 1 1 calc(100% - var(--avatar-size)); }}\n"
+        f"  {JUDGE_HEAD} .pill {{ margin-left: calc(var(--avatar-size) + var(--space-3)); }} }}"
+    )
+    assert judge_head_problems(good) == []
+    assert judge_head_problems(good.replace("flex-wrap: wrap", "flex-wrap: nowrap")) == [
+        "a judge's head does not wrap"
+    ]
+    assert judge_head_problems(good.replace("calc(100% - var(--avatar-size))", "1")) == [
+        "a judge's name does not fill the head's first row"
+    ]
+    assert judge_head_problems(good.replace("margin-left", "margin-right")) == [
+        "a judge's state label is not under the name"
+    ]
+    other_query = good.replace(JUDGES_SIDE_BY_SIDE, "(min-width: 761px)")
+    assert len(judge_head_problems(other_query)) == 3
+    assert judge_head_problems(good.replace(JUDGES_ONE_COLUMN, "(max-width: 760px)")) == [
+        f"the judges are not one column inside {JUDGES_ONE_COLUMN}"
+    ]

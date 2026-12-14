@@ -317,3 +317,45 @@ def test_the_divider_check_catches_bad_samples():
     assert divider_problems(good.replace(rule, "")) == ["the divider shows on a phone"]
     hidden = good + "\n.portrait-divider { display: none; }"
     assert divider_problems(hidden) == ["the divider is hidden on a wide screen"]
+
+
+# --- The judges' names line up (#95) ------------------------------------------------------------
+
+SIDE_BY_SIDE = "(min-width: 761px)"
+JUDGE_NAME = ".character-card.side-judge h3"
+TWO_LINES = "calc(2 * var(--one-line))"
+
+
+def judge_name_problems(css: str) -> list[str]:
+    """Where the three judges sit side by side (above the one-column query), each judge's name
+    keeps two lines, so Judge C's name, which wraps, does not push its role line and
+    description below the other judges' (#95). Selected by side, never by a speaker key."""
+    outside, inside = media_blocks(css)
+    problems = []
+    if (
+        declarations_of(inside.get(PHONE, ""), ".character-grid").get("grid-template-columns")
+        != ONE
+    ):
+        problems.append(f"the cards are not one column inside {PHONE}")
+    if declarations_of(inside.get(SIDE_BY_SIDE, ""), JUDGE_NAME).get("min-height") != TWO_LINES:
+        problems.append("a judge's name does not keep two lines where the judges sit side by side")
+    if "min-height" in declarations_of(outside, JUDGE_NAME):
+        problems.append("a judge's name keeps two lines on a phone too")
+    return problems
+
+
+def test_the_judges_names_keep_two_lines_where_they_sit_side_by_side():
+    assert judge_name_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_judge_name_check_catches_bad_samples():
+    good = (
+        f"@media {PHONE} {{ .character-grid {{ grid-template-columns: {ONE}; }} }}\n"
+        f"@media {SIDE_BY_SIDE} {{ {JUDGE_NAME} {{ min-height: {TWO_LINES}; }} }}"
+    )
+    assert judge_name_problems(good) == []
+    missing = "a judge's name does not keep two lines where the judges sit side by side"
+    assert judge_name_problems(good.replace(TWO_LINES, "var(--one-line)")) == [missing]
+    assert judge_name_problems(good.replace(SIDE_BY_SIDE, "(min-width: 901px)")) == [missing]
+    everywhere = good + f"\n{JUDGE_NAME} {{ min-height: {TWO_LINES}; }}"
+    assert judge_name_problems(everywhere) == ["a judge's name keeps two lines on a phone too"]
