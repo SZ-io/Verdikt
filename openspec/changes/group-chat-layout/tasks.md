@@ -25,7 +25,7 @@ Rules for every task:
 - [x] 1.2 Add `templates/partials/back_link.html` with exactly the current line from `hearings.html:15`, and a comment saying why the class stays `past-back`. `hearings.html` includes it. Verify:
   - the same three states saved again after the change (`after` files) compare identical to the 1.1 files (`cmp`); the result is recorded for the verification file;
   - `tests/test_past_hearings.py` (402-404, 556) passes **unchanged**.
-- [ ] 1.3 `hearing.html` includes the partial as the first line of `content`. Verify with new tests in `tests/test_hearing_page.py`, one per scenario of "The hearing page links back to the case at the top":
+- [x] 1.3 `hearing.html` includes the partial as the first line of `content`. Verify with new tests in `tests/test_hearing_page.py`, one per scenario of "The hearing page links back to the case at the top":
   - a running hearing (held), and saved hearings after a restart in every end state (extend the loop of `test_a_saved_hearings_page_after_a_restart_in_every_end_state`): the link to `/` comes before the `<h1>`, with its arrow in an `aria-hidden` span;
   - the same link markup as on /hearings (the same string);
   - the link has no `data-*` hook;

@@ -4,6 +4,7 @@
 {% block page_class %} page-wide{% endblock %}
 
 {% block content %}
+  {% include "partials/back_link.html" %}
   {% if data.demo %}<p class="notice notice-demo">{{ data.words.demo_notice }}</p>{% endif %}
   {% with notice = data.words.noscript_notice %}{% include "partials/noscript.html" %}{% endwith %}
   {% include "partials/case_header.html" %}

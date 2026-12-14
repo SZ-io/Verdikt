@@ -119,6 +119,24 @@ def assert_waiting_page(html: str) -> Page:
     return page
 
 
+# The quiet link back to the case (#90): the same partial as the past hearings page's top link.
+BACK_LINK = (
+    f'<p class="past-back"><a class="back-link" href="/"><span aria-hidden="true">'
+    f"{LABELS.back_arrow}</span> {LABELS.home}</a></p>"
+)
+
+
+def assert_back_link_first(html: str) -> None:
+    """The link is the page's first part, before any notice and the case title, once, with its
+    arrow hidden from screen readers and no hook the page's script looks up."""
+    assert html.count(BACK_LINK) == 1
+    main = html.index('<main class="page')
+    content = html[html.index(">", main) + 1 :].lstrip()
+    assert content.startswith(BACK_LINK)
+    assert html.index(BACK_LINK) < html.index("<h1>")
+    assert "data-" not in BACK_LINK and "js-reveal" not in BACK_LINK
+
+
 # --- A known hearing has its own page ----------------------------------------------------------
 
 
@@ -547,6 +565,56 @@ def test_the_filter_look_check_catches_bad_samples():
     ]
 
 
+# --- The link back to the case (group-chat-layout, #90) -------------------------------------------
+
+
+async def test_a_running_hearings_page_links_back_to_the_case_first(app_runner):
+    release = asyncio.Event()
+    app_runner(held_judges(release))
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+    release.set()
+
+    assert_back_link_first(html)
+    assert html.index(BACK_LINK) < html.index(LABELS.demo_notice)  # before the demo notice too
+
+
+async def test_an_ended_hearings_page_links_back_to_the_case_first(app_runner):
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    assert_back_link_first(html)
+
+
+async def test_the_back_link_is_the_past_hearings_pages_top_link(app_runner):
+    """One partial on both pages: the hearing page's link is the list page's, character for
+    character, so the same .back-link rules (brass, underlined on hover and focus) apply."""
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    _, _, hearing_html = await get(f"/hearings/{hearing_id}")
+    _, _, list_html = await get("/hearings")
+
+    assert BACK_LINK in list_html and BACK_LINK in hearing_html
+
+
+async def test_the_back_link_shows_without_javascript(app_runner):
+    """Drawn by the server, outside <noscript> and with no hiding class: it shows with
+    JavaScript off."""
+    app_runner()
+    hearing_id = await start()
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    before_link = html[: html.index(BACK_LINK)]
+    assert before_link.count("<noscript") == before_link.count("</noscript>")
+    # No hiding attribute or class (aria-hidden on the arrow only hides it from screen readers):
+    assert not re.search(r"\shidden[\s>]|js-reveal|sr-only", BACK_LINK)
+
+
 # --- A saved hearing reopens on its page (reopen-hearings, #84) ---------------------------------
 
 
@@ -570,6 +638,7 @@ async def test_a_saved_hearings_page_after_a_restart_in_every_end_state(app_runn
     for hearing_id, before in pages.items():
         assert await get(f"/hearings/{hearing_id}") == before
         assert before[0] == 200
+        assert_back_link_first(before[2])  # the way back, in every end state (#90)
 
 
 async def test_a_dropped_hearing_that_was_saved_gets_its_page(app_runner, store):  # noqa: F811
