@@ -685,6 +685,12 @@ Bugs we found and how we fixed them.
   Fix: give `.export a` (and `:visited`) a color from tokens.css, for example the link or accent token the design uses, and keep the underline so it reads as a link.
   Fixed: PR #88.
   Note: confirmed by the re-check of PR #88. `.export a` and `.export a:visited` (src/verdikt/static/page.css) use `--color-brass` with an underline; the focus ring is the global one, and brass on `--color-bg` is a declared contrast pair. With the rule removed, exactly the new style test fails.
+- [x] **B146. A how-it-works line gives the wrong number of architecture tests.**
+  Found: build of PR #89 (stale-line search). Fix at: the PR for #85.
+  Problem: docs/how-it-works.md ("How the code is organized") said the layout rules are "checked by ten automatic tests", but tests/test_architecture.py already had 11 on main, and #85 adds a twelfth (`test_the_page_package_never_imports_the_store`). Its comment in page.css also called the download link "the one plain link on the site", which the past hearings page's "Back to the case" link makes untrue.
+  Fix: say twelve, and name the newer rule (the page code never uses the saving folder); say the download link is one of two plain links.
+  Fixed: PR #89.
+  Note: confirmed by the review of PR #89. tests/test_architecture.py has 12 tests; docs/how-it-works.md:1327 says "Twelve automatic tests"; the page.css comment (src/verdikt/static/page.css:572) says the download link is "one of the site's two plain links", and no "one plain link" wording is left in src or docs.
 
 ## Open
 

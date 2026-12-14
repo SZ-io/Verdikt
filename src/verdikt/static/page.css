@@ -569,13 +569,43 @@ p {
   font-size: var(--text-sm);
 }
 
-/* The download link (#84) is the one plain link on the site: brass, as "Show all", and the same
-   once visited, so no browser blue or purple (B145). The underline says it is a link; the
+/* The download link (#84) is one of the site's two plain links (the other is the past hearings
+   page's "Back to the case", .back-link): brass, as "Show all", and the same once visited, so no
+   browser blue or purple (B145). The underline says it is a link; the
    focus ring is the global one. */
 .export a,
 .export a:visited {
   color: var(--color-brass);
   text-decoration: underline;
+}
+
+/* An entry card (#85): a title, one line and a quiet link button to another page. Full width, so
+   cards stack on a phone. On the home page under the start form; on the hearing page in the
+   block shown after the end, under the download link. */
+.entry-card {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.entry-card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.entry-card-text {
+  color: var(--color-muted);
+}
+
+.entry-card .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
 }
 
 /* The message pages: not found, and a saved hearing that can't be reopened (#84) */
@@ -585,6 +615,108 @@ p {
   justify-items: center;
   margin-block: var(--space-7);
   text-align: center;
+}
+
+/* --- The past hearings page (#85) -------------------------------------------------------------
+   A table on a wide screen; on a phone each row is one block (below). Drawn on the server only. */
+
+.page-list {
+  max-width: var(--measure-list);
+}
+
+.past-header {
+  margin-bottom: var(--space-5);
+}
+
+.past-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.past-table th {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  color: var(--color-muted);
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.past-table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.past-started {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.past-mode,
+.past-state,
+.past-cost {
+  white-space: nowrap;
+}
+
+.past-open {
+  text-align: right;
+}
+
+.past-table th:last-child,
+.past-table td:last-child {
+  padding-right: 0;
+}
+
+.past-open .button,
+.past-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+}
+
+.past-open .button {
+  font-size: var(--text-sm);
+}
+
+/* The way back to the case (option 3): a quiet brass link above the heading, and an outline
+   button on the left of the bottom row. The paging links sit on the right of that row; when
+   the row is too narrow, they go on top and the way back wraps under them (wrap-reverse). */
+.past-back {
+  margin-bottom: var(--space-2);
+}
+
+.back-link,
+.back-link:visited {
+  color: var(--color-brass);
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  text-decoration: underline;
+}
+
+.past-message {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.past-actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.past-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-left: auto;
 }
 
 /* --- The start form on the home page (#76) ----------------------------------------------------
@@ -746,6 +878,82 @@ p {
 
   .card-head .pill {
     margin-left: calc(var(--avatar-size) + var(--space-3));
+  }
+
+  /* The past hearings page (#85): each row one block: the start time and the state, then mode,
+     count and cost on one flowing line, then Open. The headings stay for screen readers. */
+  .past-table,
+  .past-table tbody {
+    display: block;
+  }
+
+  .past-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .past-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .past-table .past-row td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  /* The order: the start time and the state, an empty full-width item that ends the line,
+     then mode, count and cost, then Open. */
+  .past-table .past-started {
+    order: 1;
+    flex: 1 1 auto; /* fills the first line, so the state sits at its end */
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .past-table .past-state {
+    order: 2;
+    flex: 0 0 auto;
+    font-size: var(--text-base);
+  }
+
+  .past-row::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .past-table .past-mode,
+  .past-table .past-count,
+  .past-table .past-cost {
+    order: 4;
+  }
+
+  .past-table .past-mode,
+  .past-table .past-count,
+  .past-table .past-cost {
+    color: var(--color-muted);
+  }
+
+  .past-table .past-count::before,
+  .past-table .past-cost::before {
+    content: "·" / "";
+    margin-right: var(--space-2);
+  }
+
+  .past-table .past-open {
+    order: 5;
+    flex: 1 0 100%;
+    margin-top: var(--space-2);
+    text-align: left;
   }
 }
 

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{# The past hearings page (#85): saved hearings, newest first, drawn on the server; no script.
+   Either the table, or one message (nothing saved yet, no hearings on this page, or past
+   hearings aren't available). Every state links back to the case twice (option 3): a quiet
+   link above the heading and an outline button at the bottom, left of the paging links. The
+   arrow is in an aria-hidden span, so a screen reader reads only "Back to the case".
+   The table's elements carry their roles: the phone layout changes their display, and Safari
+   then drops a table's roles unless they are written out. #}
+{% block title %}{{ labels.past_title }} · {{ labels.site_name }}{% endblock %}
+{# Wide for the table, so a row's count stays on one line; a message stays at reading width. #}
+{% block page_class %}{% if not data.message %} page-list{% endif %}{% endblock %}
+
+{% block content %}
+  <p class="past-back"><a class="back-link" href="/"><span aria-hidden="true">{{ labels.back_arrow }}</span> {{ labels.home }}</a></p>
+  {% if data.message %}
+  <section class="past-message">
+    <h1>{{ data.message.title }}</h1>
+    <p>{{ data.message.body }}</p>
+  </section>
+  {% else %}
+  <header class="past-header">
+    <h1>{{ labels.past_title }}</h1>
+    <p class="note">{{ labels.past_intro }}</p>
+  </header>
+  <table class="past-table" role="table">
+    <caption class="sr-only">{{ labels.past_caption }}</caption>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{{ labels.past_started }}</th>
+        <th scope="col" role="columnheader">{{ labels.past_mode }}</th>
+        <th scope="col" role="columnheader">{{ labels.past_state }}</th>
+        <th scope="col" role="columnheader">{{ data.count_label }}</th>
+        <th scope="col" role="columnheader">{{ labels.past_cost }}</th>
+        <th scope="col" role="columnheader"><span class="sr-only">{{ labels.past_open }}</span></th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {% for row in data.rows %}
+      <tr class="past-row" role="row" data-state="{{ row.state_key }}">
+        <td class="past-started" role="cell"><time datetime="{{ row.datetime }}">{{ row.started }}</time></td>
+        <td class="past-mode" role="cell">{{ row.mode }}</td>
+        <td class="past-state" role="cell">{{ row.state }}</td>
+        <td class="past-count" role="cell">{{ row.count }}</td>
+        <td class="past-cost" role="cell">{{ row.cost }}</td>
+        <td class="past-open" role="cell"><a class="button button-quiet" href="{{ row.url }}" aria-label="{{ row.open_label }}">{{ labels.past_open }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="past-actions">
+    <a class="button button-quiet past-home" href="/"><span aria-hidden="true">{{ labels.back_arrow }}</span> {{ labels.home }}</a>
+    {% if data.newer_url or data.older_url or (data.message and data.message.link_url) %}
+    <nav class="past-pages" aria-label="{{ labels.past_pages }}">
+      {% if data.message and data.message.link_url %}<a class="button button-quiet" href="{{ data.message.link_url }}">{{ data.message.link_label }}</a>{% endif %}
+      {% if data.newer_url %}<a class="button button-quiet" href="{{ data.newer_url }}" rel="prev">{{ labels.past_newer }}</a>{% endif %}
+      {% if data.older_url %}<a class="button button-quiet" href="{{ data.older_url }}" rel="next">{{ labels.past_older }}</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+{% endblock %}

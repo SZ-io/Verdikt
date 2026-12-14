@@ -5,7 +5,7 @@ sections' headings come from outputs.py. A word in braces, such as {name}, is fi
 page with a value from the case data or an event; the text around it stays as written here.
 
 The hearing page (#68) gets every field through the page data (verdikt.page), so its scripts
-hold no words of their own.
+hold no words of their own. The past hearings page (#85) is drawn on the server only.
 """
 
 from dataclasses import dataclass
@@ -161,6 +161,53 @@ class Labels:
     reopen_unavailable_body: str = (
         "Saved hearings can't be reached right now. Try again in a few minutes."
     )
+
+    # --- The past hearings page (#85) ---
+    past_title: str = "Past hearings"  # the browser tab's title and the page's heading
+    past_intro: str = "Hearings saved on this site, newest first."
+    past_caption: str = "Saved hearings, newest first"  # the table's caption, for screen readers
+    past_started: str = "Started (UTC)"
+    past_mode: str = "Mode"
+    past_state: str = "State"
+    past_cost: str = "Cost"
+    past_open: str = "Open"
+    past_open_label: str = "Open the hearing that started {started} UTC"  # the link's name
+    past_newer: str = "Newer"
+    past_older: str = "Older"
+    past_pages: str = "Pages"  # the paging links' accessible name
+    # Storage off and storage error share one message (owner's decision); /healthz still tells
+    # them apart.
+    past_unavailable_title: str = "Past hearings aren't available"
+    past_unavailable_body: str = (
+        "The database isn't available at the moment, so past hearings can't be shown. "
+        "You can still start a new hearing."
+    )
+    past_empty_title: str = "No saved hearings yet"
+    past_empty_body: str = "Hearings appear here once they have ended."
+    past_out_of_range_title: str = "No hearings on this page"
+    past_out_of_range_body: str = "The page number is not one this list has."
+    past_first_page: str = "Go to the first page"
+    # The arrow before "Back to the case" at the top and the bottom of the page (option 3). It
+    # sits in an aria-hidden span, so a screen reader reads only "Back to the case".
+    back_arrow: str = "←"
+    # The row text. The count's own words are count_not_given (above) and the verdicts.
+    past_no_count: str = "no count"
+    past_cost_none: str = "none recorded"
+    past_cost_partial: str = "{cost} (partial)"
+    # One word per end state (verdikt.runner.RunState, all but running).
+    run_state_finished: str = "Finished"
+    run_state_failed: str = "Failed"
+    run_state_crashed: str = "Crashed"
+    run_state_stopped: str = "Stopped"
+
+    # --- The entry card to the past hearings (#85): on the home page and, after the end, on
+    # the hearing page ---
+    past_card_title: str = "Past hearings"
+    past_card_home: str = (
+        "Open a hearing that already ran: read its arguments and rulings, or download it."
+    )
+    past_card_hearing: str = "See this hearing next to the others that ran on this site."
+    past_card_button: str = "Browse past hearings"
 
 
 LABELS = Labels()

@@ -11,6 +11,10 @@ runs without saving).
 find, used by the routes to reopen a saved hearing (#84), never lets a database or validation
 error out untyped: it raises UnreadableHearing or StorageUnavailable, each logged once.
 
+summaries, used by the past hearings page (#85), lists saved hearings a page at a time from the
+summary columns only: it never reads the events or the result. A database error is reported as
+StorageUnavailable, logged once.
+
 Every message that holds error text goes through redact, so the database password never
 reaches a log line, not even inside a traceback.
 """
@@ -23,7 +27,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, RootModel, ValidationError
 from sqlalchemy import Engine
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from verdikt.config import HearingMode, Settings
 from verdikt.hearing import HearingResult, HearingStarted
@@ -82,6 +86,68 @@ class SavedHearing(BaseModel):
     events: list[RunnerEvent]
     result: HearingResult | None
     storage_version: int
+
+
+# The states a saved row may hold: every end state, never running (B144).
+ENDED_STATES = tuple(state.value for state in RunState if state is not RunState.RUNNING)
+
+
+class HearingSummary(BaseModel):
+    """A saved hearing's summary, for the past hearings page: no events, no result.
+
+    The count is split in two, so the page never needs to know the column's "not given" key:
+    counts holds the verdicts only, not_given the rest. Both are None when there is no count
+    (a failed, crashed or stopped hearing).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    created_at: datetime  # UTC
+    ended_at: datetime  # UTC
+    state: RunState
+    mode: HearingMode
+    simulated: bool
+    total_cost_usd: float | None
+    cost_complete: bool | None
+    counts: dict[str, int] | None
+    not_given: int | None
+
+
+# The columns summaries reads, by name: never events or result (design D3 of past-hearings).
+_SUMMARY_COLUMNS = (
+    HearingRow.id,
+    HearingRow.created_at,
+    HearingRow.ended_at,
+    HearingRow.state,
+    HearingRow.mode,
+    HearingRow.simulated,
+    HearingRow.total_cost_usd,
+    HearingRow.cost_complete,
+    HearingRow.ruling_counts,
+)
+
+
+def _summary(row) -> HearingSummary:
+    """One listed row as a HearingSummary. Raises ValidationError for a row that breaks a rule."""
+    ruling_counts = row.ruling_counts
+    counts = None
+    not_given = None
+    if ruling_counts is not None:
+        counts = {k: v for k, v in ruling_counts.items() if k != NOT_GIVEN_KEY}
+        not_given = ruling_counts.get(NOT_GIVEN_KEY, 0)
+    return HearingSummary(
+        id=row.id,
+        created_at=_utc(row.created_at),
+        ended_at=_utc(row.ended_at),
+        state=row.state,
+        mode=row.mode,
+        simulated=row.simulated,
+        total_cost_usd=row.total_cost_usd,
+        cost_complete=row.cost_complete,
+        counts=counts,
+        not_given=not_given,
+    )
 
 
 def _prompt_version(ended: EndedHearing) -> str:
@@ -222,6 +288,45 @@ class HearingStore:
                 redact(_error_text(exc), self._raw_url),
             )
             raise StorageUnavailable(hearing_id) from None
+
+    def summaries(self, *, limit: int, offset: int) -> list[HearingSummary]:
+        """Saved hearings' summaries, newest start first (the id breaks ties), `limit` of them
+        after skipping `offset`.
+
+        Reads the named summary columns only, never the events or the result. Rows with an
+        unknown storage_version, or a state that is not an end state, are left out in SQL, so
+        a page stays full. A row whose summary fails validation (a hand-edited row) is skipped
+        with one log line naming its id. Any database error is logged once, the password
+        hidden, and raised as StorageUnavailable.
+        """
+        query = (
+            select(*_SUMMARY_COLUMNS)
+            .where(HearingRow.storage_version == STORAGE_VERSION)
+            .where(col(HearingRow.state).in_(ENDED_STATES))
+            .order_by(col(HearingRow.created_at).desc(), col(HearingRow.id).desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        try:
+            with Session(self._engine) as session:
+                found = session.exec(query).all()
+        except Exception as exc:
+            log.error(
+                "Saved hearings could not be listed: the database could not be read. %s",
+                redact(_error_text(exc), self._raw_url),
+            )
+            raise StorageUnavailable("list") from None
+        listed = []
+        for row in found:
+            try:
+                listed.append(_summary(row))
+            except ValidationError as exc:
+                log.error(
+                    "Saved hearing %s could not be listed, so it is left out. %s",
+                    row.id,
+                    redact(_error_text(exc), self._raw_url),
+                )
+        return listed
 
     def close(self) -> None:
         """Close the database connections. Safe to call more than once."""

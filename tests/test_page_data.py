@@ -225,3 +225,35 @@ def test_no_avatar_folder_is_committed():
 def test_the_export_url(data):
     assert data["export_url"] == "/hearings/abc123/export.json"
     assert data["words"]["export_link"] == LABELS.export_link
+
+
+# --- The past hearings page's words (#85) ------------------------------------------------------
+
+
+def test_every_end_state_has_a_word_and_crashed_is_one():
+    from verdikt.runner import RunState
+
+    words = asdict(LABELS)
+    for state in RunState:
+        if state is RunState.RUNNING:
+            assert f"run_state_{state.value}" not in words
+        else:
+            assert words[f"run_state_{state.value}"]
+    assert LABELS.run_state_crashed == "Crashed"
+
+
+def test_the_owners_texts_for_the_past_hearings_are_exact():
+    assert LABELS.past_unavailable_title == "Past hearings aren't available"
+    assert LABELS.past_unavailable_body == (
+        "The database isn't available at the moment, so past hearings can't be shown. "
+        "You can still start a new hearing."
+    )
+    assert LABELS.past_card_title == "Past hearings"
+    assert LABELS.past_card_home == (
+        "Open a hearing that already ran: read its arguments and rulings, or download it."
+    )
+    assert LABELS.past_card_hearing == "See this hearing next to the others that ran on this site."
+    assert LABELS.past_card_button == "Browse past hearings"
+    assert LABELS.past_out_of_range_title == "No hearings on this page"
+    assert LABELS.past_empty_title == "No saved hearings yet"
+    assert LABELS.past_no_count == "no count"

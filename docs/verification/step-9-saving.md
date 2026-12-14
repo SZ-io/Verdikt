@@ -1,12 +1,13 @@
 # Step 9: Saving hearings
 
 **What it delivered:** step 9 is four pull requests (#27): every hearing that ends is saved, so it
-can be reopened without running it again. So far, the B50 fix (#82): a checked answer
+can be reopened without running it again. First, the B50 fix (#82): a checked answer
 (`ParseResult`) refuses contradictory states before any hearing is saved, so a saved hearing can
 never load one. Then saving every ended hearing (#83): when `DATABASE_URL` is set, each hearing
 is saved once when it ends, in every end state. Then reopening and export (#84): a saved
 hearing reopens from its own link after a restart, and an ended hearing downloads as JSON.
-Next: the past hearings page (#85).
+Then the past hearings page (#85): `/hearings` lists the saved hearings, newest first, 20 a page,
+with a card to it on the home page and on an ended hearing's page.
 
 ## Planning
 The plan comes from a read-only survey on 9 Dec, after step 10 (PR #81) merged. It split step 9
@@ -20,6 +21,7 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 | [#86](https://github.com/SZ-io/Verdikt/pull/86) | [#82](https://github.com/SZ-io/Verdikt/issues/82) B50: a ParseResult refuses contradictory states | Step 9: Saving hearings | None (bug fix B50: the code now matches its design) |
 | [#87](https://github.com/SZ-io/Verdikt/pull/87) | [#83](https://github.com/SZ-io/Verdikt/issues/83) Save every ended hearing | Step 9: Saving hearings | `save-hearings` (new `storage` spec; `runner` delta) |
 | [#88](https://github.com/SZ-io/Verdikt/pull/88) | [#84](https://github.com/SZ-io/Verdikt/issues/84) Reopen a saved hearing, and export it as JSON | Step 9: Saving hearings | `reopen-hearings` (`stream`, `page`, `storage` and `runner` deltas) |
+| [#89](https://github.com/SZ-io/Verdikt/pull/89) | [#85](https://github.com/SZ-io/Verdikt/issues/85) Past hearings page | Step 9: Saving hearings | `past-hearings` (`storage` and `page` deltas) |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
@@ -27,6 +29,7 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 | #86 (B50 fix) | `fix/parse-result-states` | Merge: see PR #86 | See PR #86 |
 | #87 (saving) | `feat/save-hearings` | Merge: see PR #87 | See PR #87 |
 | #88 (reopen and export) | `feat/reopen-hearings` | Merge: see PR #88 | See PR #88 |
+| #89 (past hearings page) | `feat/past-hearings` | Merge: see PR #89 | See PR #89 |
 
 ## Checks at merge
 - B50 PR: 997 tests pass offline (988 on main before it), with `ruff check` and
@@ -260,4 +263,152 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
   docs/bug-report.md).
 - Known limit (design.md): a hearing dropped from memory while its save is still being written
   is briefly not found.
+- B141 and B142: open, deferred by owner. B126: open, fix at step 11.
+
+## Past hearings page (#85, PR #89)
+
+### Planning
+- A read-only survey on 13 Dec, then the OpenSpec change `past-hearings` (proposal, design
+  D1-D10, deltas for `storage` and `page`) with the owner's eleven decisions: its own page at
+  `GET /hearings` (no new script), a table that stacks into blocks on a phone, saved hearings
+  only, newest first with the id as tie-break, 20 a page, `page` checked before the store, the
+  list reading summary columns only, the count in the hearing page's exact words (tested in
+  Python and Node), "simulated" from the row's own flag, a reusable entry card on the home page
+  (never asking the store) and on an ended hearing's page, and a manual Postgres check. Built in
+  two halves with a stop and report between them.
+- The owner's changes at the stop: storage off and error share one message ("Past hearings
+  aren't available", 200, the store never asked; `/healthz` still tells them apart), and "option
+  3" for the way back: a quiet brass "← Back to the case" link above the title and an outline
+  "← Back to the case" button left of "Newer" and "Older", on every state of the page (the
+  404, 500 and 503 message pages keep their solid button). Both are in design.md (D5, D8) and
+  the page spec.
+
+### Checks at merge
+- 1288 tests pass offline (1184 on main before); `ruff check` and `ruff format --check` clean;
+  128 Node tests pass (126 before). CI at merge: see PR #89. `PROMPT_VERSION` is unchanged (no
+  prompt text changed).
+- The list's SQL: a test records every statement the store sends and checks that the list never
+  names `hearings.events` or `hearings.result`; another overwrites both columns with text that
+  isn't JSON, and the list still works. The route's tests spy on `summaries` and prove a bad
+  `page`, storage off or error, and the home page never ask the store.
+- Postgres in Docker, on the build machine, 14 Dec 2026 at about 13:56 UTC (task 6.1): one
+  throwaway container, `verdikt-pg-check`, from the `postgres:17` image already on the machine
+  (`sha256:97fb53376be3...`, the same image as #84's check), published on 127.0.0.1:5433, with a
+  random password generated in the shell and never written to a file. A scratch script (outside
+  the repo) opened the store with `open_store` and saved 27 hearings (25 a minute apart, every
+  fifth one stopped, plus two with the same start time and the ids `000…0` and `fff…f`), then
+  called `summaries` three times. Commands, with placeholders:
+
+  ```
+  docker run -d --name verdikt-pg-check -e POSTGRES_PASSWORD=<throwaway> -e POSTGRES_DB=verdikt -p 127.0.0.1:5433:5432 postgres:17
+  DATABASE_URL=postgresql://postgres:<throwaway>@127.0.0.1:5433/verdikt uv run python <scratch>/pg_check.py
+  DATABASE_URL=… uv run uvicorn verdikt.main:app --port 8781
+  curl localhost:8781/hearings   (then ?page=2, ?page=3, ?page=abc)
+  docker rm -fv verdikt-pg-check
+  ```
+
+  Results: storage `on`. `summaries(limit=21, offset=0)` gave 21 rows and `offset=20` gave 7,
+  both in exactly the expected newest-first order; `offset=40` (past the end) gave 0 rows. The
+  tie went to the larger id first (`fff…f` before `000…0`). Times came back in UTC; stopped rows
+  had no count. All three SELECTs named only the summary columns (none read `events` or
+  `result`): `SELECT hearings.id, hearings.created_at, hearings.ended_at, hearings.state,
+  hearings.mode, hearings.simulated, hearings.total_cost_usd, hearings.cost_complete,
+  hearings.ruling_counts FROM hearings WHERE hearings.storage_version = … AND hearings.state IN
+  (…) ORDER BY hearings.created_at DESC, hearings.id DESC LIMIT … OFFSET …`. Through the app:
+  `/healthz` gave `{"status":"ok","storage":"on"}`; `/hearings` gave 200 with 20 rows and "Older"
+  only, `?page=2` 200 with 7 rows and "Newer" only, `?page=3` and `?page=abc` 200 with "No
+  hearings on this page". Neither output held the password. The container and its anonymous
+  volume were removed (`docker rm -fv`); the image and every other container were left alone.
+- Screenshots by the builder, headless Chrome, dark theme (desktop 1280 px; phone 375 px through
+  an iframe, cropped). Kept on the build machine in `~/verdikt-scratch/past-hearings/`, not in
+  the repo. A SQLite file seeded with 23 hearings of every end state, both cost forms and
+  "(partial)".
+  - `list-desktop.png`: page 1, the quiet brass "← Back to the case" link above "Past hearings",
+    the intro, the table (Started (UTC), Mode, State, Count of rulings (not the court's
+    verdict), Cost, Open) with 20 rows, then the outline "← Back to the case" button left and
+    "Older" right.
+  - `list-phone.png`: the same at 375 px: each row a block (time and state, then mode · count ·
+    cost, then Open), nothing off the side.
+  - `list-bottom-phone.png`: the end of page 1 at 375 px: "← Back to the case" and "Older" on one
+    row.
+  - `list-middle-bottom-desktop.png` and `list-middle-bottom-phone.png`: page 2 of 46 seeded
+    hearings: "Newer" and "Older" together; on the phone "← Back to the case" wraps under them.
+  - `list-page2-desktop.png` / `-phone.png`: the last page of 23: three rows, "Newer" only.
+  - `focus-back-link-desktop.png`: the top link after one Tab: underlined, with the brass focus
+    ring.
+  - `out-of-range-desktop.png` / `-phone.png`: `?page=9`: "No hearings on this page", with the
+    way back and "Go to the first page".
+  - `unavailable-desktop.png` / `-phone.png`: storage off: "Past hearings aren't available", its
+    text and both ways back, no list.
+  - `empty-desktop.png` / `-phone.png`: an empty database: "No saved hearings yet".
+  - `unavailable-503-desktop.png` / `-phone.png` (taken in the first half; that page is unchanged
+    since): the list can't be read: the 503 message page with its solid "Back to the case"
+    button.
+  - `home-bottom-desktop.png` and `home-bottom-phone.png`: the home page under the start form: the
+    "Past hearings" card with its line and the outline "Browse past hearings" button; "Start the
+    hearing" is still the only solid button.
+  - `hearing-ended-bottom-desktop.png` and `hearing-ended-bottom-phone.png`: a finished demo
+    hearing: the count, the totals, "Download this hearing (JSON)" and under it the "Past
+    hearings" card ("See this hearing next to the others that ran on this site.").
+- Safari check: done by the owner on 2026-12-14 at about 16:20 (UTC+2), locally on
+  `feat/past-hearings`, first with saving on (a SQLite file in `~/verdikt-scratch/pr89-safari/`),
+  then without `DATABASE_URL`. All of what follows is **the owner's report**; there is no
+  screenshot. The owner saw:
+  - the "Past hearings" card under the start form on the home page;
+  - the card under the download link after a hearing ended;
+  - the list newest first, with the brass "← Back to the case" link on top and the outline
+    "← Back to the case" button at the bottom;
+  - "Open" reopening a hearing;
+  - the list stacking into blocks at 375 px in Responsive Design Mode;
+  - "Past hearings aren't available" with no database.
+
+### Live check of PR #88 (#84), on the live site
+Done by the owner on 2026-12-13 at about 10:15 (UTC+2), in their Safari, on the live site.
+Which part rests on what:
+- **The owner's screenshot** shows the not-found text: `/hearings/00000000000000000000000000000000`
+  gave "Hearing not found" with the text saying hearings are kept in memory only (the live site
+  runs with storage off).
+- **The owner's report** (no screenshot): demo hearing `0088b93a129948a68362393d70106b51` ran to
+  "Finished", and the "Download this hearing (JSON)" link appeared.
+- **The downloaded file** (kept by the owner, not in the repo) shows the export:
+  `verdikt-hearing-0088b93a129948a68362393d70106b51.json` with exactly the keys `id`, `state`,
+  `created_at`, `ended_at`, `events` and `result`; state `finished`; created
+  2026-12-13T08:15:06Z, ended 08:15:20Z.
+
+### What changed
+- `storage/store.py`: `HearingSummary` and `HearingStore.summaries(limit, offset)`: named summary
+  columns only, newest first with the id as tie-break, rows of another `storage_version` or a
+  state that isn't an ending skipped, `StorageUnavailable` on a database error (password hidden).
+- New `page/past.py`: `parse_page`, `build_past_data`, the row text (`count_text`, `money` with
+  an exact half rounded up as JavaScript does, `cost_text`, `started_text`) and the four kinds of
+  page; it takes the summaries through a protocol and never imports `storage/`.
+- `main.py`: `GET /hearings` (page checked first; off and error share one message; 503 with
+  `Retry-After: 30` when the list can't be read).
+- `labels.py`: the page's words, the four end states ("crashed" was missing), the card's words,
+  the arrow. Templates: `hearings.html`, `partials/entry_card.html`; `index.html` and
+  `hearing.html` include the card (on the hearing page inside the block shown after the end).
+  `tokens.css`: `--measure-list`; `page.css`: the table, its phone layout, the way back, the card.
+- Tests: new `tests/test_past_hearings.py`, `tests/data/count-wording.json` and
+  `tests/js/hearing/wording.test.js`; additions to `test_storage.py`, `test_start_form.py`,
+  `test_hearing_page.py`, `test_page_data.py`, `test_architecture.py`, `test_packages.py` and
+  `test_stream.py` (its test request now carries a query string); the page-data fixtures.
+- Docs: architecture.md (§1, §4, §6, §7, §8); how-it-works.md (the new "Finding a past hearing"
+  section, and four "not built yet" lines removed); README; CLAUDE.md's layout; intent.md; the
+  roadmap; a dated note in ADR 0011; issue #85's wording; B146 in docs/bug-report.md.
+
+### Review
+- Independent review of PR #89: READY TO MERGE, no findings. B146 confirmed fixed (moved to
+  "Fixed" in docs/bug-report.md).
+- Not filed by the reviewer, one line each:
+  - On a phone, a row's cost or count can wrap onto a line starting with "·" (deferred to the
+    look refresh).
+  - "Go to the first page" sits above the back button on a phone (intended).
+  - Light mode shows the dark design (by design).
+  - Repeated `/hearings` requests are not limited (step 11's limits).
+- Result: ready to merge; the owner's Safari check passed.
+
+### Open items carried forward
+- B146 (a stale test count in how-it-works, and a stale CSS comment): found and fixed in this
+  PR, confirmed by the review.
+- The phone rows' "·" wrap: not filed, deferred to the look refresh.
 - B141 and B142: open, deferred by owner. B126: open, fix at step 11.

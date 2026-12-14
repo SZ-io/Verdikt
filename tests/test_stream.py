@@ -63,7 +63,9 @@ class Request:
     """
 
     def __init__(self, method: str, path: str, *, json_body=None, headers=None):
-        self.method, self.path = method, path
+        # A query (the past hearings page's ?page=N, #85) goes in its own scope field.
+        self.method = method
+        self.path, _, self.query = path.partition("?")
         self.body = b"" if json_body is None else json.dumps(json_body).encode()
         self.request_headers = [(b"host", b"test")]
         if json_body is not None:
@@ -84,7 +86,7 @@ class Request:
             "scheme": "http",
             "path": self.path,
             "raw_path": self.path.encode(),
-            "query_string": b"",
+            "query_string": self.query.encode(),
             "root_path": "",
             "headers": self.request_headers,
             "client": ("127.0.0.1", 50000),

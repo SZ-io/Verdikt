@@ -1,0 +1,17 @@
+{
+  "about": "The count and money wording shared by the hearing page (view.js) and the past hearings page (verdikt.page.past). tests/test_past_hearings.py and tests/js/hearing/wording.test.js both check against this file, so the two can never drift apart (#85).",
+  "verdicts": ["JUSTIFIED", "NOT JUSTIFIED"],
+  "counts": [
+    {"counts": {"JUSTIFIED": 2, "NOT JUSTIFIED": 1}, "not_given": 0, "text": "2 justified, 1 not justified, 0 not given"},
+    {"counts": {"JUSTIFIED": 0, "NOT JUSTIFIED": 0}, "not_given": 3, "text": "0 justified, 0 not justified, 3 not given"},
+    {"counts": {"JUSTIFIED": 3, "NOT JUSTIFIED": 0}, "not_given": 0, "text": "3 justified, 0 not justified, 0 not given"},
+    {"counts": {"JUSTIFIED": 1, "NOT JUSTIFIED": 1}, "not_given": 1, "text": "1 justified, 1 not justified, 1 not given"}
+  ],
+  "money": [
+    {"usd": 0, "text": "$0.00"},
+    {"usd": 0.0042, "text": "$0.0042"},
+    {"usd": 0.0123, "text": "$0.01"},
+    {"usd": 0.125, "text": "$0.13"},
+    {"usd": 1.5, "text": "$1.50"}
+  ]
+}
