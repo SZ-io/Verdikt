@@ -112,12 +112,14 @@ src/verdikt/
     data.py        build_page_data: the cast, headings, count label, words, demo flag, events and export URLs; the message pages' data (not found, by storage state)
     start.py       build_start_data: the home page's start form (modes, default mode, start URL, words)
     past.py        build_past_data: the past hearings page (the page number check, each row's text, the paging links)
-    avatars.py     a speaker's avatar file (SVG before PNG) or the initials shown instead
+    speakers.py    build_speakers: the one speaker list the hearing page, the home page's portrait row and the Characters page share
+    characters.py  build_characters_data: the Characters page's groups (each seat, then the judges), each speaker with its description
+    avatars.py     a speaker's avatar file (SVG, then PNG, then the committed JPEGs) or the initials shown instead
     static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
-  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page and of a hearing's page
-  static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens)
+  templates/     Jinja2: base.html (the one base layout), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits)
+  static/        tokens.css (every color, font family, font size, spacing and radius), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js       the starting state, from the page data            (pure)
       handlers.js    the event-type -> handler table                   (pure)

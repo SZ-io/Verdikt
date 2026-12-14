@@ -10,7 +10,8 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 
 > **In progress.** The live site shows the case file and a start form: choose a mode, press
 > "Start the hearing", and watch the hearing on its own live page, in demo mode (simulated
-> answers). See [Starting a hearing](docs/how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form)
+> answers). A card at the top leads to the Characters page, which introduces the seven
+> speakers. See [Starting a hearing](docs/how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form)
 > and [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page).
 > See also [what's built and what's next](#whats-built-and-whats-next).
 
@@ -118,7 +119,7 @@ on the live site takes about 14 seconds.
 | 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
 | 9 | Saving hearings | Done (the B50 fix, #82; saving every ended hearing, #83; reopening and export, #84; the past hearings page, #85) |
-| — | UI polish | In progress (the group-chat layout for the hearing page, #90) |
+| — | UI polish | In progress (the group-chat layout for the hearing page, #90, done; the Characters page, #93) |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |

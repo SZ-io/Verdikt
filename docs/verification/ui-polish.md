@@ -8,6 +8,7 @@ Each piece has its own section below.
 | PR | Issue | Branch | Merge commit | Date |
 |---|---|---|---|---|
 | [#92](https://github.com/SZ-io/Verdikt/pull/92) (group-chat layout) | [#90](https://github.com/SZ-io/Verdikt/issues/90) | `group-chat-layout` | Merge: see PR #92 | See PR #92 |
+| [#94](https://github.com/SZ-io/Verdikt/pull/94) (Characters page) | [#93](https://github.com/SZ-io/Verdikt/issues/93) | `characters-page` | Merge: see PR #94 | See PR #94 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -204,6 +205,131 @@ All of it is scoped to `.chat`, so the judges' cards don't change:
 - The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`)
   still shows the layout before #90. It is not refreshed here, because this PR keeps
   screenshots out of the repo. Refresh it in a later PR, or in this one if the owner asks.
+
+## Characters page (#93, PR #94)
+
+**What it delivers:** a Characters page at `/characters` with the seven speakers in three groups
+(Defense, Prosecution, Judges), each card a square picture on top, the name, the role line and a
+short public description; a Characters card at the top of the home page with a row of seven
+round portraits; and the seven pictures, which are also the avatars on the hearing page. The
+prompts are byte for byte unchanged.
+
+### Planning
+- OpenSpec change `characters-page` (proposal, design D1-D6, `case` and `page` spec deltas,
+  tasks), issue #93 under umbrella #91. Built in two halves with a stop and report between them.
+  Half A: the descriptions, CLAUDE.md's one exception, the pictures and their tests. Half B: the
+  shared speaker list, the page, the home card, CSS, tests, browser checks, docs, this record.
+- The owner's decisions in the proposal: new description texts (not Background or Main focus),
+  written into `case.py` as the one field not copied from the pack, never sent to a model; the
+  card at the top of the home page, above the case header, in the quiet style; the pictures as
+  512 px JPEGs with no metadata.
+- The approved descriptions (task 1.1), as in `case.py` and design D2:
+
+  | key | description |
+  |---|---|
+  | jon_snow | A commander shaped by the Night’s Watch and the wars in the North, with his own claim to the throne that he said many times he did not want to use. He loved Daenerys and had sworn loyalty to her, and after the fall of King’s Landing he stabbed her to death in the throne room. |
+  | tyrion_lannister | An experienced political adviser who once believed Daenerys could rule justly and tried many times to hold back her use of force. After King’s Landing fell, he warned Jon that she was a danger to others. |
+  | daenerys_targaryen | A claimant to the Iron Throne who freed enslaved peoples and fought the Army of the Dead at great cost. She commanded Drogon, the Unsullied and the Dothraki, and kept attacking King’s Landing after its bells rang to signal surrender. |
+  | grey_worm | Commander of the Unsullied, freed from slavery by Daenerys and fiercely loyal to her. He carried out her last orders, and after the killing he arrested Jon and demanded justice. |
+  | judge_a | This profile looks at the general rule Jon followed, whether every person involved was respected, and whether one person may kill on his own authority within a just, lawful public order. |
+  | judge_b | This profile compares what was likely to happen to people if Jon killed her and if he did not, as things looked at that moment. It is wary of simple head-counting, which can be used to excuse tyranny. |
+  | judge_c | This profile asks whether Jon or Daenerys kept a shared political life where many voices count, or replaced it with violence by one hand. It holds each person responsible for what they did and for what they made possible. |
+
+- Screenshots and scripts stay outside the repo, in `~/verdikt-scratch/characters-page/`, as
+  in #90.
+
+### Checks at merge
+- 1372 tests pass offline: 1309 on main, 1334 after Half A (both counted on a `git archive`
+  copy of that commit, run against its own `src`); `ruff check` and `ruff format --check`
+  clean; 135 Node tests pass (135 before: no script changed). CI at merge: see PR #94.
+- `PROMPT_VERSION` is unchanged (`v6`): `git diff main -- src/verdikt/prompts` is empty, and
+  `test_prompt_text_changes_need_a_new_version` passes unchanged, so every rendered prompt's
+  SHA-256 is what it was. A new test renders every advocate, judge and repair message and finds
+  no description in any of them.
+- **The Past hearings card is unchanged** (task 5.2). Before any template edit the home page's
+  HTML was saved (`home-before.html`, from the app with the Half B data commit's templates still
+  as on main), and after the card went in again (`home-after.html`). The card's `<section>`,
+  cut from the Past hearings title in both, compares identical. `test_the_start_button_is_the_only_solid_button_on_the_home_page`
+  passes unchanged; `test_the_home_page_has_the_past_hearings_card_after_the_form` now cuts from
+  the Past hearings card's own title, because the first entry card on the page is now the
+  Characters card.
+- **The pictures' metadata** (task 2.1, done in Half A and re-checked here): the scratch segment
+  reader (`segments.py`) lists, for each of the seven committed files, only `E0` (JFIF), `C0`,
+  `C4`, `DB` and `DD` before start-of-scan: no APP1 (EXIF/XMP), APP11 (JUMBF/C2PA), APP13
+  (IPTC) or COM. `test_a_committed_picture_is_512_square_with_no_metadata` checks the same for
+  each file in CI, with a bad-sample test. Sizes: jon_snow 67 KB, tyrion_lannister 59 KB,
+  daenerys_targaryen 64 KB, grey_worm 65 KB, judge_a 51 KB, judge_b 58 KB, judge_c 54 KB
+  (418 KB in all). The originals in `~/Downloads/avatars/` were only read.
+
+### Browser checks (headless Chrome, 14 Dec 2026)
+By a scratch script (`shoot.mjs`, the DevTools protocol) on a local demo server: 1280 px, and
+375 px through the iframe method in [step 10](step-10-hearing-page.md) (a 375 px iframe in a
+501 px window, then a `sips` center crop; `sips -g pixelWidth` says 375). Dark scheme. Each run
+also measured `scrollWidth`, the grid, the pictures, the focus after one Tab, and every
+element's box with the pictures loaded and with them blocked.
+
+- **(a) The home page, 1280 and 375 px:** the Characters card is first, above "Case
+  TRB-JS-001"; the row is the four advocates, the divider, the three judges, in order. At 375 px
+  the row wraps a group at a time: the advocates and the divider on the first line, the three
+  judges on the second. `scrollWidth` 1280 = 1280 and 375 = 375. One Tab focuses "Meet the
+  characters", with the brass focus ring (`:focus-visible`, solid). The start button is the only
+  solid button. The first run showed two faults, fixed in this PR: B153 (the card nearly
+  touching the case number) and B154 (the judges split across two lines at 375 px).
+- **(b) `/characters` at 1280 px:** the content is 960 px wide (`--measure-list`, 60rem, with
+  the page padding), three columns of 299 px (about 18.7rem), the three judges in one row, each
+  picture a 265 px square above the name. The text is easy to read and nothing looked tight, so
+  no new width token was added. One Tab focuses "← Back to the case", with the focus ring.
+- **(c) `/characters` at 375 px:** one column (every card at x = 16), each picture a 309 px
+  square above its name; `scrollWidth` 375 = 375; the back link takes the first Tab with the
+  ring.
+- **No layout jumps:** on both pages and both widths, every element's box is the same with the
+  pictures loaded and with them blocked (the portraits have a token size, the pictures
+  `aspect-ratio: 1`).
+- **(d) A demo hearing:** at the Half A stop, a 1280 px screenshot showed the pictures as the
+  bubbles' and the judges' avatars (`half-a-hearing-1280.png`); `test_the_hearing_page_shows_every_committed_picture`
+  checks the URLs. Not re-shot at 375 px in Half B.
+- Screenshots, in `~/verdikt-scratch/characters-page/`: `home-1280.png`, `home-1280-focus.png`,
+  `home-375.png`, `home-375-focus.png`, `characters-1280.png`, `characters-1280-focus.png`,
+  `characters-375.png`, `characters-375-focus.png`; the numbers in the `.json` file of the same
+  name.
+
+### What changed
+- `case.py`: a `description` on every advocate and judge (Half A). `test_case.py` exempts that
+  one field by name and checks the texts (Half A).
+- `static/avatars/`: the seven `<key>.jpg` pictures; `page/avatars.py` takes `.jpg` after
+  `.svg` and `.png` (Half A).
+- `page/speakers.py` (new): `build_speakers`, today's `_speakers` moved out of `page/data.py`, so
+  the hearing page, the home row and the Characters page share one list. `page/characters.py`
+  (new): `build_characters_data`, the groups with each speaker's description. Both re-exported
+  from `page/__init__.py`.
+- `main.py`: `GET /characters`; the home page's context gets `speakers` and the seat values.
+- `labels.py`: `characters_title`, `characters_card_title`, `characters_card_text`,
+  `characters_card_button`. The fixtures are regenerated: the only diff is the four words.
+- Templates: new `characters.html`, `partials/character_card.html`, `partials/portrait_row.html`;
+  `entry_card.html` includes the row only when a card passes `portraits`; `index.html` puts the
+  Characters card first.
+- `tokens.css`: `--portrait-size`. `page.css`: `.side-defense` sets `--accent`; the top card's
+  margins (B153); the portrait row and its groups (B154); the Characters page's width, grid,
+  cards and square picture; one column in the 760 px query.
+- Tests: `tests/test_characters_page.py` (new: one test per scenario, the same speakers on every
+  page, the layout CSS with bad samples); `tests/test_start_form.py` (the card first, its words
+  and link, the row's order, groups and divider, decorative, initials, no speakers in the start
+  data, the row's CSS with bad samples); `tests/test_page_data.py` (the six fields, the shared
+  list, the groups, a judge, initials, the words).
+- Docs: how-it-works.md ("Meeting the speakers"), architecture.md §2 and §8, design/hearing-page.md
+  (the avatar file types), CLAUDE.md's layout, the roadmap, the README, and B153 and B154 in
+  docs/bug-report.md.
+
+### Review
+- Independent review: to be run in a separate fresh session.
+- Owner's Safari check (home page, `/characters` and a hearing, desktop and phone width): to do.
+
+## PR #92 live check
+
+PR #92 live check (owner's report, 14 Dec 2026, live site, Safari): "← Back to the case" at the
+top of a hearing, the avatars outside the bubbles with their tails, the right lane lower, and
+the phone view (iPhone SE) are all OK. "typing" was not seen: in demo mode it only flashes, as
+expected. No pictures yet, as expected (they come with this PR).
 
 ## PR #89 live check
 

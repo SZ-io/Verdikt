@@ -752,3 +752,13 @@ Bugs we found and how we fixed them.
   Problem: the model line (`data-field="model"`, src/verdikt/templates/partials/speaker_card.html:15) starts as "Model: not chosen yet" and gets the id from `hearing_started`. With the avatar outside the bubble, the bubble's inside at 375 px is 227 px (293 px on main), so an id longer than about 30 characters wraps: measured in headless Chrome in a 375 px iframe, "Model: meta-llama/llama-3.3-70b-instruct" and "Model: google/gemini-2.5-flash-preview-09-2025" take two lines (20.8 to 41.6 px), "anthropic/claude-sonnet-4.5" and "deepseek/deepseek-chat" one. Each such advocate card then grows one line and every card below it moves, on the same first event as B148's shift. B148's planned fix (reserving the chips' height) does not cover it. Depends on the configured model ids; demo ids are short. Low (one jump at the start, on a phone).
   Fix: on a phone keep two lines for a bubble's model line from the start (as B150 does for the usage line), or let a long id break inside one line; a browser check with a long id.
   Deferred by owner: only long real model ids wrap (step 13); fix together with B148 in the look refresh PR.
+- [ ] **B153. The Characters card sat almost against the case number below it, with extra space above it.**
+  Found: build of the PR for #93 (browser checks, home page at 1280 and 375 px). Fix at: the PR for #93.
+  Problem: `.entry-card` has `margin-top: var(--space-6)` and no bottom margin, which suits a card under the start form. As the home page's first part, the Characters card got 32 px above it on top of the page's own padding, and about 10 px between its bottom edge and "Case TRB-JS-001", so the card and the case header looked joined. Low (look only).
+  Fix: `.page > .entry-card:first-child { margin-top: 0; margin-bottom: var(--space-6); }`, so the Past hearings card's rule and HTML stay as they were; checked again in the screenshots.
+  Fixed: the PR for #93.
+- [ ] **B154. At 375 px the portrait row split the three judges across two lines.**
+  Found: build of the PR for #93 (browser checks, home page at 375 px). Fix at: the PR for #93.
+  Problem: the row is about 353 px wide and the card's inside about 293 px, so it wraps (as the spec wants), but item by item: Judge A stayed on the first line after the divider and Judges B and C went to the second. Low (look only).
+  Fix: the advocates and the judges are each one `.portrait-group` (flex, wrapping) inside the row, with the divider between them, so the judges move down together; a test that the row has two groups and the three judges are in the one after the divider. Checked again at 375 px: the advocates and the divider on the first line, the three judges on the second.
+  Fixed: the PR for #93.

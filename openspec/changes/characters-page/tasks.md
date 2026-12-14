@@ -71,7 +71,7 @@ Wait for the owner's go-ahead.
 
 ## 3. The shared speaker list
 
-- [ ] 3.1 `page/speakers.py:build_speakers` (today's `_speakers`, moved), re-exported from `page/__init__.py`. `build_page_data` uses it. Verify:
+- [x] 3.1 `page/speakers.py:build_speakers` (today's `_speakers`, moved), re-exported from `page/__init__.py`. `build_page_data` uses it. Verify:
   - the existing `test_page_data.py` tests pass unchanged;
   - fixtures regenerated with no diff;
   - a new test that each hearing-page speaker has exactly the six current fields;
@@ -79,10 +79,10 @@ Wait for the owner's go-ahead.
 
 ## 4. The Characters page
 
-- [ ] 4.1 `labels.py`: `characters_title`, `characters_card_title`, `characters_card_text`, `characters_card_button` (design D5, D6). `page/characters.py:build_characters_data` (design D4). Regenerate the fixtures. Verify:
+- [x] 4.1 `labels.py`: `characters_title`, `characters_card_title`, `characters_card_text`, `characters_card_button` (design D5, D6). `page/characters.py:build_characters_data` (design D4). Regenerate the fixtures. Verify:
   - a `test_page_data.py` test of the groups (order, the seat words, two, two and three speakers, the descriptions from the case, a judge's role line);
   - `git diff tests/data` shows only the new words.
-- [ ] 4.2 `templates/characters.html` and `partials/character_card.html`, and the route `GET /characters` in `main.py`. Verify with a new `tests/test_characters_page.py`, one test per scenario of "A Characters page lists the seven speakers", "The Characters page links back to the case at the top" and "The Characters page follows the page rules":
+- [x] 4.2 `templates/characters.html` and `partials/character_card.html`, and the route `GET /characters` in `main.py`. Verify with a new `tests/test_characters_page.py`, one test per scenario of "A Characters page lists the seven speakers", "The Characters page links back to the case at the top" and "The Characters page follows the page rules":
   - 200, the groups and cards in order;
   - the judge's card;
   - `aria-hidden` picture and `alt=""`;
@@ -92,30 +92,30 @@ Wait for the owner's go-ahead.
   - a failing store is never called.
 
   The name and id scan covers the new templates automatically.
-- [ ] 4.3 CSS (design D6): the `page-characters` width, the three-column `.character-grid`, one column in the 760 px query, the square picture, tokens for every new length. Verify:
+- [x] 4.3 CSS (design D6): the `page-characters` width, the three-column `.character-grid`, one column in the 760 px query, the square picture, tokens for every new length. Verify:
   - a CSS test with a bad sample: the grid has three columns outside any query and one inside the phone query, and the width uses a token;
   - `test_page_style.py` checks pass (no literal lengths or colors, the declared pairs; add pairs only if a new background appears).
 
 ## 5. The Characters card on the home page
 
-- [ ] 5.1 Before any edit, save the home page's HTML into `~/verdikt-scratch/characters-page/home-before.html`. Verify: the file exists.
-- [ ] 5.2 `entry_card.html`: the optional portrait row (design D5). `partials/portrait_row.html`. `index.html`: the Characters card first, with `speakers` from the shared list in `main.py`'s home context. Verify:
+- [x] 5.1 Before any edit, save the home page's HTML into `~/verdikt-scratch/characters-page/home-before.html`. Verify: the file exists.
+- [x] 5.2 `entry_card.html`: the optional portrait row (design D5). `partials/portrait_row.html`. `index.html`: the Characters card first, with `speakers` from the shared list in `main.py`'s home context. Verify:
   - the Past hearings card's markup, cut from `home-before.html` and from the new page, compares identical; the result is recorded;
   - new tests in `test_start_form.py`, one per scenario of "The home page has a Characters card at the top" and "The Characters card shows a row of portraits": the card before the case header, its link and words, the row's order and its one divider, `aria-hidden`, `alt=""`, initials with an empty folder;
   - `test_the_start_button_is_the_only_solid_button_on_the_home_page` passes unchanged;
   - `test_the_home_page_has_the_past_hearings_card_after_the_form` is updated only to slice from the Past hearings card's title, and says why.
-- [ ] 5.3 CSS: `.portrait-row` (wraps), `.portrait` (round, token size), `.portrait-divider`, using the side-color tokens and `--color-avatar-ink`. Verify: a CSS test that the row wraps (`flex-wrap: wrap`) and uses tokens, with a bad sample; the style checks pass.
+- [x] 5.3 CSS: `.portrait-row` (wraps), `.portrait` (round, token size), `.portrait-divider`, using the side-color tokens and `--color-avatar-ink`. Verify: a CSS test that the row wraps (`flex-wrap: wrap`) and uses tokens, with a bad sample; the style checks pass.
 
 ## 6. Browser checks and docs
 
-- [ ] 6.1 Headless Chrome, with screenshots and scripts in `~/verdikt-scratch/characters-page/` (the 375 px iframe method):
+- [x] 6.1 Headless Chrome, with screenshots and scripts in `~/verdikt-scratch/characters-page/` (the 375 px iframe method):
   - (a) the home page at 1280 and 375 px: the card on top, the row in order with its divider, the row wrapping at 375, no sideways scroll;
   - (b) `/characters` at 1280 px: the width limit, three columns, the judges in one row;
   - (c) `/characters` at 375 px: one column, picture on top, `scrollWidth` equals the window's width;
   - (d) a demo hearing at 1280 and 375 px: the pictures as the bubbles' and the judges' avatars.
 
   Verify: each result goes in the verification section.
-- [ ] 6.2 Docs:
+- [x] 6.2 Docs:
   - `docs/how-it-works.md`: the Characters page and the pictures, in plain language;
   - `docs/architecture.md` §8: `page/speakers.py`, `page/characters.py`, the new templates and the route, plus rows for the new tests;
   - CLAUDE.md Layout: the new files;
@@ -123,11 +123,11 @@ Wait for the owner's go-ahead.
   - `README.md`: the UI polish line, and the pages list if it has one.
 
   Verify: `grep -rn "characters\|#93" README.md CLAUDE.md docs` shows the new lines, and every file they name exists.
-- [ ] 6.3 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has one.
+- [x] 6.3 `docs/bug-report.md`: log any bug found in this PR, each with a "Fix at" step. Verify: every new entry has one.
 
 ## 7. Verification
 
-- [ ] 7.1 `docs/verification/ui-polish.md`: a PR row in the table ("Merge: see PR #<N>") and a new section "Characters page (#93, PR #<N>)". It holds:
+- [x] 7.1 `docs/verification/ui-polish.md`: a PR row in the table ("Merge: see PR #<N>") and a new section "Characters page (#93, PR #<N>)". It holds:
   - the planning (this change, the owner's decisions, the approved descriptions);
   - the checks at merge: pytest and Node counts before and after, ruff, CI, `PROMPT_VERSION` unchanged with the fingerprints;
   - what changed, file by file;
