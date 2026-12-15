@@ -710,12 +710,22 @@ demo server with no key, `DEMO_PACE_S` 0.05 to 0.15. Dark scheme.
   UI polish line, B159 and B160, this section.
 
 ### Review
-- **Independent review:** to do, in a separate fresh session.
-- **Owner's Safari check** (the movement, the speed, readability; tokens tuned if needed): to do.
+- **Independent review** (a separate fresh session, 15 Dec 2026): READY TO MERGE, no findings.
+  B159 and B160 confirmed. Not filed:
+  - The back-forward cache restore was not re-tested in a browser (the Node tests for
+    `toggle.js` cover it).
+  - The reviewer checked the layer sizes by calculation and did not step through the loop; the
+    builder sampled 15 moments of each layer's loop.
+- **Owner's Safari check** (owner's report, no screenshots): 15 Dec 2026, about 17:20 and 19:55
+  UTC+2, on the owner's Mac, a local demo run of this branch: the snow, the blizzard and the
+  pages look good. Phone size was checked only in simulated 375 px windows, not on a real
+  phone. The snow button in Safari will be confirmed on the live site after the merge.
 
 ## PR #98 live check
 
-**TO FILL: the owner's live check of PR #98, in the owner's words (not received yet).**
+PR #98 live check (owner's report, no screenshots, 15 Dec 2026 ~18:19 UTC+2, live site): it
+looks right, and it has no snow yet, as expected. The owner did not report each page
+separately.
 
 ## PR #96 live check
 

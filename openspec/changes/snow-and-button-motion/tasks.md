@@ -196,7 +196,7 @@ Rules for every task:
 
   The layers, the button and the scripts share `base.html`, `page.css` and `tokens.css`, so they went in one commit with their tests (each commit's chain runs on exactly what it holds); the tiles, the test helper and the docs are their own commits.
 - [x] 9.2 Push `snow-99` and open the PR "Snow and button motion (#99)", with a body that says "Closes #99" and links #91. Verify: CI test, docker and secrets are green, using `gh pr checks`.
-- [ ] 9.3 Report to the owner (under 60 lines) and stop. The owner checks the snow in Safari before the review.
+- [x] 9.3 Report to the owner (under 60 lines) and stop. The owner checks the snow in Safari before the review.
 
 ## Workflow follow-up
 
