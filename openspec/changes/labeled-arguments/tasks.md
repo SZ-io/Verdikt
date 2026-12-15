@@ -110,7 +110,7 @@
 
 ## 5. Browser check and screenshots
 
-- [ ] 5.1 Run the server in demo mode with a pace on port 8002 (stop only that server at the end). Take screenshots with headless Chrome into `~/verdikt-scratch/labeled-arguments/`, at 1280 px and at 375 px (the iframe method of `docs/verification/step-10-hearing-page.md`):
+- [x] 5.1 Run the server in demo mode with a pace on port 8002 (stop only that server at the end). Take screenshots with headless Chrome into `~/verdikt-scratch/labeled-arguments/`, at 1280 px and at 375 px (the iframe method of `docs/verification/step-10-hearing-page.md`):
   - `a-streaming-*.png`: while the text streams, the top line of an advocate's box and a judge's box is whole;
   - `b-one-done-*.png`: one advocate finished with labels while the others still speak;
   - `c-all-done-*.png`: every advocate finished, boxes closed;
@@ -119,25 +119,25 @@
   - `f-judges-*.png`: the judges' cards after the hearing ends.
   
   Verify, by looking at each: labels readable in both side colors with the snow on, a soft fade, no line cut through, no empty space under an opened list.
-- [ ] 5.2 Measure in Chrome, at 1280 and at 375 px, every card's position and size just before and just after each advocate's switch. Also check that the closed box does not scroll with the wheel or the keyboard, and that "Show less" brings back the closed height and the fade. Verify: 0 px of change for every card; the numbers are written down for task 6.2.
-- [ ] 5.3 Check a reload during a hearing and a saved hearing reopened from `/hearings` (storage on a SQLite file inside `~/verdikt-scratch/labeled-arguments/`): both show the same labels as live. Verify: screenshots of both match the live shots.
+- [x] 5.2 Measure in Chrome, at 1280 and at 375 px, every card's position and size just before and just after each advocate's switch. Also check that the closed box does not scroll with the wheel or the keyboard, and that "Show less" brings back the closed height and the fade. Verify: 0 px of change for every card; the numbers are written down for task 6.2.
+- [x] 5.3 Check a reload during a hearing and a saved hearing reopened from `/hearings` (storage on a SQLite file inside `~/verdikt-scratch/labeled-arguments/`): both show the same labels as live. Verify: screenshots of both match the live shots.
 
 ## 6. Docs for the PR
 
-- [ ] 6.1 `docs/bug-report.md`: add B161 under "Open":
+- [x] 6.1 `docs/bug-report.md`: add B161 under "Open":
   - **Problem:** when a hearing fails during the judges (`auth` or `credit`), the judges who already ruled keep their raw text, because `hearing_failed` never builds their sections (`handlers.js`).
   - Found: survey for UI polish item 5. Fix at: step 13.
   
   Log any bug found during the build in the same way. Verify: the B-numbers run on with no gap.
-- [ ] 6.2 `docs/verification/ui-polish.md`: a new section "Advocate arguments in labeled parts (#101, PR #M)". It gives:
+- [x] 6.2 `docs/verification/ui-polish.md`: a new section "Advocate arguments in labeled parts (#101, PR #M)". It gives:
   - the screenshots' paths;
   - the 0 px measurements;
   - the test counts;
   - "Merge: see PR #M".
   
   Also a "PR #100 live check" section: 15 Dec 2026, ~20:25 UTC+2, the owner's report, no screenshots; the snow looks good, the snow button works, and the choice stays when moving between pages. Verify: both sections are there, and the PR #100 check is above the PR #98 one, in the file's order.
-- [ ] 6.3 `docs/roadmap.md`: item 5 is in review, with its PR. README: refresh the screenshot only if it shows an advocate's text, and say so in the PR either way. Verify: no line in the README, `docs/` or `CLAUDE.md` still says that advocates keep their plain text, or that `argument_done` carries only `given` (`grep -rn` for both).
-- [ ] 6.4 Commit: "docs: labeled arguments, B161, PR #100 live check (#101)", after the check chain. Verify: the chain is green.
+- [x] 6.3 `docs/roadmap.md`: item 5 is in review, with its PR. README: refresh the screenshot only if it shows an advocate's text, and say so in the PR either way. Verify: no line in the README, `docs/` or `CLAUDE.md` still says that advocates keep their plain text, or that `argument_done` carries only `given` (`grep -rn` for both).
+- [x] 6.4 Commit: "docs: labeled arguments, B161, PR #100 live check (#101)", after the check chain. Verify: the chain is green.
 
 ## 7. Pull request
 
