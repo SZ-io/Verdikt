@@ -48,16 +48,16 @@
 
 ## 3. The page state and view
 
-- [ ] 3.1 `labels.py`: `section_strongest_point_against: str = "Strongest objection"`, with a comment saying it is a page-only word and the prompts keep the pack's heading. Regenerate `page-data.json` with the generator. Verify:
+- [x] 3.1 `labels.py`: `section_strongest_point_against: str = "Strongest objection"`, with a comment saying it is a page-only word and the prompts keep the pack's heading. Regenerate `page-data.json` with the generator. Verify:
   - `uv run pytest -q tests/test_page_data.py tests/test_event_fixtures.py` passes;
   - `test_headings_equal_the_output_formats` is unchanged and still passes.
-- [ ] 3.2 `static/js/hearing/handlers.js`:
+- [x] 3.2 `static/js/hearing/handlers.js`:
   - add the pure helper `sectionsFrom(headings, answer)` (design D2);
   - `hearing_finished` uses it for the judges, with no change in behavior;
   - `argument_done` with `given` and an `answer` sets `card.sections` from `headings.argument` and keeps `card.text`.
   
   `static/js/hearing/view.js:cardView`: label each section with `words["section_" + key]` when that word exists (design D3). `state.js` is unchanged. Verify: `node --test tests/js/hearing/` passes, apart from the expected new failures that task 3.3 rewrites.
-- [ ] 3.3 Node tests (`tests/js/hearing/`):
+- [x] 3.3 Node tests (`tests/js/hearing/`):
   - `handlers.test.js`:
     - the first advocate's switch while the others still speak;
     - five parts in the format's order, three points;
@@ -72,11 +72,11 @@
     - the judges' labels unchanged;
     - `showText` false and `showMore` true for a labeled advocate.
   - `reopen.test.js`: the reopened fixture gives the same advocate views as the live one, with parts.
-  - `wording.test.js`: the new word is used.
+  - The page word is checked in `view.test.js` and `tests/test_page_data.py` (`wording.test.js` holds only the shared count and money wording, so the word does not belong there).
   
   Verify: `node --test tests/js/` passes, and the replay tests ("all at once equals one by one", repeats and resumes) still pass on the new fixtures.
-- [ ] 3.4 `docs/design/hearing-page.md`: the `argument_done` row of the event-to-page contract, the fallback, and the page word. Verify: the row names the answer, and no line there says the advocates keep their text at the end.
-- [ ] 3.5 Commit: "page: a finished advocate's argument in labeled parts (#101)", after the check chain. Verify: the chain is green.
+- [x] 3.4 `docs/design/hearing-page.md`: the `argument_done` row of the event-to-page contract, the fallback, and the page word. Verify: the row names the answer, and no line there says the advocates keep their text at the end.
+- [x] 3.5 Commit: "page: a finished advocate's argument in labeled parts (#101)", after the check chain. Verify: the chain is green.
 
 ## 4. Template, render and styles
 

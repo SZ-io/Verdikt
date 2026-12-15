@@ -75,6 +75,7 @@
     "typing": "typing",
     "show_all": "Show all",
     "show_less": "Show less",
+    "section_strongest_point_against": "Strongest objection",
     "discarded_attempt": "Discarded attempt {attempt} (not used)",
     "verdict_pending": "The full ruling appears when the hearing ends.",
     "note_repair": "The answer could not be read. Asking the same model again.",

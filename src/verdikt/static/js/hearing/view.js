@@ -59,7 +59,9 @@ export function cardView(state, key) {
     reserveVerdict: card.judge && card.sections === null && !state.ended,
     text: card.text,
     showText: card.sections === null,
-    sections: card.sections,
+    // A page word (section_<key>, issue 101) replaces a heading where one exists: the advocates'
+    // "Strongest objection". Every other part keeps the format's heading.
+    sections: card.sections && card.sections.map((s) => ({ ...s, label: words[`section_${s.key}`] ?? s.label })),
     // The caret and "typing" (#90) never show together (B151): "typing" while the speaker's
     // current attempt has no text yet, then the caret alone once text comes.
     caret: live && card.text !== "",

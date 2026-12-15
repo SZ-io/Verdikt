@@ -29,6 +29,17 @@ function addUsage(card, usage) {
   card.usage.latency += usage.latency_s;
 }
 
+// A checked answer as the card's labeled parts, under the format's headings from the page data:
+// one part per heading, in order, a list as items. Shared by the advocates (argument_done, issue 101)
+// and the judges (hearing_finished). view.js puts in a page word where one replaces a heading.
+export function sectionsFrom(headings, answer) {
+  return headings.map((heading) =>
+    heading.is_list
+      ? { key: heading.key, label: heading.label, items: [...answer[heading.key]] }
+      : { key: heading.key, label: heading.label, text: answer[heading.key] },
+  );
+}
+
 function totalsFrom(result) {
   return {
     input: result.total_input_tokens,
@@ -126,6 +137,9 @@ export const HANDLERS = {
     if (!card) return;
     card.state = event.given ? "done" : "failed";
     if (!event.given) card.note = "failed";
+    // The labeled parts come only from here (issue 101): an event saved before the answer existed
+    // has none, and the card keeps its plain text. The text stays in the state either way.
+    if (event.given && event.answer) card.sections = sectionsFrom(state.page.headings.argument, event.answer);
     announce(state, event.given ? "argument_done" : "argument_failed", card);
   },
 
@@ -147,16 +161,13 @@ export const HANDLERS = {
   },
 
   hearing_finished(state, event) {
+    // The judges' full rulings. The advocates' parts came with their own argument_done.
     const headings = state.page.headings.ruling;
     for (const record of event.result.speakers) {
       const card = state.speakers[record.key];
       const answer = record.result && record.result.answer;
       if (!card || !card.judge || !answer) continue;
-      card.sections = headings.map((heading) =>
-        heading.is_list
-          ? { key: heading.key, label: heading.label, items: [...answer[heading.key]] }
-          : { key: heading.key, label: heading.label, text: answer[heading.key] },
-      );
+      card.sections = sectionsFrom(headings, answer);
       card.text = "";
     }
     state.totals = totalsFrom(event.result);

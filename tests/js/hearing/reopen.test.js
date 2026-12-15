@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { cardView } from "../../../src/verdikt/static/js/hearing/view.js";
 import { events, replay } from "./fixtures.js";
 
 test("a reopened hearing replays to the same page as the live hearing", () => {
@@ -14,4 +15,14 @@ test("a reopened hearing replays to the same page as the live hearing", () => {
   assert.ok(reopened.length > 0);
   assert.equal(reopened.at(-1).type, "hearing_finished");
   assert.deepEqual(replay(reopened), replay(live));
+});
+
+test("a reopened hearing shows the advocates' labeled parts as the live one does (#101)", () => {
+  const reopened = replay(events("reopened-finished-multi"));
+  const live = replay(events("finished-multi"));
+
+  for (const key of live.advocates) {
+    assert.ok(reopened.speakers[key].sections, key);
+    assert.deepEqual(cardView(reopened, key), cardView(live, key), key);
+  }
 });

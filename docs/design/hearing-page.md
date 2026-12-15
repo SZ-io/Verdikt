@@ -43,7 +43,10 @@ repair is asked for.
 - **Which model each speaker used,** including a switch to a spare (`model-f → model-h`).
 - **Each call's usage** (tokens in and out, cost, latency), on each card under the model line,
   and the hearing's total under the count. In demo mode it is marked "simulated".
-- **The arguments** and **the rulings** as they stream in. When the hearing finishes, each
+- **The arguments** and **the rulings** as they stream in. When an advocate finishes, its
+  streamed text is replaced by its argument in five labeled parts (#101): Position, Argument
+  (three numbered points), Strongest objection (the page's word for the prompt's "Strongest
+  point against you"), Doubt, Closing. When the hearing finishes, each
   judge's streamed text is replaced by the parsed sections, under the headings from
   `src/verdikt/outputs.py`: the verdict (`JUSTIFIED` or `NOT JUSTIFIED`), Main principle,
   Reasons, Strongest objection, Doubt. The three rulings sit side by side.
@@ -150,10 +153,10 @@ alike.
 | `attempt_failed` | Outcome `call_failed` or `unreadable`: that attempt's text is dropped (kept folded and struck through), the card shows "Retrying", and the failed call's `usage`, if any, is added to the usage line. Outcome `cancelled`: the text is dropped and the card shows "Stopped". |
 | `repair_requested` | Note on the card: the answer could not be read; asking the same model again (a repair). |
 | `substitution` | Note on the card: switched to a spare model; the model line shows `old_model → new_model`. |
-| `argument_done` | `given: true`: "Done", one short screen-reader announcement, the stepper count goes up. `given: false`: "Failed" (the hearing fails). |
+| `argument_done` | `given: true`: "Done", one short screen-reader announcement, the stepper count goes up. With an `answer` (#101), the streamed text is replaced at once by the five labeled parts, from `answer` under the headings of `outputs.py`, the strongest point against labeled with the page word "Strongest objection"; the parts stay when the hearing later fails or is stopped. Without one (a hearing saved before #101) the plain text stays. `given: false`: "Failed" (the hearing fails), with no parts. |
 | `ruling_done` | `verdict` set: the verdict at the top of the judge's card and "Done"; the streamed text stays until the hearing finishes. `verdict: null`: "Not given" (the hearing goes on). It carries only the verdict. |
 | `count` | The count band fills in from `count`: the plain count under `count.label`, "Count of rulings (not the court's verdict)". Never a merged verdict. |
-| `hearing_finished` | Each judge's streamed text is replaced by the parsed sections from `result` (each speaker's `result`, headings from `outputs.py`). The hearing's totals come from `result`. The stepper shows "Finished". |
+| `hearing_finished` | Each judge's streamed text is replaced by the parsed sections from `result` (each speaker's `result`, headings from `outputs.py`). The advocates' cards do not change: their parts came with their own `argument_done`. The hearing's totals come from `result`. The stepper shows "Finished". |
 | `hearing_failed` | A banner from `failure` (`reason`: `advocate_without_argument`, `auth` or `credit`; `speaker_key`). The speaker in `failure.speaker_key` (its `result` status `not_given`) shows "Failed": after `auth` or `credit` its last event was `attempt_failed`, so it would otherwise stay "Retrying". Speakers that `result` marks `cancelled` or `not_run` show "Stopped". No card is left "Speaking" or "Retrying". No count. |
 | `hearing_stopped` | The runner's own last event, for a hearing the engine did not end (`reason`: `crashed` or `shutdown`). A banner shows `message`; every card not yet done, failed or not given shows "Stopped". No count. |
 | any other type | Ignored. An event whose index the page has already applied is skipped, so a reconnect or replay never repeats text. |

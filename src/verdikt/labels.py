@@ -101,6 +101,11 @@ class Labels:
     typing: str = "typing"
     show_all: str = "Show all"
     show_less: str = "Show less"
+    # A finished argument's labeled parts (#101) use the format's headings (outputs.py), except
+    # where a page word section_<key> exists. This one is the page's own label for the part the
+    # prompt calls "Strongest point against you" (written for the advocate, not for a visitor).
+    # Page only: the prompts keep the case pack's heading, so PROMPT_VERSION does not change.
+    section_strongest_point_against: str = "Strongest objection"
     discarded_attempt: str = "Discarded attempt {attempt} (not used)"
     verdict_pending: str = "The full ruling appears when the hearing ends."
     note_repair: str = "The answer could not be read. Asking the same model again."
