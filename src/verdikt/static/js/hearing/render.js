@@ -50,10 +50,13 @@ function setupCard(element, words) {
   card.text.addEventListener("scroll", () => {
     if (!isFilteredOut(card)) card.following = atEnd(card.text);
   });
-  // "Show all" opens the box to its full height and back: presentation only.
+  // "Show all" opens the box to its full height and back: presentation only. It acts on the
+  // content that shows: an advocate's labeled parts (issue 101) once they replace the text, else
+  // the text box. A labeled card switches at the same event that first shows the button.
   card.more.setAttribute("aria-expanded", "false");
   card.more.addEventListener("click", () => {
-    const open = card.text.classList.toggle("is-open");
+    const shown = card.sections && !card.sections.hidden ? card.sections : card.text;
+    const open = shown.classList.toggle("is-open");
     card.more.setAttribute("aria-expanded", String(open));
     setText(card.more, open ? words.show_less : words.show_all);
   });

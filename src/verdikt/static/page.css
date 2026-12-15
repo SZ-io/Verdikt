@@ -630,6 +630,49 @@ p {
   padding-left: var(--space-5);
 }
 
+/* An advocate's finished argument in labeled parts (issue 101): the shared list above, with these
+   differences. .chat holds only the advocates' lanes, so the judges' rulings keep their look. The
+   list takes the text box's place at the text box's height, so nothing moves at the switch. Closed,
+   it does not scroll and fades out at the bottom, so no line is cut through its letters; "Show all"
+   opens it (.is-open) to the list's own height. Its hidden text area is display: none (the
+   .text-area rule below), so it adds no space under an opened list. */
+.chat .sections {
+  position: relative; /* the anchor of the fade */
+  gap: 0; /* a label sits right above its text: only the line height parts them */
+  height: var(--box-height);
+  padding: var(--space-1) 0;
+  overflow: hidden;
+}
+
+.chat .sections dt {
+  color: var(--accent);
+}
+
+/* Each part after the first: 12px, a hairline, 12px, then its label. */
+.chat .sections dt:not(:first-of-type) {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.chat .sections::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: var(--fade-height);
+  background: linear-gradient(transparent, var(--color-panel));
+  pointer-events: none;
+}
+
+.chat .sections.is-open {
+  height: auto;
+}
+
+.chat .sections.is-open::after {
+  display: none;
+}
+
 /* The streamed text: a fixed height that scrolls, so text arriving never moves the page */
 .text-box {
   height: var(--box-height);

@@ -80,14 +80,14 @@
 
 ## 4. Template, render and styles
 
-- [ ] 4.1 `templates/partials/speaker_card.html`: include `partials/ruling_sections.html` for every card, in its place, and update the partial's comment. `static/js/hearing/render.js`: "Show all" toggles `.is-open` on the sections list when it shows, and otherwise on the text box (design D7). Verify: `uv run pytest -q tests/test_hearing_page.py` passes. Each advocate's card has one hidden `<dl data-field="sections">` before its text area.
-- [ ] 4.2 `static/tokens.css`:
+- [x] 4.1 `templates/partials/speaker_card.html`: include `partials/ruling_sections.html` for every card, in its place, and update the partial's comment. `static/js/hearing/render.js`: "Show all" toggles `.is-open` on the sections list when it shows, and otherwise on the text box (design D7). Verify: `uv run pytest -q tests/test_hearing_page.py` passes. Each advocate's card has one hidden `<dl data-field="sections">` before its text area.
+- [x] 4.2 `static/tokens.css`:
   - `--box-height: calc(7 * var(--text-md) * var(--leading) + 2 * var(--space-1))`;
   - `--box-height-judge: calc(9 * var(--text-md) * var(--leading) + 2 * var(--space-1))`;
   - `--fade-height: 2.75rem`.
   
   `static/page.css`: the `.chat .sections` rules of design D5, which are the closed box, the side-colored labels, no gap between a label and its text, the 12 px + line + 12 px between parts, the fade and `.is-open`. They sit after the shared `.sections` rules; the judges' rules are unchanged. Verify: `uv run pytest -q tests/test_page_style.py tests/test_hearing_page.py` passes. The "no layout jumps", typing and filter checks stay green.
-- [ ] 4.3 pytest, each check with a bad sample it must catch:
+- [x] 4.3 pytest, each check with a bad sample it must catch:
   - **Box heights:** `--box-height` and `--box-height-judge` are 7 and 9 lines of `--text-md` × `--leading` plus twice `--space-1`.
   - **The closed list:** `.chat .sections` has `height: var(--box-height)`, `overflow: hidden` and the 4 px 0 padding.
   - **The fade:** `.chat .sections::after` is `--fade-height` tall at the bottom, from `transparent` to `var(--color-panel)`, with no pointer events.
@@ -98,7 +98,7 @@
   - **The template:** every card has the sections list, and the judges' list is still inside the judge's card.
   
   Verify: `uv run pytest -q` passes, and making `--color-prosecution` darker than 4.5:1 on storm's panel fails the contrast test (checked once by hand).
-- [ ] 4.4 `docs/architecture.md` §8:
+- [x] 4.4 `docs/architecture.md` §8:
   - the advocates' labeled parts;
   - the shared sections list;
   - "Show all" on the shown content;
@@ -106,7 +106,7 @@
   - the new rows in the rule table.
   
   `docs/how-it-works.md`: a short plain-language section ("When an advocate finishes, their argument is shown in labeled parts…"). Verify: both mention the fallback for hearings saved before this change.
-- [ ] 4.5 Commit: "page: labeled box, Show all and whole-line text boxes (#101)", after the check chain. Verify: the chain is green.
+- [x] 4.5 Commit: "page: labeled box, Show all and whole-line text boxes (#101)", after the check chain. Verify: the chain is green.
 
 ## 5. Browser check and screenshots
 
