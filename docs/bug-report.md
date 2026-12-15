@@ -724,6 +724,18 @@ Bugs we found and how we fixed them.
   Fix: give the root box the window's height (for example `html { min-height: 100%; }`, or the glow on a full-height layer), re-checked in the browser on the short pages, with a CSS check and a bad sample.
   Fix: PR #98 (final round): `html { min-height: 100%; }` in src/verdikt/static/page.css, so the root box, which the glow is sized to, is at least the window's height. The glow check in tests/test_page_style.py reads the rule, with bad samples (no rule; `html, body` without it; 50%); removing the rule makes `test_the_page_has_a_glow_that_scrolls_with_it` fail. Headless Chrome (device-metrics emulation): the root box 395.7 px tall before and 900 after on "Hearing not found" at 1280x900, 348.3 and 900 on the past hearings page with the database unavailable at 375x900. Below the content, the largest step between two rows of pixels (summed RGB) was 17 at 1280 and 24–35 at 375, at the content's bottom, before; 3 (the gradient's own banding) after: the glow fades out with no edge.
   Fixed: PR #98 (final round; re-check skipped by owner, diff checked by owner)
+- [x] **B159. On a hearing's page the totals and the download link had two strips of different widths, overlapping into a stepped shape.**
+  Found: the owner's review of Half A of the PR for #99. Fix at: the PR for #99.
+  Problem: Half A gave `.totals` and `.export` each its own strip (a spread `box-shadow`, `width: fit-content`). The download line sits right under the totals with no gap, and is narrower (195 px against 342 px at 1280), so the two strips overlapped into steps (`a4-hearing-done-1280.png`). Low (look only).
+  Fix: once the download block shows, `.totals:has(+ .after-end:not([hidden]))::after` draws one strip over both lines (`z-index: -1`, behind the text), and the totals' own strip is off then. A first try left the totals' own strip on while making the line `position: relative`: a positioned box is drawn after the lines below it, so its spread covered the top of the download link (seen in Chrome before any commit). Before the end both lines are hidden, so nothing shows; after a stop there are no totals and the link keeps its own strip. Tests: the strip check reads the shared rule (bad samples: no shared strip, the strip over the text) and a test that the download block comes right after the totals.
+  Fixed: PR #100.
+  Note: confirmed by the review of PR #100. In a paced demo hearing at 1280 px (headless Chrome), once the hearing finished the totals and the download link sat on one rectangle of the panel color, no step, and the link was whole and clickable (the export answered 200, application/json).
+- [x] **B160. A hovered mode tile that was not chosen got the gold border.**
+  Found: the owner's review of Half A of the PR for #99. Fix at: the PR for #99.
+  Problem: Half A's hover rule gave an unchosen tile `border-color: var(--color-brass)`, the chosen tile's color, so on hover both tiles looked chosen. Gold means chosen. Low (look only).
+  Fix: `--color-line-hover`, a brighter neutral line per theme (`#435468` home, `#657a90` winter, `#3a4654` storm), on `.mode:not(:has(input:checked)):hover`; the chosen tile keeps its brass border. A test that no hover rule gives a tile the brass or touches the chosen tile's border, with bad samples.
+  Fixed: PR #100.
+  Note: confirmed by the review of PR #100. Headless Chrome, home page at 1280 px: the hovered unchosen tile lifts 1 px with border rgb(67, 84, 104) (`#435468`), not the brass `#d6b04f`; the hovered chosen tile keeps the brass border; a tile's focus ring (3 px solid) still shows.
 
 ## Open
 
@@ -790,13 +802,3 @@ Bugs we found and how we fixed them.
   Problem: a judge's card is 501 px tall while it writes and 692–744 px once its ruling shows in its five sections, so at 880 px Judge B moved 242 px and Judge C 434 px during a hearing (at 780 px the largest move was 629 px; at 375 px Judge B moved 626 px and Judge C 1432 px). The same numbers on main (0304f39), so not from #97; at 980 px and wider the judges sit side by side and nothing moves. B111's 0 px check did not catch it. The advocates' bubbles never move (0 px at 780, 880 and 980 px). Medium (the page jumps for a reader of the rulings on a phone or a narrow window).
   Fix: not chosen. Options: reserve a judge's full-ruling height while its ruling can still arrive, or keep the text box's height for the sections and let them scroll inside it.
   Deferred by owner: in one column, a ruling growing as it streams is expected; revisit with 'Show all' on the judges' cards in UI polish item 5 (advocate arguments in labeled parts).
-- [ ] **B159. On a hearing's page the totals and the download link had two strips of different widths, overlapping into a stepped shape.**
-  Found: the owner's review of Half A of the PR for #99. Fix at: the PR for #99.
-  Problem: Half A gave `.totals` and `.export` each its own strip (a spread `box-shadow`, `width: fit-content`). The download line sits right under the totals with no gap, and is narrower (195 px against 342 px at 1280), so the two strips overlapped into steps (`a4-hearing-done-1280.png`). Low (look only).
-  Fix: once the download block shows, `.totals:has(+ .after-end:not([hidden]))::after` draws one strip over both lines (`z-index: -1`, behind the text), and the totals' own strip is off then. A first try left the totals' own strip on while making the line `position: relative`: a positioned box is drawn after the lines below it, so its spread covered the top of the download link (seen in Chrome before any commit). Before the end both lines are hidden, so nothing shows; after a stop there are no totals and the link keeps its own strip. Tests: the strip check reads the shared rule (bad samples: no shared strip, the strip over the text) and a test that the download block comes right after the totals.
-  Fixed: the PR for #99.
-- [ ] **B160. A hovered mode tile that was not chosen got the gold border.**
-  Found: the owner's review of Half A of the PR for #99. Fix at: the PR for #99.
-  Problem: Half A's hover rule gave an unchosen tile `border-color: var(--color-brass)`, the chosen tile's color, so on hover both tiles looked chosen. Gold means chosen. Low (look only).
-  Fix: `--color-line-hover`, a brighter neutral line per theme (`#435468` home, `#657a90` winter, `#3a4654` storm), on `.mode:not(:has(input:checked)):hover`; the chosen tile keeps its brass border. A test that no hover rule gives a tile the brass or touches the chosen tile's border, with bad samples.
-  Fixed: the PR for #99.
