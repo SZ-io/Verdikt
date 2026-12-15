@@ -609,7 +609,7 @@ def tile_problems(css: str) -> list[str]:
     focus = rules.get(FOCUSED, {})
     ring = {
         "outline": "var(--focus-width) solid var(--focus-color)",
-        "outline-offset": "var(--focus-offset)",
+        "outline-offset": "var(--tile-focus-offset)",  # clear of the chosen border (#97)
     }
     if focus != ring:
         problems.append("keyboard focus does not ring the tile")
@@ -637,6 +637,8 @@ def assert_tile_check_catches_bad_samples(check) -> None:
     assert check(good + "\n.mode input { display: none; }") == [".mode input removes the radio"]
     assert check(drop_rule(good, ".mode input")) == ["the radio is not clipped"]
     assert check(drop_rule(good, FOCUSED)) == ["keyboard focus does not ring the tile"]
+    close = good.replace("var(--tile-focus-offset)", "var(--focus-offset)")
+    assert check(close) == ["keyboard focus does not ring the tile"]
 
 
 def test_the_tile_check_catches_bad_samples():

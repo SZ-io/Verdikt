@@ -109,6 +109,7 @@
   --focus-color: var(--color-brass);
   --focus-width: 3px;
   --focus-offset: 2px;
+  --tile-focus-offset: 4px; /* a mode tile's ring, clear of its brass border when chosen (#97) */
 }
 
 /* The Characters page (#97): the lightest theme, with a frost accent */

@@ -1266,3 +1266,53 @@ def test_the_judge_head_check_catches_bad_samples():
     assert judge_head_problems(good.replace(JUDGES_ONE_COLUMN, "(max-width: 760px)")) == [
         f"the judges are not one column inside {JUDGES_ONE_COLUMN}"
     ]
+
+
+# --- A bubble's state label under the name where the lanes are narrow (#97, B155) ---------------
+
+NARROW_LANES = "(min-width: 761px) and (max-width: 1040px)"
+BUBBLE_HEAD = ".chat .card-head"
+
+
+def bubble_head_problems(css: str) -> list[str]:
+    """Between 761 and 1040 px the two lanes sit side by side but are narrow: beside the state
+    label a role line's longer part wrapped at every width from 761 to 988 px (measured), so the
+    head wraps and the name and role line fill its first row, putting the label under them."""
+    narrow = rules_in(css, NARROW_LANES)
+    problems = []
+    if narrow.get(BUBBLE_HEAD, {}).get("flex-wrap") != "wrap":
+        problems.append(f"a bubble's head does not wrap inside {NARROW_LANES}")
+    if narrow.get(f"{BUBBLE_HEAD} .who", {}).get("flex") != "1 1 100%":
+        problems.append(
+            f"a bubble's name and role line do not fill the first row inside {NARROW_LANES}"
+        )
+    return problems
+
+
+def test_a_bubbles_state_label_sits_under_the_name_where_the_lanes_are_narrow():
+    assert bubble_head_problems(PAGE_CSS.read_text()) == []
+
+
+def assert_bubble_head_check_catches_bad_samples(check) -> None:
+    good = (
+        f"@media {NARROW_LANES} {{ {BUBBLE_HEAD} {{ flex-wrap: wrap; }}\n"
+        f"  {BUBBLE_HEAD} .who {{ flex: 1 1 100%; }} }}"
+    )
+    assert check(good) == []
+    assert check(good.replace("flex-wrap: wrap", "flex-wrap: nowrap")) == [
+        f"a bubble's head does not wrap inside {NARROW_LANES}"
+    ]
+    assert check(good.replace("1 1 100%", "1")) == [
+        f"a bubble's name and role line do not fill the first row inside {NARROW_LANES}"
+    ]
+    assert len(check(good.replace(NARROW_LANES, "(min-width: 761px)"))) == 2
+    assert len(check(PAGE_CSS.read_text().replace(NARROW_LANES, "(min-width: 9999px)"))) == 2
+
+
+def test_the_bubble_head_check_catches_bad_samples():
+    assert_bubble_head_check_catches_bad_samples(bubble_head_problems)
+
+
+def test_a_removed_bubble_head_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_bubble_head_check_catches_bad_samples(lambda css: [])

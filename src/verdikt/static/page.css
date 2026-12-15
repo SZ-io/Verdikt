@@ -1064,10 +1064,11 @@ p {
   border-color: var(--color-brass);
 }
 
-/* Keyboard focus on a radio rings its whole tile, outside it. */
+/* Keyboard focus on a radio rings its whole tile, outside it, with a wider gap than elsewhere so
+   the ring stays clearly apart from a chosen tile's brass border. */
 .mode:has(input:focus-visible) {
   outline: var(--focus-width) solid var(--focus-color);
-  outline-offset: var(--focus-offset);
+  outline-offset: var(--tile-focus-offset);
 }
 
 /* The radio is hidden from the eye by a clip, as .sr-only, never display: none, so Tab, the arrow
@@ -1221,6 +1222,21 @@ p {
 @media (min-width: 761px) and (max-width: 880px) {
   .character-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Where the two lanes sit side by side but are narrow (#97, B155), a bubble's state label goes on
+   its own line under the name and the role line, as a judge's does above 900 px, so the role
+   line gets the bubble's whole width. Beside the label, a role line's longer part wrapped at
+   every width from 761 to 988 px (measured), and the heads differed. The avatar is outside the
+   bubble here, so the label needs no indent. */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .chat .card-head {
+    flex-wrap: wrap;
+  }
+
+  .chat .card-head .who {
+    flex: 1 1 100%; /* fills the row: the label wraps */
   }
 }
 
