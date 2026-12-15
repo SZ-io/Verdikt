@@ -1011,6 +1011,13 @@ changes. The round radio dot is hidden from the eye only, so the keyboard still 
 the choice, the arrow keys change it, and a gold outline goes around the tile, a little away from
 it so it never merges with the chosen tile's border.
 
+**Buttons answer the pointer, calmly.** Buttons, the filter labels and the mode tiles turn a
+little brighter and rise by one pixel when the mouse is over them, and press in slightly when
+clicked. Their colors fade over a short moment instead of snapping. A phone has no "mouse over",
+so there they only press in. A button that is switched off, or the start button while it says
+"Starting…", never moves. Plain text links stay as they are. The brighter colors are checked for
+readability like every other color.
+
 **A speaker's role line** now takes exactly two lines: first the side and who they speak for
 ("Prosecution — speaks for Daenerys"), then their tagline ("The soldier who demands justice").
 The dot that joined them is still in the text for screen readers, but is not shown. Before this,
@@ -1134,8 +1141,15 @@ event twice and starting again from random earlier points.
 - **Nothing jumps:** text arrives inside boxes of a fixed height, and every line that appears
   later already has its space kept, so the cards never move while you read. That includes the
   mode and seed labels at the top, which arrive a moment after the page opens.
-- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking and the
-  "typing" dots stand still (all three shown).
+- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking, the
+  "typing" dots stand still (all three shown), and buttons, filter labels and mode tiles no
+  longer rise or press in.
+- **Readable over the background:** the status line and the small grey lines that sit straight on
+  the page (the case number, the note about the judges, the judges' waiting note, the totals and
+  the download link) sit on a solid dark strip, like a card's color. The strip is painted around
+  the line without making it bigger, so nothing moves. The larger text (the title and the two
+  section headings) and the "Back to the case" link get a soft dark halo instead. Both are there so
+  that falling snow (coming next) never runs straight through the words.
 - **Phones:** the two sides stack into one column, and the page is never wider than the screen.
 - **Without JavaScript** the page says it needs JavaScript to follow the hearing.
 

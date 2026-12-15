@@ -582,7 +582,7 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   spacing value, radius and shadow as a CSS variable. Three page themes, all dark, in one
   slate-blue family (#97): `:root` is the home theme (also the past hearings page and the message
   pages), and `.theme-winter` (the Characters page, the lightest) and `.theme-storm` (a hearing's
-  page, the darkest) override colors (and storm the card shadow) only. A theme block restates
+  page, the darkest) override colors (and storm the card shadow, the halo and the strip) only. A theme block restates
   `--focus-color: var(--color-brass)`, since a `var()` resolves where it is declared and the
   `:root` ring would keep the home theme's brass. The token is still named brass: gold, except
   frost (`#e4ecf2`) on the Characters page. The body's background is the theme's color with a
@@ -599,6 +599,20 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
   where variables do not work. Brass is the focus ring and also a text color: the verdict and
   "Show all" (with its own contrast pair).
+- **Button motion (#99):** `.button`, `.filter-button` and `.mode` fade their colors over
+  `--motion-fast` (transitions only, no keyframes), lift by `--lift` on hover inside
+  `@media (hover: hover)` only, and press to `--press-scale` on `:active`. Buttons exclude
+  `:disabled` and `.is-busy`, and the busy start button has `transform: none`. Hover brightens by
+  color tokens (`--color-panel-hover`, `--color-brass-hover`, one pair each per theme), not by
+  `filter`. The one reduced-motion rule also gives these three `transform: none` (and only these:
+  the bubbles' tails keep their `translate`/`rotate`).
+- **Readable over the snow (#99):** one grouped rule gives `.status-line`, `.case-number`,
+  `.case-header .note`, `.part-note`, `.totals` and `.export` a strip: `background` and a spread
+  `box-shadow` (`--space-2`) in `--strip-color`, which changes no box, so the status line's
+  reserved heights (B148) hold. The short lines are `width: fit-content`. `--strip-color` is
+  `transparent` in `:root` (home shows the case header too) and the panel in `.theme-storm`. The
+  back link, `.case-header h1` and `.hearing-part > h2` get `text-shadow: var(--text-halo)`:
+  `none` in `:root`, two blurs in storm's `--color-bg`.
 - **The renderer** (`static/js/hearing/`, ES modules, no build step). Five pure modules decide
   everything the page shows and touch no browser object: `state.js` (the starting state, from
   the page data), `handlers.js` (one handler per event type, all 13), `reducer.js` (`apply`, and
@@ -708,7 +722,9 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | Each declared text/background pair meets WCAG AA (4.5:1 text, 3:1 focus ring), and every text color `page.css` uses has a declared text pair | the same file |
 | No code in a template's attributes: no event handler such as `onclick=` and no `javascript:` URL (B109) | `test_no_inline_styles_in_templates` and `test_the_inline_code_check_catches_bad_samples` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
-| Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
+| Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll, and keeping `.button`, `.filter-button` and `.mode` still (no universal transform reset) | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
+| Button motion (#99): every hover lift inside `@media (hover: hover)`, a press on each, none while disabled or busy, the busy start button `transform: none`, no keyframes on them, transitions timed by `--motion-fast` | `test_buttons_move_calmly` and `test_the_motion_check_catches_bad_samples` in [`tests/test_snow.py`](../tests/test_snow.py) |
+| Readable over the snow (#99): the strip on the status line and the five small lines, no padding on them, the status line's heights unchanged, `--strip-color` transparent in `:root` and the panel in storm; the halo on the back link, the title and the section headings, `none` in `:root` and storm's background in storm | `test_small_text_on_a_hearings_page_sits_on_a_strip` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) and `test_larger_text_on_a_hearings_page_has_a_halo` in [`tests/test_page_style.py`](../tests/test_page_style.py), each with its bad-sample test |
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
 | The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |

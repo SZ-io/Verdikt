@@ -169,7 +169,8 @@ See proposal.md (Why). What exists today, on main at 3672ce2:
   5. The totals line (`.totals`).
   6. The download link line (`.export`).
   - Spread 8 px, inside the page's 16 px side padding, so no strip is cut off and none makes the page scroll sideways at 320 px (a box-shadow is not scrollable overflow).
-  - The strip is panel-colored on every page, but these lines appear only on a hearing's page (`.note` and `.case-number` are in the case header, which only that page has).
+  - The strip's color is a token, `--strip-color`: `transparent` in `:root` and `var(--color-panel)` in `.theme-storm`. (Found while building: the home page shows the same case header, so a fixed panel color would have put strips on home too.)
+  - The five short lines are `width: fit-content`, so a strip is as wide as its text, not a bar across the page. This changes no line break and no height (measured: 0 px).
 - **The halo, only for the larger text and the back link,** is `text-shadow: var(--text-halo)`. `:root` sets `--text-halo: none`; `.theme-storm` sets it to `0 0 var(--halo-blur) var(--color-bg), 0 0 var(--halo-blur-wide) var(--color-bg)` (two shadows, 2 px and 6 px blur).
   - The value is declared inside the storm block, so `var(--color-bg)` resolves to storm's background.
   - It goes on:
