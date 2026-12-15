@@ -195,6 +195,38 @@ p {
   font-weight: 600;
 }
 
+/* Readable over the snow (#99). The status line and the small muted lines on the page's
+   background sit on a solid strip: a spread shadow paints it around the box without changing
+   the box, so nothing moves (the status line's reserved heights stay, B148). The short lines
+   are only as wide as their text, so the strip is not a bar across the page. The color is a
+   token: transparent, except on a hearing's page. */
+.status-line,
+.case-number,
+.case-header .note,
+.part-note,
+.totals,
+.export {
+  background: var(--strip-color);
+  box-shadow: 0 0 0 var(--space-2) var(--strip-color);
+  border-radius: var(--radius-sm);
+}
+
+.case-number,
+.case-header .note,
+.part-note,
+.totals,
+.export {
+  width: fit-content;
+}
+
+/* The larger text on the background and the back link get a dark halo instead (none outside a
+   hearing's page). */
+.past-back,
+.case-header h1,
+.hearing-part > h2 {
+  text-shadow: var(--text-halo);
+}
+
 .chip {
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);

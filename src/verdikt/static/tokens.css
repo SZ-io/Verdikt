@@ -2,7 +2,7 @@
    Three themes, all dark, in one slate-blue family (the look refresh, #97). :root is the home
    theme, which also covers the past hearings page and the message pages; .theme-winter (the
    Characters page, the lightest, with a frost accent) and .theme-storm (a hearing's page, the
-   darkest) override colors, the card shadow and the text halo. base.html names the theme on <body>.
+   darkest) override colors, the card shadow, the text halo and the strip. base.html names the theme on <body>.
    page.css uses only these variables. tests/test_page_style.py keeps colors and font families
    in this file and checks the text/background pairs for WCAG AA contrast, in every theme. */
 :root {
@@ -125,6 +125,10 @@
   --text-halo: none;
   --halo-blur: 2px;
   --halo-blur-wide: 6px;
+  /* The strip (#99): a solid band behind the status line and the small muted lines, so snow
+     never runs through small text. Off here (the home page shows the case header too); a
+     hearing's page turns it on in its panel color. */
+  --strip-color: transparent;
 }
 
 /* The Characters page (#97): the lightest theme, with a frost accent */
@@ -164,4 +168,5 @@
   --focus-color: var(--color-brass); /* restated, as in .theme-winter */
   /* Declared here, so var(--color-bg) is this theme's background */
   --text-halo: 0 0 var(--halo-blur) var(--color-bg), 0 0 var(--halo-blur-wide) var(--color-bg);
+  --strip-color: var(--color-panel);
 }

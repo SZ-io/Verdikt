@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from markupsafe import escape
-from test_page_style import PAIRS, TEXT
+from test_page_style import PAIRS, TEXT, tokens
 from test_runner import CrashingClient, settings, wait_for_saves
 from test_storage import contradictory
 from test_stream import (
@@ -1192,6 +1192,94 @@ def test_the_status_line_check_catches_bad_samples():
         f"inside {NARROW} the status text does not take the first row",
         f"inside {NARROW} the status line does not keep a chip row",
     ]
+
+
+# Readable over the snow (#99): the status line and the small muted lines on the page's background
+# sit on a solid strip, painted by a spread shadow so no box changes size. The strip's color is a
+# token, the panel on a hearing's page and transparent elsewhere (home shows the case header too).
+STRIPPED = (
+    ".status-line",
+    ".case-number",
+    ".case-header .note",
+    ".part-note",
+    ".totals",
+    ".export",
+)
+STRIP = "var(--strip-color)"
+STRIP_SHADOW = f"0 0 0 var(--space-2) {STRIP}"
+# The status line's reserved heights (B148, #97), exactly as they were before the strip.
+STATUS_HEIGHTS = {
+    None: CHIP_ROW,
+    NARROW: f"calc(var(--text-base) * var(--leading) + var(--space-2) + {CHIP_ROW})",
+    PHONE: f"calc( var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * {CHIP_ROW} )",
+}
+
+
+def strip_problems(css: str, token_css: str) -> list[str]:
+    problems = []
+    rules = {media: rules_in(css, media) for media in STATUS_HEIGHTS}
+    for selector in STRIPPED:
+        rule = rules[None].get(selector, {})
+        if rule.get("background") != STRIP or rule.get("box-shadow") != STRIP_SHADOW:
+            problems.append(f"{selector} has no strip")
+        if any("padding" in prop for r in rules.values() for prop in r.get(selector, {})):
+            problems.append(f"{selector} has padding, so the strip changes its size")
+    for media, height in STATUS_HEIGHTS.items():
+        if rules[media].get(".status-line", {}).get("min-height") != height:
+            problems.append(f"the status line's height changed ({media})")
+    if tokens(token_css)["strip-color"] != "transparent":
+        problems.append("the strip shows outside a hearing's page")
+    storm = tokens(token_css, "storm")
+    if storm["strip-color"] != storm["color-panel"]:
+        problems.append("the strip is not the panel color on a hearing's page")
+    return problems
+
+
+def test_small_text_on_a_hearings_page_sits_on_a_strip():
+    assert strip_problems(PAGE_CSS.read_text(), TOKENS_CSS.read_text()) == []
+
+
+GOOD_STRIP = (
+    f"{', '.join(STRIPPED)} {{ background: {STRIP}; box-shadow: {STRIP_SHADOW}; }}\n"
+    f".status-line {{ min-height: {STATUS_HEIGHTS[None]}; }}\n"
+    f"@media {NARROW} {{ .status-line {{ min-height: {STATUS_HEIGHTS[NARROW]}; }} }}\n"
+    f"@media {PHONE} {{ .status-line {{ min-height: {STATUS_HEIGHTS[PHONE]}; }} }}"
+)
+GOOD_STRIP_TOKENS = (
+    ":root { --color-panel: #18202a; --strip-color: transparent; }\n"
+    ".theme-storm { --color-panel: #121820; --strip-color: var(--color-panel); }"
+)
+
+
+def assert_strip_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_STRIP, GOOD_STRIP_TOKENS) == []
+    padded = GOOD_STRIP + "\n.status-line { padding: var(--space-2); }"
+    assert check(padded, GOOD_STRIP_TOKENS) == [
+        ".status-line has padding, so the strip changes its size"
+    ]
+    missing = GOOD_STRIP.replace(".totals, ", "")
+    assert check(missing, GOOD_STRIP_TOKENS) == [".totals has no strip"]
+    taller = GOOD_STRIP.replace(
+        f"min-height: {CHIP_ROW};", "min-height: calc(2 * var(--chip-row));"
+    )
+    assert check(taller, GOOD_STRIP_TOKENS) == ["the status line's height changed (None)"]
+    everywhere = GOOD_STRIP_TOKENS.replace("transparent", "var(--color-panel)")
+    assert check(GOOD_STRIP, everywhere) == ["the strip shows outside a hearing's page"]
+    see_through = GOOD_STRIP_TOKENS.replace(
+        "--strip-color: var(--color-panel)", "--strip-color: transparent"
+    )
+    assert check(GOOD_STRIP, see_through) == [
+        "the strip is not the panel color on a hearing's page"
+    ]
+
+
+def test_the_strip_check_catches_bad_samples():
+    assert_strip_check_catches_bad_samples(strip_problems)
+
+
+def test_a_removed_strip_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_strip_check_catches_bad_samples(lambda css, token_css: [])
 
 
 ROLE_LINE = ".chat .role"

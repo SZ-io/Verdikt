@@ -1105,3 +1105,56 @@ def test_the_lift_check_catches_bad_samples():
 def test_a_removed_lift_check_fails_the_test():
     with pytest.raises(AssertionError):
         assert_lift_check_catches_bad_samples(lambda css, token_css: [])
+
+
+# --- The halo (#99) ----------------------------------------------------------------------------
+# The larger text on a hearing page's background and the back link get a dark halo, so snow never
+# runs straight through them. The halo is a token: none in :root, on in the storm theme, in that
+# theme's own background color. (The small muted lines get a strip: test_hearing_page.py.)
+HALO_SELECTORS = (".past-back", ".case-header h1", ".hearing-part > h2")
+HALO = "var(--text-halo)"
+
+
+def halo_problems(css: str, token_css: str) -> list[str]:
+    problems = [
+        f"{selector} has no halo"
+        for selector in HALO_SELECTORS
+        if rule_for(css, selector).get("text-shadow") != HALO
+    ]
+    blocks = token_blocks(token_css)
+    if blocks[":root"].get("text-halo") != "none":
+        problems.append("the halo is on outside a hearing's page")
+    storm = blocks.get(".theme-storm", {}).get("text-halo", "")
+    if "var(--color-bg)" not in storm:
+        problems.append("the storm theme's halo is not its background color")
+    return problems
+
+
+GOOD_HALO = f"{', '.join(HALO_SELECTORS)} {{ text-shadow: {HALO}; }}"
+GOOD_HALO_TOKENS = (
+    ":root { --text-halo: none; }\n"
+    ".theme-storm { --text-halo: 0 0 var(--halo-blur) var(--color-bg); }"
+)
+
+
+def assert_halo_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_HALO, GOOD_HALO_TOKENS) == []
+    missing = GOOD_HALO.replace(".case-header h1, ", "")
+    assert check(missing, GOOD_HALO_TOKENS) == [".case-header h1 has no halo"]
+    always_on = GOOD_HALO_TOKENS.replace("--text-halo: none", "--text-halo: 0 0 2px var(--x)")
+    assert check(GOOD_HALO, always_on) == ["the halo is on outside a hearing's page"]
+    light = GOOD_HALO_TOKENS.replace("var(--color-bg)", "var(--color-ink)")
+    assert check(GOOD_HALO, light) == ["the storm theme's halo is not its background color"]
+
+
+def test_larger_text_on_a_hearings_page_has_a_halo():
+    assert halo_problems(read("static/page.css"), TOKENS_CSS) == []
+
+
+def test_the_halo_check_catches_bad_samples():
+    assert_halo_check_catches_bad_samples(halo_problems)
+
+
+def test_a_removed_halo_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_halo_check_catches_bad_samples(lambda css, token_css: [])
