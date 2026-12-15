@@ -68,7 +68,7 @@ flowchart TD
   runner -.-> budget["budget.py<br/>step 11, planned"]
   main --> page["page/"]
   page --> answers
-  page -.-> js["static/js/hearing/, static/js/start/<br/>the pages' scripts, in the browser"]
+  page -.-> js["static/js/hearing/, static/js/start/,<br/>static/js/snow/, static/js/site/<br/>the pages' scripts, in the browser"]
   classDef planned stroke-dasharray: 5 5
   class budget planned
 ```
@@ -462,7 +462,7 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings; each ended hearing handed to the saver once (a late finish too), saves that never delay a reader, failed saves, the bounded wait for saves at shutdown |
 | storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner; the list of summaries (newest first, the id tie-break, limit and offset, rows left out, summary columns only, unavailable) |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz` with the storage state, the lifespan (client, store, runner, shutdown order, hearings saved as stopped at shutdown); settings and the network block |
-| page | `test_page_data.py`, `test_hearing_page.py`, `test_past_hearings.py`, `test_start_form.py`, `test_characters_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials, the shared speaker list, the Characters groups, the committed pictures' size and segments); the page route, its HTML and the not-found page; the past hearings page (the page check, row text, paging, storage states, the 503, the way back, the table's roles) and the entry cards; the Characters page (groups, cards, the back link, no script, the store never asked, the layout) and the home page's Characters card and portrait row; the event fixtures; the page-file checks |
+| page | `test_page_data.py`, `test_hearing_page.py`, `test_past_hearings.py`, `test_start_form.py`, `test_characters_page.py`, `test_event_fixtures.py`, `test_page_style.py` | The page data (cast, headings, words, avatars and initials, the shared speaker list, the Characters groups, the committed pictures' size and segments); the page route, its HTML and the not-found page; the past hearings page (the page check, row text, paging, storage states, the 503, the way back, the table's roles) and the entry cards; the Characters page (groups, cards, the back link, only the site script, the store never asked, the layout) and the home page's Characters card and portrait row; the event fixtures; the page-file checks |
 | page scripts | `tests/js/hearing/*.test.js` (Node's own runner) | Every event type's effect on the cards, replay equals live (in one go, one by one, each event twice, seeded resumes), two cancellations in either order, connection lost, the views and the announcements, and that the deciding modules touch no browser object; `stream.js` against a fake `EventSource` (a temporary drop is not a lost connection); the speaker filter (`filter.test.js`): each choice's pressed flag and hidden parts, an unknown choice, the state and the announcements untouched, hidden cards kept up to date, where a shown box goes |
 | stream | `test_stream.py`, `test_event_fields.py` | Starting over HTTP and every reply code, the SSE format, resuming, 204 and 404, keep-alive, disconnects (one, and many early ones with no error logged), the API description; every event type and field pinned |
 | fidelity | `test_case.py` (and the case text checks in `test_prompts.py`) | Case data word for word from `docs/case-pack.md`, in the pack's order |
@@ -516,7 +516,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   `hearings.html`. Its states are the list, an empty list, "No hearings on this page" and "Past
   hearings aren't available" (storage off or error), all 200; a list that can't be read gets
   `message.html` with 503. `POST /hearings` on the same path is unchanged.
-  `GET /characters` is the Characters page (#93), thin and with no script: it calls
+  `GET /characters` is the Characters page (#93), thin, loading only the site script (the
+  snow button's, #99): it calls
   `verdikt.page.build_characters_data` and renders `characters.html`; it never asks the store or
   the runner. The home page's context also gets `speakers` (from `build_speakers`) and the seat
   values, for the Characters card's portrait row only.
@@ -542,7 +543,12 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   header; then the start form, then the past hearings card, always shown: the home page never
   asks the store), `characters.html` the Characters page, `hearing.html` a hearing's page, `hearings.html` the past hearings page,
   `message.html` a page with only a message (not found, or a saved hearing that can't be
-  reopened). `hearing.html` holds one block, `data-field="export"`, with the download link to the
+  reopened). Since #99 `base.html` also includes `partials/snow.html` twice, outside `<main>`
+  (the back layers before it; with `front` set, the front wind after it), and
+  `partials/snow_toggle.html` (the snow button) before `<main>`; and it ends with a `scripts`
+  block whose default loads `js/site/main.js`. `index.html` and `hearing.html` override that
+  block with their own module (their JSON data block stays in `content`), so every page loads
+  exactly one script file. `hearing.html` holds one block, `data-field="export"`, with the download link to the
   export and the past hearings card, hidden until the page's script applies a final event
   (`view.js`'s `exportShown`); the script only shows or hides that block, and the card inside
   carries no `data-field`, `data-banner` or `data-filter`, since the script looks those up
@@ -555,7 +561,7 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   a wrapped line, #95), then Open; no sideways scrolling. Every
   state links back to the case at the top (a quiet brass link, underlined on hover and focus) and
   at the bottom (an outline button left of "Newer" and "Older"), the arrow in an
-  `aria-hidden` span. The page has no script.
+  `aria-hidden` span. The page loads only the site script (the snow button's, #99).
 - **The Characters page** (`characters.html`, data from `page/characters.py`): the back link,
   the heading, then one group per seat and one for the judges, each headed by the speaker
   filter's word (`filter_defense`, `filter_prosecution`, `filter_judges`). Every speaker comes
@@ -605,17 +611,53 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   `:disabled` and `.is-busy`, and the busy start button has `transform: none`. Hover brightens by
   color tokens (`--color-panel-hover`, `--color-brass-hover`, one pair each per theme), not by
   `filter`. A hovered unchosen mode tile gets `--color-line-hover`, a brighter neutral border,
-  never the brass: on a tile, brass means chosen. The one reduced-motion rule also gives these three `transform: none` (and only these:
-  the bubbles' tails keep their `translate`/`rotate`).
+  never the brass: on a tile, brass means chosen. The snow button (`.snow-toggle`) moves the
+  same way. The one reduced-motion rule also gives these four `transform: none` (and only these:
+  the bubbles' tails keep their `translate`/`rotate`), and hides `.snow` and `.snow-toggle`.
 - **Readable over the snow (#99):** one grouped rule gives `.status-line`, `.case-number`,
   `.case-header .note`, `.part-note`, `.totals` and `.export` a strip: `background` and a spread
   `box-shadow` (`--space-2`) in `--strip-color`, which changes no box, so the status line's
   reserved heights (B148) hold. The short lines are `width: fit-content`. Once the download block
   shows, the totals and the download line right under it share one strip (a `.totals::after` at
-  `z-index: -1` over both, the totals' own strip off), so two widths never make steps. `--strip-color` is
+  `z-index: -1` over both, the totals' own strip off), so two widths never make steps.
+  `--strip-color` is
   `transparent` in `:root` (home shows the case header too) and the panel in `.theme-storm`. The
   back link, `.case-header h1` and `.hearing-part > h2` get `text-shadow: var(--text-halo)`:
   `none` in `:root`, two blurs in storm's `--color-bg`.
+- **Snow (#99).** Two containers, `.snow-back` (fixed, `z-index: -1`: `<body>` has no position
+  or z-index, so it sits in the root's back layer, after the background and before every card)
+  and `.snow-front` (fixed, `z-index: 1`, above the cards), each `aria-hidden`, `inset: 0`,
+  `overflow: hidden` and `pointer-events: none`. Each holds a gust group (`.snow-gust`) and its
+  moving layers (`.snow-layer`): `light-far`, `light-near`, `haze`, `far`, `mid` and `near` at
+  the back, `wind` in front. A layer is an empty box with an SVG tile from `static/snow/` as a
+  plain repeated background (no mask, no filter, no canvas); the files are named in
+  `tokens.css` (`--snow-tile-url-*`), because "snow" is a CSS color name and `page.css` may hold
+  none. Which layers show is a token: `--snow-light: block` and `--snow-blizzard: none` in
+  `:root`, flipped in `.theme-storm`, so a theme's unused layers are `display: none`. The light
+  layers fall straight down one tile per loop (`flake-fall`); a blizzard layer is centered,
+  rotated to its own angle (`--snow-angle-*`, 13° to 20° below horizontal) and travels one
+  tile along its own x axis (`flake-blow`), so a loop restarts with no jump. Each is sized
+  from tokens to cover the window at every moment of its loop and the gust's sway
+  (`--snow-span-x-13` and so on, in `vw` and `lvh`). The gust (`flake-gust`, storm only)
+  changes only the group's opacity and transform. `.snow` is `display: none` until the script
+  puts `.snow-on` on `<html>`; then the containers show and fade in (`flake-in`, 0.5 s). The
+  flake color is `#ecf3f9`, in the tiles and as `--color-snow`; the front wind's opacity
+  (`--snow-wind-opacity`, 0.26) keeps every storm text pair at 3:1 or more at the gust's peak.
+- **The snow button (#99)** (`partials/snow_toggle.html`, `.snow-toggle`): a `type="button"`
+  with `aria-pressed` and `data-snow-toggle`, `hidden` in the HTML. Its name is the snow word
+  (`labels.snow`); the state words sit in an `aria-hidden` span, both in one grid cell, CSS
+  showing the one `aria-pressed` picks, so the width never changes. It is `position: absolute`
+  with no positioned parent (placed against the page's top, so it scrolls away), `z-index: 2`,
+  `min-height: var(--snow-button-h)` (40 px), on the panel color. Above 600 px it sits in the
+  page's 48 px top padding; on a phone it sits level with the back link (whose row then gets the
+  button's height), or, on a page without one, in 24 px of extra top padding.
+- **The snow scripts (#99)** (`static/js/snow/`): `preference.js` is pure (the storage is passed
+  in): `readSnow` is false only for a stored "off" and true for missing or throwing storage;
+  `saveSnow` stores "on" or "off" and swallows a throw. `toggle.js` touches the page:
+  `browserStorage` (null when even reaching `localStorage` throws), `applySnow` (the class and
+  `aria-pressed`) and `setupSnowToggle` (apply, show the button, flip and save on click,
+  re-apply on a `pageshow` from the back-forward cache). `static/js/site/main.js` only calls
+  `setupSnowToggle`; `start/main.js` (inside its browser guard) and `hearing/main.js` call it too.
 - **The renderer** (`static/js/hearing/`, ES modules, no build step). Five pure modules decide
   everything the page shows and touch no browser object: `state.js` (the starting state, from
   the page data), `handlers.js` (one handler per event type, all 13), `reducer.js` (`apply`, and
@@ -725,8 +767,14 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | Each declared text/background pair meets WCAG AA (4.5:1 text, 3:1 focus ring), and every text color `page.css` uses has a declared text pair | the same file |
 | No code in a template's attributes: no event handler such as `onclick=` and no `javascript:` URL (B109) | `test_no_inline_styles_in_templates` and `test_the_inline_code_check_catches_bad_samples` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
-| Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll, and keeping `.button`, `.filter-button` and `.mode` still (no universal transform reset) | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
+| Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll, and keeping `.button`, `.filter-button`, `.mode` and `.snow-toggle` still (no universal transform reset), and hiding `.snow` and `.snow-toggle` (#99) | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
 | Button motion (#99): every hover lift inside `@media (hover: hover)`, a press on each, none while disabled or busy, the busy start button `transform: none`, no keyframes on them, transitions timed by `--motion-fast` | `test_buttons_move_calmly` and `test_the_motion_check_catches_bad_samples` in [`tests/test_snow.py`](../tests/test_snow.py) |
+| Snow (#99): every page has one back and one front snow box outside `<main>`, `aria-hidden` with no text, and one snow button before `<main>` (`type="button"`, `aria-pressed`, `hidden`, named by the snow word, never a checkbox, never class `button` or a `data-field`) | `test_every_page_has_the_snow_and_its_button` and its bad-sample test in [`tests/test_snow.py`](../tests/test_snow.py) |
+| Snow styles (#99): `.snow` hidden without `.snow-on`, fixed, clipped, no pointer events; the back at `z-index: -1`, the front at 1 and shown only by `--snow-blizzard`; the fade-in; the layers switched by `--snow-light` and `--snow-blizzard`; no filter, mask or background position; the snow keyframes change only `transform` and `opacity`. The themes: light snow alone on home and winter, the blizzard with gusts on storm | `test_the_snow_layers_follow_the_rules` and `test_each_theme_turns_on_its_snow`, each with its bad-sample test, in the same file |
+| The tiles (#99): seven SVG files, every color in them `--color-snow`'s value, each file's size its tile tokens' | `test_the_tiles_have_one_color_and_their_tokens_size` and its bad-sample test in the same file |
+| The snow button's styles (#99): `min-height: var(--snow-button-h)` of at least 40 px, absolute and above the front wind, no outline change, the two state words in one grid cell picked by `aria-pressed` | `test_the_snow_button_is_tall_above_the_wind_and_keeps_its_width` and its bad-sample test in the same file |
+| The front wind (#99): every storm text pair (the mode tile pairs excepted: home only) keeps 3:1 with `--color-snow` mixed in at `--snow-wind-opacity` times the gust's peak | `test_the_front_wind_keeps_storm_text_readable` and `test_the_wind_check_catches_a_brighter_wind` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
+| The snow choice (#99): on for a new visitor, "off" only when stored, storage that throws means on and never escapes; the button flips, saves and re-applies after the back-forward cache; `preference.js` names no browser object | [`tests/js/snow/preference.test.js`](../tests/js/snow/preference.test.js) and [`tests/js/snow/toggle.test.js`](../tests/js/snow/toggle.test.js) |
 | Gold means chosen (#99): a hovered unchosen mode tile's border is `--color-line-hover`, never the brass, and no hover rule changes a chosen tile's border | `test_a_hovered_unchosen_tile_is_not_gold` and its bad-sample test in [`tests/test_snow.py`](../tests/test_snow.py) |
 | Readable over the snow (#99): the strip on the status line and the five small lines, no padding on them, the status line's heights unchanged, `--strip-color` transparent in `:root` and the panel in storm; the halo on the back link, the title and the section headings, `none` in `:root` and storm's background in storm | `test_small_text_on_a_hearings_page_sits_on_a_strip` (also the totals and the download line's shared strip) and `test_the_download_line_comes_right_after_the_totals` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) and `test_larger_text_on_a_hearings_page_has_a_halo` in [`tests/test_page_style.py`](../tests/test_page_style.py), each with its bad-sample test |
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |

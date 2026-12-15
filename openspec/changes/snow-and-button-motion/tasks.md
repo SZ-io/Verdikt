@@ -85,20 +85,20 @@ Rules for every task:
 
   Verify: `grep -n "hover\|halo\|strip" docs/how-it-works.md docs/architecture.md` shows the new lines.
 - [x] 4.2 Commit Half A in two or three small commits (tokens and pairs, motion, strip and halo, docs), each after the check chain. Bugs found go into `docs/bug-report.md`. Verify: the chain is green before each commit, and `git log --oneline main..` lists them.
-- [ ] 4.3 **STOP.** Report Half A to the owner (under 40 lines): what changed, the test counts, the shots' paths, anything off-plan. Wait for the OK.
+- [x] 4.3 **STOP.** Report Half A to the owner (under 40 lines): what changed, the test counts, the shots' paths, anything off-plan. Wait for the OK.
 
 # Half B: snow, the snow button, scripts and the PR
 
 ## 5. The tiles
 
-- [ ] 5.1 A throwaway script in `~/verdikt-scratch/snow/` (not in the repo):
+- [x] 5.1 A throwaway script in `~/verdikt-scratch/snow/` (not in the repo):
   - the counts and size ranges of design D5;
   - shapes crossing an edge are drawn again, shifted by one tile;
   - one `<radialGradient>` per file with `stop-color="#ecf3f9"`, and no other color;
   - it writes `src/verdikt/static/snow/{light-far,light-near,haze,far,mid,near,wind}.svg`.
 
   Only the seven SVG files are committed. Verify: seven files exist, each under about 12 KB, and opening one in a browser shows soft pale shapes.
-- [ ] 5.2 `tests/test_snow.py`, tile part:
+- [x] 5.2 `tests/test_snow.py`, tile part:
   - every color `colors_in_html` finds in each snow SVG equals `--color-snow` in `tokens.css` (bad sample: a tile with another color);
   - each file's root `width`/`height` match its tile tokens.
 
@@ -106,12 +106,12 @@ Rules for every task:
 
 ## 6. Snow layers and tokens
 
-- [ ] 6.1 `tokens.css`:
+- [x] 6.1 `tokens.css`:
   - in `:root`: `--color-snow: #ecf3f9`, the tile sizes, the five angle tokens (design D4), `--snow-sway`, the gust low, time and name, `--snow-fade`, the span sizes for 13°, 16° and 20° (`vw` and `lvh`, design D4), each layer's opacity and time, `--snow-light: block`, `--snow-blizzard: none` and `--snow-button-h: 2.5rem`;
   - in `.theme-storm`: the blizzard on, the light off, the gust on.
 
   Verify: `uv run pytest -q tests/test_page_style.py` is green (the theme, contrast and glow checks unchanged).
-- [ ] 6.2 `templates/partials/snow.html`: one `aria-hidden` container, back or front by a `front` flag, holding the gust group and its layers. `base.html` includes it twice (back before `<main>`, front after).
+- [x] 6.2 `templates/partials/snow.html`: one `aria-hidden` container, back or front by a `front` flag, holding the gust group and its layers. `base.html` includes it twice (back before `<main>`, front after).
 
   `page.css`:
   - `.snow` hidden without `.snow-on`;
@@ -124,7 +124,7 @@ Rules for every task:
   - `uv run pytest -q` is green;
   - the back-link-first tests are unchanged and passing;
   - in Chrome with `document.documentElement.classList.add("snow-on")`, light snow shows on home and the blizzard on a hearing's page, and no sideways scrollbar appears at 320 or 1920 px.
-- [ ] 6.3 Tests:
+- [x] 6.3 Tests:
   - `tests/test_snow.py`, CSS and markup part (design D11): five page kinds; containers outside `<main>`, `aria-hidden`, no text; `pointer-events: none`; the back container fixed at −1; display none without the class; keyframes only `transform`/`opacity`; no `filter`; the theme tokens switch the layers; and the front layer is off outside storm.
   - `test_page_style.py`:
     - the front-wind contrast check (design D6): ≥ 3.0 for storm `TEXT` pairs except the tile pairs, with a bad sample at 0.5;
@@ -134,7 +134,7 @@ Rules for every task:
 
 ## 7. The snow button and its scripts
 
-- [ ] 7.1 `labels.py`: `snow`, `snow_on` and `snow_off`. `templates/partials/snow_toggle.html`: the markup in design D7, `hidden`, included by `base.html` before `<main>`.
+- [x] 7.1 `labels.py`: `snow`, `snow_on` and `snow_off`. `templates/partials/snow_toggle.html`: the markup in design D7, `hidden`, included by `base.html` before `<main>`.
 
   `page.css`: `.snow-toggle` joins the motion list from task 2.1. It gets the pill look, `min-height: var(--snow-button-h)`, the state words in one grid cell shown by `aria-pressed`, and the placement:
   - above 600 px, in the top padding;
@@ -142,7 +142,7 @@ Rules for every task:
   - on a phone without a back link, 24 px more top padding.
 
   Verify: `uv run pytest -q` is green.
-- [ ] 7.2 Scripts:
+- [x] 7.2 Scripts:
   - `static/js/snow/preference.js` (pure) and `static/js/snow/toggle.js` (DOM), as in design D10;
   - `static/js/site/main.js`;
   - `base.html` gets `{% block scripts %}` defaulting to the site script; `index.html` and `hearing.html` move their module tag into that block;
@@ -151,7 +151,7 @@ Rules for every task:
   Verify:
   - `test_start_form.py:214` and `test_hearing_page.py:220` pass unchanged;
   - in Chrome, the button shows, turns the snow off and on, and the choice survives a reload and a visit to another page.
-- [ ] 7.3 Tests:
+- [x] 7.3 Tests:
   - **Node:**
     - move `browserNames` into `tests/js/browser_names.js`, and `pure.test.js` imports it;
     - `tests/js/snow/preference.test.js`: purity; empty, on, off and garbage values; `getItem`/`setItem` that throw; null storage;
@@ -166,14 +166,16 @@ Rules for every task:
 
 ## 8. Screenshots and docs
 
-- [ ] 8.1 Screenshots into `~/verdikt-scratch/snow/`, made with headless Chrome:
+- [x] 8.1 Screenshots into `~/verdikt-scratch/snow/`, made with headless Chrome:
   - home, `/hearings`, a message page, `/characters` and a finished hearing, each at 1280 and 375 px with snow on;
   - a hearing while its text streams (demo pace);
   - one page with snow off;
   - home and a hearing at 320 and 768 px, to check that the button covers nothing.
 
   Use the 375 px iframe method from memory for phones. Verify: the files exist, and the shots show the button clear of every text and the back link in place.
-- [ ] 8.2 Docs:
+
+  Done as the owner's Half B list (`b1`-`b9`, see docs/verification/ui-polish.md). 320 and 768 px, the message page and the tall phone were checked by measurement on every page kind (the button against every text and box, the loop's corners, `scrollWidth`), not by screenshot.
+- [x] 8.2 Docs:
   - `docs/architecture.md` §8: the snow partials and layers, the scripts and the `scripts` block, the "no script" lines (518-521, 558) now saying "only the site script", the checks table (710-721) with the new checks, and the mermaid line 71 with `static/js/snow/` and `site/`;
   - `docs/how-it-works.md`: a "Snow" section (light and blizzard, the button, remembered, without JavaScript, less motion) and the Characters and past-hearings lines;
   - CLAUDE.md Layout: `templates/` (`snow.html`, `snow_toggle.html`, the `scripts` block), `static/` (`snow/`, `js/snow/`, `js/site/`), `tests/js/snow/`;
@@ -181,7 +183,7 @@ Rules for every task:
   - `README.md` line 122: #95, #97 and this item.
 
   Verify: `grep -n "no script" docs/architecture.md` shows no stale line, and `grep -n "snow" CLAUDE.md README.md docs/roadmap.md` shows the new lines.
-- [ ] 8.3 `docs/verification/ui-polish.md`:
+- [x] 8.3 `docs/verification/ui-polish.md`:
   - a section for this PR (plan, checks, test counts, screenshots' paths, the D6 contrast numbers, "Merge: see PR #N");
   - the owner's live check of PR #98, with the text the owner sends;
   - a row in the table at the top.
@@ -190,7 +192,9 @@ Rules for every task:
 
 ## 9. Pull request
 
-- [ ] 9.1 Commit Half B in small commits (tiles, layers, button and scripts, tests, docs), each after the check chain. Verify: the chain is green before each commit.
+- [x] 9.1 Commit Half B in small commits (tiles, layers, button and scripts, tests, docs), each after the check chain. Verify: the chain is green before each commit.
+
+  The layers, the button and the scripts share `base.html`, `page.css` and `tokens.css`, so they went in one commit with their tests (each commit's chain runs on exactly what it holds); the tiles, the test helper and the docs are their own commits.
 - [ ] 9.2 Push `snow-99` and open the PR "Snow and button motion (#99)", with a body that says "Closes #99" and links #91. Verify: CI test, docker and secrets are green, using `gh pr checks`.
 - [ ] 9.3 Report to the owner (under 60 lines) and stop. The owner checks the snow in Safari before the review.
 

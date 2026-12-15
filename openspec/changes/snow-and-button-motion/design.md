@@ -243,6 +243,20 @@ See proposal.md (Why). What exists today, on main at 3672ce2:
   - `preference.test.js`: purity, empty/on/off/garbage, a throwing `getItem` and `setItem`, null storage;
   - `toggle.test.js`: a fake document and window, with the class, `aria-pressed`, `hidden` removed, a click flips and saves, a throwing `localStorage` getter, and `pageshow` re-applies.
 
+## What the build changed (Half B)
+
+Found while building; each is small, and none changes a requirement.
+
+- **The tiles' file names are tokens.** "snow" is a CSS color name (`#fffafa`), so the color check refuses the bare word in a `page.css` value, such as `url("snow/far.svg")`. The seven URLs are `--snow-tile-url-*` in `tokens.css` `:root`, next to the tile sizes (both sheets are in `static/`, so the relative URL is the same from either). The check is unchanged.
+- **The keyframes are `flake-in`, `flake-fall`, `flake-blow` and `flake-gust`**, for the same reason; storm's `--snow-gust` is `flake-gust`.
+- **The light layers' height** reads `--snow-tall: 100lvh`, a token, since `lvh` may only appear in `tokens.css`.
+- **The snow button is on the panel color**, not transparent: over the blizzard a transparent pill let the streaks run through its words. Ink on panel is a checked pair. Otherwise it looks like a quiet pill.
+- **The snow word and the speaker-name check.** `test_prompts.py` refuses every part of a speaker's name, whole word and case-sensitive, in our source and in the page files, and "Snow" is a surname. Comments say "snow" in lower case or "the snow word". The button's label line, `snow: str = "Snow"` in `labels.py`, is the one line the source check skips, by exact text, with a test that "Jon Snow" or another "Snow" line in `labels.py` still fails. The rendered pages are not name-checked (they show the names on purpose).
+- **The tiles' gradient** has a middle stop (opacity 0.8 at 45%), still in the one color, so a small dot keeps a solid core.
+- **The motion checks** count the snow button: `MOVING` in `test_snow.py` and `KEPT_STILL` in `test_page_style.py` gain `.snow-toggle`; `HIDDEN_WHEN_STILL` is new.
+- **The front-wind check** includes the hover pairs from Half A: the lowest storm pair under the wind is `color-muted` on `color-panel-hover`, 3.75:1; `color-avatar-ink` on `color-prosecution` is 3.87:1, as calculated in D6.
+- **The D5 numbers are unchanged.** In headless Chrome at 1280 px the light snow is faint but visible (small dots, b1 and b3); the blizzard is strong. Both are for the owner's Safari check, by tokens only.
+
 ## Risks / Trade-offs
 
 - **[Large animated layers use GPU memory, especially at device-pixel-ratio 2–3 on phones.]** The blizzard has four back movers plus the front one. Each is roughly (W + 0.35H + 700) × (H + 0.35W + 100) CSS px. Browsers tile large layers and rasterize only near the window, so the real cost is lower (a guess, not measured). → Plain background images, not masks (D3), and `display: none` for unused layers. In Safari, the owner checks for smoothness and heat. If needed, merge far and mid into one tile (fewer layers), or shrink the light layers' tiles. No design change.

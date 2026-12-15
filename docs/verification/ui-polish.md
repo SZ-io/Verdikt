@@ -11,6 +11,7 @@ Each piece has its own section below.
 | [#94](https://github.com/SZ-io/Verdikt/pull/94) (Characters page) | [#93](https://github.com/SZ-io/Verdikt/issues/93) | `characters-page` | Merge: see PR #94 | See PR #94 |
 | [#96](https://github.com/SZ-io/Verdikt/pull/96) (layout fixes) | [#95](https://github.com/SZ-io/Verdikt/issues/95) | `95-layout-fixes` | Merge: see PR #96 | See PR #96 |
 | [#98](https://github.com/SZ-io/Verdikt/pull/98) (look refresh) | [#97](https://github.com/SZ-io/Verdikt/issues/97) | `look-refresh-97` | Merge: see PR #98 | See PR #98 |
+| [#PRN](https://github.com/SZ-io/Verdikt/pull/PRN) (snow and button motion) | [#99](https://github.com/SZ-io/Verdikt/issues/99) | `snow-99` | Merge: see PR #PRN | See PR #PRN |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -608,6 +609,113 @@ these headless screenshots, in `~/verdikt-scratch/look-refresh/`: `glow-short-12
   Characters, a demo hearing, and 375 px).
 - **B157** (stacked judges push each other down, also on main): deferred by the owner; it stays
   open.
+
+## Snow and button motion (#99, PR #PRN)
+
+**What it delivers:** falling snow behind the content on every page (a light snowfall on home,
+the past hearings page, the message pages and the Characters page; a blizzard with gusts on a
+hearing's page, live and reopened, with one faint layer of wind in front of the cards), a snow
+button at the top right of every page whose choice the browser remembers, calm button motion
+(hover lift, press, color fade), and strips and halos that keep a hearing page's text readable
+over the snow.
+
+### Planning
+- OpenSpec change `snow-and-button-motion` (proposal, design D1-D11, a `page` spec delta, tasks),
+  issue #99 under umbrella #91. Built in two halves with a stop between them. Half A: button
+  motion, the strips and the halo. Half B: the snow, the button, the scripts, the docs and this
+  record.
+- **The owner's review of Half A** found two things, fixed in their own commit before Half B:
+  a hovered unchosen mode tile got the gold border (B160, now a neutral `--color-line-hover`),
+  and the totals and the download link had two strips that overlapped into steps (B159, now
+  one shared strip). Design D8 and D9 say how.
+- **What the build changed** is listed in design.md ("What the build changed (Half B)"): the
+  tiles' file names and the keyframes avoid the word "snow" in `page.css` (a CSS color name),
+  the button is on the panel color, and the speaker-name check skips exactly the one label line
+  `snow: str = "Snow"`.
+- The seven tiles were made once by a throwaway script (`~/verdikt-scratch/snow/make_tiles.py`,
+  seeded, D5's counts and sizes, shapes crossing an edge drawn again one tile over); only the
+  SVG files are committed (0.8 to 8 KB each).
+
+### Checks at merge
+- 1467 tests pass offline (1416 on main); `ruff check` and `ruff format --check` clean; 147
+  Node tests pass (135 on main); `openspec validate --all --strict` passes. CI at merge: see PR
+  #PRN.
+- New checks, each with a bad-sample test and a test that a check finding nothing fails: the
+  motion (hover lift only where a pointer hovers, none while disabled or busy, no keyframes,
+  durations from a token), gold means chosen, the strips (and the shared one), the halo, the
+  tiles (one color, their tokens' size), the snow styles, each theme's snow, the markup on all
+  five page kinds, the button's styles, the front wind's contrast and the reduced-motion rule's
+  new parts. Node: the choice (pure) and the button on a fake page.
+- `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed. The page-data fixtures were made
+  again by `tests/make_event_fixtures.py` (they hold every label, so the three snow words).
+
+### The front wind's contrast (D6)
+The snow color mixed in at `--snow-wind-opacity` (0.26) times the gust's peak (1), over both the
+text and its background, for every storm text pair except the mode tiles (home only): the
+lowest is `color-muted` on `color-panel-hover`, 3.75:1; `color-avatar-ink` on
+`color-prosecution` is 3.87:1. At 0.5 the check fails (2.34:1 for muted on the panel).
+
+### Browser checks (headless Chrome, 15 Dec 2026)
+By scratch scripts (the DevTools protocol, widths set by device-metrics emulation) on a local
+demo server with no key, `DEMO_PACE_S` 0.05 to 0.15. Dark scheme.
+
+- **No empty strip or corner at any moment of the loop.** For every shown layer, its animation
+  and its gust were paused at 15 moments (5 of the loop by 3 of the gust), and the window's four
+  corners were mapped into the layer's own box: none fell outside, on all five page kinds at
+  320x640, 375x667, 390x844, 768x1024, 1280x800 and 1920x1080. The check was tried on a broken
+  copy too: a narrower far layer and an unlifted light layer were both reported.
+- **No sideways scrolling:** `scrollWidth` equals the window in all 30 of those cases.
+- **The layers' sizes (CSS px).** 1280x800: light-far 1280x1400, light-near 1280x1260; haze,
+  near and wind 2164x1194, mid 2204x1258, far 2260x1348. 390x844: light-far 390x1444,
+  light-near 390x1304; haze, near and wind 1284x1034, mid 1326x1053, far 1385x1081.
+- **The button covers nothing.** Its box was compared with every line of text and every box with
+  a background or a border in `<main>`: no overlap on any page at any of the sizes above. It is
+  94x40 px, at 4 px from the top above 600 px and level with the back link on a phone (whose row
+  then starts the next part 48 px below it instead of 34).
+- **The button and the choice:** a new visitor gets snow on, the button shown and pressed, and
+  the fade-in running; a click turns it off ("Snow off", the same 94 px wide); the choice holds
+  after a reload and on `/characters`, and turning it on there holds on `/hearings`. Its
+  accessible name is "Snow". It is the first Tab stop and shows the 3 px focus ring. With
+  `localStorage` throwing on access: snow on, no error, and a click still turns it off. With
+  JavaScript off: no snow and no button. With reduced motion: no snow, no button, no animation.
+- **Nothing moves when the status text changes:** the cards moved 0 px at every width from 320
+  to 1400 (every 10 px, and 375, 599-601, 759-761), the same script as Half A.
+- **Half A's two fixes:** a hovered unchosen tile has border `rgb(67, 84, 104)`, the chosen one
+  stays `rgb(214, 176, 79)`; before the end the totals and the download block are hidden and the
+  shared strip does not exist; after the end it spans both lines (44.8 px, two lines), one
+  rectangle.
+- Screenshots, in `~/verdikt-scratch/snow/`: `b1-home-1280.png` (the single-model tile hovered),
+  `b2-home-375.png`, `b3-characters-1280.png`, `b4-characters-375.png`, `b5-hearing-1280.png`
+  and `b6-hearing-375.png` (while the arguments stream, at a gust's peak),
+  `b7-hearing-done-1280.png`, `b8-hearing-snow-off-1280.png`, `b9-hearings-375.png` (a second
+  local server with a scratch SQLite database, so the list shows). Phone shots by the 375 px
+  iframe method. From Half A: `a1-home-1280.png` to `a4-hearing-done-1280.png`.
+
+### What changed
+- `base.html`: the snow partial twice (back before `<main>`, front after), the button partial
+  before `<main>`, and a `scripts` block that loads `js/site/main.js` by default; `index.html`
+  and `hearing.html` put their own module in that block.
+- New: `partials/snow.html`, `partials/snow_toggle.html`, `static/snow/*.svg` (seven tiles),
+  `static/js/snow/preference.js`, `static/js/snow/toggle.js`, `static/js/site/main.js`.
+- `tokens.css`: the motion, hover, halo, strip and snow tokens; storm turns on the blizzard,
+  the halo and the strip. `page.css`: button motion, the strips and the halo, the snow layers
+  and keyframes, the button and its phone placement, and the reduced-motion rule's new parts.
+  `labels.py`: the three snow words. `start/main.js` and `hearing/main.js` set up the button.
+- Tests: `test_snow.py` (new), `test_page_style.py`, `test_hearing_page.py`,
+  `test_characters_page.py` (only the site script), `test_static_files.py`, `test_prompts.py`
+  (the one skipped label line); Node: `tests/js/snow/`, and `browserNames` moved to
+  `tests/js/browser_names.js`.
+- Docs: CLAUDE.md (Layout), architecture.md §8 and its checks table, how-it-works.md (button
+  motion, "Easy to use", the Characters page, a new "Snow" section), the roadmap, README.md's
+  UI polish line, B159 and B160, this section.
+
+### Review
+- **Independent review:** to do, in a separate fresh session.
+- **Owner's Safari check** (the movement, the speed, readability; tokens tuned if needed): to do.
+
+## PR #98 live check
+
+**TO FILL: the owner's live check of PR #98, in the owner's words (not received yet).**
 
 ## PR #96 live check
 
