@@ -541,3 +541,121 @@ def test_the_portrait_row_check_catches_bad_samples():
     assert portrait_row_problems(sized) == ["the portrait size is not the token"]
     square = good + "\n.portrait { border-radius: var(--radius); }"
     assert portrait_row_problems(square) == ["the portrait is not round"]
+
+
+# --- The mode tiles (#97) -------------------------------------------------------------------
+
+TWO_TILES = "(min-width: 601px)"
+CHOSEN = ".mode:has(input:checked)"
+FOCUSED = ".mode:has(input:focus-visible)"
+ONE_COLUMN = "minmax(0, 1fr)"
+TWO_COLUMNS = "repeat(2, minmax(0, 1fr))"
+
+
+def media_body(css: str, condition: str) -> str:
+    """The bodies of every @media with this condition, joined (braces counted)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    bodies = []
+    for match in re.finditer(r"@media\s*([^{]+)\{", css):
+        if " ".join(match.group(1).split()) != condition:
+            continue
+        depth, end = 1, match.end()
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[end], 0)
+            end += 1
+        bodies.append(css[match.end() : end - 1])
+    return "\n".join(bodies)
+
+
+def outside_media(css: str) -> str:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    while (start := css.find("@media")) != -1:
+        depth, end = 0, css.index("{", start)
+        while True:
+            depth += {"{": 1, "}": -1}.get(css[end], 0)
+            end += 1
+            if depth == 0:
+                break
+        css = css[:start] + css[end:]
+    return css
+
+
+def tile_problems(css: str) -> list[str]:
+    """Stacked on a phone, two equal columns from 601 px; a tile's border is the same width
+    chosen or not, and choosing changes only its colors; the radio is clipped, never removed;
+    keyboard focus rings the whole tile."""
+    rules = css_rules(outside_media(css))
+    problems = []
+    if rules.get(".modes", {}).get("grid-template-columns") != ONE_COLUMN:
+        problems.append("the tiles are not one column on a phone")
+    wide = css_rules(media_body(css, TWO_TILES)).get(".modes", {})
+    if wide.get("grid-template-columns") != TWO_COLUMNS:
+        problems.append(f"the tiles are not two equal columns inside {TWO_TILES}")
+    tile = rules.get(".mode", {})
+    if tile.get("border") != "var(--tile-border) solid var(--color-line)":
+        problems.append("a tile's border is not --tile-border in the line color")
+    if tile.get("position") != "relative":
+        problems.append("a tile does not anchor its radio")
+    chosen = rules.get(CHOSEN, {})
+    if chosen != {"background": "var(--color-tile-chosen)", "border-color": "var(--color-brass)"}:
+        problems.append(f"the chosen tile is not only a brass border and the tint: {chosen}")
+    radio = rules.get(".mode input", {})
+    if radio.get("clip-path") != "inset(50%)" or radio.get("position") != "absolute":
+        problems.append("the radio is not clipped")
+    hidden = {("display", "none"), ("visibility", "hidden")}
+    for selector, declarations in css_rules(css).items():
+        if "input" in selector and hidden & set(declarations.items()):
+            problems.append(f"{selector} removes the radio")
+    focus = rules.get(FOCUSED, {})
+    ring = {
+        "outline": "var(--focus-width) solid var(--focus-color)",
+        "outline-offset": "var(--tile-focus-offset)",  # clear of the chosen border (#97)
+    }
+    if focus != ring:
+        problems.append("keyboard focus does not ring the tile")
+    return problems
+
+
+def test_the_mode_tiles():
+    assert tile_problems(PAGE_CSS.read_text()) == []
+
+
+def assert_tile_check_catches_bad_samples(check) -> None:
+    good = PAGE_CSS.read_text()
+    assert check(good) == []
+    assert check(good + "\n.modes { grid-template-columns: 1fr 1fr; }") == [
+        "the tiles are not one column on a phone"
+    ]
+    assert check(good.replace(TWO_TILES, "(min-width: 9999px)")) == [
+        f"the tiles are not two equal columns inside {TWO_TILES}"
+    ]
+    assert check(good + "\n.mode { border: 1px solid var(--color-line); }") == [
+        "a tile's border is not --tile-border in the line color"
+    ]
+    thicker = good + f"\n{CHOSEN} {{ border-width: 3px; }}"
+    assert len(check(thicker)) == 1 and "the chosen tile" in check(thicker)[0]
+    assert check(good + "\n.mode input { display: none; }") == [".mode input removes the radio"]
+    assert check(drop_rule(good, ".mode input")) == ["the radio is not clipped"]
+    assert check(drop_rule(good, FOCUSED)) == ["keyboard focus does not ring the tile"]
+    close = good.replace("var(--tile-focus-offset)", "var(--focus-offset)")
+    assert check(close) == ["keyboard focus does not ring the tile"]
+
+
+def test_the_tile_check_catches_bad_samples():
+    assert_tile_check_catches_bad_samples(tile_problems)
+
+
+def test_a_removed_tile_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_tile_check_catches_bad_samples(lambda css: [])
+
+
+def test_no_tile_is_a_button():
+    """The start button stays the only solid .button on the home page; a tile is a label."""
+    page = Elements(home())
+    tiles = [e for e in page.tags if "mode" in page.classes(e)]
+
+    assert [e["tag"] for e in tiles] == ["label", "label"]
+    assert all("button" not in page.classes(e) for e in tiles)
+    buttons = [e for e in page.tags if "button" in page.classes(e)]
+    assert [e["tag"] for e in buttons if "button-quiet" not in page.classes(e)] == ["button"]

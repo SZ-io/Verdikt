@@ -58,6 +58,7 @@ class Page(HTMLParser):
         self.noscript = ""
         self.data_text = ""
         self._field = None
+        self._role = ""
         self._in = None
         self.feed(html)
 
@@ -79,18 +80,23 @@ class Page(HTMLParser):
         if self.cards and tag == "h3":
             self._field = "name"
         if self.cards and a.get("class") == "role":
-            self._field = "role"
+            self._field, self._role = "role", ""
 
     def handle_endtag(self, tag):
         if tag in ("script", "noscript"):
             self._in = None
+        if self._field == "role" and tag == "p":  # the role line's parts, read as one text (B155)
+            self.cards[-1]["role"] = self._role.strip()
+            self._field = None
 
     def handle_data(self, data):
         if self._in == "data":
             self.data_text += data
         elif self._in == "noscript":
             self.noscript += data
-        if self._field and data.strip():
+        if self._field == "role":
+            self._role += data
+        elif self._field and data.strip():
             self.cards[-1][self._field] = data.strip()
             self._field = None
 
@@ -1126,13 +1132,17 @@ def rules_in(css: str, media: str | None) -> dict[str, dict[str, str]]:
 TWO_LINES = "calc(2 * var(--one-line))"
 
 CHIP_ROW = "var(--chip-row)"
+NARROW = "(max-width: 760px)"  # where the status text takes its own row (#97)
 
 
 def status_line_problems(css: str, tokens: str) -> list[str]:
     """B148 (#95): the status line keeps its chips' room from the start, so nothing below it
     moves when the mode and seed chips arrive. One chip row on a wide screen; on a phone the
     status text takes the first row and the line keeps two chip rows under it (the two chips do
-    not fit side by side at 375 px). The chip row is a token."""
+    not fit side by side at 375 px). The chip row is a token. #97: up to 760 px the status text
+    takes the first row too and the line keeps one chip row under it, since with the longest
+    status text the text and both chips do not fit one row below about 680 px (the cards moved
+    40 px there)."""
     problems = []
     if "--chip-row:" not in tokens:
         problems.append("no --chip-row token")
@@ -1141,8 +1151,11 @@ def status_line_problems(css: str, tokens: str) -> list[str]:
     phone = rules_in(css, PHONE)
     if f"2 * {CHIP_ROW}" not in phone.get(".status-line", {}).get("min-height", ""):
         problems.append("on a phone the status line does not keep two chip rows")
-    if phone.get(".status-text", {}).get("flex-basis") != "100%":
-        problems.append("on a phone the status text does not take the first row")
+    narrow = rules_in(css, NARROW)
+    if narrow.get(".status-text", {}).get("flex-basis") != "100%":
+        problems.append(f"inside {NARROW} the status text does not take the first row")
+    if CHIP_ROW not in narrow.get(".status-line", {}).get("min-height", ""):
+        problems.append(f"inside {NARROW} the status line does not keep a chip row")
     return problems
 
 
@@ -1156,19 +1169,28 @@ def test_the_status_line_check_catches_bad_samples():
         f".status-line {{ display: flex; min-height: {CHIP_ROW}; }}\n"
         f"@media {PHONE} {{ .status-line {{ min-height: calc(\n"
         f"    var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * {CHIP_ROW}\n  ); }}\n"
+        "}\n"
+        f"@media {NARROW} {{ .status-line {{ min-height: calc(\n"
+        f"    var(--text-base) * var(--leading) + var(--space-2) + {CHIP_ROW}\n  ); }}\n"
         "  .status-text { flex-basis: 100%; } }"
     )
     assert status_line_problems(good, tokens) == []
     assert status_line_problems(good, ":root { --one-line: 1lh; }") == ["no --chip-row token"]
     no_wide = good.replace(f"display: flex; min-height: {CHIP_ROW};", "display: flex;")
     assert status_line_problems(no_wide, tokens) == ["the status line does not keep one chip row"]
-    one_row = good.replace(f"2 * {CHIP_ROW}", CHIP_ROW)
+    one_row = good.replace(f"2 * {CHIP_ROW}", "var(--space-1)")
     assert status_line_problems(one_row, tokens) == [
         "on a phone the status line does not keep two chip rows"
     ]
     beside = good.replace("flex-basis: 100%", "flex-basis: auto")
     assert status_line_problems(beside, tokens) == [
-        "on a phone the status text does not take the first row"
+        f"inside {NARROW} the status text does not take the first row"
+    ]
+    only_phone = good.replace(NARROW, PHONE)
+    assert status_line_problems(only_phone, tokens) == [
+        "on a phone the status line does not keep two chip rows",  # the 760 rule came after it
+        f"inside {NARROW} the status text does not take the first row",
+        f"inside {NARROW} the status line does not keep a chip row",
     ]
 
 
@@ -1244,3 +1266,53 @@ def test_the_judge_head_check_catches_bad_samples():
     assert judge_head_problems(good.replace(JUDGES_ONE_COLUMN, "(max-width: 760px)")) == [
         f"the judges are not one column inside {JUDGES_ONE_COLUMN}"
     ]
+
+
+# --- A bubble's state label under the name where the lanes are narrow (#97, B155) ---------------
+
+NARROW_LANES = "(min-width: 761px) and (max-width: 1040px)"
+BUBBLE_HEAD = ".chat .card-head"
+
+
+def bubble_head_problems(css: str) -> list[str]:
+    """Between 761 and 1040 px the two lanes sit side by side but are narrow: beside the state
+    label a role line's longer part wrapped at every width from 761 to 988 px (measured), so the
+    head wraps and the name and role line fill its first row, putting the label under them."""
+    narrow = rules_in(css, NARROW_LANES)
+    problems = []
+    if narrow.get(BUBBLE_HEAD, {}).get("flex-wrap") != "wrap":
+        problems.append(f"a bubble's head does not wrap inside {NARROW_LANES}")
+    if narrow.get(f"{BUBBLE_HEAD} .who", {}).get("flex") != "1 1 100%":
+        problems.append(
+            f"a bubble's name and role line do not fill the first row inside {NARROW_LANES}"
+        )
+    return problems
+
+
+def test_a_bubbles_state_label_sits_under_the_name_where_the_lanes_are_narrow():
+    assert bubble_head_problems(PAGE_CSS.read_text()) == []
+
+
+def assert_bubble_head_check_catches_bad_samples(check) -> None:
+    good = (
+        f"@media {NARROW_LANES} {{ {BUBBLE_HEAD} {{ flex-wrap: wrap; }}\n"
+        f"  {BUBBLE_HEAD} .who {{ flex: 1 1 100%; }} }}"
+    )
+    assert check(good) == []
+    assert check(good.replace("flex-wrap: wrap", "flex-wrap: nowrap")) == [
+        f"a bubble's head does not wrap inside {NARROW_LANES}"
+    ]
+    assert check(good.replace("1 1 100%", "1")) == [
+        f"a bubble's name and role line do not fill the first row inside {NARROW_LANES}"
+    ]
+    assert len(check(good.replace(NARROW_LANES, "(min-width: 761px)"))) == 2
+    assert len(check(PAGE_CSS.read_text().replace(NARROW_LANES, "(min-width: 9999px)"))) == 2
+
+
+def test_the_bubble_head_check_catches_bad_samples():
+    assert_bubble_head_check_catches_bad_samples(bubble_head_problems)
+
+
+def test_a_removed_bubble_head_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_bubble_head_check_catches_bad_samples(lambda css: [])

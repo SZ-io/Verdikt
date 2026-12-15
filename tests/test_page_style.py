@@ -8,7 +8,10 @@
   families outside tokens.css.
 - No literal lengths outside tokens.css (px, rem, em, vh, vw), except 1px hairlines and the
   widths in @media conditions, where CSS variables do not work. 0, % and plain numbers are fine.
-- Every declared text/background pair in tokens.css meets WCAG AA.
+- Every declared text/background pair in tokens.css meets WCAG AA, in every theme (#97): :root
+  is the home theme, and each .theme-<name> block is read over it. Text on the page's background
+  also passes on its glow, and the focus ring is the theme's brass.
+- The page's glow scrolls with it, and every card is lifted by one rule, on a solid background.
 
 Each check is a function that returns what it found, run once on the real files and once on a
 bad sample it must catch, so a broken check cannot pass silently.
@@ -537,19 +540,93 @@ PAIRS = [
     ("focus-color", "color-note-bg", NON_TEXT),
     ("focus-color", "color-fail-bg", NON_TEXT),
     ("focus-color", "color-bg-2", NON_TEXT),
+    # The chosen mode tile (#97): its name and hint on the warm tint, and its brass border:
+    ("color-ink", "color-tile-chosen", TEXT),
+    ("color-muted", "color-tile-chosen", TEXT),
+    ("color-brass", "color-tile-chosen", NON_TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 
 
-def tokens(css: str) -> dict[str, str]:
-    """The custom properties in a tokens sheet, by name without "--", with var() resolved."""
-    values = {prop[2:]: value for prop, value in declarations(css) if prop.startswith("--")}
+# --- Themes (#97) ----------------------------------------------------------------------------
+# tokens.css holds :root (the home theme) and one .theme-<name> block per other theme, which
+# overrides some tokens. A page names its theme on <body>, from base.html's "theme" block.
+
+TOKEN_BLOCK = re.compile(r"([^{}]+)\{([^{}]*)\}")
+THEME_BLOCK_IN_TEMPLATE = re.compile(r"\{%-?\s*block\s+theme\s*-?%\}\s*([\w-]*)\s*\{%")
+VAR = re.compile(r"var\(--([\w-]+)\)")
+HOME = "home"  # base.html's default theme: :root itself, with no block of its own
+
+
+def token_blocks(css: str) -> dict[str, dict[str, str]]:
+    """Each block of a tokens sheet (":root", ".theme-winter"), with its custom properties by
+    name without "--", as written."""
+    return {
+        selector.strip(): {
+            prop[2:]: value
+            for prop, value in declarations("{" + body + "}")
+            if prop.startswith("--")
+        }
+        for selector, body in TOKEN_BLOCK.findall(without_comments(css))
+    }
+
+
+def resolved(values: dict[str, str], inherited: dict[str, str] | None = None) -> dict[str, str]:
+    """A block's tokens with var() resolved as the browser does: a var() takes the block's own
+    value if the block sets that token, else the value inherited from :root, already resolved
+    there. So a token :root defines as var(--color-brass) keeps the home theme's brass inside a
+    theme block unless the block restates it."""
+    inherited = inherited or {}
 
     def resolve(value: str) -> str:
-        found = re.fullmatch(r"var\(--([\w-]+)\)", value)
-        return resolve(values[found.group(1)]) if found else value
+        found = VAR.fullmatch(value)
+        if not found:
+            return value
+        name = found.group(1)
+        return resolve(values[name]) if name in values else inherited[name]
 
-    return {name: resolve(value) for name, value in values.items()}
+    return {**inherited, **{name: resolve(value) for name, value in values.items()}}
+
+
+def tokens(css: str, theme: str = HOME) -> dict[str, str]:
+    """The tokens a page in this theme sees: :root, with the theme's block over it."""
+    blocks = token_blocks(css)
+    root = resolved(blocks[":root"])
+    return root if theme == HOME else resolved(blocks[f".theme-{theme}"], root)
+
+
+def theme_blocks(css: str) -> set[str]:
+    """The theme names that have a block in a tokens sheet."""
+    return {
+        selector.removeprefix(".theme-")
+        for selector in token_blocks(css)
+        if selector.startswith(".theme-")
+    }
+
+
+def themes_named(templates: dict[str, str]) -> set[str]:
+    """Every theme a template names in its "theme" block (base.html's default included)."""
+    return {name for html in templates.values() for name in THEME_BLOCK_IN_TEMPLATE.findall(html)}
+
+
+def theme_problems(templates: dict[str, str], css: str) -> list[str]:
+    """base.html names the theme on <body> with "home" as its default; every theme a template
+    names has a block, and every block is named by a template. Home is :root and has no block."""
+    problems = []
+    if '<body class="theme-{% block theme %}home{% endblock %}">' not in templates.get(
+        "templates/base.html", ""
+    ):
+        problems.append("base.html does not name the theme on <body>, home by default")
+    named, blocks = themes_named(templates), theme_blocks(css)
+    if HOME in blocks:
+        problems.append("the home theme is :root, not a block")
+    problems += [f"no block for the theme {name}" for name in sorted(named - blocks - {HOME})]
+    problems += [f"no template names the theme {name}" for name in sorted(blocks - named)]
+    return problems
+
+
+TOKENS_CSS = TOKENS.read_text()
+THEMES = [HOME, *sorted(theme_blocks(TOKENS_CSS))]
 
 
 def luminance(hex_color: str) -> float:
@@ -566,13 +643,37 @@ def contrast(first: str, second: str) -> float:
     return (light + 0.05) / (dark + 0.05)
 
 
-def contrast_failures(css: str, pairs) -> list[str]:
-    values = tokens(css)
+# Text that sits on the page's background also sits on its glow (#97), which fades from
+# --color-glow at its center into --color-bg: both ends must pass.
+GLOW_PAIRS = [(fg, "color-glow", minimum) for fg, bg, minimum in PAIRS if bg == "color-bg"]
+OPAQUE_HEX = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+
+
+def contrast_failures(css: str, pairs, theme: str = HOME) -> list[str]:
+    values = tokens(css, theme)
+    failures = [
+        f"{name}: {values[name]} is not an opaque hex color"
+        for name in sorted({token for pair in pairs for token in pair[:2]})
+        if not OPAQUE_HEX.fullmatch(values[name])
+    ]
+    if failures:
+        return failures
     return [
         f"{fg} on {bg}: {contrast(values[fg], values[bg]):.2f} < {minimum}"
         for fg, bg, minimum in pairs
         if contrast(values[fg], values[bg]) < minimum
     ]
+
+
+def focus_problems(css: str, theme: str = HOME) -> list[str]:
+    """The focus ring is the theme's brass, and brass reads as text on the theme's background."""
+    values = tokens(css, theme)
+    problems = []
+    if values["focus-color"] != values["color-brass"]:
+        problems.append(f"the focus ring {values['focus-color']} is not brass")
+    if contrast(values["color-brass"], values["color-bg"]) < TEXT:
+        problems.append("brass on the background is below 4.5")
+    return problems
 
 
 def text_colors_in(css: str) -> set[str]:
@@ -585,8 +686,27 @@ def text_colors_in(css: str) -> set[str]:
     }
 
 
-def test_declared_pairs_meet_wcag_aa():
-    assert contrast_failures(TOKENS.read_text(), PAIRS) == []
+@pytest.mark.parametrize("theme", THEMES)
+def test_declared_pairs_meet_wcag_aa(theme):
+    assert contrast_failures(TOKENS_CSS, PAIRS, theme) == []
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_text_on_the_page_background_also_reads_on_its_glow(theme):
+    assert GLOW_PAIRS  # the check sees the background's pairs
+    assert contrast_failures(TOKENS_CSS, GLOW_PAIRS, theme) == []
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_focus_ring_is_brass(theme):
+    assert focus_problems(TOKENS_CSS, theme) == []
+
+
+def test_every_theme_a_template_names_has_a_block_and_the_reverse():
+    templates = {path: read(path) for path in HTML_FILES}
+
+    assert themes_named(templates) == {HOME, "winter", "storm"}
+    assert theme_problems(templates, TOKENS_CSS) == []
 
 
 def test_every_text_color_in_the_pages_has_a_declared_text_pair():
@@ -594,10 +714,6 @@ def test_every_text_color_in_the_pages_has_a_declared_text_pair():
 
     assert used  # the check sees real color declarations
     assert used <= TEXT_COLORS
-
-
-def test_the_focus_ring_is_brass():
-    assert tokens(TOKENS.read_text())["focus-color"] == tokens(TOKENS.read_text())["color-brass"]
 
 
 def test_contrast_matches_known_values():
@@ -612,6 +728,88 @@ def test_contrast_check_catches_a_bad_pair():
         "alias on color-bg: 2.31 < 4.5"
     ]
     assert contrast_failures(bad, [("alias", "color-bg", 2.0)]) == []
+
+
+THEME_SAMPLE = (
+    ":root { --color-bg: #0e141b; --color-glow: #2a3847; --color-ink: #e9eef2;"
+    " --color-brass: #d6b04f; --focus-color: var(--color-brass); }\n"
+    ".theme-x { --color-bg: #26323f; --color-glow: #435365; --color-brass: #bcd6e8;"
+    " --focus-color: var(--color-brass); }"
+)
+SAMPLE_PAIRS = [("color-ink", "color-bg", TEXT), ("color-brass", "color-bg", TEXT)]
+SAMPLE_GLOW = [(fg, "color-glow", minimum) for fg, _, minimum in SAMPLE_PAIRS]
+SAMPLE_TEMPLATES = {
+    "templates/base.html": '<body class="theme-{% block theme %}home{% endblock %}">',
+    "templates/x.html": "{% block theme %}x{% endblock %}",
+}
+
+
+def assert_theme_checks_catch_bad_samples(failures, focus, problems) -> None:
+    good = THEME_SAMPLE
+    assert failures(good, SAMPLE_PAIRS, HOME) == []
+    assert failures(good, SAMPLE_PAIRS + SAMPLE_GLOW, "x") == []
+    assert focus(good, "x") == []
+    assert problems(SAMPLE_TEMPLATES, good) == []
+    # A theme's ink, too dim for its lighter background, fails in that theme only:
+    dim = good.replace("--color-glow: #435365;", "--color-glow: #435365; --color-ink: #6d7a87;")
+    assert failures(dim, SAMPLE_PAIRS, HOME) == []
+    assert failures(dim, SAMPLE_PAIRS, "x") == ["color-ink on color-bg: 2.97 < 4.5"]
+    # Text that passes on the background but not at the glow's center:
+    glow = good.replace("--color-glow: #435365;", "--color-glow: #8d9cad;")
+    assert failures(glow, SAMPLE_PAIRS, "x") == []
+    assert failures(glow, SAMPLE_GLOW, "x") == [
+        "color-ink on color-glow: 2.40 < 4.5",
+        "color-brass on color-glow: 1.86 < 4.5",
+    ]
+    # A theme that changes brass without restating the ring keeps :root's brass ring:
+    stale = good.rsplit(" --focus-color: var(--color-brass);", 1)[0] + " }"
+    assert focus(stale, "x") == ["the focus ring #d6b04f is not brass"]
+    dark = good.replace("--color-brass: #bcd6e8;", "--color-brass: #4d6074;")
+    assert focus(dark, "x") == ["brass on the background is below 4.5"]
+    # A see-through pair token is refused, as luminance() reads hex only:
+    clear = good.replace("--color-bg: #26323f;", "--color-bg: rgba(0, 0, 0, 0.5);")
+    assert failures(clear, SAMPLE_PAIRS, "x") == [
+        "color-bg: rgba(0, 0, 0, 0.5) is not an opaque hex color"
+    ]
+    # A theme named with no block, a block no template names, and no theme on <body>:
+    named = {**SAMPLE_TEMPLATES, "templates/y.html": "{% block theme %}y{% endblock %}"}
+    assert problems(named, good) == ["no block for the theme y"]
+    assert problems(SAMPLE_TEMPLATES, good + "\n.theme-z { --color-bg: #000000; }") == [
+        "no template names the theme z"
+    ]
+    assert problems({**SAMPLE_TEMPLATES, "templates/base.html": "<body>"}, good) == [
+        "base.html does not name the theme on <body>, home by default"
+    ]
+    assert problems(SAMPLE_TEMPLATES, good + "\n.theme-home { --color-bg: #000000; }") == [
+        "the home theme is :root, not a block"
+    ]
+
+
+def test_the_theme_checks_catch_bad_samples():
+    assert_theme_checks_catch_bad_samples(contrast_failures, focus_problems, theme_problems)
+
+
+def test_a_removed_theme_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_theme_checks_catch_bad_samples(
+            lambda css, pairs, theme: [], focus_problems, theme_problems
+        )
+    with pytest.raises(AssertionError):
+        assert_theme_checks_catch_bad_samples(
+            contrast_failures, lambda css, theme: [], theme_problems
+        )
+    with pytest.raises(AssertionError):
+        assert_theme_checks_catch_bad_samples(
+            contrast_failures, focus_problems, lambda templates, css: []
+        )
+
+
+def test_a_theme_block_never_overwrites_the_home_theme():
+    # Before #97 every declaration was read into one dict, so a later block won silently.
+    assert tokens(THEME_SAMPLE)["color-bg"] == "#0e141b"
+    assert tokens(THEME_SAMPLE, "x")["color-bg"] == "#26323f"
+    assert tokens(THEME_SAMPLE, "x")["color-ink"] == "#e9eef2"  # inherited from :root
+    assert tokens(TOKENS_CSS)["color-bg"] != tokens(TOKENS_CSS, "winter")["color-bg"]
 
 
 def test_text_color_check_catches_an_undeclared_text_color():
@@ -681,7 +879,7 @@ def rule_for(css: str, selector: str) -> dict[str, str]:
 
 def test_the_download_link_has_the_sites_colors_even_once_visited():
     css = read("static/page.css")
-    colors = tokens(TOKENS.read_text())
+    colors = tokens(TOKENS_CSS)
 
     for selector in (".export a", ".export a:visited"):
         rule = rule_for(css, selector)
@@ -697,3 +895,172 @@ def test_the_rule_reader_finds_a_selector_in_a_list():
     assert rule_for(css, ".a b:visited") == {"color": "red"}
     assert rule_for(css, ".c") == {"color": "blue"}
     assert rule_for(css, ".a") == {}
+
+
+# --- The page's glow and the lifted cards (#97) -----------------------------------------------
+
+
+def glow_problems(css: str) -> list[str]:
+    """The body's background: the theme's color as a fallback, and a radial glow from the glow
+    tokens on top, that scrolls with the page. background-attachment: fixed is broken on iOS
+    Safari, so no rule may use it. The glow is sized to the root box, so the root is at least
+    the window's height, or a page shorter than the window cuts it off in a hard line (B158)."""
+    body = rule_for(css, "body")
+    problems = []
+    if rule_for(css, "html").get("min-height") != "100%":
+        problems.append("html has no min-height: 100%, so the glow stops on a short page")
+    if body.get("background-color") != "var(--color-bg)":
+        problems.append("body has no background-color: var(--color-bg)")
+    image = re.sub(r"\s+", " ", body.get("background-image", ""))
+    for part in ("radial-gradient(", "var(--glow-size)", "var(--glow-at)", "var(--color-glow)"):
+        if part not in image:
+            problems.append(f"the body's background-image has no {part}")
+    if body.get("background-repeat") != "no-repeat":
+        problems.append("the glow repeats")
+    for prop, value in declarations(css):
+        if prop in ("background", "background-attachment") and "fixed" in value.split():
+            problems.append(f"{prop}: {value}")
+    return problems
+
+
+GOOD_GLOW = (
+    "html {\n  min-height: 100%;\n}\n"
+    "body {\n  margin: 0;\n  background-color: var(--color-bg);\n"
+    "  background-image: radial-gradient(\n    var(--glow-size) at var(--glow-at),\n"
+    "    var(--color-glow),\n    transparent\n  );\n  background-repeat: no-repeat;\n}"
+)
+
+
+def assert_glow_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_GLOW) == []
+    assert check(GOOD_GLOW.replace("background-color: var(--color-bg);", "")) == [
+        "body has no background-color: var(--color-bg)"
+    ]
+    assert check(GOOD_GLOW.replace("var(--color-glow)", "var(--color-panel)")) == [
+        "the body's background-image has no var(--color-glow)"
+    ]
+    assert check(GOOD_GLOW.replace("no-repeat", "repeat")) == ["the glow repeats"]
+    short = "html, body { margin: 0; }\n" + GOOD_GLOW.replace("min-height: 100%;", "")
+    assert check(short) == ["html has no min-height: 100%, so the glow stops on a short page"]
+    assert check(GOOD_GLOW.replace("100%", "50%")) == [
+        "html has no min-height: 100%, so the glow stops on a short page"
+    ]
+    fixed = GOOD_GLOW + "\n.page { background-attachment: fixed; }"
+    assert check(fixed) == ["background-attachment: fixed"]
+
+
+def test_the_page_has_a_glow_that_scrolls_with_it():
+    assert glow_problems(read("static/page.css")) == []
+    for theme in THEMES:
+        values = tokens(TOKENS_CSS, theme)
+        assert {"color-glow", "glow-size", "glow-at"} <= set(values), theme
+
+
+def test_the_glow_check_catches_bad_samples():
+    assert_glow_check_catches_bad_samples(glow_problems)
+
+
+def test_a_removed_glow_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_glow_check_catches_bad_samples(lambda css: [])
+
+
+# Every card on the pages: the case file's panels, a speaker's card, the count band, an entry card
+# a Characters card and a mode tile (unchosen). Each has one solid background token.
+LIFTED = {
+    ".panel": "var(--color-panel)",
+    ".card": "var(--color-panel)",
+    ".count": "var(--color-bg-2)",
+    ".entry-card": "var(--color-panel)",
+    ".character-card": "var(--color-panel)",
+    ".mode": "var(--color-panel)",  # a mode tile, unchosen
+}
+LIFT_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+
+
+def lift_problems(css: str, token_css: str) -> list[str]:
+    """One grouped rule gives every card the card radius and shadow; no other rule sets either
+    on a card. Each card's background is its one solid token, in every theme, and a bubble's tail
+    is the bubble's own color, so it has no seam."""
+    problems = []
+    groups = [
+        [s.strip() for s in selectors.split(",")]
+        for selectors, block in LIFT_RULE.findall(without_comments(css))
+        if ("box-shadow", "var(--shadow-card)") in declarations("{" + block + "}")
+    ]
+    if not any(set(LIFTED) <= set(group) for group in groups):
+        problems.append("no one rule lifts every card")
+    for selector, background in LIFTED.items():
+        rule = rule_for(css, selector)
+        if rule.get("box-shadow") != "var(--shadow-card)":
+            problems.append(f"{selector} has no card shadow")
+        if rule.get("border-radius") != "var(--radius)":
+            problems.append(f"{selector} has no card radius")
+        if rule.get("background") != background:
+            problems.append(f"{selector}: background {rule.get('background')}")
+    if rule_for(css, ".chat .card::before").get("background") != LIFTED[".card"]:
+        problems.append("the tail is not the bubble's color")
+    for theme in [HOME, *sorted(theme_blocks(token_css))]:
+        values = tokens(token_css, theme)
+        for name in sorted({VAR.fullmatch(b).group(1) for b in LIFTED.values()}):
+            if not OPAQUE_HEX.fullmatch(values[name]):
+                problems.append(f"{theme}: {name} is {values[name]}, not solid")
+        radius = re.fullmatch(r"(\d+)px", values["radius"])
+        if not radius or not 10 <= int(radius.group(1)) <= 14:
+            problems.append(f"{theme}: the card radius is {values['radius']}")
+        if not values.get("shadow-card"):
+            problems.append(f"{theme}: no card shadow token")
+    return problems
+
+
+GOOD_LIFT = (
+    ".panel, .card, .count, .entry-card, .character-card, .mode {"
+    " border-radius: var(--radius); box-shadow: var(--shadow-card); }\n"
+    ".panel { background: var(--color-panel); }\n.card { background: var(--color-panel); }\n"
+    ".count { background: var(--color-bg-2); }\n.entry-card { background: var(--color-panel); }\n"
+    ".character-card { background: var(--color-panel); }\n"
+    ".mode { background: var(--color-panel); }\n"
+    ".chat .card::before { background: var(--color-panel); }"
+)
+GOOD_LIFT_TOKENS = (
+    ":root { --color-panel: #18202a; --color-bg-2: #131a22; --radius: 12px;"
+    " --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.45); }\n.theme-x { --color-panel: #2f3d4c; }"
+)
+
+
+def assert_lift_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_LIFT, GOOD_LIFT_TOKENS) == []
+    assert check(GOOD_LIFT.replace(".count, ", ""), GOOD_LIFT_TOKENS) == [
+        "no one rule lifts every card",
+        ".count has no card shadow",
+        ".count has no card radius",
+    ]
+    assert check(GOOD_LIFT + "\n.card { box-shadow: none; }", GOOD_LIFT_TOKENS) == [
+        ".card has no card shadow"
+    ]
+    gradient = GOOD_LIFT + "\n.entry-card { background: linear-gradient(var(--color-panel), 0); }"
+    assert check(gradient, GOOD_LIFT_TOKENS) == [
+        ".entry-card: background linear-gradient(var(--color-panel), 0)"
+    ]
+    tail = GOOD_LIFT.replace("::before { background: var(--color-panel)", "::before { color: x")
+    assert check(tail, GOOD_LIFT_TOKENS) == ["the tail is not the bubble's color"]
+    see_through = GOOD_LIFT_TOKENS.replace("#2f3d4c", "rgba(47, 61, 76, 0.8)")
+    assert check(GOOD_LIFT, see_through) == ["x: color-panel is rgba(47, 61, 76, 0.8), not solid"]
+    square = GOOD_LIFT_TOKENS.replace("--radius: 12px;", "--radius: 2px;")
+    assert check(GOOD_LIFT, square) == [
+        "home: the card radius is 2px",
+        "x: the card radius is 2px",
+    ]
+
+
+def test_every_card_is_lifted_and_solid():
+    assert lift_problems(read("static/page.css"), TOKENS_CSS) == []
+
+
+def test_the_lift_check_catches_bad_samples():
+    assert_lift_check_catches_bad_samples(lift_problems)
+
+
+def test_a_removed_lift_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_lift_check_catches_bad_samples(lambda css, token_css: [])

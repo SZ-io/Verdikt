@@ -1,24 +1,31 @@
 /* Design tokens: every color, font family, font size, spacing value and radius the pages use.
-   Dark theme only; the colors come from the hearing page mockup (docs/design/hearing-page.html).
+   Three themes, all dark, in one slate-blue family (the look refresh, #97). :root is the home
+   theme, which also covers the past hearings page and the message pages; .theme-winter (the
+   Characters page, the lightest, with a frost accent) and .theme-storm (a hearing's page, the
+   darkest) override colors and the card shadow only. base.html names the theme on <body>.
    page.css uses only these variables. tests/test_page_style.py keeps colors and font families
-   in this file and checks the text/background pairs for WCAG AA contrast. */
+   in this file and checks the text/background pairs for WCAG AA contrast, in every theme. */
 :root {
   color-scheme: dark;
 
   /* Colors */
-  --color-bg: #14100d;
-  --color-panel: #1f1914;
-  --color-line: #3b3128;
-  --color-ink: #f0e7d8;
-  --color-muted: #b9ab96;
-  --color-brass: #d6b04f; /* the focus ring, the verdict, "Show all", the judges' accent, buttons */
-  --color-bg-2: #1a1511; /* the count band */
-  --color-text: #eadfcd; /* spoken text: arguments and rulings */
+  --color-bg: #0e141b;
+  --color-glow: #2a3847; /* the soft glow at the top of the page, over --color-bg */
+  --color-panel: #18202a;
+  --color-line: #2c3946;
+  --color-ink: #e9eef2;
+  --color-muted: #a6b3bf;
+  /* The focus ring, the verdict, "Show all", the judges' accent, buttons. The name stays "brass"
+     in every theme, though the Characters page's is frost. */
+  --color-brass: #d6b04f;
+  --color-bg-2: #131a22; /* the count band */
+  --color-text: #dfe6ec; /* spoken text: arguments and rulings */
+  --color-tile-chosen: #2a2a22; /* the chosen mode tile's warm tint (#97) */
 
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
   --color-prosecution: #d9798a;
-  --color-avatar-ink: #120e0b; /* initials on a side color, and text on a brass button */
+  --color-avatar-ink: #0b1015; /* initials on a side color, and text on a brass button */
   --color-ok: #9cc59a;
   --color-ok-line: #4c6b4a;
   --color-warn: #e9b44c;
@@ -82,8 +89,16 @@
      its two 1px borders. The status line keeps this room before the chips arrive. */
   --chip-row: calc(var(--text-sm) * var(--leading) + 2 * var(--space-1) + 2px);
   --one-line: 1lh; /* the height of one line of the element's own text */
-  --accent-width: 3px; /* the side color along a card's top */
+  --accent-width: 3px;
+  --tile-border: 2px; /* a mode tile's border, chosen or not, so choosing moves nothing (#97) */ /* the side color along a card's top */
   --tap-min: 2.75rem; /* 44 px: the smallest height of a button a finger presses */
+
+  /* The glow (#97): an ellipse this size, centered here, fading from --color-glow to nothing */
+  --glow-size: 60rem 32rem;
+  --glow-at: 100% 0;
+
+  /* Cards are lifted (#97): a faint light edge on top and a soft shadow below */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.45);
 
   /* Radius */
   --radius: 12px;
@@ -94,4 +109,38 @@
   --focus-color: var(--color-brass);
   --focus-width: 3px;
   --focus-offset: 2px;
+  --tile-focus-offset: 4px; /* a mode tile's ring, clear of its brass border when chosen (#97) */
+}
+
+/* The Characters page (#97): the lightest theme, with a frost accent */
+.theme-winter {
+  --color-bg: #26323f;
+  --color-glow: #435365;
+  --color-panel: #2f3d4c;
+  --color-line: #4d6074;
+  --color-ink: #f2f6f9;
+  --color-muted: #c3ced8;
+  --color-brass: #e4ecf2; /* frost: ice (#bcd6e8) looked too close to the defense blue */
+  --color-bg-2: #2a3744;
+  --color-text: #e9eff4;
+  --glow-at: 50% 0;
+  /* Restated: a var() resolves where it is declared, so the ring set on :root would keep the
+     home theme's brass. */
+  --focus-color: var(--color-brass);
+}
+
+/* A hearing's page (#97): the darkest theme, with a deeper shadow */
+.theme-storm {
+  --color-bg: #080b0f;
+  --color-glow: #1f2933;
+  --color-panel: #121820;
+  --color-line: #26303b;
+  --color-ink: #e6ebef;
+  --color-muted: #9eabb7;
+  --color-brass: #d6b04f;
+  --color-bg-2: #0d1217;
+  --color-text: #dce3e9;
+  --glow-at: 50% 0;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.6);
+  --focus-color: var(--color-brass); /* restated, as in .theme-winter */
 }

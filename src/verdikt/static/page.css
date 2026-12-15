@@ -7,9 +7,23 @@
   box-sizing: border-box;
 }
 
+/* The page's background (#97): the theme's color, with a soft glow at the top that scrolls with
+   the page (background-attachment: fixed is broken on iOS Safari). The color alone is the
+   fallback. The glow is sized to the root box, so the root is at least the window's height:
+   otherwise a page shorter than the window cuts the glow off in a hard line (B158). */
+html {
+  min-height: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(
+    var(--glow-size) at var(--glow-at),
+    var(--color-glow),
+    transparent
+  );
+  background-repeat: no-repeat;
   color: var(--color-ink);
   font-family: var(--font-ui);
   font-size: var(--text-base);
@@ -49,6 +63,18 @@ p {
   margin: 0;
 }
 
+/* Every card, and each mode tile, is lifted (#97): one rule gives each the same radius and shadow. Their backgrounds
+   stay solid, so a bubble's tail (a --color-panel square) still matches its bubble. */
+.panel,
+.card,
+.count,
+.entry-card,
+.character-card,
+.mode {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
 /* The case header: case number, title, about the judges */
 .case-header {
   margin-bottom: var(--space-6);
@@ -72,7 +98,6 @@ p {
   padding: var(--space-5);
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .charge-sheet {
@@ -311,7 +336,6 @@ p {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-top: var(--accent-width) solid var(--accent);
-  border-radius: var(--radius);
 }
 
 .side-defense {
@@ -450,8 +474,16 @@ p {
 }
 
 .role {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   color: var(--color-muted);
+}
+
+/* An advocate's role line in two fixed lines (#97, B155): the side and who they speak for, then
+   the tagline. At --text-xs each part fits one line in every bubble and Characters card from
+   320 to 1400 px (measured), so every head is the same height. The " · " between the parts is
+   .sr-only. */
+.role-part {
+  display: block;
 }
 
 .pill {
@@ -707,7 +739,6 @@ p {
   padding: var(--space-5);
   background: var(--color-bg-2);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .count-text {
@@ -745,7 +776,6 @@ p {
   padding: var(--space-5);
   background: var(--color-panel);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
 }
 
 .entry-card-title {
@@ -843,7 +873,6 @@ p {
   background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-top: var(--accent-width) solid var(--accent);
-  border-radius: var(--radius);
 }
 
 /* The name and the role line, as one block (#95): the same gap between them as between the
@@ -863,7 +892,7 @@ p {
 
 .character-card .role {
   color: var(--color-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
@@ -1001,8 +1030,11 @@ p {
   margin-top: var(--space-6);
 }
 
+/* The two mode tiles (#97): one column on a phone (the spec stacks them at 375 px), two equal
+   columns from 601 px, as tall as each other (a grid row stretches its items). */
 .modes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
   padding: 0;
@@ -1017,23 +1049,43 @@ p {
   font-weight: 600;
 }
 
-/* One row per mode at every width (so a phone needs no breakpoint); the whole row is the
-   tap target. */
+/* A tile is the whole label, so a click anywhere on it chooses its mode. Lifted like a card (the
+   grouped rule). Its border is --tile-border wide whether chosen or not, so choosing changes only
+   colors and nothing moves. */
 .mode {
+  position: relative; /* the anchor of the clipped radio */
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 var(--space-3);
-  align-items: baseline;
-  padding: var(--space-3) var(--space-4);
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
   background: var(--color-panel);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
+  border: var(--tile-border) solid var(--color-line);
   cursor: pointer;
 }
 
+/* The chosen tile: a brass border and a warm tint, colors only. */
+.mode:has(input:checked) {
+  background: var(--color-tile-chosen);
+  border-color: var(--color-brass);
+}
+
+/* Keyboard focus on a radio rings its whole tile, outside it, with a wider gap than elsewhere so
+   the ring stays clearly apart from a chosen tile's brass border. */
+.mode:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--tile-focus-offset);
+}
+
+/* The radio is hidden from the eye by a clip, as .sr-only, never display: none, so Tab, the arrow
+   keys, the form's value and a restored choice after Back all keep working. */
 .mode input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  accent-color: var(--color-brass);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .mode-name {
@@ -1041,7 +1093,6 @@ p {
 }
 
 .mode-hint {
-  grid-column: 2;
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
@@ -1126,6 +1177,19 @@ p {
   .character-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The status text takes the whole first row and the chips sit under it (#97). With the
+     longest status text, the mode chip and the longest seed do not fit one row below about
+     680 px, so between 601 and 675 px the chips' arrival pushed the cards down 40 px. Here the
+     line keeps the text's row and one chip row from the start (both chips fit side by side
+     above 600 px); a phone keeps two chip rows (below). */
+  .status-line {
+    min-height: calc(var(--text-base) * var(--leading) + var(--space-2) + var(--chip-row));
+  }
+
+  .status-text {
+    flex-basis: 100%;
+  }
 }
 
 /* Each side keeps its place (#73): with the first column hidden, the second stays on the right
@@ -1157,8 +1221,32 @@ p {
   }
 }
 
-/* Where the three judges sit side by side on the Characters page, each judge's head block keeps
-   the room of a two-line name and its one-line role line: the name's top margin, two lines of
+/* The Characters page between the phone query and 880 px (#97, B155): two columns, not three.
+   Three columns there leave a card's role line 198-237 px, too narrow for its longer part on one
+   line; from 881 px three columns give at least 238 px. */
+@media (min-width: 761px) and (max-width: 880px) {
+  .character-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Where the two lanes sit side by side but are narrow (#97, B155), a bubble's state label goes on
+   its own line under the name and the role line, as a judge's does above 900 px, so the role
+   line gets the bubble's whole width. Beside the label, a role line's longer part wrapped at
+   every width from 761 to 988 px (measured), and the heads differed. The avatar is outside the
+   bubble here, so the label needs no indent. */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .chat .card-head {
+    flex-wrap: wrap;
+  }
+
+  .chat .card-head .who {
+    flex: 1 1 100%; /* fills the row: the label wraps */
+  }
+}
+
+/* Where the judges sit side by side on the Characters page (two or three a row), each judge's
+   head block keeps the room of a two-line name and its one-line role line: the name's top margin, two lines of
    the name, the gap, one line of the role. The role line stays right under the name, and a
    judge whose name takes one line gets the spare room under the role line, so the three
    descriptions start at the same height (#95). */
@@ -1166,8 +1254,14 @@ p {
   .character-card.side-judge .character-head {
     min-height: calc(
       var(--space-2) + 2 * var(--text-lg) * var(--leading-tight) + var(--space-2) +
-        var(--text-sm) * var(--leading-snug)
+        var(--text-xs) * var(--leading-snug)
     );
+  }
+}
+
+@media (min-width: 601px) {
+  .modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1223,17 +1317,13 @@ p {
     min-height: calc(2 * var(--one-line));
   }
 
-  /* On a phone the status text takes the whole first row and the chips sit under it. At 375 px
-     the mode chip and the seed chip do not fit side by side, so the line keeps the text's row
-     and two chip rows from the start (#95, B148). */
+  /* On a phone the status text takes the whole first row (the 760 px query) and the chips sit
+     under it. At 375 px the mode chip and the seed chip do not fit side by side, so the line
+     keeps the text's row and two chip rows from the start (#95, B148). */
   .status-line {
     min-height: calc(
       var(--text-base) * var(--leading) + 2 * var(--space-2) + 2 * var(--chip-row)
     );
-  }
-
-  .status-text {
-    flex-basis: 100%;
   }
 
   /* The past hearings page (#85): each row one block: the start time and the state, then mode,

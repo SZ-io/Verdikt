@@ -942,7 +942,7 @@ before a new version goes live can be cut off this way.
 
 Before the hearing page was built, its groundwork was laid on the home page. The home page shows
 the same things as before (the case number, the title, the charge sheet, the agreed facts and
-the question), now in the dark theme of the hearing page's design. Nothing it does changed.
+the question), now in the dark look of the hearing page's design. Nothing it does changed.
 
 ### One file for the look
 
@@ -984,6 +984,47 @@ Automatic tests read the page files and fail when:
   outline).
 
 Each check is also run on a deliberately bad example, to prove it would catch the mistake.
+
+### Three moods, one family (the look refresh)
+
+Every page is dark, in shades of one slate blue, with no pictures behind the text. Each kind of
+page has its own mood, set by how light it is:
+
+- **The home page** (and the past hearings page and the message pages): a deep slate, with gold
+  for buttons, links and the keyboard focus outline.
+- **The Characters page**: the lightest of the three, with a pale frost color instead of gold.
+- **A hearing's page**: the darkest, close to black, with gold.
+
+Each page has a soft glow at the top, a little lighter than the background, that scrolls away
+with the page. The cards (the charge sheet, the facts, a speaker's card, the count of rulings, the
+link cards) have rounded corners and a soft shadow, so they seem to sit slightly above the page.
+
+The page names its mood in one place, and the one file for the look holds the three sets of
+colors. The readability check runs on each mood separately: text that sits straight on the page
+is checked on the background and on the glow too, and the keyboard focus outline is always that
+mood's gold (or frost).
+
+**Choosing the mode** is now two tiles side by side on a computer, one above the other on a phone.
+The whole tile is the button: clicking anywhere on it chooses it. The chosen tile has a gold
+border and a warm tint. Its border is the same width either way, so nothing moves when the choice
+changes. The round radio dot is hidden from the eye only, so the keyboard still works: Tab reaches
+the choice, the arrow keys change it, and a gold outline goes around the tile, a little away from
+it so it never merges with the chosen tile's border.
+
+**A speaker's role line** now takes exactly two lines: first the side and who they speak for
+("Prosecution — speaks for Daenerys"), then their tagline ("The soldier who demands justice").
+The dot that joined them is still in the text for screen readers, but is not shown. Before this,
+Grey Worm's longer line took three lines on a phone, so his card's top was taller than the
+others'. On a hearing's page between 761 and 1040 pixels wide, where the two columns of bubbles
+are narrow, the "Done" label moves under the name so the role line gets the bubble's whole
+width. On the Characters page the cards sit two to a row between 761 and 880 pixels wide,
+where three were too narrow for a role line's longer part. Only on the smallest phones (360
+pixels wide or less) can a part still wrap.
+
+**The status line no longer pushes the cards down.** Between about 600 and 680 pixels wide the
+status text and the two labels that arrive when a hearing starts (its mode and its seed) did not
+fit one row, so the cards jumped down about 40 pixels. Up to 760 pixels the status text now
+takes its own row and the room for the labels is kept from the start.
 
 ## Watching a hearing (the hearing page)
 
@@ -1126,7 +1167,7 @@ the text arrives piece by piece, as on the live site.
 
 ### What it is
 
-Under the charge sheet, the home page has a small form: two choices for the mode and a button,
+Under the charge sheet, the home page has a small form: two tiles for the mode and a button,
 "Start the hearing". "Multi-model" means each of the seven speakers starts on a different model;
 "single-model" means all seven start on the same model. The choice the site is set up with is
 picked already. A visitor only chooses the mode, never a model.
@@ -1336,8 +1377,9 @@ starts with the same "← Back to the case" link as the past hearings page, then
 **Defense** (Jon Snow, Tyrion Lannister), **Prosecution** (Daenerys Targaryen, Grey Worm) and
 **Judges** (A, B and C). Each speaker has a card with a square picture on top, the name, the
 role line (for a judge, "Judge profile based on Kant", Mill or Arendt) and a short description.
-On a computer screen the cards sit three to a row, so the three judges fill one row; on a phone
-they stack, one card a row, each picture above its name. The page has no script and never asks
+On a computer screen the cards sit three to a row, so the three judges fill one row (two to a row
+between 761 and 880 pixels wide); on a phone they stack, one card a row, each picture above its
+name. The page has no script and never asks
 the database, so it always works.
 
 The home page now opens with a "Characters" card, above the case title: one line ("Meet the

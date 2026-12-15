@@ -522,9 +522,13 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   values, for the Characters card's portrait row only.
 - **Templates** (Jinja2, `src/verdikt/templates/`): `base.html` is the one base layout (viewport
   and `color-scheme` tags, `tokens.css` then `page.css`, a `content` block, a `page_class` block
-  for a wider page). `partials/` holds one file per page part: `case_header.html`,
+  for a wider page, and a `theme` block that names the page's theme on `<body>`:
+  `class="theme-home"` by default, `winter` from `characters.html`, `storm` from `hearing.html`;
+  #97). The theme is on `<body>`, not `<main>`, so `<main>`'s markup is unchanged. `partials/` holds one file per page part: `case_header.html`,
   `charge_sheet.html`, `speaker_card.html`, `ruling_sections.html`, `status_line.html`,
-  `banner.html` (rendered once per kind, hidden), `count.html`, `noscript.html` (each page
+  `banner.html` (rendered once per kind, hidden), `count.html`, `role_line.html` (#97, B155: an
+  advocate's role line as two `.role-part` blocks split at the case data's " · ", which stays in
+  the text in an `.sr-only` span; a judge's line whole), `noscript.html` (each page
   passes its own notice), `empty_state.html`, `start_form.html`, `entry_card.html` (#85: a
   title, one line and a quiet button to another page; reusable, the caller passes the four
   values) and `back_link.html` (#90: the quiet "← Back to the case" link, the first line of both
@@ -557,7 +561,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   filter's word (`filter_defense`, `filter_prosecution`, `filter_judges`). Every speaker comes
   from `page/speakers.py:build_speakers`, the one list the hearing page and the home page's row
   also use, plus its `description` from `case.py`; the hearing page's data keeps its six fields.
-  The grid is three columns inside `--measure-list`, one column inside the 760 px query, the
+  The grid is three columns inside `--measure-list`, two between 761 and 880 px (#97, B155: a
+  role line's longer part needs 237 px at `--text-xs`), one column inside the 760 px query, the
   square picture on top (`aspect-ratio: 1`). The home card's portraits are `--portrait-size`,
   round, on the side colors (`.side-defense` now sets `--accent` too), and wrap a group at a time.
 - **Data in:** the home page gets `case` (from `case.py`), `labels` (`LABELS` from
@@ -574,7 +579,23 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   `>` and `&`), so the cards and the scripts cannot disagree. Names, the title and the facts come
   only from `case.py`, and the words only from `labels.py`.
 - **Look:** `static/tokens.css` defines every color, font family (system stacks only), font size,
-  spacing value and radius as a CSS variable; dark theme only. `static/page.css` uses only those
+  spacing value, radius and shadow as a CSS variable. Three page themes, all dark, in one
+  slate-blue family (#97): `:root` is the home theme (also the past hearings page and the message
+  pages), and `.theme-winter` (the Characters page, the lightest) and `.theme-storm` (a hearing's
+  page, the darkest) override colors (and storm the card shadow) only. A theme block restates
+  `--focus-color: var(--color-brass)`, since a `var()` resolves where it is declared and the
+  `:root` ring would keep the home theme's brass. The token is still named brass: gold, except
+  frost (`#e4ecf2`) on the Characters page. The body's background is the theme's color with a
+  radial glow (`--color-glow`, `--glow-size`, `--glow-at`) that scrolls with the page (no
+  `background-attachment: fixed`, broken on iOS Safari). Cards are lifted: one grouped rule gives
+  `.panel`, `.card`, `.count`, `.entry-card`, `.character-card` and `.mode` the radius and
+  `--shadow-card`, on solid backgrounds, so a bubble's tail still matches its bubble. The mode
+  tiles: the whole label is the target, two equal columns from 601 px and stacked below; the
+  radio is clipped (as `.sr-only`, never `display: none`); the chosen tile
+  (`.mode:has(input:checked)`) changes only its border color (brass) and background
+  (`--color-tile-chosen`), its border `--tile-border` wide either way, so nothing moves; keyboard
+  focus rings the tile (`.mode:has(input:focus-visible)`, `--tile-focus-offset` out, clear of
+  the chosen border). `static/page.css` uses only those
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
   where variables do not work. Brass is the focus ring and also a text color: the verdict and
   "Show all" (with its own contrast pair).
@@ -656,7 +677,12 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 - **No layout jumps.** The text boxes have a fixed height, and every part that appears while
   others are still writing (the usage line, "Show all", a judge's verdict and its note) keeps
   its space while hidden (`.keep-space`); the state label has a fixed width. The status line
-  keeps its chips' room from the start (`--chip-row`; two chip rows on a phone, B148, #95). A
+  keeps its chips' room from the start (`--chip-row`; two chip rows on a phone, B148, #95). Up to
+  760 px the status text takes its own row and the line keeps one chip row under it (#97): with
+  the longest status text, mode chip and seed the three did not fit one row between about 601
+  and 679 px, and the cards moved 40 px. An advocate's role line is two fixed lines at
+  `--text-xs` (B155); between 761 and 1040 px a bubble's state label goes under the name, as a
+  judge's above 900 px, since beside it a role line's part wrapped from 761 to 988 px. A
   paced hearing in Chrome moved no card at 1280 or 375 px (B111, and B148 since #95).
 - **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
 - **Static files are checked on every visit (B125, #79).** `/static` is mounted with
@@ -689,6 +715,9 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | The lanes (#90): the first seat's tail and avatar on the left and the second's on the right, the avatar outside its bubble (and moved nowhere outside `.chat`), on a phone the smaller avatar and a two-line usage line (B150), each seat's lean outside any query, the right lane's offset only on the pinned rule inside `@media (min-width: 761px)`, no tail outside `.chat`, `--bubble-lean` at least `--tail-size`, the judges three columns; `.sides` has the class `chat` and holds the two lanes, with the count, totals and download outside | `test_the_lanes_tails_lean_and_offset`, `test_the_lane_check_catches_bad_samples`, `test_a_phone_bubble_has_a_smaller_avatar_and_room_for_its_usage`, `test_the_phone_bubble_check_catches_bad_samples`, `test_the_seat_columns_are_the_chats_two_lanes` and `test_the_count_the_totals_and_the_download_are_outside_the_chat` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | "typing" moves nothing (#90): the box and the word share one grid cell, the box keeps a fixed height, the wrapper hides with the box (B149), the dots are a `@keyframes` animation, and with the animation off all three dots are painted | `test_typing_moves_nothing_and_its_dots_are_a_css_animation`, `test_with_the_animation_off_all_three_dots_show` and their bad-sample tests in the same file |
 | The Characters page (#93): three columns outside any query, one inside the 760 px query, the width a token; the home card's portrait row wraps, its portraits round and `--portrait-size` | `test_three_columns_one_on_a_phone_and_a_token_width` and `test_the_layout_check_catches_bad_samples` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_portrait_row_wraps_and_uses_tokens` and `test_the_portrait_row_check_catches_bad_samples` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
+| The themes (#97): every text pair passes in `:root` and in each theme block read over it (as the browser resolves `var()`), text on the page's background also on its glow, the focus ring is the theme's brass, pair tokens are opaque hex, and every theme a template names has a block and the reverse; the glow scrolls with the page; every card and mode tile is lifted by one rule, on a solid background | `test_declared_pairs_meet_wcag_aa`, `test_text_on_the_page_background_also_reads_on_its_glow`, `test_the_focus_ring_is_brass`, `test_every_theme_a_template_names_has_a_block_and_the_reverse`, `test_the_page_has_a_glow_that_scrolls_with_it` and `test_every_card_is_lifted_and_solid`, with their bad-sample tests, in [`tests/test_page_style.py`](../tests/test_page_style.py) |
+| The mode tiles (#97): stacked on a phone, two equal columns from 601 px, the same border width chosen or not, the chosen tile only a brass border and the tint, the radio clipped and never removed, keyboard focus rings the tile, no tile is a `.button` | `test_the_mode_tiles`, `test_the_tile_check_catches_bad_samples` and `test_no_tile_is_a_button` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
+| A role line in two fixed lines (#97, B155): the two parts as blocks and the separator in `.sr-only`, on the hearing page and the Characters page; `--text-xs`; two Characters columns between 761 and 880 px. Between 761 and 1040 px a bubble's state label wraps under the name. The status line keeps its chips' room up to 760 px | `test_each_role_line_shows_its_two_parts_and_keeps_its_whole_text` and `test_the_role_lines_parts_are_blocks_at_the_small_size` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_status_line_keeps_the_chips_room_from_the_start` and `test_a_bubbles_state_label_sits_under_the_name_where_the_lanes_are_narrow` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in

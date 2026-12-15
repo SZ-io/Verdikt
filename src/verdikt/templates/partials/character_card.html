@@ -9,7 +9,7 @@
   </span>
   <div class="character-head">
     <h3>{{ speaker.name }}</h3>
-    <p class="role">{{ speaker.role_line }}</p>
+    {% include "partials/role_line.html" %}
   </div>
   <p class="character-description">{{ speaker.description }}</p>
 </article>
