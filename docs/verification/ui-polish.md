@@ -11,7 +11,7 @@ Each piece has its own section below.
 | [#94](https://github.com/SZ-io/Verdikt/pull/94) (Characters page) | [#93](https://github.com/SZ-io/Verdikt/issues/93) | `characters-page` | Merge: see PR #94 | See PR #94 |
 | [#96](https://github.com/SZ-io/Verdikt/pull/96) (layout fixes) | [#95](https://github.com/SZ-io/Verdikt/issues/95) | `95-layout-fixes` | Merge: see PR #96 | See PR #96 |
 | [#98](https://github.com/SZ-io/Verdikt/pull/98) (look refresh) | [#97](https://github.com/SZ-io/Verdikt/issues/97) | `look-refresh-97` | Merge: see PR #98 | See PR #98 |
-| [#PRN](https://github.com/SZ-io/Verdikt/pull/PRN) (snow and button motion) | [#99](https://github.com/SZ-io/Verdikt/issues/99) | `snow-99` | Merge: see PR #PRN | See PR #PRN |
+| [#100](https://github.com/SZ-io/Verdikt/pull/100) (snow and button motion) | [#99](https://github.com/SZ-io/Verdikt/issues/99) | `snow-99` | Merge: see PR #100 | See PR #100 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -610,7 +610,7 @@ these headless screenshots, in `~/verdikt-scratch/look-refresh/`: `glow-short-12
 - **B157** (stacked judges push each other down, also on main): deferred by the owner; it stays
   open.
 
-## Snow and button motion (#99, PR #PRN)
+## Snow and button motion (#99, PR #100)
 
 **What it delivers:** falling snow behind the content on every page (a light snowfall on home,
 the past hearings page, the message pages and the Characters page; a blizzard with gusts on a
@@ -639,7 +639,7 @@ over the snow.
 ### Checks at merge
 - 1467 tests pass offline (1416 on main); `ruff check` and `ruff format --check` clean; 147
   Node tests pass (135 on main); `openspec validate --all --strict` passes. CI at merge: see PR
-  #PRN.
+  #100.
 - New checks, each with a bad-sample test and a test that a check finding nothing fails: the
   motion (hover lift only where a pointer hovers, none while disabled or busy, no keyframes,
   durations from a token), gold means chosen, the strips (and the shared one), the halo, the
