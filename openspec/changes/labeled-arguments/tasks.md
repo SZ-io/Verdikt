@@ -142,7 +142,7 @@
 ## 7. Pull request
 
 - [x] 7.1 Run the full check chain once more, with no pipe, and note the pytest and Node test counts. Verify: all green.
-- [ ] 7.2 Push the branch and open the PR "Advocate arguments in labeled parts (#101)". Its body says "Closes #101", links #91, lists the decisions, the screenshots and the counts, and ticks the per-PR definition of done that is met so far. Verify: CI's test, docker and secrets checks are green (`gh pr checks`).
+- [x] 7.2 Push the branch and open the PR "Advocate arguments in labeled parts (#101)". Its body says "Closes #101", links #91, lists the decisions, the screenshots and the counts, and ticks the per-PR definition of done that is met so far. Verify: CI's test, docker and secrets checks are green (`gh pr checks`).
 - [ ] 7.3 Report to the owner (under 60 lines) and stop.
 
 ## Workflow follow-up
