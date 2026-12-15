@@ -432,6 +432,10 @@ MOTION_OFF = {
     "transition": ("none",),
     "scroll-behavior": ("auto",),
 }
+# What the rule keeps still on hover and press (#99): only these, by name. A universal selector
+# must not reset transforms, so the bubbles' tails keep theirs.
+KEPT_STILL = (".button", ".filter-button", ".mode")
+TRANSFORMS = ("transform", "translate", "rotate", "scale")
 
 
 def reduced_motion_rules(css: str) -> list[str]:
@@ -462,6 +466,26 @@ def reduced_motion_problems(sheets: dict[str, str]) -> list[str]:
             for prop, off in MOTION_OFF.items():
                 if set_to.get(prop) not in off:
                     problems.append(f"{path}: the reduced-motion rule does not turn {prop} off")
+            problems += kept_still_problems(path, body)
+    return problems
+
+
+def kept_still_problems(path: str, body: str) -> list[str]:
+    """Inside the reduced-motion rule: each of KEPT_STILL gets transform: none, and no
+    universal selector touches a transform."""
+    problems, still = [], set()
+    for selectors, block in re.findall(r"([^{}]+)\{([^{}]*)\}", body):
+        names = [" ".join(s.split()) for s in selectors.split(",")]
+        pairs = dict(declarations("{" + block + "}"))
+        if pairs.get("transform", "").replace("!important", "").strip() == "none":
+            still.update(names)
+        if any(name.startswith("*") for name in names) and set(pairs) & set(TRANSFORMS):
+            problems.append(f"{path}: the reduced-motion rule resets transforms everywhere")
+    problems += [
+        f"{path}: the reduced-motion rule does not keep {name} still"
+        for name in KEPT_STILL
+        if name not in still
+    ]
     return problems
 
 
@@ -473,7 +497,8 @@ GOOD_MOTION = (
     ".a { animation: spin 1s; }\n"
     "@media (prefers-reduced-motion: reduce) {\n"
     "  *, *::after { animation: none !important; transition: none !important;"
-    " scroll-behavior: auto !important; }\n}"
+    " scroll-behavior: auto !important; }\n"
+    "  .button, .filter-button, .mode { transform: none !important; }\n}"
 )
 
 
@@ -491,6 +516,18 @@ def assert_motion_check_catches_bad_samples(check) -> None:
         "static/other.css: a reduced-motion rule outside page.css"
     ]
     assert check({page: GOOD_MOTION + GOOD_MOTION}) == [f"{page}: 2 reduced-motion rules, not 1"]
+    moving_tiles = GOOD_MOTION.replace(", .mode {", " {")
+    assert check({page: moving_tiles}) == [
+        f"{page}: the reduced-motion rule does not keep .mode still"
+    ]
+    no_still = GOOD_MOTION.replace("transform: none !important;", "")
+    assert check({page: no_still}) == [
+        f"{page}: the reduced-motion rule does not keep {name} still" for name in KEPT_STILL
+    ]
+    everywhere = GOOD_MOTION.replace("auto !important;", "auto !important; rotate: none;")
+    assert check({page: everywhere}) == [
+        f"{page}: the reduced-motion rule resets transforms everywhere"
+    ]
 
 
 def test_the_motion_check_catches_bad_samples():

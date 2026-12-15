@@ -1121,6 +1121,66 @@ p {
   cursor: progress;
 }
 
+/* --- Button motion (#99) ----------------------------------------------------------------------
+   Buttons, link buttons, the filter chips and the mode tiles fade their colors, lift 1px on
+   hover and press in slightly on click. Transitions only, no keyframes. The lift is only where a
+   pointer can hover (a phone would keep it after a tap). A disabled or busy button never moves.
+   A transform changes no layout, and the focus ring and a tile's clipped radio move with it.
+   Text links (.back-link, .export a, .show-more) stay as they are. */
+.button,
+.filter-button,
+.mode {
+  transition:
+    transform var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    color var(--motion-fast) ease-out;
+}
+
+@media (hover: hover) {
+  .button:not(:disabled):not(.is-busy):hover,
+  .filter-button:not(:disabled):hover,
+  .mode:hover {
+    transform: translateY(var(--lift));
+  }
+
+  /* Brighter by color tokens, so the text's contrast is checked. */
+  .button:not(:disabled):not(.is-busy):hover {
+    background: var(--color-brass-hover);
+    border-color: var(--color-brass-hover);
+  }
+
+  .button-quiet:not(:disabled):not(.is-busy):hover,
+  .filter-button:not([aria-pressed="true"]):not(:disabled):hover {
+    background: var(--color-panel-hover);
+    border-color: var(--color-brass);
+  }
+
+  .filter-button[aria-pressed="true"]:not(:disabled):hover {
+    background: var(--color-brass-hover);
+    border-color: var(--color-brass-hover);
+  }
+
+  /* The chosen tile keeps its warm tint; an unchosen one brightens. Every tile lifts. */
+  .mode:not(:has(input:checked)):hover {
+    background: var(--color-panel-hover);
+    border-color: var(--color-brass);
+  }
+}
+
+/* After the hover rules, so a press wins over the lift. */
+.button:not(:disabled):not(.is-busy):active,
+.filter-button:not(:disabled):active,
+.mode:active {
+  transform: scale(var(--press-scale));
+}
+
+/* A press that turns the start button into "Starting…" springs back. */
+.start-button:disabled,
+.start-button.is-busy {
+  transform: none;
+}
+
 /* Hidden until the start script runs: visibility, not display, so the button keeps its space
    and showing it moves nothing. With JavaScript off it cannot be focused or heard either. */
 .js-reveal {
@@ -1409,5 +1469,13 @@ p {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Buttons, chips and tiles stay still on hover and press (#99). Only these: the bubbles' tails
+     use the separate translate and rotate properties and stay as they are. */
+  .button,
+  .filter-button,
+  .mode {
+    transform: none !important;
   }
 }
