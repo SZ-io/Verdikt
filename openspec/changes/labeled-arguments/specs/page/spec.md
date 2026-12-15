@@ -87,7 +87,7 @@ A finished advocate's labeled parts SHALL show in a closed box of the text box's
 - **THEN** each advocate's plain text scrolls inside its box, and "Show all" opens it as before
 
 ### Requirement: Nothing moves at the switch, and the text boxes hold whole lines
-Showing an advocate's labeled parts SHALL not change that card's size or move any other card. Each text box SHALL be a whole number of text lines tall plus its padding, so a box following its newest line shows no line cut through its letters at the top. The switch SHALL be instant, with no animation.
+Showing an advocate's labeled parts SHALL not change that card's size or move any other card. Each text box SHALL be a whole number of text lines tall plus one of its two paddings, so a box following its newest line shows no line cut through its letters at the top. The switch SHALL be instant, with no animation.
 
 #### Scenario: No card moves at the switch
 - **WHEN** in a real browser at 1280 px and at 375 px wide a demo hearing runs, and every card's position and size are measured just before and just after each advocate's switch to labeled parts

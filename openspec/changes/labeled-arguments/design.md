@@ -97,8 +97,8 @@ The advocates' differences are all under `.chat .sections`. `.chat` holds only t
 
 | Token | Value |
 |---|---|
-| `--box-height` | `calc(7 * var(--text-md) * var(--leading) + 2 * var(--space-1))`, about 198.4 px |
-| `--box-height-judge` | `calc(9 * var(--text-md) * var(--leading) + 2 * var(--space-1))`, about 252.8 px |
+| `--box-height` | `calc(7 * var(--text-md) * var(--leading) + var(--space-1))`, about 194.4 px (one padding, B163) |
+| `--box-height-judge` | `calc(9 * var(--text-md) * var(--leading) + var(--space-1))`, about 248.8 px |
 
 - **Advocates.** Their box gets 1.6 px shorter. At the end of the text, the top edge then falls 4 px into the empty leading above a line, never through its letters.
 - **Judges.** Their box gets 12.8 px taller from the start, so nothing moves during a hearing. B157's numbers shift a little; it stays deferred.

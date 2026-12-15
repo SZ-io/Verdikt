@@ -1439,18 +1439,20 @@ def test_a_removed_bubble_head_check_fails_the_test():
 
 # --- An advocate's argument in labeled parts (#101) ------------------------------------------
 
-LINES = "calc({n} * var(--text-md) * var(--leading) + 2 * var(--space-1))"
+# One padding, not two (B163): with both, a following box's top edge sat 4 px above a line's start
+# and showed the line above's descenders.
+LINES = "calc({n} * var(--text-md) * var(--leading) + var(--space-1))"
 LABELED = ".chat .sections"
 
 
 def box_height_problems(token_css: str) -> list[str]:
-    """Each text box is a whole number of lines plus its padding (7 for an argument, 9 for a
-    ruling), so a box that follows its newest line never cuts the top line through its letters."""
+    """Each text box is a whole number of lines plus one padding (7 for an argument, 9 for a
+    ruling), so a box that follows its newest line has its top edge on a line's start."""
     problems = []
     for name, lines in (("box-height", 7), ("box-height-judge", 9)):
         found = re.search(rf"--{name}:\s*([^;]+);", token_css)
         if not found or " ".join(found.group(1).split()) != LINES.format(n=lines):
-            problems.append(f"--{name} is not {lines} lines plus the padding")
+            problems.append(f"--{name} is not {lines} lines plus one padding")
     if not re.search(r"--fade-height:\s*[\d.]+rem;", token_css):
         problems.append("no --fade-height")
     return problems
@@ -1514,10 +1516,15 @@ def test_the_box_height_check_catches_bad_samples():
     )
     assert box_height_problems(good) == []
     assert box_height_problems(good.replace(LINES.format(n=7), "12.5rem")) == [
-        "--box-height is not 7 lines plus the padding"
+        "--box-height is not 7 lines plus one padding"
+    ]
+    two_paddings = good.replace("+ var(--space-1))", "+ 2 * var(--space-1))")
+    assert box_height_problems(two_paddings) == [
+        "--box-height is not 7 lines plus one padding",
+        "--box-height-judge is not 9 lines plus one padding",
     ]
     assert box_height_problems(good.replace("9 *", "8 *")) == [
-        "--box-height-judge is not 9 lines plus the padding"
+        "--box-height-judge is not 9 lines plus one padding"
     ]
     assert box_height_problems(good.replace("--fade-height: 2.75rem;", "")) == ["no --fade-height"]
 

@@ -12,7 +12,7 @@ An advocate's finished argument is one block of plain text with its part names b
 - **The page's word "Strongest objection"** replaces the heading "Strongest point against you" on the page only. It is a page word in `labels.py`. `outputs.py`, the prompts and `PROMPT_VERSION` do not change, and the page data's `headings.argument` stays equal to `outputs.py`. While the text streams, the model's own heading still shows.
 - **The look:** each label in the side's color, above its text. A thin line separates the parts. The judges' cards keep their look. The building code and base styles are shared with the judges' sections.
 - **Nothing moves.** The labeled box has the same fixed height as the text box before it. Closed, it does not scroll and fades out at the bottom. "Show all" opens it to its full height, and "Show less" closes it. The button acts on whichever content shows. Plain-text cards keep today's scrolling box.
-- **Whole lines in the text boxes.** The advocates' box becomes exactly 7 lines plus its padding, and the judges' box 9, so the top line is no longer cut through its letters while text streams.
+- **Whole lines in the text boxes.** The advocates' box becomes exactly 7 lines plus one padding, and the judges' box 9, so the top line is no longer cut through its letters while text streams.
 - **The fallback stays as today:**
   - an `argument_done` with no `answer` (a hearing saved before this change) keeps its plain text;
   - an advocate that failed or was stopped before finishing has no parts;

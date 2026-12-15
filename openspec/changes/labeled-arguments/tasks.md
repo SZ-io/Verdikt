@@ -82,8 +82,8 @@
 
 - [x] 4.1 `templates/partials/speaker_card.html`: include `partials/ruling_sections.html` for every card, in its place, and update the partial's comment. `static/js/hearing/render.js`: "Show all" toggles `.is-open` on the sections list when it shows, and otherwise on the text box (design D7). Verify: `uv run pytest -q tests/test_hearing_page.py` passes. Each advocate's card has one hidden `<dl data-field="sections">` before its text area.
 - [x] 4.2 `static/tokens.css`:
-  - `--box-height: calc(7 * var(--text-md) * var(--leading) + 2 * var(--space-1))`;
-  - `--box-height-judge: calc(9 * var(--text-md) * var(--leading) + 2 * var(--space-1))`;
+  - `--box-height: calc(7 * var(--text-md) * var(--leading) + var(--space-1))`;
+  - `--box-height-judge: calc(9 * var(--text-md) * var(--leading) + var(--space-1))`;
   - `--fade-height: 2.75rem`.
   
   `static/page.css`: the `.chat .sections` rules of design D5, which are the closed box, the side-colored labels, no gap between a label and its text, the 12 px + line + 12 px between parts, the fade and `.is-open`. They sit after the shared `.sections` rules; the judges' rules are unchanged. Verify: `uv run pytest -q tests/test_page_style.py tests/test_hearing_page.py` passes. The "no layout jumps", typing and filter checks stay green.

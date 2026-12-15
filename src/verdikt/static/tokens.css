@@ -78,11 +78,12 @@
   --measure-wide: 77.5rem; /* the hearing page, with its columns of cards */
   --measure-list: 60rem; /* the past hearings table (a row's count on one line), the Characters page */
   /* The text boxes: fixed, so streaming text never moves the page, and a whole number of lines of
-     spoken text plus the box's padding, so a box that follows its newest line never cuts the top
-     line through its letters (issue 101): 7 lines for an argument, 9 for a ruling. An advocate's
+     spoken text plus one of the box's two paddings (issue 101): a box that follows its newest line
+     then has its top edge on a line's start (no line cut, nothing of the line above), and a box
+     at its start ends on a line's end. 7 lines for an argument, 9 for a ruling. An advocate's
      labeled parts take the same height, so nothing moves when they replace the text. */
-  --box-height: calc(7 * var(--text-md) * var(--leading) + 2 * var(--space-1));
-  --box-height-judge: calc(9 * var(--text-md) * var(--leading) + 2 * var(--space-1));
+  --box-height: calc(7 * var(--text-md) * var(--leading) + var(--space-1));
+  --box-height-judge: calc(9 * var(--text-md) * var(--leading) + var(--space-1));
   --fade-height: 2.75rem; /* the soft fade at the bottom of a closed labeled box */
   --avatar-size: 2.75rem;
   --avatar-size-phone: 2.25rem; /* an advocate's avatar beside its bubble on a phone (#90) */

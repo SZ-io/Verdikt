@@ -728,7 +728,8 @@ demo server with no key, `DEMO_PACE_S` 0.05 to 0.15. Dark scheme.
 text to the argument in five labeled parts (Position, Argument with three numbered points,
 Strongest objection, Doubt, Closing), labels in the side's color with a hairline between parts,
 in a closed box of the text box's height with a soft fade and "Show all" / "Show less". No card
-moves. The text boxes are now whole lines tall (7 for an advocate, 9 for a judge).
+moves. The text boxes are now whole lines tall plus one padding (7 lines for an advocate, 9 for a
+judge).
 
 ### Planning
 - A read-only survey first, then the OpenSpec change `labeled-arguments` (proposal, design
@@ -762,25 +763,34 @@ moves. The text boxes are now whole lines tall (7 for an advocate, 9 for a judge
   - **No card moves at the switch:** every card's position and size sampled every frame; at
     each of the four advocates' switches the largest change of any card was 0 px, at both
     widths.
-  - **The top line while streaming:** the advocates' box is 198.39 px and the judges' 252.80 px;
-    a following box's top edge sat 0.4 to 0.6 px from a line boundary (scroll rounding). The
-    top line is whole in the zoomed shots. A sliver of about 1 px of the line above's
-    descenders can show at the box's top edge: logged as B163 for the owner.
-  - **Closed and opened:** a closed list is 198.39 px with `overflow: hidden` and the fade; a
+  - **The top line while streaming:** the advocates' box is 194.39 px and the judges' 248.80 px
+    (7 and 9 lines plus one padding, B163). Measured from the text's own line boxes: in a box
+    that follows its newest line, nothing of the line above shows at the top edge and the top
+    line is not cut (its letters start 0.19 px below the edge for an advocate, 1.19 px for a
+    judge, from scroll rounding). The zoomed shots show no marks along the top edge. (The first
+    build used two paddings, 198.39 and 252.80 px; there about 1 px of the line above's
+    descenders showed, B163.)
+  - **A finished plain-text box at its start:** a saved hearing copied without `answer` in its
+    `argument_done` events (an older hearing's shape) reopened with the advocates' plain text;
+    each box scrolled to its start showed 7 whole lines, the last ending 2.27 px above the
+    bottom edge. A judge's box at its start: 9 whole lines, 2.3 px.
+  - **Closed and opened:** a closed list is 194.39 px with `overflow: hidden` and the fade; a
     real mouse wheel over it left it at `scrollTop` 0, and it is not a tab stop. "Show all"
-    opened a Defense and a Prosecution list to their own height (698 and 724 px at 1280; 1133
-    and 1236 px at 375), with 0 px under the last part, the text area `display: none` and no
-    fade, the button "Show less" with `aria-expanded` true; "Show less" brought back 198.39 px,
+    opened a Defense and a Prosecution list to their own height (698 and 724 px at 1280; 1159
+    and 1185 px at 375), with 0 px under the last part, the text area `display: none` and no
+    fade, the button "Show less" with `aria-expanded` true; "Show less" brought back 194.39 px,
     the fade, "Show all" and `aria-expanded` false.
   - **Same labels everywhere:** a reload during the hearing showed the same labels as live; after
     a server restart, the finished hearing opened from `/hearings` (read from the store) did
     too. A second hearing, stopped by shutting the server down mid-hearing (with uvicorn's
     10 s graceful limit, as in the Docker image), reopened from `/hearings` as "Hearing stopped"
     with each finished advocate still labeled (at 375 px: three labeled, one Stopped).
+  - The numbers above are from the final run, after the B163 fix; every screenshot below was
+    taken again then.
 - Screenshots in `~/verdikt-scratch/labeled-arguments/`, each at 1280 and 375 px:
   `a-streaming-*.png` (with `a-streaming-box-zoom-*.png` and `a-streaming-judge-zoom-*.png`),
   `b-one-done-*.png`, `c-all-done-*.png`, `d-show-all-*.png`, `e-stopped-*.png`,
-  `f-judges-*.png`. The script and its results: `check.mjs`, `results-1280.json`,
+  `f-judges-*.png`, and `g-plain-finished-*.png` (the finished plain-text boxes). The script and its results: `check.mjs`, `results-1280.json`,
   `results-375.json`.
 
 ### What changed
@@ -793,7 +803,8 @@ moves. The text boxes are now whole lines tall (7 for an advocate, 9 for a judge
 - `tokens.css` (`--box-height`, `--box-height-judge` as whole lines, `--fade-height`);
   `page.css` (the `.chat .sections` rules).
 - Docs: architecture.md §5 and §8 and its checks table, design/hearing-page.md,
-  how-it-works.md (a new section), the roadmap, B161, B162, B163 and a note on B157, this
+  how-it-works.md (a new section), the roadmap, B161, B162, B163 (fixed here, to be confirmed by
+  the review) and a note on B157, this
   section. The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`)
   showed the advocates' plain text, so it was taken again: a finished demo hearing at 1280 px,
   3175 px tall (the window as tall as the page, so the snow covers all of it), snow on.
