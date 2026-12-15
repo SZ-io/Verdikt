@@ -1013,7 +1013,8 @@ it so it never merges with the chosen tile's border.
 
 **Buttons answer the pointer, calmly.** Buttons, the filter labels and the mode tiles turn a
 little brighter and rise by one pixel when the mouse is over them, and press in slightly when
-clicked. Their colors fade over a short moment instead of snapping. A phone has no "mouse over",
+clicked. Their colors fade over a short moment instead of snapping. A mode tile that is not chosen
+gets a brighter gray edge, not a gold one: gold marks the chosen mode only. A phone has no "mouse over",
 so there they only press in. A button that is switched off, or the start button while it says
 "Starting…", never moves. Plain text links stay as they are. The brighter colors are checked for
 readability like every other color.
@@ -1147,7 +1148,8 @@ event twice and starting again from random earlier points.
 - **Readable over the background:** the status line and the small grey lines that sit straight on
   the page (the case number, the note about the judges, the judges' waiting note, the totals and
   the download link) sit on a solid dark strip, like a card's color. The strip is painted around
-  the line without making it bigger, so nothing moves. The larger text (the title and the two
+  the line without making it bigger, so nothing moves. The totals and the download link under
+  them share one strip, a single block. The larger text (the title and the two
   section headings) and the "Back to the case" link get a soft dark halo instead. Both are there so
   that falling snow (coming next) never runs straight through the words.
 - **Phones:** the two sides stack into one column, and the page is never wider than the screen.

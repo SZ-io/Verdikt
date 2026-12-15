@@ -171,6 +171,11 @@ See proposal.md (Why). What exists today, on main at 3672ce2:
   - Spread 8 px, inside the page's 16 px side padding, so no strip is cut off and none makes the page scroll sideways at 320 px (a box-shadow is not scrollable overflow).
   - The strip's color is a token, `--strip-color`: `transparent` in `:root` and `var(--color-panel)` in `.theme-storm`. (Found while building: the home page shows the same case header, so a fixed panel color would have put strips on home too.)
   - The five short lines are `width: fit-content`, so a strip is as wide as its text, not a bar across the page. This changes no line break and no height (measured: 0 px).
+  - **The totals and the download line share one strip** (owner's review of Half A: two strips of different widths overlapped into steps). The download line sits right under the totals (no margin between them), and it is always the narrower (a short link under the totals' numbers).
+    - While the download block shows, `.totals:has(+ .after-end:not([hidden]))::after` draws one strip over both: `inset: 0 0 calc(-1 * var(--one-line)) 0`, the same background, spread and radius, `z-index: -1`. The download line's own strip falls inside it, so the two read as one rectangle.
+    - The totals line is `position: relative` only then, and its own strip is turned off then: a positioned element is drawn after the lines below it, so its own spread would cover the top of the download link (seen in Chrome, then fixed).
+    - Before the end both lines are hidden, so nothing shows. After a stop there are no totals, and the download line keeps its own strip.
+    - `test_hearing_page.py` checks the rule (bad samples: no shared strip, the strip over the text) and that the download block comes right after the totals in the template.
 - **The halo, only for the larger text and the back link,** is `text-shadow: var(--text-halo)`. `:root` sets `--text-halo: none`; `.theme-storm` sets it to `0 0 var(--halo-blur) var(--color-bg), 0 0 var(--halo-blur-wide) var(--color-bg)` (two shadows, 2 px and 6 px blur).
   - The value is declared inside the storm block, so `var(--color-bg)` resolves to storm's background.
   - It goes on:
@@ -185,15 +190,16 @@ See proposal.md (Why). What exists today, on main at 3672ce2:
 - The selectors apply on every page, but the token is `none` outside storm, so home and Characters don't change.
 
 **D9. Button motion.**
-- **Tokens:** `--motion-fast: 150ms`, `--lift: -1px`, `--press-scale: 0.98`, `--color-panel-hover`, `--color-brass-hover`, and storm and winter overrides for both colors.
+- **Tokens:** `--motion-fast: 150ms`, `--lift: -1px`, `--press-scale: 0.98`, `--color-panel-hover`, `--color-brass-hover`, `--color-line-hover`, and storm and winter overrides for the three colors.
 - **Hover brightens through color tokens, not `filter: brightness`.**
-  - Quiet buttons, chips, unchosen tiles and the snow button: background `--color-panel-hover` and border `--color-brass`.
+  - Quiet buttons, chips and the snow button: background `--color-panel-hover` and border `--color-brass`.
+  - Unchosen tiles: background `--color-panel-hover` and border `--color-line-hover`, a brighter neutral line. Not the brass: on a tile, the brass border means "chosen" (owner's review of Half A). The chosen tile keeps its brass border. `test_snow.py` checks it (bad samples: a brass hover border, a hover border on every tile).
   - The solid button: background `--color-brass-hover`.
   - New contrast pairs, checked in every theme: `color-ink` on `color-panel-hover`, `color-muted` on `color-panel-hover`, and `color-avatar-ink` on `color-brass-hover`.
   - `filter` was rejected because it re-rasterizes the text, would change the dark label's contrast without a check, and the snow rules forbid filters anyway.
 - **Transitions:** `.button, .filter-button, .mode, .snow-toggle { transition: transform var(--motion-fast) ease-out, background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast) }`.
 - **Hover:** inside `@media (hover: hover)`, `:hover` gives `transform: translateY(var(--lift))` plus the hover colors, using `:not(:disabled):not(.is-busy)` on buttons.
-  - The chosen tile keeps its warm tint: only `.mode:not(:has(input:checked)):hover` changes the background. Every tile lifts.
+  - The chosen tile keeps its warm tint and brass border: only `.mode:not(:has(input:checked)):hover` changes the background and the border. Every tile lifts.
 - **Press:** `:active:not(:disabled):not(.is-busy)` gives `transform: scale(var(--press-scale))`.
 - **The busy start button** (`.start-button:disabled` / `.is-busy`) gets `transform: none` explicitly, so a press that turns into "Starting…" springs back.
 - **Why this is safe:**

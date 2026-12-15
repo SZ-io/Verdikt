@@ -604,12 +604,15 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   `@media (hover: hover)` only, and press to `--press-scale` on `:active`. Buttons exclude
   `:disabled` and `.is-busy`, and the busy start button has `transform: none`. Hover brightens by
   color tokens (`--color-panel-hover`, `--color-brass-hover`, one pair each per theme), not by
-  `filter`. The one reduced-motion rule also gives these three `transform: none` (and only these:
+  `filter`. A hovered unchosen mode tile gets `--color-line-hover`, a brighter neutral border,
+  never the brass: on a tile, brass means chosen. The one reduced-motion rule also gives these three `transform: none` (and only these:
   the bubbles' tails keep their `translate`/`rotate`).
 - **Readable over the snow (#99):** one grouped rule gives `.status-line`, `.case-number`,
   `.case-header .note`, `.part-note`, `.totals` and `.export` a strip: `background` and a spread
   `box-shadow` (`--space-2`) in `--strip-color`, which changes no box, so the status line's
-  reserved heights (B148) hold. The short lines are `width: fit-content`. `--strip-color` is
+  reserved heights (B148) hold. The short lines are `width: fit-content`. Once the download block
+  shows, the totals and the download line right under it share one strip (a `.totals::after` at
+  `z-index: -1` over both, the totals' own strip off), so two widths never make steps. `--strip-color` is
   `transparent` in `:root` (home shows the case header too) and the panel in `.theme-storm`. The
   back link, `.case-header h1` and `.hearing-part > h2` get `text-shadow: var(--text-halo)`:
   `none` in `:root`, two blurs in storm's `--color-bg`.
@@ -724,7 +727,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | No script writes HTML or runs a string as code: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, so model text enters the page only as text | `test_no_inline_styles_or_colors_in_js` and `test_the_unsafe_js_check_catches_bad_samples` in the same file |
 | Exactly one `prefers-reduced-motion` rule, in `page.css`, turning off every animation, transition and smooth scroll, and keeping `.button`, `.filter-button` and `.mode` still (no universal transform reset) | `test_one_reduced_motion_rule_turns_all_motion_off` and `test_the_motion_check_catches_bad_samples` in the same file |
 | Button motion (#99): every hover lift inside `@media (hover: hover)`, a press on each, none while disabled or busy, the busy start button `transform: none`, no keyframes on them, transitions timed by `--motion-fast` | `test_buttons_move_calmly` and `test_the_motion_check_catches_bad_samples` in [`tests/test_snow.py`](../tests/test_snow.py) |
-| Readable over the snow (#99): the strip on the status line and the five small lines, no padding on them, the status line's heights unchanged, `--strip-color` transparent in `:root` and the panel in storm; the halo on the back link, the title and the section headings, `none` in `:root` and storm's background in storm | `test_small_text_on_a_hearings_page_sits_on_a_strip` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) and `test_larger_text_on_a_hearings_page_has_a_halo` in [`tests/test_page_style.py`](../tests/test_page_style.py), each with its bad-sample test |
+| Gold means chosen (#99): a hovered unchosen mode tile's border is `--color-line-hover`, never the brass, and no hover rule changes a chosen tile's border | `test_a_hovered_unchosen_tile_is_not_gold` and its bad-sample test in [`tests/test_snow.py`](../tests/test_snow.py) |
+| Readable over the snow (#99): the strip on the status line and the five small lines, no padding on them, the status line's heights unchanged, `--strip-color` transparent in `:root` and the panel in storm; the halo on the back link, the title and the section headings, `none` in `:root` and storm's background in storm | `test_small_text_on_a_hearings_page_sits_on_a_strip` (also the totals and the download line's shared strip) and `test_the_download_line_comes_right_after_the_totals` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) and `test_larger_text_on_a_hearings_page_has_a_halo` in [`tests/test_page_style.py`](../tests/test_page_style.py), each with its bad-sample test |
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
 | The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |

@@ -219,6 +219,29 @@ p {
   width: fit-content;
 }
 
+/* The totals and the download line, right under it, share one strip once the download block
+   shows: the totals' strip runs on down over the download line, so the two strips make one
+   rectangle, not steps. The download line is always the narrower (a short link under the
+   totals' numbers), so its own strip stays inside. The ::after is behind every text (z-index
+   -1, in the page's back layer, after the snow); position: relative moves nothing. */
+/* Positioned only then, and its own strip moves to the ::after: a positioned element is drawn
+   after the lines below it, so its own strip would cover the download link's top. */
+.totals:has(+ .after-end:not([hidden])) {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+
+.totals:has(+ .after-end:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--one-line)) 0;
+  z-index: -1;
+  background: var(--strip-color);
+  box-shadow: 0 0 0 var(--space-2) var(--strip-color);
+  border-radius: var(--radius-sm);
+}
+
 /* The larger text on the background and the back link get a dark halo instead (none outside a
    hearing's page). */
 .past-back,
@@ -1193,10 +1216,11 @@ p {
     border-color: var(--color-brass-hover);
   }
 
-  /* The chosen tile keeps its warm tint; an unchosen one brightens. Every tile lifts. */
+  /* The chosen tile keeps its warm tint and brass border; an unchosen one brightens, with a
+     brighter neutral border (brass means chosen). Every tile lifts. */
   .mode:not(:has(input:checked)):hover {
     background: var(--color-panel-hover);
-    border-color: var(--color-brass);
+    border-color: var(--color-line-hover);
   }
 }
 

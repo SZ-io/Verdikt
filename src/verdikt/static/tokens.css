@@ -25,6 +25,9 @@
      text's contrast is checked (tests/test_page_style.py). */
   --color-panel-hover: #212c38;
   --color-brass-hover: #e2c066;
+  /* An unchosen mode tile's border on hover: a brighter neutral line, never the brass, because
+     the brass border means "chosen". */
+  --color-line-hover: #435468;
 
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
@@ -144,6 +147,7 @@
   --color-text: #e9eff4;
   --color-panel-hover: #384859;
   --color-brass-hover: #f3f7fa;
+  --color-line-hover: #657a90;
   --glow-at: 50% 0;
   /* Restated: a var() resolves where it is declared, so the ring set on :root would keep the
      home theme's brass. */
@@ -163,6 +167,7 @@
   --color-text: #dce3e9;
   --color-panel-hover: #1a232d;
   --color-brass-hover: #e2c066;
+  --color-line-hover: #3a4654;
   --glow-at: 50% 0;
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.6);
   --focus-color: var(--color-brass); /* restated, as in .theme-winter */

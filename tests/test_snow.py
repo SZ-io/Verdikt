@@ -12,7 +12,7 @@ import re
 
 import pytest
 from test_hearing_page import css_rules_in_media
-from test_page_style import declarations, read
+from test_page_style import HOME, declarations, read, tokens
 
 HOVER = "(hover: hover)"
 MOVING = (".button", ".filter-button", ".mode")  # what lifts and presses
@@ -126,3 +126,67 @@ def test_the_motion_check_catches_bad_samples():
 def test_a_removed_motion_check_fails_the_test():
     with pytest.raises(AssertionError):
         assert_motion_check_catches_bad_samples(lambda css: [])
+
+
+# Gold means chosen: a hovered tile that is not chosen gets a brighter neutral border, never the
+# brass; the chosen tile keeps its brass border on hover (no hover rule touches it).
+UNCHOSEN_HOVER = ".mode:not(:has(input:checked)):hover"
+
+
+def tile_hover_problems(css: str, token_css: str) -> list[str]:
+    problems = []
+    for _media, selectors, block in css_rules_in_media(css):
+        border = body_of(block).get("border-color")
+        for selector in selectors:
+            if selector.startswith(".mode") and ":hover" in selector and border:
+                if selector != UNCHOSEN_HOVER:
+                    problems.append(f"{selector} changes the border of a chosen tile")
+                elif border != "var(--color-line-hover)":
+                    problems.append(f"a hovered unchosen tile's border is {border}")
+    for theme in (HOME, "winter", "storm"):
+        values = tokens(token_css, theme)
+        if values.get("color-line-hover") in (None, values["color-brass"]):
+            problems.append(f"no neutral hover border in {theme}")
+    return problems
+
+
+GOOD_TILE_HOVER = f"""
+@media (hover: hover) {{
+  {UNCHOSEN_HOVER} {{
+    background: var(--color-panel-hover);
+    border-color: var(--color-line-hover);
+  }}
+}}
+"""
+GOOD_TILE_TOKENS = """
+:root { --color-brass: #d6b04f; --color-line-hover: #435468; }
+.theme-winter { --color-brass: #e4ecf2; --color-line-hover: #657a90; }
+.theme-storm { --color-brass: #d6b04f; --color-line-hover: #3a4654; }
+"""
+
+
+def assert_tile_hover_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_TILE_HOVER, GOOD_TILE_TOKENS) == []
+    gold = GOOD_TILE_HOVER.replace("var(--color-line-hover)", "var(--color-brass)")
+    assert check(gold, GOOD_TILE_TOKENS) == [
+        "a hovered unchosen tile's border is var(--color-brass)"
+    ]
+    every_tile = GOOD_TILE_HOVER.replace(UNCHOSEN_HOVER, ".mode:hover")
+    assert check(every_tile, GOOD_TILE_TOKENS) == [
+        ".mode:hover changes the border of a chosen tile"
+    ]
+    brass = GOOD_TILE_TOKENS.replace("--color-line-hover: #3a4654", "--color-line-hover: #d6b04f")
+    assert check(GOOD_TILE_HOVER, brass) == ["no neutral hover border in storm"]
+
+
+def test_a_hovered_unchosen_tile_is_not_gold():
+    assert tile_hover_problems(read("static/page.css"), read("static/tokens.css")) == []
+
+
+def test_the_tile_hover_check_catches_bad_samples():
+    assert_tile_hover_check_catches_bad_samples(tile_hover_problems)
+
+
+def test_a_removed_tile_hover_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_tile_hover_check_catches_bad_samples(lambda css, token_css: [])
