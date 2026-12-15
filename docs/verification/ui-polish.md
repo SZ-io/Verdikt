@@ -491,9 +491,13 @@ A pure look change: no script, word, prompt or speaker data changed, so no OpenS
   tile's focus ring, the radio's clip, the tiles' two columns, the tile's border width, the tile
   in the lifted rule, the status text's row up to 760 px, the glow's `no-repeat`; in the second
   round, the bubble's label under the name between 761 and 1040 px and the tile's wider focus
-  offset): a test failed each time, and `page.css` was restored byte for byte. Taking out a theme block's
+  offset; in the final round, B158's `html { min-height: 100%; }`): a test failed each time, and
+  `page.css` was restored byte for byte. Taking out a theme block's
   `--focus-color` line, or `hearing.html`'s theme block, fails a test too.
 - `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed.
+- Final round (B158): the glow check also reads `html { min-height: 100%; }`, with bad samples
+  (no rule, `html, body` without it, 50%). The counts are unchanged (1416 pytest, 135 Node): the
+  new samples are in the existing glow tests.
 
 ### Lowest contrast pair per theme
 | Theme | Lowest pair |
@@ -571,18 +575,39 @@ demo server with no key and no database. Dark scheme.
 - `page.css`: the body's glow; one grouped rule for the radius and the shadow of every card and
   mode tile; the mode tiles; `.role` at `--text-xs` with `.role-part` blocks; the Characters grid
   two columns between 761 and 880 px; the status text's own row up to 760 px; a bubble's state
-  label under the name between 761 and 1040 px; a tile's focus ring 4 px out.
+  label under the name between 761 and 1040 px; a tile's focus ring 4 px out; `html` at least the
+  window's height, so the glow never stops in a line (B158).
 - `partials/role_line.html` (new), used by `speaker_card.html` and `character_card.html`.
 - Tests: the contrast reader in `tests/test_page_style.py` now reads each block (it used to read
   every declaration into one table, so a theme block silently overwrote `:root`); the checks
   above; the hearing page's and the Characters page's HTML readers read a role line's parts as
   one text.
 - Docs: CLAUDE.md (Layout), architecture.md §8, how-it-works.md ("Three moods, one family"),
-  the roadmap, B155 and the new B157 in docs/bug-report.md, this section.
+  the roadmap, B155 and the new B157 in docs/bug-report.md, this section. Final round: B158
+  (`html { min-height: 100%; }`) and B157 deferred.
+
+### Browser checks, final round (B158, headless Chrome, 15 Dec 2026)
+Same method (device-metrics emulation, dark scheme). The root box was 395.7 px tall before and
+900 px after on "Hearing not found" at 1280x900 (a local demo server), and 348.3 and 900 px on
+the past hearings page with the database unavailable at 375x900 (a second local server with a
+`DATABASE_URL` nothing answers). Below the content, the largest step between two rows of pixels
+(summed RGB) was 17 at 1280 and 24–35 at 375, at the content's bottom, before; 3 (the
+gradient's own banding) after: the glow fades out with no edge. The B158 fix is shown only by
+these headless screenshots, in `~/verdikt-scratch/look-refresh/`: `glow-short-1280.png` and
+`glow-short-375.png`. The owner checks it live on /hearings after merge.
 
 ### Review
-- **Independent review:** to do.
-- **Owner's Safari check:** to do.
+- **Independent review** (a separate fresh session, in its own worktree, with headless Chrome at
+  a real 375 px by device-metrics emulation): NOT READY only for B158 (Low: on a page shorter
+  than the window the glow stopped in a hard line), fixed in this round; the owner skipped the
+  re-check and checked the diff. B155 confirmed and moved to Fixed. Not filed:
+  - The `tokens.css` comment for `--accent-width` sits under the wrong token.
+  - The 503 banner's wording predates this PR.
+- **Owner's Safari check:** done 15 Dec 2026 ~15:10 UTC+2, locally on the branch at eea5676
+  (before the B158 fix). Owner's report, no screenshots: "looks fine" (home and the mode tiles,
+  Characters, a demo hearing, and 375 px).
+- **B157** (stacked judges push each other down, also on main): deferred by the owner; it stays
+  open.
 
 ## PR #96 live check
 
