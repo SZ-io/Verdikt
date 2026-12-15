@@ -100,8 +100,8 @@ The advocates' differences are all under `.chat .sections`. `.chat` holds only t
 | `--box-height` | `calc(7 * var(--text-md) * var(--leading) + var(--space-1))`, about 194.4 px (one padding, B163) |
 | `--box-height-judge` | `calc(9 * var(--text-md) * var(--leading) + var(--space-1))`, about 248.8 px |
 
-- **Advocates.** Their box gets 1.6 px shorter. At the end of the text, the top edge then falls 4 px into the empty leading above a line, never through its letters.
-- **Judges.** Their box gets 12.8 px taller from the start, so nothing moves during a hearing. B157's numbers shift a little; it stays deferred.
+- **Advocates.** Their box gets 5.6 px shorter than on main (200 px). At the end of the text, the top edge then falls on a line's start, so the top line is not cut and nothing of the line above shows (B163).
+- **Judges.** Their box gets 8.8 px taller than on main (240 px) from the start, so nothing moves during a hearing. B157's numbers shift a little; it stays deferred.
 - The `.text-box { height: var(--box-height) }` rule and its test do not change.
 - A browser check during the build confirms both boxes, since scroll rounding and font metrics differ between browsers.
 

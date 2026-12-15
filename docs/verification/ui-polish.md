@@ -810,8 +810,21 @@ judge).
   3175 px tall (the window as tall as the page, so the snow covers all of it), snow on.
 
 ### Review
-- **Independent review:** still to do (a separate fresh session).
-- **Owner's Safari check:** still to do.
+- **Independent review** (a separate fresh session, 15 Dec 2026, head b27a24c): READY TO MERGE,
+  no findings. B163 confirmed (moved to Fixed in docs/bug-report.md by the reviewer). Not filed:
+  - The stale numbers in design.md (the advocates' box "1.6 px shorter", the judges' "12.8 px
+    taller", from before the B163 fix): fixed in this round. Against main (200 px and 240 px)
+    the advocates' box is 5.6 px shorter and the judges' 8.8 px taller.
+  - The judges' cards growing on a phone when their rulings arrive: B157, already deferred by
+    the owner.
+  - The hard line where the snow stops in the tall 1280 px screenshots comes only from the
+    capture method (the window is shorter than the page); in a real window the snow covers
+    everything.
+- **Owner's Safari check** (owner's report, no screenshots): 15 Dec 2026, about 22:08 UTC+2, a
+  local demo run of this branch. The labels appear when each advocate finishes and nothing
+  jumps; the snow fills the window while scrolling; "Show all" and "Show less" work; a hearing
+  reopened from `/hearings` shows the same labels; the 375 px window looks right. All of it
+  looked good. Phone size was checked only in a simulated 375 px window, not on a real phone.
 
 ## PR #100 live check
 
