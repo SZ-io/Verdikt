@@ -195,7 +195,7 @@ Rules for every task:
 - [x] 9.1 Commit Half B in small commits (tiles, layers, button and scripts, tests, docs), each after the check chain. Verify: the chain is green before each commit.
 
   The layers, the button and the scripts share `base.html`, `page.css` and `tokens.css`, so they went in one commit with their tests (each commit's chain runs on exactly what it holds); the tiles, the test helper and the docs are their own commits.
-- [ ] 9.2 Push `snow-99` and open the PR "Snow and button motion (#99)", with a body that says "Closes #99" and links #91. Verify: CI test, docker and secrets are green, using `gh pr checks`.
+- [x] 9.2 Push `snow-99` and open the PR "Snow and button motion (#99)", with a body that says "Closes #99" and links #91. Verify: CI test, docker and secrets are green, using `gh pr checks`.
 - [ ] 9.3 Report to the owner (under 60 lines) and stop. The owner checks the snow in Safari before the review.
 
 ## Workflow follow-up
