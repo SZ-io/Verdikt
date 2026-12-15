@@ -903,9 +903,12 @@ def test_the_rule_reader_finds_a_selector_in_a_list():
 def glow_problems(css: str) -> list[str]:
     """The body's background: the theme's color as a fallback, and a radial glow from the glow
     tokens on top, that scrolls with the page. background-attachment: fixed is broken on iOS
-    Safari, so no rule may use it."""
+    Safari, so no rule may use it. The glow is sized to the root box, so the root is at least
+    the window's height, or a page shorter than the window cuts it off in a hard line (B158)."""
     body = rule_for(css, "body")
     problems = []
+    if rule_for(css, "html").get("min-height") != "100%":
+        problems.append("html has no min-height: 100%, so the glow stops on a short page")
     if body.get("background-color") != "var(--color-bg)":
         problems.append("body has no background-color: var(--color-bg)")
     image = re.sub(r"\s+", " ", body.get("background-image", ""))
@@ -921,6 +924,7 @@ def glow_problems(css: str) -> list[str]:
 
 
 GOOD_GLOW = (
+    "html {\n  min-height: 100%;\n}\n"
     "body {\n  margin: 0;\n  background-color: var(--color-bg);\n"
     "  background-image: radial-gradient(\n    var(--glow-size) at var(--glow-at),\n"
     "    var(--color-glow),\n    transparent\n  );\n  background-repeat: no-repeat;\n}"
@@ -936,6 +940,11 @@ def assert_glow_check_catches_bad_samples(check) -> None:
         "the body's background-image has no var(--color-glow)"
     ]
     assert check(GOOD_GLOW.replace("no-repeat", "repeat")) == ["the glow repeats"]
+    short = "html, body { margin: 0; }\n" + GOOD_GLOW.replace("min-height: 100%;", "")
+    assert check(short) == ["html has no min-height: 100%, so the glow stops on a short page"]
+    assert check(GOOD_GLOW.replace("100%", "50%")) == [
+        "html has no min-height: 100%, so the glow stops on a short page"
+    ]
     fixed = GOOD_GLOW + "\n.page { background-attachment: fixed; }"
     assert check(fixed) == ["background-attachment: fixed"]
 
