@@ -196,8 +196,124 @@ test("advocates keep the text of their accepted attempt", () => {
         .map((e) => e.text)
         .join("");
       assert.equal(state.speakers[key].text, text, `${name}: ${key}`);
-      assert.equal(state.speakers[key].sections, null);
     }
+  }
+});
+
+// --- A finished advocate's labeled parts (#101) ---------------------------------------------
+
+const ARGUMENT_KEYS = pageData().headings.argument.map((h) => h.key);
+
+// The events with the answer removed from every argument_done: a hearing saved before #101.
+const withoutAnswers = (list) =>
+  list.map((e) => {
+    if (e.type !== "argument_done") return e;
+    const { answer, ...rest } = e;
+    return rest;
+  });
+
+function assertParts(card, answer, label) {
+  assert.deepEqual(card.sections.map((s) => s.key), ARGUMENT_KEYS, label);
+  for (const section of card.sections) {
+    if (section.items) assert.deepEqual(section.items, answer[section.key], label);
+    else assert.equal(section.text, answer[section.key], label);
+  }
+}
+
+test("the first advocate to finish shows its parts while the others still speak", () => {
+  // The unpaced fixture runs the advocates one after another; here the other three start, and
+  // write their first piece, before the first advocate's argument_done (real events, reordered).
+  const list = events("finished-multi");
+  const first = list.findIndex((e) => e.type === "argument_done");
+  const done = list[first];
+  const advocates = initialState(pageData()).advocates;
+  const othersStart = list.filter(
+    (e, i) =>
+      i > first &&
+      e.speaker_key !== done.speaker_key &&
+      advocates.includes(e.speaker_key) &&
+      (e.type === "attempt_started" || (e.type === "text" && list[i - 1].type === "attempt_started")),
+  );
+  const state = replay([...list.slice(0, first), ...othersStart, done]);
+  const card = state.speakers[done.speaker_key];
+
+  assert.equal(card.state, "done");
+  assertParts(card, done.answer, done.speaker_key);
+  assert.equal(card.sections.find((s) => s.key === "argument").items.length, 3);
+  assert.notEqual(card.text, ""); // kept in the state; the view hides it
+  const others = state.advocates.filter((key) => key !== done.speaker_key);
+  assert.ok(others.some((key) => state.speakers[key].state === "speaking"));
+  for (const key of others) assert.equal(state.speakers[key].sections, null, key);
+});
+
+test("each finished advocate's parts are its argument_done answer, in every fixture", () => {
+  for (const name of FIXTURES) {
+    const list = events(name);
+    const state = replay(list);
+    for (const done of ofType(list, "argument_done")) {
+      const card = state.speakers[done.speaker_key];
+      if (done.given) assertParts(card, done.answer, `${name}: ${done.speaker_key}`);
+      else assert.equal(card.sections, null, `${name}: ${done.speaker_key}`);
+    }
+  }
+});
+
+test("hearing_finished does not change an advocate's card", () => {
+  const list = events("finished-multi");
+  const before = replay(list.slice(0, -1));
+  const after = replay(list);
+
+  for (const key of before.advocates) assert.deepEqual(after.speakers[key], before.speakers[key], key);
+});
+
+test("without an answer (a hearing saved before #101) an advocate keeps its plain text", () => {
+  const list = withoutAnswers(events("finished-multi"));
+  const state = replay(list);
+
+  for (const key of state.advocates) {
+    assert.equal(state.speakers[key].state, "done");
+    assert.equal(state.speakers[key].sections, null, key);
+    assert.notEqual(state.speakers[key].text, "", key);
+  }
+});
+
+test("a failed advocate, and one stopped before finishing, have no parts; the others keep theirs", () => {
+  const list = events("advocate-failed");
+  const state = replay(list);
+  const given = new Set(ofType(list, "argument_done").filter((e) => e.given).map((e) => e.speaker_key));
+
+  for (const key of state.advocates) {
+    const card = state.speakers[key];
+    if (given.has(key)) assert.ok(card.sections, key);
+    else {
+      assert.ok(["failed", "stopped"].includes(card.state), key);
+      assert.equal(card.sections, null, key);
+    }
+  }
+  assert.ok(state.advocates.some((key) => state.speakers[key].state === "stopped"));
+});
+
+test("parts once shown stay when the hearing is stopped or fails later", () => {
+  for (const name of ["stopped", "auth-failed"]) {
+    const state = replay(events(name));
+    for (const key of state.advocates) {
+      assert.equal(state.speakers[key].state, "done", `${name}: ${key}`);
+      assert.ok(state.speakers[key].sections, `${name}: ${key}`);
+    }
+  }
+});
+
+test("a repaired advocate shows its parts, and its discarded attempt stays plain text", () => {
+  const list = events("finished-single-repair");
+  const state = replay(list);
+  const repaired = state.advocates.filter((key) => state.speakers[key].discarded.length > 0);
+
+  assert.ok(repaired.length > 0);
+  for (const key of repaired) {
+    const card = state.speakers[key];
+    assert.ok(card.sections, key);
+    assert.equal(typeof card.discarded[0].text, "string");
+    assert.notEqual(card.discarded[0].text, "");
   }
 });
 

@@ -676,6 +676,31 @@ async def test_find_of_a_row_that_fails_validation_is_unreadable(store, database
     assert hearing.id in record.getMessage()
 
 
+def with_a_two_point_argument(events_json: str) -> str:
+    """The events with the first argument_done's answer cut to two points (#101)."""
+    events = json.loads(events_json)
+    done = next(e for e in events if e["type"] == "argument_done" and e.get("answer"))
+    done["answer"]["argument"] = done["answer"]["argument"][:2]
+    return json.dumps(events)
+
+
+async def test_find_of_a_row_whose_argument_done_answer_is_broken_is_unreadable(
+    store, database_url, caplog
+):
+    hearing = await finished_hearing()
+    store.save(hearing)
+    [row] = rows(database_url)
+    edit_rows(
+        database_url, "UPDATE hearings SET events = :e", e=with_a_two_point_argument(row["events"])
+    )
+
+    with pytest.raises(UnreadableHearing):
+        store.find(hearing.id)
+
+    [record] = storage_errors(caplog)
+    assert hearing.id in record.getMessage()
+
+
 async def test_find_of_an_unknown_storage_version_is_unreadable(store, database_url, caplog):
     hearing = await finished_hearing()
     store.save(hearing)

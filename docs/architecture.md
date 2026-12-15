@@ -337,7 +337,7 @@ told apart by their `type` field:
 | `attempt_failed` | The call failed, or its answer was unreadable; a reader drops that attempt's text |
 | `repair_requested` | A repair is about to be asked, with the problems found |
 | `substitution` | The speaker moved to a spare model |
-| `argument_done` | An advocate is done (given or not) |
+| `argument_done` | An advocate is done (given or not); a given one carries its accepted, checked argument (`answer`, #101) |
 | `ruling_done` | A judge is done, with the verdict or none |
 | `count` | The plain count of rulings |
 | `hearing_finished` | Last event of a finished hearing, carrying the result |
@@ -361,6 +361,15 @@ path in its data, walked from the JSON schema (`result.speakers[].attempts[].usa
 example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
 path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
 its paths to the file in the same pull request, so the review sees it.
+
+`argument_done.answer` (#101) is the first field added under this rule. It has the argument
+model's type (`ARGUMENT_MODEL`), so reading an event back checks it by the same rules as a checked
+argument: three points, a one-sentence position, a closing of 120 words or fewer, no unknown
+section. An event written before the field existed reads back with no answer, and older code
+ignores the field, so a rollback still reads newer rows. The same answer is also in the result's
+speaker record; the page uses only the event's (section 8). A trade-off: a hard rule tightened later
+in `outputs.py` would make saved hearings with an answer (in this field or in `result`) unreadable,
+so such a change must consider the saved hearings.
 
 **The saved row** (`storage/models.py`, [ADR 0011](adr/0011-saving-hearings.md)). One row per
 ended hearing in the `hearings` table: `id`, `created_at` and `ended_at` (UTC), `state`, `mode`,
@@ -500,7 +509,8 @@ that are not built yet are the ones CLAUDE.md uses; they are planned, and the na
 ## 8. Front end
 
 The foundations come from #72; the hearing page from #68; the start form from #76; the speaker
-filter from #73; the group-chat layout from #90; the Characters page from #93.
+filter from #73; the group-chat layout from #90; the Characters page from #93; the advocates'
+labeled parts from #101.
 
 - **Routes** (all in `main.py`): `GET /` is the home page, thin: it calls
   `verdikt.page.build_start_data` and renders `index.html`. `GET /hearings/{id}` is a hearing's
@@ -708,6 +718,24 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   all three. The wrapper hides with the box (`:has(> .text-box[hidden])`), so a judge's card
   keeps its height once the full ruling shows (B149). New tokens: `--tail-size`,
   `--bubble-lean`, `--avatar-size-phone`, `--lane-offset`, `--typing-dot`, `--leading-snug`.
+- **An advocate's argument in labeled parts** (#101). `argument_done` with `given` and an
+  `answer` (section 5) makes `handlers.js` set the card's `sections` from `headings.argument`,
+  through the pure helper `sectionsFrom`, which the judges' parts at `hearing_finished` use too;
+  `hearing_finished` never touches an advocate, so live, reload, replay and a reopened hearing
+  give the same page. The card's `text` stays in the state, hidden by `showText` (`sections ===
+  null`), so "Show all" (`done` with text) needs no new rule. Without an `answer` (a hearing saved
+  before #101) the card keeps its plain text. `view.js:cardView` puts in a page word
+  `section_<key>` from `labels.py` where one exists: only `section_strongest_point_against`
+  ("Strongest objection"); `headings.argument` stays equal to `outputs.py`, and the prompts and
+  `PROMPT_VERSION` do not change. Every card now has `partials/ruling_sections.html`'s `<dl>`,
+  in the same place; in a bubble it replaces the text area (hidden by B149's rule, so it adds no
+  space) at the box's height. The advocates' differences are all under `.chat .sections`: the
+  label in `--accent` with no gap above its text, a hairline with `--space-3` on each side
+  between parts, a fixed `--box-height` with `overflow: hidden` and a `--fade-height` fade to the
+  panel color, and `.is-open` (`height: auto`, no fade). The judges' list keeps its look.
+  `render.js`'s "Show all" toggles `.is-open` on the list when it shows, else on the text box.
+  The text boxes are a whole number of lines plus one padding (`--box-height` 7 lines,
+  `--box-height-judge` 9), so a box that follows its newest line never cuts its top line.
 - **The start form** (`static/js/start/`, the same rules as the hearing page's scripts). The
   form is `action="/" method="get"`, so without JavaScript Enter only reloads the home page, and
   the button is hidden by the `js-reveal` class (`visibility: hidden`, so it keeps its space)
@@ -733,7 +761,7 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 - **Connection lost.** The browser reconnects by itself and sends the last index it saw. Only a
   stream the browser closes for good (a non-200 answer, for example a 404 after a restart) shows
   the connection-lost banner; the page cannot know why, so it says only that.
-- **No layout jumps.** The text boxes have a fixed height, and every part that appears while
+- **No layout jumps.** The text boxes have a fixed height (a whole number of lines, #101), and every part that appears while
   others are still writing (the usage line, "Show all", a judge's verdict and its note) keeps
   its space while hidden (`.keep-space`); the state label has a fixed width. The status line
   keeps its chips' room from the start (`--chip-row`; two chip rows on a phone, B148, #95). Up to
@@ -786,6 +814,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | The themes (#97): every text pair passes in `:root` and in each theme block read over it (as the browser resolves `var()`), text on the page's background also on its glow, the focus ring is the theme's brass, pair tokens are opaque hex, and every theme a template names has a block and the reverse; the glow scrolls with the page; every card and mode tile is lifted by one rule, on a solid background | `test_declared_pairs_meet_wcag_aa`, `test_text_on_the_page_background_also_reads_on_its_glow`, `test_the_focus_ring_is_brass`, `test_every_theme_a_template_names_has_a_block_and_the_reverse`, `test_the_page_has_a_glow_that_scrolls_with_it` and `test_every_card_is_lifted_and_solid`, with their bad-sample tests, in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | The mode tiles (#97): stacked on a phone, two equal columns from 601 px, the same border width chosen or not, the chosen tile only a brass border and the tint, the radio clipped and never removed, keyboard focus rings the tile, no tile is a `.button` | `test_the_mode_tiles`, `test_the_tile_check_catches_bad_samples` and `test_no_tile_is_a_button` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
 | A role line in two fixed lines (#97, B155): the two parts as blocks and the separator in `.sr-only`, on the hearing page and the Characters page; `--text-xs`; two Characters columns between 761 and 880 px. Between 761 and 1040 px a bubble's state label wraps under the name. The status line keeps its chips' room up to 760 px | `test_each_role_line_shows_its_two_parts_and_keeps_its_whole_text` and `test_the_role_lines_parts_are_blocks_at_the_small_size` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_status_line_keeps_the_chips_room_from_the_start` and `test_a_bubbles_state_label_sits_under_the_name_where_the_lanes_are_narrow` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| An advocate's labeled parts (#101): each text box a whole number of lines plus one padding (7 and 9) and a `--fade-height`; the labeled list closed at `--box-height` with no scrolling and the fade, opened to its own height, labels in `--accent` with no gap above their text, a hairline between parts, the judges' list unchanged, `--accent` as text only inside `.chat`, and the hidden text area taking no space; every card has one hidden `<dl data-field="sections">` before its text | `test_each_text_box_holds_whole_lines`, `test_the_labeled_box_is_closed_faded_and_opens_to_its_own_height`, their bad-sample tests and `test_every_card_has_one_hidden_sections_list_before_its_text` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| The side colors as label text (#101): 4.5:1 on the storm panel and 3:1 under the front wind's peak, checked in storm only (the labels show only there) | `test_the_advocates_labels_meet_aa_on_the_storm_panel`, `test_the_advocates_labels_stay_readable_under_the_wind` and `test_the_storm_label_check_catches_a_darker_side_color` in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in

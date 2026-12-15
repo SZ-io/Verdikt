@@ -42,6 +42,48 @@ test("the caret shows only while speaking or retrying; Show all only when done w
   }
 });
 
+// --- A finished advocate's labeled parts (#101) ---------------------------------------------
+
+test("a finished advocate's view shows its parts under the page's labels, with Show all", () => {
+  const state = replay(events("finished-multi"));
+  for (const key of state.advocates) {
+    const view = cardView(state, key);
+    assert.deepEqual(
+      view.sections.map((s) => s.label),
+      ["Position", "Argument", "Strongest objection", "Doubt", "Closing"],
+      key,
+    );
+    assert.equal(view.sections[2].label, words.section_strongest_point_against);
+    assert.equal(view.showText, false, key);
+    assert.equal(view.showMore, true, key);
+  }
+});
+
+test("the judges' labels stay the format's headings", () => {
+  const state = replay(events("finished-multi"));
+  const headings = pageData().headings.ruling.map((h) => h.label);
+  for (const key of state.judges) {
+    const view = cardView(state, key);
+    assert.deepEqual(view.sections.map((s) => s.label), headings, key);
+    assert.equal(view.showMore, false, key); // no Show all on a judge's full ruling
+  }
+});
+
+test("without an answer the advocate's view is the same as before #101", () => {
+  const list = events("finished-multi").map((e) => {
+    if (e.type !== "argument_done") return e;
+    const { answer, ...rest } = e;
+    return rest;
+  });
+  const state = replay(list);
+  for (const key of state.advocates) {
+    const view = cardView(state, key);
+    assert.equal(view.sections, null, key);
+    assert.equal(view.showText, true, key);
+    assert.equal(view.showMore, true, key);
+  }
+});
+
 test("the caret stops when the connection is lost; the label keeps the last state", () => {
   const list = events("finished-multi");
   const state = replay(list.slice(0, 100));

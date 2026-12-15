@@ -1482,6 +1482,47 @@ the pictures hold only the one snow color; that the button is at least 40 pixels
 wind and the same width when on or off; that a stored "off" turns the snow off, storage that
 fails keeps it on, and nothing breaks; and that the "reduce motion" setting hides it all.
 
+## Reading a finished argument (labeled parts)
+
+### What it is
+
+While an advocate is writing, their bubble shows the text as it arrives, with the part names
+the model writes ("Position:", "Argument:" and so on) inside it. The moment that advocate
+finishes, even while the others are still writing, the bubble switches to the argument in five
+labeled parts, like the judges' rulings: Position, Argument (three numbered points),
+Strongest objection, Doubt and Closing. Each label is in the side's color, right above its text,
+with a thin line between the parts. The prompt calls the third part "Strongest point against
+you", which is written for the advocate; the page calls it "Strongest objection", for the
+reader. That word lives only in the page's words, so the prompts do not change.
+
+The labeled parts sit in a box of the same height as the text box before them, so no bubble and
+no card moves when they appear. The box does not scroll: its last lines fade out softly, and
+"Show all" opens it to the whole argument ("Show less" closes it again).
+
+### Where the parts come from
+
+When an advocate finishes, the hearing's "argument done" step now carries the argument the
+checker accepted, already split into its parts. The page uses only that, so a live hearing, a
+reloaded page and a saved hearing opened later all look the same. Hearings saved before this
+change don't have it: their advocates show the plain text as before, with "Show all". An
+advocate that gave no answer, or was stopped before finishing, has no parts either. One that
+finished keeps its parts even if the hearing stops or fails later.
+
+### The top line while text streams
+
+A text box follows the newest line while a speaker writes. Its height is now exactly seven lines
+of text for an advocate and nine for a judge, plus a little padding, so the top line in the box
+is never cut through the middle of its letters.
+
+### How it is tested
+
+Tests check that the step carries the accepted argument, that older saved steps without it still
+load, and that a broken one is refused; that the page shows the five parts at the right moment,
+in order, under the right labels, for every kind of hearing in the test recordings; that older
+hearings, failed and stopped advocates keep their plain text; that the box keeps its height,
+fades and opens; and that both side colors are readable as label text on a hearing's page, even
+under the snow. A browser check measured that no card moves at the switch.
+
 ## How the code is organized (folders by job)
 
 The biggest parts of the code each started as one long file that did several jobs. Each is now

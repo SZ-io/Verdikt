@@ -612,6 +612,14 @@ PAIRS = [
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 
+# An advocate's labeled parts (#101) have their labels in --accent, which in a bubble is its
+# side's color. Bubbles are only on a hearing's page, whose theme is storm, so these pairs are
+# checked in storm only (on the winter panel prosecution would be 3.73). That --accent is a text
+# color only inside .chat is checked in tests/test_hearing_page.py.
+ACCENT = "accent"
+ACCENT_COLORS = ("color-defense", "color-prosecution")
+STORM_PAIRS = [(color, "color-panel", TEXT) for color in ACCENT_COLORS]
+
 
 # --- Themes (#97) ----------------------------------------------------------------------------
 # tokens.css holds :root (the home theme) and one .theme-<name> block per other theme, which
@@ -803,6 +811,22 @@ def test_the_front_wind_keeps_storm_text_readable():
     assert wind_failures(TOKENS_CSS, WIND_PAIRS) == []
 
 
+def test_the_advocates_labels_meet_aa_on_the_storm_panel():
+    assert contrast_failures(TOKENS_CSS, STORM_PAIRS, "storm") == []
+
+
+def test_the_advocates_labels_stay_readable_under_the_wind():
+    assert wind_failures(TOKENS_CSS, STORM_PAIRS) == []
+
+
+def test_the_storm_label_check_catches_a_darker_side_color():
+    darker = TOKENS_CSS.replace("--color-prosecution: #d9798a;", "--color-prosecution: #8a3a48;")
+    assert darker != TOKENS_CSS
+    assert contrast_failures(darker, STORM_PAIRS, "storm") == [
+        "color-prosecution on color-panel: 2.36 < 4.5"
+    ]
+
+
 def test_the_wind_check_catches_a_brighter_wind():
     bright = TOKENS_CSS.replace("--snow-wind-opacity: 0.26;", "--snow-wind-opacity: 0.5;")
     assert bright != TOKENS_CSS
@@ -826,7 +850,9 @@ def test_every_text_color_in_the_pages_has_a_declared_text_pair():
     used = set().union(*(text_colors_in(read(path)) for path in CSS_FILES_BUT_TOKENS))
 
     assert used  # the check sees real color declarations
-    assert used <= TEXT_COLORS
+    # --accent stands for the side colors, whose pairs are STORM_PAIRS (#101).
+    assert {fg for fg, _, _ in STORM_PAIRS} == set(ACCENT_COLORS)
+    assert used <= TEXT_COLORS | {ACCENT}
 
 
 def test_contrast_matches_known_values():

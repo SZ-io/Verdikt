@@ -259,7 +259,8 @@ class _Hearing:
             verdict = speaker.result.data[_VERDICT_KEY] if given else None
             self._emit(RulingDone(speaker_key=speaker.key, verdict=verdict))
             return
-        self._emit(ArgumentDone(speaker_key=speaker.key, given=given))
+        answer = speaker.result.answer if given else None
+        self._emit(ArgumentDone(speaker_key=speaker.key, given=given, answer=answer))
         if not given:
             raise _AdvocateFailed(
                 HearingFailure(

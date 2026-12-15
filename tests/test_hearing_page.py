@@ -1435,3 +1435,138 @@ def test_the_bubble_head_check_catches_bad_samples():
 def test_a_removed_bubble_head_check_fails_the_test():
     with pytest.raises(AssertionError):
         assert_bubble_head_check_catches_bad_samples(lambda css: [])
+
+
+# --- An advocate's argument in labeled parts (#101) ------------------------------------------
+
+# One padding, not two (B163): with both, a following box's top edge sat 4 px above a line's start
+# and showed the line above's descenders.
+LINES = "calc({n} * var(--text-md) * var(--leading) + var(--space-1))"
+LABELED = ".chat .sections"
+
+
+def box_height_problems(token_css: str) -> list[str]:
+    """Each text box is a whole number of lines plus one padding (7 for an argument, 9 for a
+    ruling), so a box that follows its newest line has its top edge on a line's start."""
+    problems = []
+    for name, lines in (("box-height", 7), ("box-height-judge", 9)):
+        found = re.search(rf"--{name}:\s*([^;]+);", token_css)
+        if not found or " ".join(found.group(1).split()) != LINES.format(n=lines):
+            problems.append(f"--{name} is not {lines} lines plus one padding")
+    if not re.search(r"--fade-height:\s*[\d.]+rem;", token_css):
+        problems.append("no --fade-height")
+    return problems
+
+
+def labeled_box_problems(css: str) -> list[str]:
+    """The advocates' labeled list: the text box's height, closed with no scrolling and a fade,
+    opened to its own height; labels in the side color right above their text; a hairline
+    between parts; the judges' list unchanged; and --accent as text only inside the lanes."""
+    rules = rules_in(css, None)
+    want = {
+        LABELED: {
+            "position": "relative",
+            "gap": "0",
+            "height": "var(--box-height)",
+            "padding": "var(--space-1) 0",
+            "overflow": "hidden",
+        },
+        f"{LABELED} dt": {"color": "var(--accent)"},
+        f"{LABELED} dt:not(:first-of-type)": {
+            "margin-top": "var(--space-3)",
+            "padding-top": "var(--space-3)",
+            "border-top": "1px solid var(--color-line)",
+        },
+        f"{LABELED}::after": {
+            "position": "absolute",
+            "inset-block-end": "0",
+            "height": "var(--fade-height)",
+            "background": "linear-gradient(transparent, var(--color-panel))",
+            "pointer-events": "none",
+        },
+        f"{LABELED}.is-open": {"height": "auto"},
+        f"{LABELED}.is-open::after": {"display": "none"},
+        ".sections": {"gap": "var(--space-3)"},  # the judges keep their gap
+        ".text-area:has(> .text-box[hidden])": {"display": "none"},  # no space under the list
+    }
+    problems = [
+        f"{selector} {{ {prop}: {value} }} is missing"
+        for selector, props in want.items()
+        for prop, value in props.items()
+        if rules.get(selector, {}).get(prop) != value
+    ]
+    for _media, selectors, body in css_rules_in_media(css):
+        values = declared(body)
+        outside = [s for s in selectors if not s.startswith(".chat ")]
+        if outside and "var(--accent)" in values.get("color", ""):
+            problems.append(f"--accent is a text color outside the lanes: {', '.join(outside)}")
+        if any(".sections" in s for s in outside) and "border-top" in values:
+            problems.append(f"a line on the judges' sections: {', '.join(outside)}")
+    return problems
+
+
+def test_each_text_box_holds_whole_lines():
+    assert box_height_problems(TOKENS_CSS.read_text()) == []
+
+
+def test_the_box_height_check_catches_bad_samples():
+    good = (
+        f"--box-height: {LINES.format(n=7)};\n--box-height-judge: {LINES.format(n=9)};\n"
+        "--fade-height: 2.75rem;"
+    )
+    assert box_height_problems(good) == []
+    assert box_height_problems(good.replace(LINES.format(n=7), "12.5rem")) == [
+        "--box-height is not 7 lines plus one padding"
+    ]
+    two_paddings = good.replace("+ var(--space-1))", "+ 2 * var(--space-1))")
+    assert box_height_problems(two_paddings) == [
+        "--box-height is not 7 lines plus one padding",
+        "--box-height-judge is not 9 lines plus one padding",
+    ]
+    assert box_height_problems(good.replace("9 *", "8 *")) == [
+        "--box-height-judge is not 9 lines plus one padding"
+    ]
+    assert box_height_problems(good.replace("--fade-height: 2.75rem;", "")) == ["no --fade-height"]
+
+
+def test_the_labeled_box_is_closed_faded_and_opens_to_its_own_height():
+    assert labeled_box_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_labeled_box_check_catches_bad_samples():
+    css = PAGE_CSS.read_text()
+    assert labeled_box_problems(css) == []
+    closed_end = "  overflow: hidden;\n}\n\n.chat .sections dt {"
+    scrolling = css.replace(closed_end, "}\n\n.chat .sections dt {")
+    assert labeled_box_problems(scrolling) == [".chat .sections { overflow: hidden } is missing"]
+    no_fade = css.replace("height: var(--fade-height);", "")
+    assert labeled_box_problems(no_fade) == [
+        ".chat .sections::after { height: var(--fade-height) } is missing"
+    ]
+    spaced = css.replace("  gap: 0; /* a label", "  gap: var(--space-3); /* a label")
+    assert labeled_box_problems(spaced) == [".chat .sections { gap: 0 } is missing"]
+    judges = css + "\n.sections dt { color: var(--accent); border-top: 1px solid red; }"
+    assert labeled_box_problems(judges) == [
+        "--accent is a text color outside the lanes: .sections dt",
+        "a line on the judges' sections: .sections dt",
+    ]
+    wrapper = ".text-area:has(> .text-box[hidden]) {\n  display: none;"
+    kept = css.replace(wrapper, ".x {\n  display: none;")
+    assert labeled_box_problems(kept) == [
+        ".text-area:has(> .text-box[hidden]) { display: none } is missing"
+    ]
+
+
+async def test_every_card_has_one_hidden_sections_list_before_its_text(app_runner):
+    """#101: the advocates' cards have the list too, in the judges' place, hidden until filled."""
+    runner = app_runner()
+    hearing_id, _ = await finished(runner)
+
+    _, _, html = await get(f"/hearings/{hearing_id}")
+
+    cards = re.findall(r'<article class="card[^"]*" id="card-([\w-]+)".*?</article>', html, re.S)
+    assert len(cards) == len(expected_cast())
+    for key, card in zip(cards, re.findall(r"<article .*?</article>", html, re.S), strict=True):
+        assert card.count('data-field="sections"') == 1, key
+        assert '<dl class="sections" data-field="sections" hidden></dl>' in card, key
+        assert card.index('data-field="sections"') < card.index('data-field="text"'), key

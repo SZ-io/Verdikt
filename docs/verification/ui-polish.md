@@ -12,6 +12,7 @@ Each piece has its own section below.
 | [#96](https://github.com/SZ-io/Verdikt/pull/96) (layout fixes) | [#95](https://github.com/SZ-io/Verdikt/issues/95) | `95-layout-fixes` | Merge: see PR #96 | See PR #96 |
 | [#98](https://github.com/SZ-io/Verdikt/pull/98) (look refresh) | [#97](https://github.com/SZ-io/Verdikt/issues/97) | `look-refresh-97` | Merge: see PR #98 | See PR #98 |
 | [#100](https://github.com/SZ-io/Verdikt/pull/100) (snow and button motion) | [#99](https://github.com/SZ-io/Verdikt/issues/99) | `snow-99` | Merge: see PR #100 | See PR #100 |
+| [#102](https://github.com/SZ-io/Verdikt/pull/102) (advocate arguments in labeled parts) | [#101](https://github.com/SZ-io/Verdikt/issues/101) | `labeled-arguments-101` | Merge: see PR #102 | See PR #102 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -720,6 +721,115 @@ demo server with no key, `DEMO_PACE_S` 0.05 to 0.15. Dark scheme.
   UTC+2, on the owner's Mac, a local demo run of this branch: the snow, the blizzard and the
   pages look good. Phone size was checked only in simulated 375 px windows, not on a real
   phone. The snow button in Safari will be confirmed on the live site after the merge.
+
+## Advocate arguments in labeled parts (#101, PR #102)
+
+**What it delivers:** when an advocate finishes, their bubble switches at once from the streamed
+text to the argument in five labeled parts (Position, Argument with three numbered points,
+Strongest objection, Doubt, Closing), labels in the side's color with a hairline between parts,
+in a closed box of the text box's height with a soft fade and "Show all" / "Show less". No card
+moves. The text boxes are now whole lines tall plus one padding (7 lines for an advocate, 9 for a
+judge).
+
+### Planning
+- A read-only survey first, then the OpenSpec change `labeled-arguments` (proposal, design
+  D1-D8, a `hearing` and a `page` spec delta, tasks), issue #101 under umbrella #91. The owner
+  chose option B (the parts travel in `argument_done`, the one path the page uses) and approved
+  the plan with four corrections, folded into design.md and tasks.md before the build: the issue
+  and branch before the plan's commit, no gap between a label and its text, an opened list as
+  tall as itself only, and the storm-only contrast pairs.
+- Built in one half: the event field and the engine; the page state and view; the template,
+  render and styles; the browser check; the docs.
+
+### Checks at merge
+- 1483 tests pass offline (1467 on main); `ruff check` and `ruff format --check` clean; 158
+  Node tests pass (147 on main). The event fixtures and `page-data.json` were made by
+  `tests/make_event_fixtures.py` only. CI: test, docker and secrets green on PR #102.
+- New tests: the event field (round trip, an older event without it, three kinds of broken
+  answer refused on reading), the engine sending it (and none for an argument not given), a
+  saved row with a broken answer refused as unreadable; the page word and the unchanged
+  headings; in Node, the switch while the others still speak, the parts equal to the answer in
+  every fixture, `hearing_finished` leaving the advocates alone, the fallback without an
+  answer, failed and stopped advocates, labels kept after a stop or a failure, the repaired
+  advocate's discarded attempt, the labels in the view, and the reopened hearing equal to live;
+  in CSS, the whole-line box heights, the closed, faded and opened list, the gaps and lines,
+  `--accent` as text only inside the lanes, every card's hidden list, and the two side colors as
+  label text in storm (4.5:1 on the panel; 3:1 under the front wind's peak), each with bad
+  samples.
+- **Browser check** (headless Chrome, a paced demo server on port 8002 with a scratch SQLite
+  file, snow on), at 1280 px and at 375 px in a simulated window (the 375 px iframe method;
+  the iframe runs in its own process, so the script attached to it as its own target and the
+  window was made as tall as the iframe):
+  - **No card moves at the switch:** every card's position and size sampled every frame; at
+    each of the four advocates' switches the largest change of any card was 0 px, at both
+    widths.
+  - **The top line while streaming:** the advocates' box is 194.39 px and the judges' 248.80 px
+    (7 and 9 lines plus one padding, B163). Measured from the text's own line boxes: in a box
+    that follows its newest line, nothing of the line above shows at the top edge and the top
+    line is not cut (its letters start 0.19 px below the edge for an advocate, 1.19 px for a
+    judge, from scroll rounding). The zoomed shots show no marks along the top edge. (The first
+    build used two paddings, 198.39 and 252.80 px; there about 1 px of the line above's
+    descenders showed, B163.)
+  - **A finished plain-text box at its start:** a saved hearing copied without `answer` in its
+    `argument_done` events (an older hearing's shape) reopened with the advocates' plain text;
+    each box scrolled to its start showed 7 whole lines, the last ending 2.27 px above the
+    bottom edge. A judge's box at its start: 9 whole lines, 2.3 px.
+  - **Closed and opened:** a closed list is 194.39 px with `overflow: hidden` and the fade; a
+    real mouse wheel over it left it at `scrollTop` 0, and it is not a tab stop. "Show all"
+    opened a Defense and a Prosecution list to their own height (698 and 724 px at 1280; 1159
+    and 1185 px at 375), with 0 px under the last part, the text area `display: none` and no
+    fade, the button "Show less" with `aria-expanded` true; "Show less" brought back 194.39 px,
+    the fade, "Show all" and `aria-expanded` false.
+  - **Same labels everywhere:** a reload during the hearing showed the same labels as live; after
+    a server restart, the finished hearing opened from `/hearings` (read from the store) did
+    too. A second hearing, stopped by shutting the server down mid-hearing (with uvicorn's
+    10 s graceful limit, as in the Docker image), reopened from `/hearings` as "Hearing stopped"
+    with each finished advocate still labeled (at 375 px: three labeled, one Stopped).
+  - The numbers above are from the final run, after the B163 fix; every screenshot below was
+    taken again then.
+- Screenshots in `~/verdikt-scratch/labeled-arguments/`, each at 1280 and 375 px:
+  `a-streaming-*.png` (with `a-streaming-box-zoom-*.png` and `a-streaming-judge-zoom-*.png`),
+  `b-one-done-*.png`, `c-all-done-*.png`, `d-show-all-*.png`, `e-stopped-*.png`,
+  `f-judges-*.png`, and `g-plain-finished-*.png` (the finished plain-text boxes). The script and its results: `check.mjs`, `results-1280.json`,
+  `results-375.json`.
+
+### What changed
+- `hearing/events.py` (`ArgumentDone.answer`), `hearing/engine.py` (sends it),
+  `tests/data/event_fields.json` (six new paths), every event fixture and `page-data.json`.
+- `labels.py` (`section_strongest_point_against`); `static/js/hearing/handlers.js`
+  (`sectionsFrom`, the switch in `argument_done`), `view.js` (the page word), `render.js` ("Show
+  all" on the content that shows); `partials/speaker_card.html` (the list on every card) and
+  `partials/ruling_sections.html` (its comment).
+- `tokens.css` (`--box-height`, `--box-height-judge` as whole lines, `--fade-height`);
+  `page.css` (the `.chat .sections` rules).
+- Docs: architecture.md §5 and §8 and its checks table, design/hearing-page.md,
+  how-it-works.md (a new section), the roadmap, B161, B162, B163 (fixed here, to be confirmed by
+  the review) and a note on B157, this
+  section. The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`)
+  showed the advocates' plain text, so it was taken again: a finished demo hearing at 1280 px,
+  3175 px tall (the window as tall as the page, so the snow covers all of it), snow on.
+
+### Review
+- **Independent review** (a separate fresh session, 15 Dec 2026, head b27a24c): READY TO MERGE,
+  no findings. B163 confirmed (moved to Fixed in docs/bug-report.md by the reviewer). Not filed:
+  - The stale numbers in design.md (the advocates' box "1.6 px shorter", the judges' "12.8 px
+    taller", from before the B163 fix): fixed in this round. Against main (200 px and 240 px)
+    the advocates' box is 5.6 px shorter and the judges' 8.8 px taller.
+  - The judges' cards growing on a phone when their rulings arrive: B157, already deferred by
+    the owner.
+  - The hard line where the snow stops in the tall 1280 px screenshots comes only from the
+    capture method (the window is shorter than the page); in a real window the snow covers
+    everything.
+- **Owner's Safari check** (owner's report, no screenshots): 15 Dec 2026, about 22:08 UTC+2, a
+  local demo run of this branch. The labels appear when each advocate finishes and nothing
+  jumps; the snow fills the window while scrolling; "Show all" and "Show less" work; a hearing
+  reopened from `/hearings` shows the same labels; the 375 px window looks right. All of it
+  looked good. Phone size was checked only in a simulated 375 px window, not on a real phone.
+
+## PR #100 live check
+
+PR #100 live check (owner's report, no screenshots, 15 Dec 2026 ~20:25 UTC+2, live site): the
+snow looks good, the snow button works, and the choice stays when moving between pages.
 
 ## PR #98 live check
 

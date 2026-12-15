@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from verdikt.answers import Problem, VerdictCount
+from verdikt.answers import ARGUMENT_MODEL, Problem, VerdictCount
 from verdikt.config import HearingMode
 from verdikt.hearing.records import (
     HearingFailure,
@@ -79,6 +79,9 @@ class ArgumentDone(_Frozen):
     type: Literal["argument_done"] = "argument_done"
     speaker_key: str
     given: bool
+    # The accepted, checked argument when given (#101), checked again on every load; None when
+    # not given, and in events written before the field existed.
+    answer: ARGUMENT_MODEL | None = None
 
 
 class RulingDone(_Frozen):

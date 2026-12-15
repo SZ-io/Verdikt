@@ -103,6 +103,15 @@ def test_headings_equal_the_output_formats(data):
     assert [h["is_list"] for h in data["headings"]["ruling"]].count(True) == 1  # the reasons
 
 
+def test_the_page_word_for_the_strongest_point_against(data):
+    """#101: the page labels this part with its own word; the headings keep the format's."""
+    labels = {h["key"]: h["label"] for h in data["headings"]["argument"]}
+    assert labels["strongest_point_against"] == "Strongest point against you"
+    assert data["words"]["section_strongest_point_against"] == "Strongest objection"
+    page_words = {k for k in data["words"] if k.startswith("section_")}
+    assert page_words == {"section_strongest_point_against"}  # no judge heading is renamed
+
+
 def test_the_count_label(data):
     assert data["count_label"] == COUNT_LABEL == "Count of rulings (not the court's verdict)"
 
