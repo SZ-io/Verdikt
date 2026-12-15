@@ -1008,14 +1008,18 @@ mood's gold (or frost).
 The whole tile is the button: clicking anywhere on it chooses it. The chosen tile has a gold
 border and a warm tint. Its border is the same width either way, so nothing moves when the choice
 changes. The round radio dot is hidden from the eye only, so the keyboard still works: Tab reaches
-the choice, the arrow keys change it, and a gold outline goes around the tile.
+the choice, the arrow keys change it, and a gold outline goes around the tile, a little away from
+it so it never merges with the chosen tile's border.
 
 **A speaker's role line** now takes exactly two lines: first the side and who they speak for
 ("Prosecution — speaks for Daenerys"), then their tagline ("The soldier who demands justice").
 The dot that joined them is still in the text for screen readers, but is not shown. Before this,
 Grey Worm's longer line took three lines on a phone, so his card's top was taller than the
-others'. On the Characters page the cards sit two to a row between 761 and 880 pixels wide,
-where three were too narrow for a role line's longer part.
+others'. On a hearing's page between 761 and 1040 pixels wide, where the two columns of bubbles
+are narrow, the "Done" label moves under the name so the role line gets the bubble's whole
+width. On the Characters page the cards sit two to a row between 761 and 880 pixels wide,
+where three were too narrow for a role line's longer part. Only on the smallest phones (360
+pixels wide or less) can a part still wrap.
 
 **The status line no longer pushes the cards down.** Between about 600 and 680 pixels wide the
 status text and the two labels that arrive when a hearing starts (its mode and its seed) did not

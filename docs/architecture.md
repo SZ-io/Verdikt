@@ -594,7 +594,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   radio is clipped (as `.sr-only`, never `display: none`); the chosen tile
   (`.mode:has(input:checked)`) changes only its border color (brass) and background
   (`--color-tile-chosen`), its border `--tile-border` wide either way, so nothing moves; keyboard
-  focus rings the tile (`.mode:has(input:focus-visible)`). `static/page.css` uses only those
+  focus rings the tile (`.mode:has(input:focus-visible)`, `--tile-focus-offset` out, clear of
+  the chosen border). `static/page.css` uses only those
   variables; its only literal lengths are `1px` hairlines and the widths in `@media` conditions,
   where variables do not work. Brass is the focus ring and also a text color: the verdict and
   "Show all" (with its own contrast pair).
@@ -680,7 +681,8 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
   760 px the status text takes its own row and the line keeps one chip row under it (#97): with
   the longest status text, mode chip and seed the three did not fit one row between about 601
   and 679 px, and the cards moved 40 px. An advocate's role line is two fixed lines at
-  `--text-xs` (B155). A
+  `--text-xs` (B155); between 761 and 1040 px a bubble's state label goes under the name, as a
+  judge's above 900 px, since beside it a role line's part wrapped from 761 to 988 px. A
   paced hearing in Chrome moved no card at 1280 or 375 px (B111, and B148 since #95).
 - **No framework, no build step:** plain HTML and CSS, served by FastAPI's static files.
 - **Static files are checked on every visit (B125, #79).** `/static` is mounted with
@@ -715,7 +717,7 @@ filter from #73; the group-chat layout from #90; the Characters page from #93.
 | The Characters page (#93): three columns outside any query, one inside the 760 px query, the width a token; the home card's portrait row wraps, its portraits round and `--portrait-size` | `test_three_columns_one_on_a_phone_and_a_token_width` and `test_the_layout_check_catches_bad_samples` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_portrait_row_wraps_and_uses_tokens` and `test_the_portrait_row_check_catches_bad_samples` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
 | The themes (#97): every text pair passes in `:root` and in each theme block read over it (as the browser resolves `var()`), text on the page's background also on its glow, the focus ring is the theme's brass, pair tokens are opaque hex, and every theme a template names has a block and the reverse; the glow scrolls with the page; every card and mode tile is lifted by one rule, on a solid background | `test_declared_pairs_meet_wcag_aa`, `test_text_on_the_page_background_also_reads_on_its_glow`, `test_the_focus_ring_is_brass`, `test_every_theme_a_template_names_has_a_block_and_the_reverse`, `test_the_page_has_a_glow_that_scrolls_with_it` and `test_every_card_is_lifted_and_solid`, with their bad-sample tests, in [`tests/test_page_style.py`](../tests/test_page_style.py) |
 | The mode tiles (#97): stacked on a phone, two equal columns from 601 px, the same border width chosen or not, the chosen tile only a brass border and the tint, the radio clipped and never removed, keyboard focus rings the tile, no tile is a `.button` | `test_the_mode_tiles`, `test_the_tile_check_catches_bad_samples` and `test_no_tile_is_a_button` in [`tests/test_start_form.py`](../tests/test_start_form.py) |
-| A role line in two fixed lines (#97, B155): the two parts as blocks and the separator in `.sr-only`, on the hearing page and the Characters page; `--text-xs`; two Characters columns between 761 and 880 px. The status line keeps its chips' room up to 760 px | `test_each_role_line_shows_its_two_parts_and_keeps_its_whole_text` and `test_the_role_lines_parts_are_blocks_at_the_small_size` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_status_line_keeps_the_chips_room_from_the_start` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
+| A role line in two fixed lines (#97, B155): the two parts as blocks and the separator in `.sr-only`, on the hearing page and the Characters page; `--text-xs`; two Characters columns between 761 and 880 px. Between 761 and 1040 px a bubble's state label wraps under the name. The status line keeps its chips' room up to 760 px | `test_each_role_line_shows_its_two_parts_and_keeps_its_whole_text` and `test_the_role_lines_parts_are_blocks_at_the_small_size` in [`tests/test_characters_page.py`](../tests/test_characters_page.py); `test_the_status_line_keeps_the_chips_room_from_the_start` and `test_a_bubbles_state_label_sits_under_the_name_where_the_lanes_are_narrow` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | The modules that decide what the page shows (`state.js`, `handlers.js`, `reducer.js`, `view.js`, `filter.js`; `start/reply.js`) name no browser object | [`tests/js/hearing/pure.test.js`](../tests/js/hearing/pure.test.js), [`tests/js/start/reply.test.js`](../tests/js/start/reply.test.js) |
 
 Each check runs on the real files and on a bad sample it must catch, like the rules in

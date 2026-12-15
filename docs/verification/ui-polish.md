@@ -478,7 +478,7 @@ A pure look change: no script, word, prompt or speaker data changed, so no OpenS
 - Screenshots and scripts stay outside the repo, in `~/verdikt-scratch/look-refresh/`.
 
 ### Checks at merge
-- 1413 tests pass offline (1384 on main); `ruff check` and `ruff format --check` clean; 135
+- 1416 tests pass offline (1384 on main); `ruff check` and `ruff format --check` clean; 135
   Node tests pass (no script changed). CI at merge: see PR #98.
 - New checks, each with a bad-sample test (and, for the theme, glow, lift, tile and role-line
   checks, a test that a check finding nothing fails): per-theme contrast (each block read over
@@ -489,8 +489,9 @@ A pure look change: no script, word, prompt or speaker data changed, so no OpenS
 - **Removal check:** each new rule was taken out of a copy of `page.css` once (the role parts'
   `display: block`, the role line's `--text-xs`, the Characters two columns, the chosen tile, the
   tile's focus ring, the radio's clip, the tiles' two columns, the tile's border width, the tile
-  in the lifted rule, the status text's row up to 760 px, the glow's `no-repeat`): a test failed
-  each time, and `page.css` was restored byte for byte. Taking out a theme block's
+  in the lifted rule, the status text's row up to 760 px, the glow's `no-repeat`; in the second
+  round, the bubble's label under the name between 761 and 1040 px and the tile's wider focus
+  offset): a test failed each time, and `page.css` was restored byte for byte. Taking out a theme block's
   `--focus-color` line, or `hearing.html`'s theme block, fails a test too.
 - `PROMPT_VERSION` is unchanged (`v6`): no prompt file changed.
 
@@ -510,11 +511,23 @@ demo server with no key and no database. Dark scheme.
   `--color-glow` in each theme, scrolling with the page.
 - **B155, role line parts, swept every 20 px from 320 to 1400.** The Characters page: no part
   wraps at any width; the advocates' descriptions start at the same height at every width (761:
-  641 px for both in a row; 780: 651; 800: 662). The hearing page: all four bubble heads are
-  100.3 px at 375 px and 57.5 px at 1000 px, and 57.5 px from 1000 to 1400 and from 380 to 760.
-  A part still wraps at 320–360 px (the bubble's role box is narrower than 221 px) and at
-  780–980 px (two lanes beside each other, with the state label beside the name), so the heads
-  differ there (for example 92.6 and 110.1 px at 780).
+  641 px for both in a row; 780: 651; 800: 662). The hearing page, first round: all four bubble
+  heads 100.3 px at 375 px and 57.5 px at 1000 px, but a part still wrapped beside the state
+  label in the two narrow lanes, at every width from 761 to 988 px (every 1 px), so the heads
+  differed there (for example 92.6 and 110.1 px at 780).
+- **Second round (owner's request): the label under the name between 761 and 1040 px**, as a
+  judge's above 900 px. Swept again every 20 px from 320 to 1400, and every 5 px from 755 to
+  1045: no part wraps outside 320–360 px, and at each width the four heads are equal (100.3 px
+  from 380 to 600 and from 765 to 1040, where the label has its own line; 57.5 px from 620 to
+  760 and from 1045 up). At 320–360 px a bubble's role box is narrower than a part (about 221
+  px), so the heads differ (117.8 and 135.4 px at 320): deferred by the owner (B155).
+- **Nothing jumps in a bubble during a hearing** (a paced demo hearing at `DEMO_PACE_S=0.03`,
+  every card's top read about every 50 ms until "Finished", 77–79 reads): every advocate's
+  bubble moved 0 px at 780, 880 and 980 px. The judges' cards are another matter: at 980 px
+  (side by side) 0 px, but at 780 and 880 px, where they are stacked, a judge's card grows when
+  its full ruling arrives (501 to 692–744 px) and pushes the judges under it down (up to 629 px
+  at 780; 242 and 434 px for Judges B and C at 880). The same numbers on main (0304f39, run
+  from a scratch worktree), and at 375 px too: logged as B157, not caused by this PR.
 - **The status line, with the longest real values** (each of the seven status texts, "Mode:
   Single-model", "Seed 4294967295 · prompts v6"): before, the first part below it moved 40.4 px
   when the chips arrived at every width from 605 to 675 px (with "Waiting for the hearing to
@@ -523,8 +536,11 @@ demo server with no key and no database. Dark scheme.
 - **The mode tiles:** two columns at 1280 and 610 px, one at 600 and 375 px; side by side both
   110.4 px tall. A click near a tile's bottom-right corner chooses it, and nothing moves (both
   tiles, the start button and the card under it: 0 px) at 1280, 610 and 375 px. Tab reaches the
-  checked radio, its tile shows a solid gold outline 2 px outside it, and the right arrow moves
-  the choice to Single-model. The radio's computed `display` is `block` (clipped, not removed).
+  checked radio, its tile shows a solid gold outline, and the right arrow moves the choice to
+  Single-model. Second round (owner's request): the ring is 4 px outside the tile
+  (`--tile-focus-offset`, 2 px elsewhere), clearly apart from a chosen tile's brass border
+  (`zoom-tile-focus.png`); it is not clipped (no ancestor hides overflow; its outer edge at 9
+  and 366 px of a 375 px window, 297 and 641 px at 1280). The radio's computed `display` is `block` (clipped, not removed).
 - **The bubble tails** (zoomed, both lanes) have no visible seam with the shadow.
 - `scrollWidth` equals the window in every screenshot below.
 - The README's top screenshot (`docs/verification/screenshots/hearing-finished-desktop.png`) was
@@ -536,7 +552,9 @@ demo server with no key and no database. Dark scheme.
   `hearing-1000.png`, `hearing-610.png` (a finished demo hearing), `characters-1280.png`,
   `characters-780.png`, `characters-375.png`; from Half A, `hearing-1280.png`,
   `focus-home-1280.png`, `focus-characters-1280.png` (taken with the ice accent, before frost),
-  `focus-hearing-1280.png`; crops: `zoom-tail-left.png`, `zoom-tail-right.png`,
+  `focus-hearing-1280.png`; second round: `hearing-780.png`, `hearing-880.png`,
+  `hearing-980.png` (finished paced demo hearings), `zoom-tile-focus.png` (the chosen tile with
+  keyboard focus, 1280 px); crops: `zoom-tail-left.png`, `zoom-tail-right.png`,
   `zoom-tiles-multi-then-single.png`, `zoom-hearing-1000-heads.png`,
   `zoom-characters-780-top.png`, `zoom-hearing-375-top.png`, `zoom-characters-375-top.png`,
   `zoom-readme-top.png`.
@@ -546,19 +564,21 @@ demo server with no key and no database. Dark scheme.
   names `winter`, `hearing.html` `storm`.
 - `tokens.css`: `:root` is the home theme; `.theme-winter` and `.theme-storm` override colors
   (storm also `--shadow-card`) and restate `--focus-color`. New tokens: `--color-glow`,
-  `--glow-size`, `--glow-at`, `--shadow-card`, `--color-tile-chosen`, `--tile-border`. The
+  `--glow-size`, `--glow-at`, `--shadow-card`, `--color-tile-chosen`, `--tile-border`,
+  `--tile-focus-offset`. The
   Characters page's brass is frost, `#e4ecf2` (ice, `#bcd6e8`, looked too close to the defense
   blue).
 - `page.css`: the body's glow; one grouped rule for the radius and the shadow of every card and
   mode tile; the mode tiles; `.role` at `--text-xs` with `.role-part` blocks; the Characters grid
-  two columns between 761 and 880 px; the status text's own row up to 760 px.
+  two columns between 761 and 880 px; the status text's own row up to 760 px; a bubble's state
+  label under the name between 761 and 1040 px; a tile's focus ring 4 px out.
 - `partials/role_line.html` (new), used by `speaker_card.html` and `character_card.html`.
 - Tests: the contrast reader in `tests/test_page_style.py` now reads each block (it used to read
   every declaration into one table, so a theme block silently overwrote `:root`); the checks
   above; the hearing page's and the Characters page's HTML readers read a role line's parts as
   one text.
 - Docs: CLAUDE.md (Layout), architecture.md §8, how-it-works.md ("Three moods, one family"),
-  the roadmap, B155 in docs/bug-report.md, this section.
+  the roadmap, B155 and the new B157 in docs/bug-report.md, this section.
 
 ### Review
 - **Independent review:** to do.
