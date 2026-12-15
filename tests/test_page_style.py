@@ -62,6 +62,9 @@ HEARING_MODULES = ("state", "handlers", "reducer", "view", "filter", "stream", "
 HEARING_JS = [f"static/js/hearing/{name}.js" for name in HEARING_MODULES]
 # The start form's modules on the home page (#76).
 START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]
+# The snow button's modules (#99) and the site script that loads them on the other pages.
+SNOW_JS = ["static/js/snow/preference.js", "static/js/snow/toggle.js"]
+SITE_JS = ["static/js/site/main.js"]
 
 
 def read(path: str) -> str:
@@ -255,6 +258,8 @@ def test_no_colors_or_fonts_in_templates(path):
 def test_the_js_checks_read_the_page_modules():
     assert set(HEARING_JS) <= set(JS_FILES)
     assert set(START_JS) <= set(JS_FILES)
+    assert set(SNOW_JS) <= set(JS_FILES)
+    assert set(SITE_JS) <= set(JS_FILES)
 
 
 def test_no_inline_styles_or_colors_in_js():
@@ -432,6 +437,12 @@ MOTION_OFF = {
     "transition": ("none",),
     "scroll-behavior": ("auto",),
 }
+# What the rule keeps still on hover and press (#99): only these, by name. A universal selector
+# must not reset transforms, so the bubbles' tails keep theirs.
+KEPT_STILL = (".button", ".filter-button", ".mode", ".snow-toggle")
+# What the rule hides (#99): the snow and its button.
+HIDDEN_WHEN_STILL = (".snow", ".snow-toggle")
+TRANSFORMS = ("transform", "translate", "rotate", "scale")
 
 
 def reduced_motion_rules(css: str) -> list[str]:
@@ -462,6 +473,36 @@ def reduced_motion_problems(sheets: dict[str, str]) -> list[str]:
             for prop, off in MOTION_OFF.items():
                 if set_to.get(prop) not in off:
                     problems.append(f"{path}: the reduced-motion rule does not turn {prop} off")
+            problems += kept_still_problems(path, body)
+    return problems
+
+
+def kept_still_problems(path: str, body: str) -> list[str]:
+    """Inside the reduced-motion rule: each of KEPT_STILL gets transform: none, and no
+    universal selector touches a transform."""
+    problems, still = [], set()
+    for selectors, block in re.findall(r"([^{}]+)\{([^{}]*)\}", body):
+        names = [" ".join(s.split()) for s in selectors.split(",")]
+        pairs = dict(declarations("{" + block + "}"))
+        if pairs.get("transform", "").replace("!important", "").strip() == "none":
+            still.update(names)
+        if any(name.startswith("*") for name in names) and set(pairs) & set(TRANSFORMS):
+            problems.append(f"{path}: the reduced-motion rule resets transforms everywhere")
+    problems += [
+        f"{path}: the reduced-motion rule does not keep {name} still"
+        for name in KEPT_STILL
+        if name not in still
+    ]
+    hidden = set()
+    for selectors, block in re.findall(r"([^{}]+)\{([^{}]*)\}", body):
+        pairs = dict(declarations("{" + block + "}"))
+        if pairs.get("display", "").replace("!important", "").strip() == "none":
+            hidden.update(" ".join(s.split()) for s in selectors.split(","))
+    problems += [
+        f"{path}: the reduced-motion rule does not hide {name}"
+        for name in HIDDEN_WHEN_STILL
+        if name not in hidden
+    ]
     return problems
 
 
@@ -473,7 +514,9 @@ GOOD_MOTION = (
     ".a { animation: spin 1s; }\n"
     "@media (prefers-reduced-motion: reduce) {\n"
     "  *, *::after { animation: none !important; transition: none !important;"
-    " scroll-behavior: auto !important; }\n}"
+    " scroll-behavior: auto !important; }\n"
+    "  .button, .filter-button, .mode, .snow-toggle { transform: none !important; }\n"
+    "  .snow, .snow-toggle { display: none !important; }\n}"
 )
 
 
@@ -491,6 +534,24 @@ def assert_motion_check_catches_bad_samples(check) -> None:
         "static/other.css: a reduced-motion rule outside page.css"
     ]
     assert check({page: GOOD_MOTION + GOOD_MOTION}) == [f"{page}: 2 reduced-motion rules, not 1"]
+    snowing = GOOD_MOTION.replace(".snow, .snow-toggle { display", ".snow-toggle { display")
+    assert check({page: snowing}) == [f"{page}: the reduced-motion rule does not hide .snow"]
+    button_shown = GOOD_MOTION.replace(".snow, .snow-toggle { display", ".snow { display")
+    assert check({page: button_shown}) == [
+        f"{page}: the reduced-motion rule does not hide .snow-toggle"
+    ]
+    moving_tiles = GOOD_MOTION.replace(", .mode, .snow-toggle {", ", .snow-toggle {")
+    assert check({page: moving_tiles}) == [
+        f"{page}: the reduced-motion rule does not keep .mode still"
+    ]
+    no_still = GOOD_MOTION.replace("transform: none !important;", "")
+    assert check({page: no_still}) == [
+        f"{page}: the reduced-motion rule does not keep {name} still" for name in KEPT_STILL
+    ]
+    everywhere = GOOD_MOTION.replace("auto !important;", "auto !important; rotate: none;")
+    assert check({page: everywhere}) == [
+        f"{page}: the reduced-motion rule resets transforms everywhere"
+    ]
 
 
 def test_the_motion_check_catches_bad_samples():
@@ -544,6 +605,10 @@ PAIRS = [
     ("color-ink", "color-tile-chosen", TEXT),
     ("color-muted", "color-tile-chosen", TEXT),
     ("color-brass", "color-tile-chosen", NON_TEXT),
+    # Hover (#99): a quiet button, a chip or an unchosen tile, and the solid button:
+    ("color-ink", "color-panel-hover", TEXT),
+    ("color-muted", "color-panel-hover", TEXT),
+    ("color-avatar-ink", "color-brass-hover", TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 
@@ -695,6 +760,54 @@ def test_declared_pairs_meet_wcag_aa(theme):
 def test_text_on_the_page_background_also_reads_on_its_glow(theme):
     assert GLOW_PAIRS  # the check sees the background's pairs
     assert contrast_failures(TOKENS_CSS, GLOW_PAIRS, theme) == []
+
+
+# The front wind (#99, design D6): one faint layer of snow passes in front of the cards on a
+# hearing's page (storm). At its brightest (the layer's opacity times the gust's peak, 1), a
+# streak's center mixes the snow color into both the text and its background; every storm text
+# pair must still reach 3:1. The mode tile pairs are left out: the tiles are only on home.
+WIND_MINIMUM = 3.0
+GUST_PEAK = 1.0
+WIND_PAIRS = [(fg, bg, m) for fg, bg, m in PAIRS if m == TEXT and bg != "color-tile-chosen"]
+
+
+def mixed(color: str, snow: str, amount: float) -> str:
+    """The color seen through snow of this opacity (sRGB, as the browser composites)."""
+    a, b = color.lstrip("#"), snow.lstrip("#")
+    return "#" + "".join(
+        f"{round(int(a[i : i + 2], 16) * (1 - amount) + int(b[i : i + 2], 16) * amount):02x}"
+        for i in (0, 2, 4)
+    )
+
+
+def wind_contrasts(css: str, pairs) -> dict[str, float]:
+    values = tokens(css, "storm")
+    amount = float(values["snow-wind-opacity"]) * GUST_PEAK
+    snow = values["color-snow"]
+    return {
+        f"{fg} on {bg}": contrast(mixed(values[fg], snow, amount), mixed(values[bg], snow, amount))
+        for fg, bg, _ in pairs
+    }
+
+
+def wind_failures(css: str, pairs) -> list[str]:
+    return [
+        f"{pair} under the wind: {ratio:.2f} < {WIND_MINIMUM}"
+        for pair, ratio in wind_contrasts(css, pairs).items()
+        if ratio < WIND_MINIMUM
+    ]
+
+
+def test_the_front_wind_keeps_storm_text_readable():
+    assert WIND_PAIRS and all(bg != "color-tile-chosen" for _, bg, _ in WIND_PAIRS)
+    assert wind_failures(TOKENS_CSS, WIND_PAIRS) == []
+
+
+def test_the_wind_check_catches_a_brighter_wind():
+    bright = TOKENS_CSS.replace("--snow-wind-opacity: 0.26;", "--snow-wind-opacity: 0.5;")
+    assert bright != TOKENS_CSS
+    assert wind_failures(bright, WIND_PAIRS)
+    assert mixed("#000000", "#ffffff", 0.5) == "#808080"
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -1064,3 +1177,56 @@ def test_the_lift_check_catches_bad_samples():
 def test_a_removed_lift_check_fails_the_test():
     with pytest.raises(AssertionError):
         assert_lift_check_catches_bad_samples(lambda css, token_css: [])
+
+
+# --- The halo (#99) ----------------------------------------------------------------------------
+# The larger text on a hearing page's background and the back link get a dark halo, so snow never
+# runs straight through them. The halo is a token: none in :root, on in the storm theme, in that
+# theme's own background color. (The small muted lines get a strip: test_hearing_page.py.)
+HALO_SELECTORS = (".past-back", ".case-header h1", ".hearing-part > h2")
+HALO = "var(--text-halo)"
+
+
+def halo_problems(css: str, token_css: str) -> list[str]:
+    problems = [
+        f"{selector} has no halo"
+        for selector in HALO_SELECTORS
+        if rule_for(css, selector).get("text-shadow") != HALO
+    ]
+    blocks = token_blocks(token_css)
+    if blocks[":root"].get("text-halo") != "none":
+        problems.append("the halo is on outside a hearing's page")
+    storm = blocks.get(".theme-storm", {}).get("text-halo", "")
+    if "var(--color-bg)" not in storm:
+        problems.append("the storm theme's halo is not its background color")
+    return problems
+
+
+GOOD_HALO = f"{', '.join(HALO_SELECTORS)} {{ text-shadow: {HALO}; }}"
+GOOD_HALO_TOKENS = (
+    ":root { --text-halo: none; }\n"
+    ".theme-storm { --text-halo: 0 0 var(--halo-blur) var(--color-bg); }"
+)
+
+
+def assert_halo_check_catches_bad_samples(check) -> None:
+    assert check(GOOD_HALO, GOOD_HALO_TOKENS) == []
+    missing = GOOD_HALO.replace(".case-header h1, ", "")
+    assert check(missing, GOOD_HALO_TOKENS) == [".case-header h1 has no halo"]
+    always_on = GOOD_HALO_TOKENS.replace("--text-halo: none", "--text-halo: 0 0 2px var(--x)")
+    assert check(GOOD_HALO, always_on) == ["the halo is on outside a hearing's page"]
+    light = GOOD_HALO_TOKENS.replace("var(--color-bg)", "var(--color-ink)")
+    assert check(GOOD_HALO, light) == ["the storm theme's halo is not its background color"]
+
+
+def test_larger_text_on_a_hearings_page_has_a_halo():
+    assert halo_problems(read("static/page.css"), TOKENS_CSS) == []
+
+
+def test_the_halo_check_catches_bad_samples():
+    assert_halo_check_catches_bad_samples(halo_problems)
+
+
+def test_a_removed_halo_check_fails_the_test():
+    with pytest.raises(AssertionError):
+        assert_halo_check_catches_bad_samples(lambda css, token_css: [])

@@ -221,5 +221,13 @@ class Labels:
     )
     characters_card_button: str = "Meet the characters"
 
+    # --- The snow button at the top right of every page (#99). Its name is the first word;
+    # aria-pressed says whether it is on, and the word after it (hidden from screen readers)
+    # shows it. tests/test_prompts.py skips exactly the line below in its name check: here
+    # the word is the weather, not a surname. ---
+    snow: str = "Snow"
+    snow_on: str = "on"
+    snow_off: str = "off"
+
 
 LABELS = Labels()

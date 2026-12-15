@@ -1011,6 +1011,14 @@ changes. The round radio dot is hidden from the eye only, so the keyboard still 
 the choice, the arrow keys change it, and a gold outline goes around the tile, a little away from
 it so it never merges with the chosen tile's border.
 
+**Buttons answer the pointer, calmly.** Buttons, the filter labels and the mode tiles turn a
+little brighter and rise by one pixel when the mouse is over them, and press in slightly when
+clicked. Their colors fade over a short moment instead of snapping. A mode tile that is not chosen
+gets a brighter gray edge, not a gold one: gold marks the chosen mode only. A phone has no
+"mouse over", so there they only press in. A button that is switched off, or the start button while it says
+"Starting…", never moves. Plain text links stay as they are. The brighter colors are checked for
+readability like every other color.
+
 **A speaker's role line** now takes exactly two lines: first the side and who they speak for
 ("Prosecution — speaks for Daenerys"), then their tagline ("The soldier who demands justice").
 The dot that joined them is still in the text for screen readers, but is not shown. Before this,
@@ -1134,8 +1142,16 @@ event twice and starting again from random earlier points.
 - **Nothing jumps:** text arrives inside boxes of a fixed height, and every line that appears
   later already has its space kept, so the cards never move while you read. That includes the
   mode and seed labels at the top, which arrive a moment after the page opens.
-- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking and the
-  "typing" dots stand still (all three shown).
+- **Less motion:** with the system's "reduce motion" setting, the cursor stops blinking, the
+  "typing" dots stand still (all three shown), buttons, filter labels and mode tiles no longer
+  rise or press in, and there is no snow and no snow button.
+- **Readable over the background:** the status line and the small grey lines that sit straight on
+  the page (the case number, the note about the judges, the judges' waiting note, the totals and
+  the download link) sit on a solid dark strip, like a card's color. The strip is painted around
+  the line without making it bigger, so nothing moves. The totals and the download link under
+  them share one strip, a single block. The larger text (the title and the two
+  section headings) and the "Back to the case" link get a soft dark halo instead. Both are there so
+  that the blizzard (see "Snow" below) never runs straight through the words.
 - **Phones:** the two sides stack into one column, and the page is never wider than the screen.
 - **Without JavaScript** the page says it needs JavaScript to follow the hearing.
 
@@ -1379,8 +1395,8 @@ starts with the same "← Back to the case" link as the past hearings page, then
 role line (for a judge, "Judge profile based on Kant", Mill or Arendt) and a short description.
 On a computer screen the cards sit three to a row, so the three judges fill one row (two to a row
 between 761 and 880 pixels wide); on a phone they stack, one card a row, each picture above its
-name. The page has no script and never asks
-the database, so it always works.
+name. Its only script is the small one for the snow button, and it never asks the database, so
+it always works.
 
 The home page now opens with a "Characters" card, above the case title: one line ("Meet the
 four advocates and the three judges before you start a hearing."), a row of seven small round
@@ -1407,11 +1423,64 @@ card under the form did not change.
 
 Tests check the three groups and their order, each card's name, role line and description, a
 judge's card, that the pictures are hidden from screen readers (the name is right under them),
-the initials when there are no pictures, the back link, that the page has no script, and that a
+the initials when there are no pictures, the back link, that its only script is the snow
+button's, and that a
 database which fails on every call is never asked. On the home page they check the card comes
 first, the row's order and its one line, and that the Past hearings card's HTML is exactly what
 it was. The layout was also checked in a real browser at 1280 and 375 pixels wide (see the
 [verification notes](verification/ui-polish.md#characters-page-93-pr-94)).
+
+## Snow
+
+### What it is
+
+Every page has falling snow behind its cards and text. On the home page, the past hearings page,
+the message pages and the Characters page it is a light snowfall: a few small soft dots falling
+slowly, straight down. On a hearing's page, live or reopened, it is a blizzard: thin streaks blow
+from right to left and a little down, in several layers at slightly different angles, and one
+faint layer of wind passes in front of the cards. The whole storm slowly grows weaker and
+stronger, like gusts. There is no lightning and nothing flashes.
+
+The snow is only decoration. Screen readers don't hear it, it never catches a click or a tap, and
+it never makes the page wider than the screen.
+
+### The snow button
+
+At the top right of every page is a small "Snow on" button; pressing it turns the snow off
+("Snow off"), and pressing again turns it back on. It scrolls away with the page. On a phone it
+sits beside the "Back to the case" link, or, on a page without one, in a little extra space at
+the top, so it never covers any text. A screen reader hears it as "Snow", a toggle button that
+is pressed or not.
+
+The choice is remembered in your browser, so every page and every later visit starts the way you
+left it. A new visitor gets snow. If the browser refuses to store anything (some private
+modes), the snow starts on and the button still works on that page.
+
+Without JavaScript there is no snow and no button: the snow only starts once the page's small
+script has run, and then it fades in over half a second. With the system's "reduce motion"
+setting there is no snow and no button either.
+
+### Readable over the snow
+
+The flakes are one pale color. Behind the cards they can be bright, but the cards are solid, and
+the small lines and headings that sit straight on the page have their strip or halo (see the
+hearing page's "Easy to use"). The faint wind in front of the cards is kept so faint that every
+text color on a hearing's page still has at least a 3 to 1 contrast at the brightest moment of a
+gust, and a test checks this.
+
+### How it is built and tested
+
+The flakes are seven small picture files (SVG), one per layer, each repeated like wallpaper and
+moved smoothly by the browser. Each layer moves by exactly one picture per loop, so a loop starts
+again with no jump, and each is big enough to cover the window at every moment of its loop; a
+browser check confirmed both at five window sizes and a tall phone. Only the movement and the
+see-through amount change, which browsers draw cheaply.
+
+Tests check that every page has the snow and its button outside the main content, hidden from
+screen readers, with no text and no clicks; that each page's mood turns on the right snow; that
+the pictures hold only the one snow color; that the button is at least 40 pixels tall, above the
+wind and the same width when on or off; that a stored "off" turns the snow off, storage that
+fails keeps it on, and nothing breaks; and that the "reduce motion" setting hides it all.
 
 ## How the code is organized (folders by job)
 

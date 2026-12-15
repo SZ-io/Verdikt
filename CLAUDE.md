@@ -118,8 +118,8 @@ src/verdikt/
     static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
-  templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines)
-  static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg)
+  templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines); partials/snow.html the falling snow's layers (included twice by base.html, outside <main>: the back layers, and with front set the front wind), partials/snow_toggle.html the snow button (before <main>); base.html's scripts block loads js/site/main.js by default, and index.html and hearing.html override it with their own module (one script per page)
+  static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors; also the snow tokens, the tiles' file names among them), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg), snow/ (the seven snow tiles, SVG, one flake color)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js       the starting state, from the page data            (pure)
       handlers.js    the event-type -> handler table                   (pure)
@@ -132,9 +132,15 @@ src/verdikt/
     js/start/      the home page's start form (#76):
       reply.js       one request at a time, the reply, the banners, the reset after Back (pure)
       main.js        wires the form, fetch and pageshow to reply.js; the only script the home page loads
+    js/snow/       the snow button (#99), set up by every page's one script:
+      preference.js  the remembered choice, the storage passed in              (pure)
+      toggle.js      the snow-on class on <html>, aria-pressed, the click, pageshow
+    js/site/main.js  the script of the pages with none of their own (Characters, past hearings, message pages): the snow button only
 tests/           pytest, flat: test_<topic>.py
   js/hearing/    node --test tests for the pure modules, one file per module
   js/start/      node --test tests for reply.js, and for main.js with a fake page, fetch and timeout
+  js/snow/       node --test tests for preference.js, and for toggle.js with a fake page and window
+  js/browser_names.js   the shared "names no browser object" check for the pure modules' tests
   data/events/   event fixtures from real offline hearings, plus the two pages' data, made by tests/make_event_fixtures.py
 docs/            short intent, spec, architecture notes
 ```

@@ -592,9 +592,31 @@ OUR_MODULES = sorted(
 )
 
 
+# The one place a name part is a plain word, not a name: the snow button's label (#99), "Snow",
+# the weather, the same word as a speaker's surname. Only this exact line in labels.py is
+# skipped; "Snow" anywhere else, in labels.py too, still fails.
+COMMON_WORD_LINES = {"labels.py": ['    snow: str = "Snow"\n']}
+
+
+def without_common_word_lines(module: str, source: str) -> str:
+    for line in COMMON_WORD_LINES.get(module, []):
+        source = source.replace(line, "", 1)
+    return source
+
+
+def test_only_the_snow_label_line_is_skipped():
+    labels = (SRC / "labels.py").read_text()
+    assert COMMON_WORD_LINES["labels.py"][0] in labels  # the line is there, once
+    assert labels.count(COMMON_WORD_LINES["labels.py"][0]) == 1
+    for bad in ('    snow_name: str = "Jon Snow"\n', '    other: str = "Snow"\n'):
+        kept = without_common_word_lines("labels.py", labels + bad)
+        assert re.search(r"\bSnow\b", kept), bad
+    assert without_common_word_lines("prompts/shared.py", COMMON_WORD_LINES["labels.py"][0])
+
+
 @pytest.mark.parametrize("module", OUR_MODULES)
 def test_no_names_or_banned_words_in_our_source(module):
-    source = (SRC / module).read_text()
+    source = without_common_word_lines(module, (SRC / module).read_text())
 
     for part in name_parts():
         assert not re.search(rf"\b{re.escape(part)}\b", source), f"{part!r} appears in {module}"

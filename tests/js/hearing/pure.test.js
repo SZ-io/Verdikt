@@ -3,18 +3,13 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { browserNames } from "../browser_names.js";
 
 // The modules that decide what the page shows must not touch the browser, so Node can test
 // every decision. Only stream.js and render.js (and main.js, which wires them) may.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODULES = join(HERE, "..", "..", "..", "src", "verdikt", "static", "js", "hearing");
 const PURE = ["state.js", "handlers.js", "reducer.js", "view.js", "filter.js"];
-const BROWSER = /\b(document|window|EventSource|localStorage|sessionStorage|navigator|location)\b/g;
-
-export function browserNames(source) {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
-  return code.match(BROWSER) ?? [];
-}
 
 test("the pure modules import in Node, where there is no browser", async () => {
   for (const name of PURE) {

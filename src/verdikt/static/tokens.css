@@ -2,9 +2,10 @@
    Three themes, all dark, in one slate-blue family (the look refresh, #97). :root is the home
    theme, which also covers the past hearings page and the message pages; .theme-winter (the
    Characters page, the lightest, with a frost accent) and .theme-storm (a hearing's page, the
-   darkest) override colors and the card shadow only. base.html names the theme on <body>.
-   page.css uses only these variables. tests/test_page_style.py keeps colors and font families
-   in this file and checks the text/background pairs for WCAG AA contrast, in every theme. */
+   darkest) override colors, the card shadow, the text halo, the strip and the snow tokens.
+   base.html names the theme on <body>. page.css uses only these variables.
+   tests/test_page_style.py keeps colors and font families in this file and checks the
+   text/background pairs for WCAG AA contrast, in every theme. */
 :root {
   color-scheme: dark;
 
@@ -21,6 +22,13 @@
   --color-bg-2: #131a22; /* the count band */
   --color-text: #dfe6ec; /* spoken text: arguments and rulings */
   --color-tile-chosen: #2a2a22; /* the chosen mode tile's warm tint (#97) */
+  /* Hover (#99): a little lighter than the panel and the brass. Colors, not a filter, so the
+     text's contrast is checked (tests/test_page_style.py). */
+  --color-panel-hover: #212c38;
+  --color-brass-hover: #e2c066;
+  /* An unchosen mode tile's border on hover: a brighter neutral line, never the brass, because
+     the brass border means "chosen". */
+  --color-line-hover: #435468;
 
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
@@ -110,6 +118,83 @@
   --focus-width: 3px;
   --focus-offset: 2px;
   --tile-focus-offset: 4px; /* a mode tile's ring, clear of its brass border when chosen (#97) */
+
+  /* Button motion (#99): a short color fade, a 1px lift on hover and a slight press */
+  --motion-fast: 150ms;
+  --lift: -1px;
+  --press-scale: 0.98;
+
+  /* The halo (#99): a dark shadow around larger text on the page's background, so falling snow
+     never runs straight through it. Off here; a hearing's page (.theme-storm) turns it on. */
+  --text-halo: none;
+  --halo-blur: 2px;
+  --halo-blur-wide: 6px;
+  /* The strip (#99): a solid band behind the status line and the small muted lines, so snow
+     never runs through small text. Off here (the home page shows the case header too); a
+     hearing's page turns it on in its panel color. */
+  --strip-color: transparent;
+
+  /* Falling snow (#99) behind the cards, drawn from the SVG tiles in static/snow/. One
+     flake color, written in the tiles too (tests/test_snow.py ties the two). Which layers show is
+     a token, so a theme turns them on and off: here the light snow; .theme-storm the blizzard. */
+  --color-snow: #ecf3f9;
+  --snow-light: block;
+  --snow-blizzard: none;
+  --snow-gust: none; /* the gust's keyframes' name (page.css), or none */
+  --snow-fade: 0.5s; /* the fade-in once the script turns the snow on */
+  /* The tiles: their files (relative to this sheet, which sits beside page.css in static/) and
+     their sizes, as in the files. The files' names are here, not in page.css, because "snow" is
+     also a CSS color name, which page.css may not hold (tests/test_page_style.py). */
+  --snow-tile-url-light-far: url("snow/light-far.svg");
+  --snow-tile-url-light-near: url("snow/light-near.svg");
+  --snow-tile-url-haze: url("snow/haze.svg");
+  --snow-tile-url-far: url("snow/far.svg");
+  --snow-tile-url-mid: url("snow/mid.svg");
+  --snow-tile-url-near: url("snow/near.svg");
+  --snow-tile-url-wind: url("snow/wind.svg");
+  --snow-tile-light-far: 600px;
+  --snow-tile-light-near: 460px;
+  --snow-tile-storm-w: 600px;
+  --snow-tile-storm-h: 400px;
+  /* The light snow: two layers of dots falling straight down, one tile per loop */
+  --snow-light-far-opacity: 0.5;
+  --snow-light-far-time: 37s;
+  --snow-light-near-opacity: 0.75;
+  --snow-light-near-time: 18s;
+  /* The blizzard: four layers behind the cards and the wind in front, each blowing right to left
+     and a little down, at its own angle below horizontal, one tile along the wind per loop */
+  --snow-haze-opacity: 0.16;
+  --snow-haze-time: 1.7s;
+  --snow-far-opacity: 0.6;
+  --snow-far-time: 0.95s;
+  --snow-mid-opacity: 0.8;
+  --snow-mid-time: 0.55s;
+  --snow-near-opacity: 0.75;
+  --snow-near-time: 0.36s;
+  --snow-wind-opacity: 0.26; /* in front of the text: kept at 3:1 or more (tests/test_page_style.py) */
+  --snow-wind-time: 0.4s;
+  --snow-angle-haze: -13deg;
+  --snow-angle-far: -20deg;
+  --snow-angle-mid: -16deg;
+  --snow-angle-near: -13deg;
+  --snow-angle-wind: -13deg;
+  /* The gusts: the whole storm swings between faint and full, and sways sideways */
+  --snow-gust-low: 0.5;
+  --snow-gust-time: 4.5s;
+  --snow-sway: 50px;
+  /* A rotated layer is big enough to cover the window at every moment of its loop: along the
+     wind, the window's projection (W cos a + H sin a, with cos read as 1 and sin rounded up), one
+     tile of travel and the sway both ways; across it, H cos a + W sin a and the sway. lvh is the
+     tallest the window gets (a phone's address bar hidden), so no strip shows when it slides. */
+  --snow-span-x-13: calc(100vw + 23lvh + var(--snow-tile-storm-w) + 2 * var(--snow-sway));
+  --snow-span-y-13: calc(100lvh + 23vw + 2 * var(--snow-sway));
+  --snow-span-x-16: calc(100vw + 28lvh + var(--snow-tile-storm-w) + 2 * var(--snow-sway));
+  --snow-span-y-16: calc(100lvh + 28vw + 2 * var(--snow-sway));
+  --snow-span-x-20: calc(100vw + 35lvh + var(--snow-tile-storm-w) + 2 * var(--snow-sway));
+  --snow-span-y-20: calc(100lvh + 35vw + 2 * var(--snow-sway));
+  --snow-tall: 100lvh; /* the light snow's layers: the tallest window, plus one tile */
+  /* The snow button: as tall as a finger needs, a little under --tap-min to fit the top padding */
+  --snow-button-h: 2.5rem;
 }
 
 /* The Characters page (#97): the lightest theme, with a frost accent */
@@ -123,6 +208,9 @@
   --color-brass: #e4ecf2; /* frost: ice (#bcd6e8) looked too close to the defense blue */
   --color-bg-2: #2a3744;
   --color-text: #e9eff4;
+  --color-panel-hover: #384859;
+  --color-brass-hover: #f3f7fa;
+  --color-line-hover: #657a90;
   --glow-at: 50% 0;
   /* Restated: a var() resolves where it is declared, so the ring set on :root would keep the
      home theme's brass. */
@@ -140,7 +228,17 @@
   --color-brass: #d6b04f;
   --color-bg-2: #0d1217;
   --color-text: #dce3e9;
+  --color-panel-hover: #1a232d;
+  --color-brass-hover: #e2c066;
+  --color-line-hover: #3a4654;
   --glow-at: 50% 0;
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.6);
   --focus-color: var(--color-brass); /* restated, as in .theme-winter */
+  /* Declared here, so var(--color-bg) is this theme's background */
+  --text-halo: 0 0 var(--halo-blur) var(--color-bg), 0 0 var(--halo-blur-wide) var(--color-bg);
+  --strip-color: var(--color-panel);
+  /* The blizzard instead of the light snow, with gusts */
+  --snow-light: none;
+  --snow-blizzard: block;
+  --snow-gust: flake-gust;
 }

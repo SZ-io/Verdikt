@@ -53,5 +53,6 @@
 
   <p class="sr-only" data-field="announce" aria-live="polite"></p>
   <script type="application/json" id="page-data">{{ data | tojson }}</script>
-  <script type="module" src="{{ url_for('static', path='js/hearing/main.js') }}"></script>
 {% endblock %}
+
+{% block scripts %}<script type="module" src="{{ url_for('static', path='js/hearing/main.js') }}"></script>{% endblock %}

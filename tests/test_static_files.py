@@ -17,6 +17,10 @@ APP_FILES = [
     "/static/js/start/main.js",
     "/static/js/hearing/main.js",
     "/static/js/hearing/state.js",
+    # The snow (#99): the site script, the button's module and one tile.
+    "/static/js/site/main.js",
+    "/static/js/snow/toggle.js",
+    "/static/snow/far.svg",
 ]
 
 
@@ -52,6 +56,10 @@ def test_a_static_file_says_no_cache_and_keeps_its_validators(path):
 def test_the_content_types_are_unchanged():
     assert get("/static/page.css").headers["content-type"].startswith("text/css")
     assert get("/static/js/start/main.js").headers["content-type"].startswith("text/javascript")
+
+
+def test_a_snow_tile_is_served_as_svg():
+    assert get("/static/snow/far.svg").headers["content-type"].startswith("image/svg+xml")
 
 
 @pytest.mark.parametrize("path", ["/static/page.css", "/static/js/start/main.js"])

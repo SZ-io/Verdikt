@@ -17,6 +17,7 @@ import {
   takeRequests,
   view,
 } from "./reply.js";
+import { setupSnowToggle } from "../snow/toggle.js";
 
 const field = (root, name) => root.querySelector(`[data-field="${name}"]`);
 
@@ -92,6 +93,7 @@ export function startForm({ doc, win, request, assign, timeout }) {
 }
 
 if (typeof document !== "undefined") {
+  setupSnowToggle(document, window); // the snow button (#99), as every page's one script does
   startForm({
     doc: document,
     win: window,
