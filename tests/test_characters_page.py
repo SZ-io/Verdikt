@@ -156,11 +156,15 @@ async def test_the_back_link_comes_first_as_on_the_past_hearings_page(serve):  #
 # --- The Characters page follows the page rules -------------------------------------------------
 
 
-async def test_no_script_and_no_inline_handler(serve):  # noqa: F811
+SITE_SCRIPT = '<script type="module" src="http://test/static/js/site/main.js"></script>'
+
+
+async def test_only_the_site_script_and_no_inline_handler(serve):  # noqa: F811
+    """The page's only script is the site module, for the snow button (#99): no inline code."""
     serve()
     _, _, html = await get("/characters")
 
-    assert "<script" not in html
+    assert re.findall(r"<script\b[^>]*>.*?</script>", html, flags=re.DOTALL) == [SITE_SCRIPT]
     assert not re.search(r"\son[a-z]+\s*=", html)
 
 

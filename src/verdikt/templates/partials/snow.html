@@ -1,0 +1,20 @@
+{# Falling snow (#99), drawn by page.css from the tiles in static/snow/. Decorative: hidden from
+   screen readers, no text, never catches a click. base.html includes it twice: the back layers
+   before <main>, behind the cards; and, with front set, the faint wind in front of them. Which
+   layers show is the theme's (tokens.css); nothing shows until the script marks <html>. #}
+{% if front %}
+<div class="snow snow-front" aria-hidden="true">
+  <div class="snow-gust"><div class="snow-layer snow-wind"></div></div>
+</div>
+{% else %}
+<div class="snow snow-back" aria-hidden="true">
+  <div class="snow-gust">
+    <div class="snow-layer snow-light-far"></div>
+    <div class="snow-layer snow-light-near"></div>
+    <div class="snow-layer snow-haze"></div>
+    <div class="snow-layer snow-far"></div>
+    <div class="snow-layer snow-mid"></div>
+    <div class="snow-layer snow-near"></div>
+  </div>
+</div>
+{% endif %}

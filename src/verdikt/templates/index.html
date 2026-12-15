@@ -9,5 +9,6 @@
   {# The way to the past hearings (#85): always shown; the home page never asks the store. #}
   {% with card = {"title": labels.past_card_title, "text": labels.past_card_home, "url": "/hearings", "button": labels.past_card_button} %}{% include "partials/entry_card.html" %}{% endwith %}
   <script type="application/json" id="page-data">{{ data | tojson }}</script>
-  <script type="module" src="{{ url_for('static', path='js/start/main.js') }}"></script>
 {% endblock %}
+
+{% block scripts %}<script type="module" src="{{ url_for('static', path='js/start/main.js') }}"></script>{% endblock %}

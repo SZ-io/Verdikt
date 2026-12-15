@@ -1177,14 +1177,15 @@ p {
 }
 
 /* --- Button motion (#99) ----------------------------------------------------------------------
-   Buttons, link buttons, the filter chips and the mode tiles fade their colors, lift 1px on
+   Buttons, link buttons, the filter chips, the mode tiles and the snow button fade their colors, lift 1px on
    hover and press in slightly on click. Transitions only, no keyframes. The lift is only where a
    pointer can hover (a phone would keep it after a tap). A disabled or busy button never moves.
    A transform changes no layout, and the focus ring and a tile's clipped radio move with it.
    Text links (.back-link, .export a, .show-more) stay as they are. */
 .button,
 .filter-button,
-.mode {
+.mode,
+.snow-toggle {
   transition:
     transform var(--motion-fast) ease-out,
     background-color var(--motion-fast) ease-out,
@@ -1195,7 +1196,8 @@ p {
 @media (hover: hover) {
   .button:not(:disabled):not(.is-busy):hover,
   .filter-button:not(:disabled):hover,
-  .mode:hover {
+  .mode:hover,
+  .snow-toggle:hover {
     transform: translateY(var(--lift));
   }
 
@@ -1206,7 +1208,8 @@ p {
   }
 
   .button-quiet:not(:disabled):not(.is-busy):hover,
-  .filter-button:not([aria-pressed="true"]):not(:disabled):hover {
+  .filter-button:not([aria-pressed="true"]):not(:disabled):hover,
+  .snow-toggle:hover {
     background: var(--color-panel-hover);
     border-color: var(--color-brass);
   }
@@ -1227,7 +1230,8 @@ p {
 /* After the hover rules, so a press wins over the lift. */
 .button:not(:disabled):not(.is-busy):active,
 .filter-button:not(:disabled):active,
-.mode:active {
+.mode:active,
+.snow-toggle:active {
   transform: scale(var(--press-scale));
 }
 
@@ -1386,6 +1390,23 @@ p {
     padding-block: var(--space-5);
   }
 
+  /* The snow button on a phone (#99). On a page with a back link it sits level with it: the link's
+     row is as tall as the button, so what comes under them starts below the button. On a page
+     without one, the page starts lower, and the button sits in that band. */
+  body:has(.page > .past-back:first-child) .snow-toggle {
+    top: var(--space-5);
+  }
+
+  .page > .past-back:first-child {
+    display: flex;
+    align-items: center;
+    min-height: var(--snow-button-h);
+  }
+
+  .page:not(:has(> .past-back:first-child)) {
+    padding-top: var(--space-7);
+  }
+
   /* The Characters card's row (#93): on a phone the advocates and the judges wrap onto separate
      lines, so the divider would hang at the end of the first line; the line break divides them. */
   .portrait-divider {
@@ -1516,6 +1537,257 @@ p {
 }
 
 
+/* --- Falling snow (#99) --------------------------------------------------------------------------
+   Falling snow behind the cards: a light snowfall (two layers of dots falling straight down) on
+   the home theme and the Characters page, a blizzard (four layers of streaks blowing right to left
+   and a little down, and one faint layer of wind in front of the cards) on a hearing's page.
+   Which layers show is the theme's (--snow-light, --snow-blizzard); a layer it does not use is
+   display: none and costs nothing. Nothing shows until the script puts .snow-on on <html>, then
+   the snow fades in. Each layer is an empty box with its SVG tile as a plain repeated background
+   (no mask, no filter, no canvas; the files are named in tokens.css), moved by transform only, exactly one tile per loop, so a loop
+   restarts with no jump. The gusts change only opacity and transform. Decorative: aria-hidden in
+   the markup, and no layer catches a click. The keyframes are flake-*: "snow" is a CSS color
+   name, which this sheet may not hold in a value. */
+.snow {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* body has no position and no z-index, so -1 puts the back layers in the page's own back layer:
+   after the background (the color and the glow), before every card and line of text. The front
+   wind is above the cards; the snow button is above it. */
+.snow-back {
+  z-index: -1;
+}
+
+.snow-front {
+  z-index: 1;
+}
+
+.snow-on .snow-back {
+  display: block;
+  animation: flake-in var(--snow-fade) ease-out both;
+}
+
+.snow-on .snow-front {
+  display: var(--snow-blizzard);
+  animation: flake-in var(--snow-fade) ease-out both;
+}
+
+/* The gust: the whole storm swings between faint and full and sways sideways; off (none) in the
+   light snow. Back and front run the same keyframes, so they gust together. */
+.snow-gust {
+  position: absolute;
+  inset: 0;
+  animation-name: var(--snow-gust);
+  animation-duration: var(--snow-gust-time);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform, opacity;
+}
+
+.snow-layer {
+  position: absolute;
+  background-repeat: repeat;
+  background-size: var(--snow-tile-w) var(--snow-tile-h);
+  opacity: var(--snow-opacity);
+  animation-name: var(--snow-move);
+  animation-duration: var(--snow-time);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+/* The light snow: as wide as the window, one tile taller than the tallest window, starting one
+   tile above it, and falling one tile per loop, so the window is always covered. */
+.snow-light-far,
+.snow-light-near {
+  display: var(--snow-light);
+  left: 0;
+  width: 100%;
+  top: calc(-1 * var(--snow-tile-h));
+  height: calc(var(--snow-tall) + var(--snow-tile-h));
+  --snow-move: flake-fall;
+}
+
+.snow-light-far {
+  background-image: var(--snow-tile-url-light-far);
+  --snow-tile-w: var(--snow-tile-light-far);
+  --snow-tile-h: var(--snow-tile-light-far);
+  --snow-opacity: var(--snow-light-far-opacity);
+  --snow-time: var(--snow-light-far-time);
+}
+
+.snow-light-near {
+  background-image: var(--snow-tile-url-light-near);
+  --snow-tile-w: var(--snow-tile-light-near);
+  --snow-tile-h: var(--snow-tile-light-near);
+  --snow-opacity: var(--snow-light-near-opacity);
+  --snow-time: var(--snow-light-near-time);
+}
+
+/* The blizzard: each layer is centered on the window, turned to its own angle and big enough for
+   that angle (the spans in tokens.css), and travels one tile along its own x axis per loop. */
+.snow-haze,
+.snow-far,
+.snow-mid,
+.snow-near {
+  display: var(--snow-blizzard);
+}
+
+.snow-haze,
+.snow-far,
+.snow-mid,
+.snow-near,
+.snow-wind {
+  left: 50%;
+  top: 50%;
+  width: var(--snow-span-x);
+  height: var(--snow-span-y);
+  transform: translate(-50%, -50%) rotate(var(--snow-angle));
+  --snow-tile-w: var(--snow-tile-storm-w);
+  --snow-tile-h: var(--snow-tile-storm-h);
+  --snow-move: flake-blow;
+}
+
+.snow-haze,
+.snow-near,
+.snow-wind {
+  --snow-span-x: var(--snow-span-x-13);
+  --snow-span-y: var(--snow-span-y-13);
+}
+
+.snow-mid {
+  --snow-span-x: var(--snow-span-x-16);
+  --snow-span-y: var(--snow-span-y-16);
+}
+
+.snow-far {
+  --snow-span-x: var(--snow-span-x-20);
+  --snow-span-y: var(--snow-span-y-20);
+}
+
+.snow-haze {
+  background-image: var(--snow-tile-url-haze);
+  --snow-angle: var(--snow-angle-haze);
+  --snow-opacity: var(--snow-haze-opacity);
+  --snow-time: var(--snow-haze-time);
+}
+
+.snow-far {
+  background-image: var(--snow-tile-url-far);
+  --snow-angle: var(--snow-angle-far);
+  --snow-opacity: var(--snow-far-opacity);
+  --snow-time: var(--snow-far-time);
+}
+
+.snow-mid {
+  background-image: var(--snow-tile-url-mid);
+  --snow-angle: var(--snow-angle-mid);
+  --snow-opacity: var(--snow-mid-opacity);
+  --snow-time: var(--snow-mid-time);
+}
+
+.snow-near {
+  background-image: var(--snow-tile-url-near);
+  --snow-angle: var(--snow-angle-near);
+  --snow-opacity: var(--snow-near-opacity);
+  --snow-time: var(--snow-near-time);
+}
+
+.snow-wind {
+  background-image: var(--snow-tile-url-wind);
+  --snow-angle: var(--snow-angle-wind);
+  --snow-opacity: var(--snow-wind-opacity);
+  --snow-time: var(--snow-wind-time);
+}
+
+@keyframes flake-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flake-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, var(--snow-tile-h), 0);
+  }
+}
+
+/* Rotating by a negative angle turns the layer's -x direction to "left and down": the wind. */
+@keyframes flake-blow {
+  from {
+    transform: translate(-50%, -50%) rotate(var(--snow-angle)) translateX(calc(var(--snow-tile-w) / 2));
+  }
+
+  to {
+    transform: translate(-50%, -50%) rotate(var(--snow-angle)) translateX(calc(var(--snow-tile-w) / -2));
+  }
+}
+
+@keyframes flake-gust {
+  from {
+    opacity: var(--snow-gust-low);
+    transform: translateX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(var(--snow-sway));
+  }
+}
+
+/* The snow button (#99): top right, placed against the page's top (no positioned parent), so it
+   scrolls away with the page; above the front wind. A small pill like the quiet buttons, on the
+   panel color so the snow never runs through its words. Above 600px it sits in the page's top
+   padding; on a phone see the phone block. It shows "on" or "off" by aria-pressed: both words sit
+   in one grid cell, the other hidden, so its width never changes. */
+.snow-toggle {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-4);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--snow-button-h);
+  padding: var(--space-1) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.snow-toggle-state {
+  display: inline-grid;
+}
+
+.snow-toggle-on,
+.snow-toggle-off {
+  grid-area: 1 / 1;
+}
+
+.snow-toggle[aria-pressed="true"] .snow-toggle-off,
+.snow-toggle:not([aria-pressed="true"]) .snow-toggle-on {
+  visibility: hidden;
+}
+
 /* The one reduced-motion rule (#68): no animation, no transition, no smooth scrolling, anywhere
    on the pages. Keep it last, and keep it the only one (tests/test_page_style.py). */
 @media (prefers-reduced-motion: reduce) {
@@ -1531,7 +1803,14 @@ p {
      use the separate translate and rotate properties and stay as they are. */
   .button,
   .filter-button,
-  .mode {
+  .mode,
+  .snow-toggle {
     transform: none !important;
+  }
+
+  /* No snow and no snow button (#99). */
+  .snow,
+  .snow-toggle {
+    display: none !important;
   }
 }

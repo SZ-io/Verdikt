@@ -142,6 +142,9 @@
     "characters_title": "Characters",
     "characters_card_title": "Characters",
     "characters_card_text": "Meet the four advocates and the three judges before you start a hearing.",
-    "characters_card_button": "Meet the characters"
+    "characters_card_button": "Meet the characters",
+    "snow": "Snow",
+    "snow_on": "on",
+    "snow_off": "off"
   }
 }

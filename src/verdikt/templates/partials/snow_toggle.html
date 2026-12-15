@@ -1,0 +1,8 @@
+{# The snow button (#99): top right, before <main>, so it is the first Tab stop. Hidden until the
+   script shows it (no button without JavaScript). Its name is the snow word (labels.snow); aria-pressed gives the
+   state, and CSS shows the matching word, both kept in one grid cell so the width never changes.
+   data-snow-toggle, not data-field: the page scripts look up data-field page-wide. #}
+<button type="button" class="snow-toggle" aria-pressed="true" data-snow-toggle hidden>
+  <span class="snow-toggle-name">{{ labels.snow }}</span>
+  <span class="snow-toggle-state" aria-hidden="true"><span class="snow-toggle-on">{{ labels.snow_on }}</span><span class="snow-toggle-off">{{ labels.snow_off }}</span></span>
+</button>
