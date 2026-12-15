@@ -544,6 +544,10 @@ PAIRS = [
     ("color-ink", "color-tile-chosen", TEXT),
     ("color-muted", "color-tile-chosen", TEXT),
     ("color-brass", "color-tile-chosen", NON_TEXT),
+    # Hover (#99): a quiet button, a chip or an unchosen tile, and the solid button:
+    ("color-ink", "color-panel-hover", TEXT),
+    ("color-muted", "color-panel-hover", TEXT),
+    ("color-avatar-ink", "color-brass-hover", TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 

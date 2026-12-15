@@ -2,7 +2,7 @@
    Three themes, all dark, in one slate-blue family (the look refresh, #97). :root is the home
    theme, which also covers the past hearings page and the message pages; .theme-winter (the
    Characters page, the lightest, with a frost accent) and .theme-storm (a hearing's page, the
-   darkest) override colors and the card shadow only. base.html names the theme on <body>.
+   darkest) override colors, the card shadow and the text halo. base.html names the theme on <body>.
    page.css uses only these variables. tests/test_page_style.py keeps colors and font families
    in this file and checks the text/background pairs for WCAG AA contrast, in every theme. */
 :root {
@@ -21,6 +21,10 @@
   --color-bg-2: #131a22; /* the count band */
   --color-text: #dfe6ec; /* spoken text: arguments and rulings */
   --color-tile-chosen: #2a2a22; /* the chosen mode tile's warm tint (#97) */
+  /* Hover (#99): a little lighter than the panel and the brass. Colors, not a filter, so the
+     text's contrast is checked (tests/test_page_style.py). */
+  --color-panel-hover: #212c38;
+  --color-brass-hover: #e2c066;
 
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
@@ -110,6 +114,17 @@
   --focus-width: 3px;
   --focus-offset: 2px;
   --tile-focus-offset: 4px; /* a mode tile's ring, clear of its brass border when chosen (#97) */
+
+  /* Button motion (#99): a short color fade, a 1px lift on hover and a slight press */
+  --motion-fast: 150ms;
+  --lift: -1px;
+  --press-scale: 0.98;
+
+  /* The halo (#99): a dark shadow around larger text on the page's background, so falling snow
+     never runs straight through it. Off here; a hearing's page (.theme-storm) turns it on. */
+  --text-halo: none;
+  --halo-blur: 2px;
+  --halo-blur-wide: 6px;
 }
 
 /* The Characters page (#97): the lightest theme, with a frost accent */
@@ -123,6 +138,8 @@
   --color-brass: #e4ecf2; /* frost: ice (#bcd6e8) looked too close to the defense blue */
   --color-bg-2: #2a3744;
   --color-text: #e9eff4;
+  --color-panel-hover: #384859;
+  --color-brass-hover: #f3f7fa;
   --glow-at: 50% 0;
   /* Restated: a var() resolves where it is declared, so the ring set on :root would keep the
      home theme's brass. */
@@ -140,7 +157,11 @@
   --color-brass: #d6b04f;
   --color-bg-2: #0d1217;
   --color-text: #dce3e9;
+  --color-panel-hover: #1a232d;
+  --color-brass-hover: #e2c066;
   --glow-at: 50% 0;
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.6);
   --focus-color: var(--color-brass); /* restated, as in .theme-winter */
+  /* Declared here, so var(--color-bg) is this theme's background */
+  --text-halo: 0 0 var(--halo-blur) var(--color-bg), 0 0 var(--halo-blur-wide) var(--color-bg);
 }
