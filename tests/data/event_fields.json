@@ -1,5 +1,11 @@
 {
   "argument_done": [
+    "answer",
+    "answer.argument",
+    "answer.closing",
+    "answer.doubt",
+    "answer.position",
+    "answer.strongest_point_against",
     "given",
     "speaker_key",
     "type"

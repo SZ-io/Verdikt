@@ -337,7 +337,7 @@ told apart by their `type` field:
 | `attempt_failed` | The call failed, or its answer was unreadable; a reader drops that attempt's text |
 | `repair_requested` | A repair is about to be asked, with the problems found |
 | `substitution` | The speaker moved to a spare model |
-| `argument_done` | An advocate is done (given or not) |
+| `argument_done` | An advocate is done (given or not); a given one carries its accepted, checked argument (`answer`, #101) |
 | `ruling_done` | A judge is done, with the verdict or none |
 | `count` | The plain count of rulings |
 | `hearing_finished` | Last event of a finished hearing, carrying the result |
@@ -361,6 +361,15 @@ path in its data, walked from the JSON schema (`result.speakers[].attempts[].usa
 example), and [`tests/test_event_fields.py`](../tests/test_event_fields.py) fails if a pinned
 path is gone, or if a new one has no default or is not yet pinned. An addition on purpose adds
 its paths to the file in the same pull request, so the review sees it.
+
+`argument_done.answer` (#101) is the first field added under this rule. It has the argument
+model's type (`ARGUMENT_MODEL`), so reading an event back checks it by the same rules as a checked
+argument: three points, a one-sentence position, a closing of 120 words or fewer, no unknown
+section. An event written before the field existed reads back with no answer, and older code
+ignores the field, so a rollback still reads newer rows. The same answer is also in the result's
+speaker record; the page uses only the event's (section 8). A trade-off: a hard rule tightened later
+in `outputs.py` would make saved hearings with an answer (in this field or in `result`) unreadable,
+so such a change must consider the saved hearings.
 
 **The saved row** (`storage/models.py`, [ADR 0011](adr/0011-saving-hearings.md)). One row per
 ended hearing in the `hearings` table: `id`, `created_at` and `ended_at` (UTC), `state`, `mode`,

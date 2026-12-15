@@ -22,13 +22,13 @@
 ## 1. Issue, branch and the plan commit
 
 - [x] 1.1 Create the sub-issue "Advocate arguments in labeled parts" under umbrella #91, in milestone "UI polish", and put its number (#101) in this file. Create the branch `labeled-arguments-101` from an up-to-date `main`; nothing is ever committed on `main`. Verify: `gh issue view 101` shows the milestone and the link to #91, and `git branch --show-current` names the branch.
-- [ ] 1.2 On that branch, commit the change folder alone (the owner approved the plan with four corrections, folded into the design and these tasks): "openspec: propose labeled-arguments (#101)". Verify: `openspec validate labeled-arguments --strict` says valid, and `git show --stat HEAD` lists only `openspec/changes/labeled-arguments/`.
+- [x] 1.2 On that branch, commit the change folder alone (the owner approved the plan with four corrections, folded into the design and these tasks): "openspec: propose labeled-arguments (#101)". Verify: `openspec validate labeled-arguments --strict` says valid, and `git show --stat HEAD` lists only `openspec/changes/labeled-arguments/`.
 
 ## 2. The event carries the accepted argument
 
-- [ ] 2.1 `hearing/events.py`: add `answer: ARGUMENT_MODEL | None = None` to `ArgumentDone` (design D1), with a one-line comment. `hearing/engine.py`: send `answer=speaker.result.answer if given else None`. Verify: `uv run pytest -q tests/test_hearing.py` stays green.
-- [ ] 2.2 `tests/data/event_fields.json`: pin `argument_done`'s new paths, exactly as `current_event_fields()` walks them. Verify: `uv run pytest -q tests/test_event_fields.py` passes, and removing one of the new pins makes it fail (checked once by hand).
-- [ ] 2.3 Tests, in the existing files that own each topic:
+- [x] 2.1 `hearing/events.py`: add `answer: ARGUMENT_MODEL | None = None` to `ArgumentDone` (design D1), with a one-line comment. `hearing/engine.py`: send `answer=speaker.result.answer if given else None`. Verify: `uv run pytest -q tests/test_hearing.py` stays green.
+- [x] 2.2 `tests/data/event_fields.json`: pin `argument_done`'s new paths, exactly as `current_event_fields()` walks them. Verify: `uv run pytest -q tests/test_event_fields.py` passes, and removing one of the new pins makes it fail (checked once by hand).
+- [x] 2.3 Tests, in the existing files that own each topic:
   - **The field:**
     - an event with an answer survives a JSON round trip;
     - JSON written without `answer` reads back with `answer is None`;
@@ -39,12 +39,12 @@
   - **The store:** a saved row whose events hold a broken answer is refused as unreadable, like a broken `result`.
 
   Verify: `uv run pytest -q tests/test_hearing.py tests/test_event_fields.py tests/test_storage.py` passes.
-- [ ] 2.4 Regenerate the fixtures with `uv run python tests/make_event_fixtures.py`, never by hand. Verify:
+- [x] 2.4 Regenerate the fixtures with `uv run python tests/make_event_fixtures.py`, never by hand. Verify:
   - `git diff --stat tests/data/events/` shows only the event fixtures (every `argument_done` with `given: true` gains `answer`);
   - `uv run pytest -q tests/test_event_fixtures.py` passes;
   - `node --test tests/js/` is still green before any JS change.
-- [ ] 2.5 `docs/architecture.md` §5: `argument_done` carries the accepted argument, checked again on load like `result`, with the risk of tightening a hard rule (design, Risks). Verify: the event table and the "Events only grow" paragraph mention the field, and no line there says `argument_done` carries only `given`.
-- [ ] 2.6 Commit: "events: argument_done carries the accepted argument (#101)", after the check chain. Verify: the chain is green.
+- [x] 2.5 `docs/architecture.md` §5: `argument_done` carries the accepted argument, checked again on load like `result`, with the risk of tightening a hard rule (design, Risks). Verify: the event table and the "Events only grow" paragraph mention the field, and no line there says `argument_done` carries only `given`.
+- [x] 2.6 Commit: "events: argument_done carries the accepted argument (#101)", after the check chain. Verify: the chain is green.
 
 ## 3. The page state and view
 

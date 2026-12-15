@@ -10,7 +10,7 @@ import json
 import re
 
 import pytest
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 # Shared with the prompt tests (tests/ is on the path): one argument block, and anything shaped
 # like a model id.
@@ -22,6 +22,7 @@ from verdikt.config import HearingMode, Settings
 from verdikt.hearing import (
     MAX_MODELS_PER_SPEAKER,
     UNREADABLE_AFTER_REPAIR,
+    ArgumentDone,
     AttemptRecord,
     AttemptStarted,
     FailureReason,
@@ -130,6 +131,58 @@ def test_an_event_is_read_back_by_its_type():
     event = TextPiece(speaker_key="x", attempt=2, text="Hello")
 
     assert adapter.validate_python(event.model_dump()) == event
+
+
+# The advocate's done event carries its accepted argument (#101, hearing spec).
+ARGUMENT = """Position: The killing was not justified, because other ways were still open.
+Argument:
+1. She had won the war and was not attacking anyone at that moment.
+2. Jon could have refused her, left, or asked others for help.
+3. No court or council decided anything before he acted.
+Strongest point against you: She burned a city that surrendered. That was past harm.
+Doubt: Whether anyone could still have stopped her without killing her.
+Closing: Jon acted alone and in secret. Judge the act by what he knew then."""
+GOOD_ANSWER = parse(ADVOCATE_FORMAT, ARGUMENT).answer
+
+
+def argument_done_json(**answer_changes):
+    """An argument_done event's JSON, its answer changed (a key set to None is removed)."""
+    data = ArgumentDone(speaker_key="x", given=True, answer=GOOD_ANSWER).model_dump(mode="json")
+    for key, value in answer_changes.items():
+        if value is None:
+            del data["answer"][key]
+        else:
+            data["answer"][key] = value
+    return json.dumps(data)
+
+
+def test_an_argument_done_answer_survives_the_json_round_trip():
+    assert GOOD_ANSWER is not None
+    event = ArgumentDone(speaker_key="x", given=True, answer=GOOD_ANSWER)
+
+    assert ArgumentDone.model_validate_json(event.model_dump_json()) == event
+    assert TypeAdapter(HearingEvent).validate_json(event.model_dump_json()) == event
+
+
+def test_an_argument_done_written_without_an_answer_still_reads_back():
+    old = '{"type": "argument_done", "speaker_key": "x", "given": true}'
+
+    assert ArgumentDone.model_validate_json(old).answer is None
+    assert TypeAdapter(HearingEvent).validate_json(old).answer is None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"argument": ["One point.", "Two points."]},
+        {"doubt": None},
+        {"verdict": "JUSTIFIED"},
+    ],
+    ids=["two-points", "missing-section", "unknown-section"],
+)
+def test_a_broken_argument_done_answer_is_refused_on_reading(changes):
+    with pytest.raises(ValidationError):
+        ArgumentDone.model_validate_json(argument_done_json(**changes))
 
 
 # --- Helpers -------------------------------------------------------------------------------
@@ -756,6 +809,22 @@ async def test_an_advocate_without_an_argument_fails_the_hearing():
     assert result.count is None
     assert events[-1].type == "hearing_failed"
     assert not [e for e in events if e.type == "count"]
+    [done] = [e for e in events if e.type == "argument_done" and e.speaker_key == rep]
+    assert done.given is False
+    assert done.answer is None
+
+
+async def test_each_given_argument_done_carries_the_records_checked_argument():
+    result, events = await hear(FakeClient(), multi_lineup())
+
+    done = {e.speaker_key: e for e in events if e.type == "argument_done"}
+    assert set(done) == set(ADVOCATES)
+    for key in ADVOCATES:
+        answer = done[key].answer
+        assert done[key].given is True
+        assert answer == result.speaker(key).result.answer
+        assert len(answer.argument) == 3
+        assert all(answer.model_dump().values())
 
 
 async def test_a_judge_without_a_ruling_is_not_given():
