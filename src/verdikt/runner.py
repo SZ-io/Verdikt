@@ -1,17 +1,18 @@
 """Run hearings inside the app: in the background, followed by any number of readers.
 
-The app creates one HearingRunner when it starts (main.py) and closes it when it stops. Starting
-a hearing draws a fresh lineup and runs the engine (the hearing package) as its own task, so it
-runs to its end whether or not anyone is reading, and returns an id to find it again.
+The app creates one HearingRunner per kind of hearing when it starts (main.py), offline always and
+real only with a key, and closes them when it stops. Each has its own client, limit and memory.
+Starting a hearing draws a fresh lineup and runs the engine (the hearing package) as its own task,
+so it runs to its end whether or not anyone is reading, and returns an id to find it again.
 
 Each hearing keeps one log of its events. A reader keeps its own position in that log: it gets
 every event from the start (or from a given index), then each new one, until the last. The
 engine's event function only appends to the log and wakes readers; it never waits, so a slow
 reader can never slow a hearing.
 
-Only MAX_RUNNING_HEARINGS hearings run at once; a start over the limit is refused at once, with
-no queue. The last KEEP_FINISHED_HEARINGS hearings that ended stay in memory. Running hearings
-live in this one process's memory, so the app runs as a single process
+Only MAX_RUNNING_HEARINGS hearings of a runner run at once; a start over the limit is refused at
+once, with no queue. The last KEEP_FINISHED_HEARINGS hearings of a runner that ended stay in memory.
+Running hearings live in this one process's memory, so the app runs as a single process
 (docs/adr/0010-in-memory-hearing-runner.md).
 
 Given a saver (the storage package, when DATABASE_URL is set), the runner hands each hearing to
@@ -36,7 +37,7 @@ from typing import Annotated, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from verdikt.case import CASE, Case
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings
 from verdikt.hearing import HearingEvent, HearingResult, HearingStatus, run_hearing
 from verdikt.lineup import Lineup, ModelCatalog, lineup_from_settings
 from verdikt.llm import LLMClient
@@ -96,7 +97,7 @@ class EndedHearing:
     mode: HearingMode  # from the lineup, as in "hearing started"
     seed: int  # from the lineup, as in "hearing started"
     case_id: str
-    simulated: bool  # True in demo mode, when the fake client gives every answer
+    simulated: bool  # True exactly when the hearing is offline: the fake client gave every answer
     events: tuple[RunnerEvent, ...]
     result: HearingResult | None  # None for a crashed or stopped hearing
 
@@ -174,11 +175,13 @@ class HearingRunner:
         settings: Settings,
         catalog: ModelCatalog,
         *,
+        kind: HearingKind,
         case: Case = CASE,
         shutdown_wait_s: float = SHUTDOWN_WAIT_S,
         saver: HearingSaver | None = None,
         save_wait_s: float = SAVE_WAIT_S,
     ):
+        self.kind = kind  # of every hearing it runs; the client must match it
         self._client = client
         self._settings = settings
         self._catalog = catalog
@@ -304,10 +307,7 @@ class HearingRunner:
             mode=run.mode,
             seed=run.seed,
             case_id=self._case.charge_sheet.case_id,
-            # The same source as the hearing page's "simulated" (page/data.py, "demo"), so the
-            # saved row and the page never disagree. In the app, demo mode is exactly when
-            # get_client gives the fake client.
-            simulated=self._settings.demo_mode,
+            simulated=self.kind is HearingKind.OFFLINE,
             events=tuple(run.events),  # final: add() refuses events once a hearing has ended
             result=run.result,
         )

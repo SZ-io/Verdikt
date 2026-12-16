@@ -7,7 +7,7 @@ text, verdicts and usage come later, from the hearing's events.
 
 The package is split by job:
 
-- data.py: build_page_data (the cast, headings, count label, words, demo flag, events and
+- data.py: build_page_data (the cast, headings, count label, words, offline flag, events and
   export URLs),
   and the message pages' data: build_not_found_data (its text follows the storage state,
   not_found_text) and build_message_data (the reopen error pages).

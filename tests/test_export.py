@@ -26,7 +26,7 @@ from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.main import EXPORT_RUNNING_MESSAGE
 from verdikt.storage import HearingStore
 
-KEYS = ["id", "state", "created_at", "ended_at", "events", "result"]
+KEYS = ["id", "kind", "state", "created_at", "ended_at", "events", "result"]
 FAKE_KEY = "sk-or-" + "fake-key-" + "9" * 12
 FAKE_PASSWORD = "fake-" + "pw" * 4 + "-7Q"
 

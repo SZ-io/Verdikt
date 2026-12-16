@@ -17,7 +17,7 @@ from test_stream import (
 
 import verdikt.main
 from verdikt.case import CASE
-from verdikt.config import Settings
+from verdikt.config import HearingKind
 from verdikt.labels import LABELS
 from verdikt.page import build_page_data, initials_for
 
@@ -213,7 +213,7 @@ async def test_the_same_speakers_on_every_page(serve):  # noqa: F811
     serve()
     _, _, characters_html = await get("/characters")
     _, _, home_html = await get("/")
-    speakers = build_page_data("x", Settings())["speakers"]
+    speakers = build_page_data("x", HearingKind.OFFLINE)["speakers"]
 
     avatars = [s["avatar"] for s in speakers]
     home_row = home_html[home_html.index('<div class="portrait-row"') :]

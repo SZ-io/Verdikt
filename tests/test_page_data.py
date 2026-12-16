@@ -8,7 +8,7 @@ import pytest
 import verdikt.page
 from verdikt.answers import COUNT_LABEL
 from verdikt.case import CASE
-from verdikt.config import Settings
+from verdikt.config import HearingKind
 from verdikt.labels import LABELS
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 from verdikt.page import (
@@ -26,7 +26,7 @@ from verdikt.page.avatars import find_avatar
 
 @pytest.fixture
 def data():
-    return build_page_data("abc123", Settings())
+    return build_page_data("abc123", HearingKind.OFFLINE)
 
 
 def advocates_in_case_order():
@@ -116,11 +116,10 @@ def test_the_count_label(data):
     assert data["count_label"] == COUNT_LABEL == "Count of rulings (not the court's verdict)"
 
 
-def test_demo_flag_and_events_url(data, monkeypatch):
-    assert data["demo"] is True
+def test_offline_flag_and_events_url(data):
+    assert data["offline"] is True
     assert data["events_url"] == "/hearings/abc123/events"
-    monkeypatch.setenv("OPENROUTER_API_KEY", "a-key")
-    assert build_page_data("abc123", Settings())["demo"] is False
+    assert build_page_data("abc123", HearingKind.REAL)["offline"] is False
 
 
 def test_the_words_are_every_label(data):
@@ -201,12 +200,12 @@ def test_initials_of_a_one_word_name():
 
 
 def test_no_avatar_files_means_initials(tmp_path):
-    data = build_page_data("x", Settings(), avatars_dir=tmp_path)
+    data = build_page_data("x", HearingKind.OFFLINE, avatars_dir=tmp_path)
     assert all(speaker["avatar"] is None for speaker in data["speakers"])
 
 
 def test_avatar_files_are_used_svg_then_png_then_jpeg(tmp_path):
-    keys = [s["key"] for s in build_page_data("x", Settings())["speakers"]]
+    keys = [s["key"] for s in build_page_data("x", HearingKind.OFFLINE)["speakers"]]
     (tmp_path / f"{keys[0]}.svg").write_text("<svg/>")
     (tmp_path / f"{keys[1]}.png").write_bytes(b"png")
     (tmp_path / f"{keys[2]}.png").write_bytes(b"png")
@@ -217,7 +216,7 @@ def test_avatar_files_are_used_svg_then_png_then_jpeg(tmp_path):
 
     avatars = {
         s["key"]: s["avatar"]
-        for s in build_page_data("x", Settings(), avatars_dir=tmp_path)["speakers"]
+        for s in build_page_data("x", HearingKind.OFFLINE, avatars_dir=tmp_path)["speakers"]
     }
     assert avatars[keys[0]] == f"/static/avatars/{keys[0]}.svg"
     assert avatars[keys[1]] == f"/static/avatars/{keys[1]}.png"

@@ -59,7 +59,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict
 
 from verdikt.case import CASE
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings
 from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
 from verdikt.llm import get_client
@@ -126,7 +126,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     client = get_client(settings)
     store, storage = await open_store(settings)
-    runner = HearingRunner(client, settings, ModelCatalog(), saver=store)
+    kind = HearingKind.OFFLINE if settings.demo_mode else HearingKind.REAL
+    runner = HearingRunner(client, settings, ModelCatalog(), kind=kind, saver=store)
     app.state.settings = settings
     app.state.runner = runner
     app.state.store = store
@@ -287,7 +288,7 @@ def _storage_on(request: Request) -> bool:
 async def _find(request: Request, hearing_id: str) -> FoundHearing:
     """The hearing, from memory first, then from the store (none when storage is not on)."""
     state = request.app.state
-    return await find_hearing(state.runner, state.store, hearing_id)
+    return await find_hearing([state.runner], state.store, hearing_id)
 
 
 async def find_for_api(request: Request, hearing_id: str) -> FoundHearing:
@@ -322,7 +323,7 @@ async def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
     an HTML error page (500, or 503 with Retry-After). They are answered here rather than by an
     app-wide handler, so the API's JSON errors stay as they are."""
     try:
-        await _find(request, hearing_id)
+        found = await _find(request, hearing_id)
     except HearingNotFound:
         return _message_page(request, build_not_found_data(saved=_storage_on(request)), 404)
     except UnreadableHearing:
@@ -331,7 +332,7 @@ async def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
     except StorageUnavailable:
         data = build_message_data(LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body)
         return _message_page(request, data, 503, {"Retry-After": str(RETRY_AFTER_S)})
-    data = build_page_data(hearing_id, request.app.state.settings)
+    data = build_page_data(hearing_id, found.kind)
     context = {"case": CASE, "labels": LABELS, "data": data}
     return templates.TemplateResponse(request, "hearing.html", context)
 

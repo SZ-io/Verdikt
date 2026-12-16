@@ -11,7 +11,7 @@ from typing import Any
 
 from verdikt.answers import COUNT_LABEL
 from verdikt.case import CASE, Case
-from verdikt.config import Settings
+from verdikt.config import HearingKind
 from verdikt.labels import LABELS, Labels
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 from verdikt.page.avatars import AVATARS_DIR
@@ -31,7 +31,7 @@ def _headings(fmt: OutputFormat) -> list[dict[str, Any]]:
 
 def build_page_data(
     hearing_id: str,
-    settings: Settings,
+    kind: HearingKind,
     *,
     case: Case = CASE,
     labels: Labels = LABELS,
@@ -42,7 +42,7 @@ def build_page_data(
         "hearing_id": hearing_id,
         "events_url": f"/hearings/{hearing_id}/events",
         "export_url": f"/hearings/{hearing_id}/export.json",
-        "demo": settings.demo_mode,
+        "offline": kind is HearingKind.OFFLINE,
         "speakers": build_speakers(case, labels, avatars_dir),
         "seats": [seat.value for seat in case.seats],
         "filters": [FILTER_EVERYONE, *(seat.value for seat in case.seats), FILTER_JUDGES],

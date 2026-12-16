@@ -14,7 +14,7 @@ export function fill(template, values) {
 const number = (n) => n.toLocaleString("en-US");
 const money = (usd) => `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
 
-function usageText(card, words, demo) {
+function usageText(card, words, offline) {
   const u = card.usage;
   if (u.calls === 0) return "";
   const parts = [
@@ -26,7 +26,7 @@ function usageText(card, words, demo) {
     }),
   ];
   if (u.calls > 1) parts.push(fill(words.usage_calls, { calls: u.calls }));
-  if (demo) parts.push(words.usage_simulated);
+  if (offline) parts.push(words.usage_simulated);
   if (u.incomplete) parts.push(words.usage_incomplete);
   return parts.join(" · ");
 }
@@ -42,7 +42,7 @@ export function cardView(state, key) {
     stateClass: `s-${card.state.replace("_", "-")}`,
     label: words[`state_${card.state}`],
     modelText: `${words.model_label}: ${card.switchedFrom ? `${card.switchedFrom} → ${model}` : model}`,
-    usageText: usageText(card, words, state.page.demo),
+    usageText: usageText(card, words, state.page.offline),
     noteText: card.note ? words[`note_${card.note}`] : "",
     discarded: card.discarded.map((d) => ({
       summary: fill(words.discarded_attempt, { attempt: d.attempt }),
@@ -131,7 +131,7 @@ function totalsText(state, words) {
   const t = state.totals;
   if (!t) return "";
   const parts = [fill(words.totals, { input: number(t.input), output: number(t.output), cost: money(t.cost) })];
-  if (state.page.demo) parts.push(words.usage_simulated);
+  if (state.page.offline) parts.push(words.usage_simulated);
   if (!t.complete) parts.push(words.usage_incomplete);
   return parts.join(" · ");
 }

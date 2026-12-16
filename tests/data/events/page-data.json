@@ -2,7 +2,7 @@
   "hearing_id": "fixture",
   "events_url": "/hearings/fixture/events",
   "export_url": "/hearings/fixture/export.json",
-  "demo": true,
+  "offline": true,
   "speakers": [
     {
       "key": "jon_snow",

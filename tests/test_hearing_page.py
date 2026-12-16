@@ -27,6 +27,7 @@ from test_stream import (
 )
 
 from verdikt.case import CASE
+from verdikt.config import HearingKind
 from verdikt.labels import LABELS
 from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.main import RETRY_AFTER_S, app, templates
@@ -210,7 +211,7 @@ async def test_the_data_block_equals_the_page_data(app_runner):
     _, _, html = await get(f"/hearings/{hearing_id}")
 
     data = json.loads(Page(html).data_text)
-    assert data == build_page_data(hearing_id, app.state.settings)
+    assert data == build_page_data(hearing_id, HearingKind.OFFLINE)
     assert data["events_url"] == f"/hearings/{hearing_id}/events"
 
 

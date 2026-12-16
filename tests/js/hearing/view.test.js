@@ -107,17 +107,17 @@ test("a card's model line, before and after a switch", () => {
   );
 });
 
-test("usage and totals say simulated in demo mode, and not otherwise", () => {
+test("usage and totals say simulated for an offline hearing, and not for a real one", () => {
   const list = events("finished-multi");
-  const demo = replay(list, pageData({ demo: true }));
-  const real = replay(list, pageData({ demo: false }));
-  const key = demo.advocates[0];
+  const offline = replay(list, pageData({ offline: true }));
+  const real = replay(list, pageData({ offline: false }));
+  const key = offline.advocates[0];
 
-  for (const key of demo.order) {
-    assert.ok(cardView(demo, key).usageText.includes(` · ${words.usage_simulated}`), key);
+  for (const key of offline.order) {
+    assert.ok(cardView(offline, key).usageText.includes(` · ${words.usage_simulated}`), key);
     assert.ok(!cardView(real, key).usageText.includes(words.usage_simulated), key);
   }
-  assert.ok(pageView(demo).totalsText.includes(words.usage_simulated));
+  assert.ok(pageView(offline).totalsText.includes(words.usage_simulated));
   assert.ok(!pageView(real).totalsText.includes(words.usage_simulated));
   assert.equal(cardView(initialState(pageData()), key).usageText, ""); // no call yet, no line
 });
