@@ -19,21 +19,26 @@ The package is split by job:
 - fake_text.py: the fake client's sentences, and nothing else.
 - openrouter.py: OpenRouterClient.
 - catalog.py: OpenRouter's live list of model ids (fetch_model_ids) and its cache (ModelCatalog).
+- credit.py: the credit left on the key (fetch_credit) and its one-minute memory (CreditCheck).
 
 Import from the package (`from verdikt.llm import FakeClient`); the files are details.
 """
 
 from verdikt.config import Settings
 from verdikt.llm.catalog import OPENROUTER_MODELS_URL, ModelCatalog, fetch_model_ids
+from verdikt.llm.credit import OPENROUTER_KEY_URL, CreditCheck, CreditUnknown, fetch_credit
 from verdikt.llm.fake import SIMULATED_MARKER, Answer, Fail, FakeClient, Hold, Reply, Step
 from verdikt.llm.openrouter import OPENROUTER_URL, OpenRouterClient
 from verdikt.llm.types import DemoVoice, FailureKind, LLMClient, LLMError, Message, Usage
 
 __all__ = [
+    "OPENROUTER_KEY_URL",
     "OPENROUTER_MODELS_URL",
     "OPENROUTER_URL",
     "SIMULATED_MARKER",
     "Answer",
+    "CreditCheck",
+    "CreditUnknown",
     "DemoVoice",
     "Fail",
     "FailureKind",
@@ -47,6 +52,7 @@ __all__ = [
     "Reply",
     "Step",
     "Usage",
+    "fetch_credit",
     "fetch_model_ids",
     "get_client",
 ]
