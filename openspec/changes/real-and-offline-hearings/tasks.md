@@ -17,7 +17,7 @@ No test reaches the network: `httpx.MockTransport`, fake clients and a fake cred
 
 ## 2. Settings
 
-- [ ] 2.1 `config.py`: `HearingKind`, `min_credit_per_hearing_usd` (default 1.0, above 0, finite) and `offline_settings` (design D2). Add `MIN_CREDIT_PER_HEARING_USD` to `.env.example`, `CLEARED_SETTINGS`, `tests/test_offline_settings.py` and the CI junk values. Verify with tests: the default; `junk`, 0, -1, nan and inf refused; `offline_settings` on real-looking settings gives the made-up lists with both checks off and keeps `DEMO_PACE_S` and `MAX_RUNNING_HEARINGS`.
+- [x] 2.1 `config.py`: `HearingKind`, `min_credit_per_hearing_usd` (default 1.0, above 0, finite) and `offline_settings` (design D2). Add `MIN_CREDIT_PER_HEARING_USD` to `.env.example`, `CLEARED_SETTINGS`, `tests/test_offline_settings.py` and the CI junk values. Verify with tests: the default; `junk`, 0, -1, nan and inf refused; `offline_settings` on real-looking settings gives the made-up lists with both checks off and keeps `DEMO_PACE_S` and `MAX_RUNNING_HEARINGS`.
 
 ## 3. OpenRouter: credit, refusals and B23
 

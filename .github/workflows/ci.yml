@@ -37,6 +37,7 @@ jobs:
           HEARING_MODE: junk-mode
           SINGLE_MODELS: junk
           MAX_RUNNING_HEARINGS: junk
+          MIN_CREDIT_PER_HEARING_USD: junk
           DEMO_PACE_S: junk
           # Not a URL at all, and never a Postgres one: psycopg connects through its own C
           # library, past the no_network block in tests/conftest.py. If a test read this, the
