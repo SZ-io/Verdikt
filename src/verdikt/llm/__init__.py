@@ -14,8 +14,9 @@ Model names always come in as arguments. This package never picks a model.
 
 The package is split by job:
 
-- types.py: messages, Usage, FailureKind, LLMError and the LLMClient interface.
+- types.py: messages, Usage, DemoVoice, FailureKind, LLMError and the LLMClient interface.
 - fake.py: FakeClient and the script steps (Answer, Reply, Fail, Hold).
+- fake_text.py: the fake client's sentences, and nothing else.
 - openrouter.py: OpenRouterClient.
 - catalog.py: OpenRouter's live list of model ids (fetch_model_ids) and its cache (ModelCatalog).
 
@@ -26,13 +27,14 @@ from verdikt.config import Settings
 from verdikt.llm.catalog import OPENROUTER_MODELS_URL, ModelCatalog, fetch_model_ids
 from verdikt.llm.fake import SIMULATED_MARKER, Answer, Fail, FakeClient, Hold, Reply, Step
 from verdikt.llm.openrouter import OPENROUTER_URL, OpenRouterClient
-from verdikt.llm.types import FailureKind, LLMClient, LLMError, Message, Usage
+from verdikt.llm.types import DemoVoice, FailureKind, LLMClient, LLMError, Message, Usage
 
 __all__ = [
     "OPENROUTER_MODELS_URL",
     "OPENROUTER_URL",
     "SIMULATED_MARKER",
     "Answer",
+    "DemoVoice",
     "Fail",
     "FailureKind",
     "FakeClient",

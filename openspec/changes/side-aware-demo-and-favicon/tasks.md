@@ -13,11 +13,11 @@
 
 ## 2. Demo sentences
 
-- [ ] 2.1 Split the fingerprint test in two (design D4) and record plain speech and voiceless arguments on today's code. Verify: `tests/test_llm_fake.py` is green before any source change.
-- [ ] 2.2 Add `DemoVoice` to `llm/types.py` and the package's exports, and `voice` to `stream()` in the interface and both clients (D1). Verify: a test shows the real client's request body is the same with and without a voice; `tests/test_packages.py` is green.
-- [ ] 2.3 Add `llm/fake_text.py` with the approved sentences from design.md, and use it in `llm/fake.py`: the split (D2) and the rulings' one shuffled list (D3). Verify with tests: each section has enough passages for both places; no sentence is in both halves; every passage fits its section's limits; 200 model names per voice and per format read back clean with no repeats; both verdicts occur; the first fingerprint has not moved.
-- [ ] 2.4 Pass each advocate's voice from `hearing/engine.py`, and a voice in `demos/fake.py`. Verify with tests: four different voices and none for the judges; a repair and a spare keep the voice; no advocate sentence shows twice in a hearing (50 seeds, both modes).
-- [ ] 2.5 Run `uv run python tests/make_event_fixtures.py` and record the second fingerprint. Verify: only the seven event fixtures changed, and the check chain is green. Commit: "fake client: each side argues its own case, no repeats (#N)".
+- [x] 2.1 Split the fingerprint test in two (design D4) and record plain speech and voiceless arguments on today's code. Verify: `tests/test_llm_fake.py` is green before any source change.
+- [x] 2.2 Add `DemoVoice` to `llm/types.py` and the package's exports, and `voice` to `stream()` in the interface and both clients (D1). Verify: a test shows the real client's request body is the same with and without a voice; `tests/test_packages.py` is green.
+- [x] 2.3 Add `llm/fake_text.py` with the approved sentences from design.md, and use it in `llm/fake.py`: the split (D2) and the rulings' one shuffled list (D3). Verify with tests: each section has enough passages for both places; no sentence is in both halves; every passage fits its section's limits; 200 model names per voice and per format read back clean with no repeats; both verdicts occur; the first fingerprint has not moved.
+- [x] 2.4 Pass each advocate's voice from `hearing/engine.py`, and a voice in `demos/fake.py`. Verify with tests: four different voices and none for the judges; a repair and a spare keep the voice; no advocate sentence shows twice in a hearing (50 seeds, both modes).
+- [x] 2.5 Run `uv run python tests/make_event_fixtures.py` and record the second fingerprint. Verify: only the seven event fixtures changed, and the check chain is green. Commit: "fake client: each side argues its own case, no repeats (#N)".
 
 ## 3. Site icon
 

@@ -10,8 +10,8 @@ import pytest
 from pydantic import SecretStr
 
 from verdikt.config import Settings
-from verdikt.llm import FailureKind, LLMError, OpenRouterClient, Usage, get_client
-from verdikt.outputs import JUDGE_FORMAT
+from verdikt.llm import DemoVoice, FailureKind, LLMError, OpenRouterClient, Usage, get_client
+from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
 KEY = "sk-or-test-SECRET-1234567890"
 MESSAGES = [{"role": "user", "content": "Write your argument."}]
@@ -103,6 +103,23 @@ async def test_an_answer_format_is_not_sent_to_the_provider():
     await collect(make_client(handler), output_format=JUDGE_FORMAT)
 
     assert "response_format" not in json.loads(requests[0].content)
+
+
+async def test_a_demo_voice_is_not_sent_to_the_provider():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return ok_reply()
+
+    client = make_client(handler)
+    await collect(client, output_format=ADVOCATE_FORMAT)
+    voice = DemoVoice(side="defense", place=1)
+    await collect(client, output_format=ADVOCATE_FORMAT, voice=voice)
+
+    without, with_voice = requests
+    assert with_voice.content == without.content
+    assert with_voice.url == without.url
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503])

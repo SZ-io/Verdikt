@@ -59,7 +59,7 @@ from verdikt.hearing.records import (
     UsageRecord,
 )
 from verdikt.lineup import Lineup, LineupError
-from verdikt.llm import FailureKind, LLMClient, LLMError, Message, Usage
+from verdikt.llm import DemoVoice, FailureKind, LLMClient, LLMError, Message, Usage
 from verdikt.outputs import OutputFormat
 from verdikt.prompts import (
     FORMATS,
@@ -114,6 +114,7 @@ class _Speaker:
     role: Role
     turn: Turn
     starting_model: str
+    voice: DemoVoice | None = None  # an advocate's, for the fake client; none for a judge
     messages: list[Message] = field(default_factory=list)  # the original messages
     attempts: list[AttemptRecord] = field(default_factory=list)
     status: SpeakerStatus = SpeakerStatus.NOT_RUN
@@ -178,7 +179,16 @@ class _Hearing:
         self._switches_before = len(lineup.substitutions)
         try:
             self._advocates = [
-                _Speaker(rep.key, Role.ADVOCATE, Turn.ARGUMENT, lineup.model_for(rep.key))
+                _Speaker(
+                    rep.key,
+                    Role.ADVOCATE,
+                    Turn.ARGUMENT,
+                    lineup.model_for(rep.key),
+                    voice=DemoVoice(
+                        side=rep.seat.value,
+                        place=case.representatives_for(rep.seat).index(rep),
+                    ),
+                )
                 for rep in case.representatives
             ]
             self._judges = [
@@ -366,6 +376,7 @@ class _Hearing:
                 max_tokens=limits.max_tokens,
                 max_reasoning_tokens=limits.max_reasoning_tokens,
                 output_format=speaker.fmt,
+                voice=speaker.voice,
             )
             async with contextlib.aclosing(stream) as items:
                 async for item in items:

@@ -18,36 +18,13 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequenc
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from verdikt.llm.types import FailureKind, LLMError, Message, Usage
+from verdikt.llm.fake_text import ADVOCATE_PASSAGES, JUDGE_SENTENCES, SPEECH_SENTENCES
+from verdikt.llm.types import DemoVoice, FailureKind, LLMError, Message, Usage
 
 if TYPE_CHECKING:  # for type hints only: at runtime this module imports neither outputs nor case
     from verdikt.outputs import OutputFormat
 
 SIMULATED_MARKER = "[SIMULATED]"
-
-# Simulated sentences. They are deliberately generic: the fake client does not read the case
-# file, it only has to produce text that looks and flows like a turn in a hearing.
-# Speech sentences never refer to an earlier speaker, because each advocate argues on their own.
-_FAKE_SPEECH_SENTENCES = (
-    "The agreed facts have to be read together, not one at a time.",
-    "The question is not whether the harm was terrible, but whether this act was necessary.",
-    "A safer alternative must be shown to have been realistic, not merely imaginable.",
-    "Lack of formal authority matters, but it does not settle the question by itself.",
-    "The danger has to be judged by what was known at the moment, not by hindsight.",
-    "The scale of the threatened harm cannot be left out of the analysis.",
-    "I ask the court to weigh each fact as it stood at the time.",
-    "Necessity is a narrow defense and must be shown, not assumed.",
-)
-
-# Judge sentences are neutral: a judge belongs to no side.
-_FAKE_JUDGE_SENTENCES = (
-    "One party argues that the threatened harm was grave enough to require immediate action.",
-    "Another party argues that safer alternatives were never shown to be unavailable.",
-    "The agreed facts must be read together, not one at a time.",
-    "The danger must be judged by what was known at the moment, not by hindsight.",
-    "Lack of formal authority is relevant, but it does not settle the question alone.",
-    "The answer turns on whether the act was necessary, not merely understandable.",
-)
 
 
 # --- Script steps for the fake client: what one call to a model does ------------------------
@@ -89,9 +66,13 @@ Step = Answer | Reply | Fail | Hold
 class FakeClient:
     """A stand-in for a real model: offline, free, deterministic and clearly marked simulated.
 
-    The same model name and messages always give the same reply, which makes tests repeatable.
-    Given an answer format, it answers in that format's sections. Without one, it gives a plain
-    speech that quotes the start of the last message, so it is easy to see what it was sent.
+    The same input always gives the same reply, which makes tests repeatable. Given an answer
+    format, it answers in that format's sections. Without one, it gives a plain speech that
+    quotes the start of the last message, so it is easy to see what it was sent.
+
+    Given a demo voice too, an argument uses only the sentences written for that advocate's side,
+    and only that advocate's half of them (fake_text.py), so in a hearing each side argues its
+    own case and no sentence shows twice. The side comes from the voice, never from the messages.
 
     A script ({model: [steps]}) makes calls to a model reply, fail or wait on cue: each call
     takes that model's next step, and gets the normal answer once its steps run out. A scripted
@@ -127,6 +108,7 @@ class FakeClient:
         max_tokens: int,
         max_reasoning_tokens: int,
         output_format: "OutputFormat | None" = None,
+        voice: DemoVoice | None = None,
     ) -> AsyncIterator[str | Usage]:
         start = time.monotonic()
         if self._recording:
@@ -151,7 +133,7 @@ class FakeClient:
         else:
             rng = random.Random(_fingerprint(model, messages))
             if output_format is not None:
-                text = _fake_answer(output_format, rng)
+                text = _fake_answer(output_format, rng, voice)
             else:
                 text = _fake_speech(messages, rng)
 
@@ -192,45 +174,58 @@ def _fingerprint(model: str, messages: list[Message]) -> int:
 def _fake_speech(messages: list[Message], rng: random.Random) -> str:
     last = messages[-1]["content"] if messages else ""
     quoted = " ".join(last.split()[:12]).rstrip(".")
-    body = " ".join(rng.sample(_FAKE_SPEECH_SENTENCES, 3))
+    body = " ".join(rng.sample(SPEECH_SENTENCES, 3))
     return (
         f"{SIMULATED_MARKER} Simulated speech; no real model was called. "
         f'Responding to the last message, which began: "{quoted}". {body}'
     )
 
 
-def _fake_answer(output_format: "OutputFormat", rng: random.Random) -> str:
+def _fake_answer(
+    output_format: "OutputFormat", rng: random.Random, voice: DemoVoice | None = None
+) -> str:
     """An answer in the given format: every section in order, each on its own line.
 
     It follows the format's counts, word limits, sentence limits and allowed values, so it reads
     back with no errors and no warnings (verdikt.answers). The simulated marker has no full stop and
-    is counted within the word limit, so it breaks no limit. A format with a fixed-choice section
-    (the verdict) is a ruling, so it uses the neutral judge sentences; otherwise the speech
+    fits within the word limit, so it breaks no limit. A format with a fixed-choice section (the
+    verdict) is a ruling: it uses the neutral judge sentences, each at most once. An argument with
+    a demo voice uses that voice's own passages, each at most once; without one, the speech
     sentences.
     """
     is_ruling = any(section.choices for section in output_format.sections)
-    pool = _FAKE_JUDGE_SENTENCES if is_ruling else _FAKE_SPEECH_SENTENCES
-    marked = False  # the simulated marker goes once, at the start of the first free text
+    unused = rng.sample(JUDGE_SENTENCES, len(JUDGE_SENTENCES)) if is_ruling else []
+    marker = f"{SIMULATED_MARKER} "  # it goes once, at the start of the first free text
     lines = []
     for section in output_format.sections:
         if section.choices:
             lines.append(f"{section.label}: {rng.choice(section.choices)}")
             continue
         count = rng.randint(section.min_count, section.max_count)
-        items = []
-        for _ in range(count):
-            prefix = "" if marked else f"{SIMULATED_MARKER} "
-            marked = True
-            words_left = section.max_words - len(prefix.split())
-            items.append(
-                prefix + _fake_sentences(pool, words_left, rng, section.max_sentences or 2)
-            )
+        if is_ruling:
+            items = [f"{unused.pop()} {unused.pop()}" for _ in range(count)]
+        elif voice is not None:
+            items = rng.sample(_passages_for(voice, section.key), count)
+        else:
+            words = section.max_words - 1  # one word less: room for the marker
+            items = [
+                _fake_sentences(SPEECH_SENTENCES, words, rng, section.max_sentences or 2)
+                for _ in range(count)
+            ]
+        items[0] = marker + items[0]
+        marker = ""
         if section.is_list:
             numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(items, 1))
             lines.append(f"{section.label}:\n{numbered}")
         else:
             lines.append(f"{section.label}: {items[0]}")
     return "\n".join(lines)
+
+
+def _passages_for(voice: DemoVoice, section_key: str) -> tuple[str, ...]:
+    """This advocate's half of its side's passages for one section: the side's first advocate
+    (place 0) gets entries 1, 3, 5 and the second gets 2, 4, 6, so the two never share one."""
+    return ADVOCATE_PASSAGES[voice.side][section_key][voice.place % 2 :: 2]
 
 
 def _fake_sentences(
