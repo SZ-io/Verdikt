@@ -896,6 +896,8 @@ Merge: see PR #104.
   between advocates on one side; no ruling repeats a sentence. The owner's screenshots (not in the
   repo) show the four advocate cards fully opened in single-model mode, each with its own side's
   lines and no shared line. The tab icon and the server log are the owner's report only.
+- **Live check:** recorded in PR #108, in
+  [step-9-saving.md](step-9-saving.md#live-check-of-pr-104-103-on-the-live-site).
 
 ## PR #102 live check
 

@@ -8,6 +8,7 @@ is saved once when it ends, in every end state. Then reopening and export (#84):
 hearing reopens from its own link after a restart, and an ended hearing downloads as JSON.
 Then the past hearings page (#85): `/hearings` lists the saved hearings, newest first, 20 a page,
 with a card to it on the home page and on an ended hearing's page.
+After step 9, the live site was connected to a hosted database (#107, docs only).
 
 ## Planning
 The plan comes from a read-only survey on 9 Dec, after step 10 (PR #81) merged. It split step 9
@@ -30,6 +31,7 @@ columns in one table; saved once, when a hearing ends, in every end state; sync 
 | #87 (saving) | `feat/save-hearings` | Merge: see PR #87 | See PR #87 |
 | #88 (reopen and export) | `feat/reopen-hearings` | Merge: see PR #88 | See PR #88 |
 | #89 (past hearings page) | `feat/past-hearings` | Merge: see PR #89 | See PR #89 |
+| #108 (hosted database, docs only) | `hosted-db-107` | Merge: see PR #108 | See PR #108 |
 
 ## Checks at merge
 - B50 PR: 997 tests pass offline (988 on main before it), with `ruff check` and
@@ -415,3 +417,51 @@ Recorded in [ui-polish.md](ui-polish.md#pr-89-live-check) (written in the PR for
   PR, confirmed by the review.
 - The phone rows' "·" wrap: not filed, deferred to the look refresh.
 - B141 and B142: open, deferred by owner. B126: open, fix at step 11.
+
+## Hosted database on the live site (#107, PR #108)
+
+**What it delivers:** the live site saves its hearings to a hosted Postgres database, and the docs
+say so. Docs only: no code change and no OpenSpec change.
+
+Merge: see PR #108.
+
+### What was set up
+The owner's report, 16 Dec 2026:
+- A Postgres project on Neon's free plan, in AWS Europe Central 1 (Frankfurt), the same region as
+  the Render service.
+- The owner pasted Neon's direct connection string (connection pooling off) into Render as
+  `DATABASE_URL`. The string, the host name, the user name and the password are not in the repo.
+- A read-only survey of the code found that no change was needed: `pool_pre_ping` is on, a URL
+  with `sslmode=require&channel_binding=require` is accepted, `/healthz` and `/` don't query the
+  database, and the 5 s connect timeout covers Neon's wake-up.
+
+### Live checks
+All on the live site, 16 Dec 2026, times in UTC+2. All of it is **the owner's report**; there are
+no screenshots.
+
+| Time | Check | Result |
+|---|---|---|
+| 10:48 | `/healthz` | `"storage": "on"` |
+| 10:49 | A demo hearing, then `/hearings` | Hearing `138c0a0f5805485d83074341ecc6dcd8` is listed: multi-model, finished, 2 justified, 1 not justified, 0 not given, cost simulated |
+| 10:56 | `/hearings` after about 6 idle minutes (Neon asleep) | The page loaded and listed the hearing |
+| 10:57 | The hearing's page after "Restart service" in Render | The page still opened |
+
+### Live check of PR #104 (#103), on the live site
+The owner's report, no screenshots: done 16 Dec 2026, before 10:34 (UTC+2), in a Safari Private
+window. The scales icon showed in the tab, and in one demo hearing each side argued its own case.
+
+### What changed
+- README, how-it-works.md and intent.md: the live site has a database. The verification index:
+  step 9 is done, with PR #89 and this PR added.
+- `.env.example` and [ADR 0011](../adr/0011-saving-hearings.md) ("Production database"): the
+  direct host and why, what a keep-alive pinger may request, and what a failed start needs.
+- Older records that say the live site had no database (the live checks of PR #88 and PR #89) stay
+  as they are: they were true on their dates.
+
+### Checks at merge
+- 1515 pytest and 158 Node tests pass, the same as on main (docs only); `ruff check` and
+  `ruff format --check` clean. `PROMPT_VERSION` is unchanged. CI at merge: see PR #108.
+- Safari check: not needed (no change to the pages in this PR).
+
+### Review
+- Independent review: see PR #108.
