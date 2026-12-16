@@ -62,7 +62,7 @@ No test reaches the network: `httpx.MockTransport`, fake clients and a fake cred
 
 - [x] 8.1 Screenshots at 1280 and 375 px, from a local script with fake clients and a fake credit check, kept in `~/verdikt-scratch/real-offline/` (not committed). Only these: the home page with real hearings open; the home page with the budget used up; a finished offline hearing; a real hearing ended by the budget; `/hearings` with both kinds. The other states of the box (checking, not open, can't check, busy) get no screenshots: measure them. Verify: no sideways scrolling, the text fits in every state, and the measured positions below the line are equal in every state.
 - [x] 8.2 `docs/verification/step-11-limits.md`: the planning, the checks, the screenshots, what was only tested with mocks, "Merge: see PR #<M>". Verify: links resolve.
-- [ ] 8.3 Push and open the PR ("Closes #109"), with CI green. Verify: `gh pr checks` is all green, gitleaks included.
+- [x] 8.3 Push and open the PR ("Closes #109"), with CI green. Verify: `gh pr checks` is all green, gitleaks included.
 - [ ] 8.4 The owner's Safari check, locally, before the review. Only: real hearings open, the budget used up, an offline hearing, and `/hearings`. The owner gets one command that starts each state with fake clients and no network. Verify: the owner says so, and it is recorded in the verification file.
 - [ ] 8.5 An independent fresh-session review, after the Safari check. Its findings go to `docs/bug-report.md`, each with a "Fix at" step, and the ones for this PR are fixed. Verify: no open finding says "Fix at: this PR"; B23 ticked if confirmed.
 
