@@ -743,16 +743,23 @@ Bugs we found and how we fixed them.
   Fix (owner's choice): the boxes are 7 (and 9) lines plus one padding, `calc(7 * var(--text-md) * var(--leading) + var(--space-1))` (194.4 px; the judges' 248.8 px), so a following box's top edge lands on a line's start, and a box at its start ends on a line's end. `test_each_text_box_holds_whole_lines` fails on the old two-padding formula. Checked in headless Chrome at 1280 and 375 px: while streaming, nothing of the line above shows at the top edge (the line above's letters end above it) and the top line is not cut (its letters start 0.19 px below the edge for an advocate, 1.19 px for a judge); a finished plain-text box (a saved hearing without `answer`) scrolled to its start shows 7 whole lines, the last ending 2.27 px above the bottom edge (a judge's box at its start: 9 lines, 2.3 px); no card moves at the switch (0 px).
   Fixed: PR #102.
   Note: confirmed by the review of PR #102. Headless Chrome, paced demo hearings at 1280 and 375 px (device-metrics emulation), sampled while each box followed its newest line: advocates' boxes 194 px and judges' 249 px; the top line's letters start 0.18–0.75 px (advocates, up to 1.13 later in the scroll) and 0.94–1.75 px (judges) below the box's top edge, and the line above's letters start 25.4–27 px above it, so nothing of it shows and the top line is not cut. A finished labeled box is the same 194.39 px, and no card moved at any of the four switches (0 px) at either width.
+- [x] **B23. The cost field accepts text, true and negative numbers.**
+  Found: review of PR #16. Fix at: step 11.
+  Fix: accept only a real number of zero or more as the cost.
+  Fixed: PR #110. Any cost that is not a finite number of 0 or more is recorded as unknown, the answer is kept, and the totals are marked incomplete.
+  Note: confirmed by the review of PR #110. Costs read from JSON text: 0, 1 and 0.0123 count; "0.01", true, false, -0.01, NaN, Infinity, -Infinity, null, a list and a missing cost are all unknown, with the token counts kept. A whole hearing through the real client on a mocked network, every cost NaN, finished with all seven answers in seven calls, no switch, and `cost_complete` false.
+- [x] **B164. Two links in how-it-works.md point to headings that don't exist.**
+  Found: build of the PR for #109 (a link check). Fix at: the PR for #109.
+  Problem: the links to the start form's and the past hearings page's verification notes lack the PR number that is part of each heading, so they open the file at its top. Low (docs only).
+  Fix: the full heading anchors (`#start-form-76-pr-78`, `#past-hearings-page-85-pr-89`).
+  Fixed: PR #110.
+  Note: confirmed by the review of PR #110. Both links in docs/how-it-works.md use the full anchors, and a check of every relative link and anchor in the repo's Markdown files found no broken one outside this file's own quoted examples.
 
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B23. The cost field accepts text, true and negative numbers.**
-  Found: review of PR #16. Fix at: step 11.
-  Fix: accept only a real number of zero or more as the cost.
-  Note: built in #109 (awaiting the review): any other cost is recorded as unknown, the answer is kept, and the hearing's total says it is incomplete.
 - [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
@@ -819,7 +826,3 @@ Bugs we found and how we fixed them.
   Found: build of the PR for #101 (one failed run of `uv run pytest -q`, green when run again). Fix at: step 13.
   Problem: `test_no_seed_model_id_or_database_url_in_the_page` (tests/test_past_hearings.py) saves a hearing with seed 4242 and asserts "4242" is nowhere in the page. The page holds each hearing's random 32-hex id, which contains "4242" by chance about once in 2,000 runs (that run's id was `…769503f3bd42428d51`). Low (a flaky test; the page never shows the seed).
   Fix: look for the seed only outside the ids (for example remove each `/hearings/<id>` link before the check), or use a seed with a digit pattern a hex id can't make more likely, with the reason in a comment.
-- [ ] **B164. Two links in how-it-works.md point to headings that don't exist.**
-  Found: build of the PR for #109 (a link check). Fix at: the PR for #109.
-  Problem: the links to the start form's and the past hearings page's verification notes lack the PR number that is part of each heading, so they open the file at its top. Low (docs only).
-  Fix: the full heading anchors (`#start-form-76-pr-78`, `#past-hearings-page-85-pr-89`).
