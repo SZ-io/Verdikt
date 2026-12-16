@@ -82,6 +82,6 @@ it under 200. Docs only: no UI change, no Safari check needed.
   sections or quote it are still right, so none changed.
 - **Checks:** 1515 pytest and 158 Node tests pass, the same as on main; `ruff check` and
   `ruff format --check` clean. CI at merge: see PR #106.
-- **Review:** see PR #106.
+- Independent review: skipped by owner (docs-only; word-by-word diff checked in the build).
 - **Carried forward to the step 11 PR:** the README, `docs/roadmap.md` and `docs/intent.md` still
   list batch mode as planned or optional. They were out of date before this PR.
