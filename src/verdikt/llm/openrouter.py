@@ -12,10 +12,16 @@ import random
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 
 from verdikt.llm.types import DemoVoice, FailureKind, LLMError, Message, Usage, _kind_for
 
@@ -102,17 +108,31 @@ class _Chunk(BaseModel):
 
 
 class _ReportedUsage(BaseModel):
-    """What OpenRouter reports at the end of a reply when asked to include usage."""
+    """What OpenRouter reports at the end of a reply when asked to include usage.
+
+    The cost counts only when it is a real number of 0 or more. Any other cost is None,
+    "unknown", and never makes the reply fail: the answer is already paid for (B23).
+    """
 
     prompt_tokens: int
     completion_tokens: int
-    cost: float
+    # strict: no text and no true/false. allow_inf_nan=False: JSON text may hold NaN or Infinity.
+    cost: Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)] | None = None
+
+    @field_validator("cost", mode="wrap")
+    @classmethod
+    def _unusable_is_unknown(cls, value: object, check: ValidatorFunctionWrapHandler):
+        try:
+            return check(value)
+        except ValidationError:
+            return None
 
 
 def _usage_from(
     model: str, reported: dict | None, latency_s: float, client_attempts: int
 ) -> Usage | None:
-    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost.
+    """The Usage record for a reply, or None if OpenRouter did not report its tokens. The
+    cost in it is None when the reported one can't be used.
 
     latency_s is the time of the attempt that produced the reply, and client_attempts that
     attempt's number (B12).
@@ -151,7 +171,7 @@ def _bad_ending(
     if not has_text:
         return FailureKind.INCOMPLETE, "the reply was empty"
     if usage is None:
-        return FailureKind.INCOMPLETE, "the reply did not report its token counts and cost"
+        return FailureKind.INCOMPLETE, "the reply did not report its token counts"
     return None
 
 

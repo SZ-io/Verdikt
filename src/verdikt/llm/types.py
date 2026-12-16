@@ -24,7 +24,7 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float  # a reply that reports no cost is treated as a failed call
+    cost_usd: float | None  # None: unknown, the reply reported no cost that can be used (B23)
     # From the start of the attempt that produced this reply to its last piece; waits between
     # retries are left out (B12).
     latency_s: float

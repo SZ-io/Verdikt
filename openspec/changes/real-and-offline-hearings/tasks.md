@@ -23,7 +23,7 @@ No test reaches the network: `httpx.MockTransport`, fake clients and a fake cred
 
 - [ ] 3.1 `llm/credit.py`: `fetch_credit` and `CreditCheck` (design D4), exported from `llm`. Verify with `MockTransport` and a fake clock: every scenario of "The key's remaining credit can be read" and "The page's answer is kept for a minute"; no captured log line holds the key or an amount.
 - [x] 3.2 `llm/openrouter.py`: tell the refusals apart, over HTTP and inside the stream, with a fixed text for `credit` (design D7). Verify: every scenario of "The key running out is told apart from other refusals" and "A credit failure never names an amount"; the existing status tests pass unchanged.
-- [ ] 3.3 B23: the cost is strict, finite and 0 or more; any other cost is unknown and the answer is kept (design D7b), with `cost_complete` false and the card marked incomplete. Verify: the good and bad costs of the spec, read from JSON text as they would arrive; the `hearing` scenarios; the Node test of an unknown cost; B23 ticked in `docs/bug-report.md` only after the review.
+- [x] 3.3 B23: the cost is strict, finite and 0 or more; any other cost is unknown and the answer is kept (design D7b), with `cost_complete` false and the card marked incomplete. Verify: the good and bad costs of the spec, read from JSON text as they would arrive; the `hearing` scenarios; the Node test of an unknown cost; B23 ticked in `docs/bug-report.md` only after the review.
 
 ## 4. Two runners
 

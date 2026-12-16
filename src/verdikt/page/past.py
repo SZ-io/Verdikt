@@ -98,7 +98,7 @@ def count_text(
 
 def cost_text(summary: SavedSummary, *, labels: Labels = LABELS) -> str:
     """The row's own simulated flag first (never today's settings), then the total in the
-    hearing page's money format, marked partial when a call reported no usage."""
+    hearing page's money format, marked partial when a call reported no cost."""
     if summary.simulated:
         return labels.usage_simulated
     if summary.total_cost_usd is None:

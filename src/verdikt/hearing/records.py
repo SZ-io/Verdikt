@@ -61,7 +61,7 @@ class UsageRecord(_Frozen):
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float
+    cost_usd: float | None  # None: unknown (B23); it is left out of every total
     latency_s: float
     simulated: bool
     # How many times the client sent the request for this call, its own retries included.
@@ -124,7 +124,7 @@ class SpeakerRecord(_Frozen):
     input_tokens: int = 0  # known usage only
     output_tokens: int = 0
     cost_usd: float = 0.0
-    cost_complete: bool = True  # False when any attempt's usage is unknown
+    cost_complete: bool = True  # False when any attempt's usage or cost is unknown
 
 
 class HearingFailure(_Frozen):

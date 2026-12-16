@@ -93,7 +93,7 @@ class Labels:
     usage_line: str = "{input} in · {output} out · {cost} · {latency} s"
     usage_calls: str = "{calls} calls"
     usage_simulated: str = "simulated"
-    usage_incomplete: str = "cost incomplete: a call reported no usage"
+    usage_incomplete: str = "cost incomplete: a call reported no cost"
     text_box: str = "Text of {name}"  # the scrolling text box's accessible name
     # Over the empty text box while a speaker has started but written nothing yet (#90), followed
     # by three dots drawn in CSS (so no ellipsis in the word); the caret takes over once text

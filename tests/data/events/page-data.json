@@ -185,7 +185,7 @@
     "usage_line": "{input} in · {output} out · {cost} · {latency} s",
     "usage_calls": "{calls} calls",
     "usage_simulated": "simulated",
-    "usage_incomplete": "cost incomplete: a call reported no usage",
+    "usage_incomplete": "cost incomplete: a call reported no cost",
     "text_box": "Text of {name}",
     "typing": "typing",
     "show_all": "Show all",

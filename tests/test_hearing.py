@@ -448,6 +448,51 @@ async def test_a_reply_without_usage_is_an_incomplete_failure():
     assert result.status is HearingStatus.FINISHED
 
 
+class Costs:
+    """Wraps the fake client and reports a cost of 0.01 for every call, and an unknown one for
+    the calls to one model."""
+
+    def __init__(self, unknown_for: str):
+        self.inner = FakeClient()
+        self.unknown_for = unknown_for
+
+    async def stream(self, model, *args, **kwargs):
+        async for item in self.inner.stream(model, *args, **kwargs):
+            if isinstance(item, Usage):
+                cost = None if model == self.unknown_for else 0.01
+                item = dataclasses.replace(item, cost_usd=cost)
+            yield item
+
+
+async def test_a_good_answer_with_an_unknown_cost_is_kept():
+    # B23: the answer is already paid for, so only the cost is unknown.
+    lineup = multi_lineup()
+    advocate = ADVOCATES[0]
+
+    result, events = await hear(Costs(lineup.model_for(advocate)), lineup)
+
+    record = result.speaker(advocate)
+    assert result.status is HearingStatus.FINISHED and result.switches == ()
+    assert record.status is SpeakerStatus.GIVEN
+    [attempt] = record.attempts
+    assert attempt.outcome is Outcome.OK
+    assert attempt.usage.cost_usd is None and attempt.usage.output_tokens > 0
+    assert (record.cost_usd, record.cost_complete) == (0, False)
+    assert result.total_cost_usd == pytest.approx(0.01 * (len(result.speakers) - 1))
+    assert not result.cost_complete
+    assert result.total_output_tokens == sum(
+        r.attempts[0].usage.output_tokens for r in result.speakers
+    )
+    others = [r for r in result.speakers if r.key != advocate]
+    assert all(r.cost_complete for r in others)
+    [finished] = [e for e in events if e.type == "attempt_finished" and e.speaker_key == advocate]
+    assert finished.usage.cost_usd is None
+    # Plain data and back.
+    text = result.model_dump_json()
+    assert HearingResult.model_validate_json(text) == result
+    assert '"cost_usd":null' in text
+
+
 HOLD_S = 0.2  # how long one model is held before it answers
 LATENCY_FLOOR_S = 0.15  # a safe margin below HOLD_S; no upper bound, so a slow runner passes
 

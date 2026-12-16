@@ -256,17 +256,8 @@ async def test_keep_alive_comments_and_blank_lines_are_ignored():
     assert usage.cost_usd == 0.00042
 
 
-@pytest.mark.parametrize(
-    "usage",
-    [
-        None,
-        {"prompt_tokens": 12, "completion_tokens": 3},
-        {"cost": 0.00042},
-        {"prompt_tokens": 12, "completion_tokens": 3, "cost": None},
-    ],
-    ids=["no usage", "no cost", "no token counts", "cost is null"],
-)
-async def test_a_reply_without_tokens_and_cost_is_a_failure(usage):
+@pytest.mark.parametrize("usage", [None, {"cost": 0.00042}], ids=["no usage", "no token counts"])
+async def test_a_reply_without_token_counts_is_a_failure(usage):
     final = {"choices": [{"delta": {"content": "court."}}]}
     if usage is not None:
         final["usage"] = usage
@@ -274,7 +265,7 @@ async def test_a_reply_without_tokens_and_cost_is_a_failure(usage):
     def handler(request):
         return httpx.Response(200, content=sse(final))
 
-    with pytest.raises(LLMError, match="did not report its token counts and cost") as failure:
+    with pytest.raises(LLMError, match="did not report its token counts") as failure:
         await collect(make_client(handler))
 
     assert failure.value.usage is None
@@ -506,7 +497,7 @@ async def test_other_bad_endings_are_incomplete(events, done):
     assert failure.value.kind is FailureKind.INCOMPLETE
 
 
-async def test_no_cost_is_incomplete():
+async def test_no_usage_is_incomplete():
     def handler(request):
         return httpx.Response(200, content=sse({"choices": [{"delta": {"content": "Hi"}}]}))
 
@@ -622,6 +613,70 @@ async def test_a_drop_after_text_is_transient_and_not_retried():
     assert failure.value.kind is FailureKind.TRANSIENT
     assert failure.value.usage is None
     assert len(calls) == 1
+
+
+# --- B23: a cost that can't be used is unknown, and the answer is kept --------------------------
+
+
+def reply_with_usage(usage: str, finish_reason: str = "stop") -> httpx.Response:
+    """A whole reply whose usage is this JSON text, exactly as it would arrive."""
+    first = '{"choices": [{"delta": {"content": "Hello court."}}]}'
+    last = (
+        f'{{"choices": [{{"delta": {{}}, "finish_reason": "{finish_reason}"}}], "usage": {usage}}}'
+    )
+    return httpx.Response(200, content=f"data: {first}\n\ndata: {last}\n\ndata: [DONE]\n\n")
+
+
+@pytest.mark.parametrize(("cost", "expected"), [("0", 0), ("1", 1), ("0.0123", 0.0123)])
+async def test_a_good_cost_is_kept(cost, expected):
+    usage = f'{{"prompt_tokens": 12, "completion_tokens": 3, "cost": {cost}}}'
+
+    _, reported = await collect(make_client(lambda request: reply_with_usage(usage)))
+
+    assert reported.cost_usd == expected
+
+
+BAD_COSTS = [
+    '"0.01"',
+    "true",
+    "false",
+    "-0.01",
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "1e999",
+    "null",
+    "[]",
+]
+
+
+@pytest.mark.parametrize(
+    "cost_field", [*(f', "cost": {cost}' for cost in BAD_COSTS), ""], ids=[*BAD_COSTS, "no cost"]
+)
+async def test_a_bad_cost_is_unknown_and_the_answer_is_kept(cost_field):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return reply_with_usage(f'{{"prompt_tokens": 12, "completion_tokens": 3{cost_field}}}')
+
+    text, usage = await collect(make_client(handler))
+
+    assert text == "Hello court."
+    assert usage.cost_usd is None
+    assert (usage.input_tokens, usage.output_tokens) == (12, 3)
+    assert len(calls) == 1
+
+
+async def test_a_bad_cost_on_a_failed_call_keeps_the_token_counts():
+    usage = '{"prompt_tokens": 12, "completion_tokens": 3, "cost": -0.01}'
+
+    with pytest.raises(LLMError, match="cut off at max_tokens") as failure:
+        await collect(make_client(lambda request: reply_with_usage(usage, "length")))
+
+    assert failure.value.kind is FailureKind.INCOMPLETE
+    assert failure.value.usage.cost_usd is None
+    assert failure.value.usage.output_tokens == 3
 
 
 # --- One deadline per call (B25) -------------------------------------------------------------
