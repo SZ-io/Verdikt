@@ -61,10 +61,26 @@ the app working when no database is set, and when the database fails.
 
 1. Add the field to `HearingRow` with a default, so old rows are still valid.
 2. Run `ALTER TABLE hearings ADD COLUMN <name> <type> [DEFAULT ...]` on each database by hand
-   (Render's Postgres shell; a local SQLite file can simply be deleted).
+   (Neon's SQL editor for the live site; a local SQLite file can simply be deleted).
 3. If the meaning of a column changes, raise `STORAGE_VERSION`, and make `load` accept the
    older version (or refuse it by name, as it does now for any unknown version).
 4. Say so in the PR and in the verification file.
+
+### Production database
+
+*Note, 2026-12-16 (issue [#107](https://github.com/SZ-io/Verdikt/issues/107)):* the live site is
+connected to Postgres on Neon's free plan, in Frankfurt (AWS Europe Central 1), the same region
+as the Render service. No code changed.
+
+- **Use the direct host, not the pooled one** (`-pooler` in its name). The app sends
+  `statement_timeout` as a startup option, which PgBouncer's transaction pooler is reported to
+  reject (not tried here). psycopg 3 also prepares statements.
+- **What a keep-alive pinger may request.** `/healthz` and `/` don't query the database, so a
+  pinger may request them without keeping Neon awake. Never ping `/hearings`: it queries the
+  database, and would use up the free plan's 100 compute-hours.
+- **After a failed start, restart.** If the database can't be opened at startup, storage stays
+  "error" until the next restart, as the [storage spec](../../openspec/specs/storage/spec.md)
+  says. `/healthz` shows it.
 
 ## Alternatives considered
 
