@@ -6,18 +6,16 @@ Jon Snow killed Daenerys Targaryen on purpose. The court decides one question: w
 judged by what he knew at that moment and what he could sensibly expect to happen next? Moral and political judgment, not criminal law.
 
 The official course material is `docs/case-pack.md` (the Jon Snow Case Asset Pack): charge sheet, agreed facts, open questions,
-evidence rules, the four advocate profiles and the three judge profiles. That file is the source of truth. `src/verdikt/case.py`
-holds the case data in code, copied word for word from the pack (a test checks this). Edit it; do not recreate it, and do not paraphrase.
-One exception: each speaker's `description`, a short neutral text for visitors (the Characters page), is not from the pack.
-It states only facts the pack states, is never sent to a model, and the pack-match test skips that one field by name.
-If the code and the pack ever disagree, the pack wins.
+evidence rules, the four advocate profiles and the three judge profiles. That file is the source of truth: if the code and the pack
+ever disagree, the pack wins. `src/verdikt/case.py` holds the case data in code, copied word for word from the pack (a test checks
+this). Edit it; do not recreate it, and do not paraphrase. One exception: each speaker's `description`, a short neutral text for
+visitors (the Characters page), is not from the pack. It states only facts the pack states, is never sent to a model, and the
+pack-match test skips that one field by name. If the project requirements change, update this file and `docs/case-pack.md` first.
 
 Seven entities. A hearing runs in one of two modes (a lecturer requirement): multi-model, where each entity is backed by a
 DIFFERENT language model, or single-model, where all seven use one model:
 - Four advocates, who are the characters themselves speaking in character: Jon Snow and Tyrion Lannister (defense), Daenerys Targaryen and Grey Worm (prosecution).
 - Three judges: Judge A — Duty and Right (based on Kant), Judge B — Harm and Liberty (based on Mill), Judge C — Power and Responsibility (based on Arendt).
-
-If the project requirements change, update this file and `docs/case-pack.md` first.
 
 ## The three judges (background so the prompts are good)
 Each judge profile turns ideas from three books by one thinker into working rules. The judge prompts use the pack's profile text
@@ -41,13 +39,10 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 3. The README lets a newcomer understand and run the project in minutes.
 
 ### Definition of done for each PR
-- CI green (test, docker, secrets).
-- Tests added or updated for new behaviour.
-- docs/how-it-works.md and docs/roadmap.md updated.
-- PROMPT_VERSION bumped if prompt text changed.
-- Bugs found are logged in docs/bug-report.md.
-- Independent fresh-session review passed.
-- OpenSpec change archived as the last commit (if the PR has one).
+- CI green (test, docker, secrets). Tests added or updated for new behavior. PROMPT_VERSION bumped if prompt text changed.
+- docs/how-it-works.md (each step's section, in plain language for a non-technical reader) and docs/roadmap.md updated in the same PR.
+- Bugs found are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
+- Independent fresh-session review passed. OpenSpec change archived as the last commit (if the PR has one).
 - A docs/verification/ file for this step, written in the same PR and linking it. It says "Merge: see PR #N"
   instead of a commit hash: main accepts only PRs, so nothing is filled in after a merge, and the PR records the merge commit and date.
 
@@ -60,88 +55,65 @@ A visitor opens the live site and runs a hearing with no setup and no API key. T
 - Rulings are never merged into one verdict, by a model or by code: the case pack keeps the verdicts apart. A plain descriptive count ("2 justified, 1 not justified, 0 not given") may be shown, computed in code, labeled "Count of rulings (not the court's verdict)". No winner and no majority verdict.
 
 ## Stack
-- Python 3.12+, managed with uv. Commit `uv.lock`.
-- FastAPI, Pydantic v2 (validate every model output), httpx (async) for OpenRouter, pydantic-settings for config.
-- SQLModel. SQLite locally, Postgres in production.
-- Frontend: server-rendered HTML with vanilla JS or HTMX. No React. Backend quality is the focus.
-- Live streaming of speeches to the browser with Server-Sent Events.
-- Tests: pytest + pytest-asyncio. Lint and format: ruff.
-- Docker, GitHub Actions, cloud deploy.
+- Python 3.12+, managed with uv (commit `uv.lock`). FastAPI, Pydantic v2 (validate every model output), httpx (async) for OpenRouter, pydantic-settings for config.
+- SQLModel: SQLite locally, Postgres in production. Tests: pytest + pytest-asyncio. Lint and format: ruff. Docker, GitHub Actions, cloud deploy.
+- Frontend: server-rendered HTML with vanilla JS or HTMX. No React. Backend quality is the focus. Live streaming of speeches to the browser with Server-Sent Events.
 
 ## Layout (src layout, package `verdikt`, created with `uv init --package`)
+Each package's __init__.py re-exports its public names: import from the package, not its files.
 ```
 src/verdikt/
   config.py      settings from environment variables (pydantic-settings)
   case.py        canonical case file, character and judge profiles
   prompts/       all prompts, version controlled (PROMPT_VERSION is in __init__.py)
-    turns.py       the two turns: each one's answer format and token ceilings
-    shared.py      the case file, the format instructions, the evidence rule
-    advocate.py    the advocate's prompt
-    arguments.py   the advocates' arguments, rebuilt and fenced off for the judges
-    judge.py       the judge's prompt
-    repair.py      the repair request
+    turns.py: the two turns, each one's answer format and token ceilings; shared.py: the case file, the format instructions, the evidence rule;
+    advocate.py: the advocate's prompt; judge.py: the judge's prompt; arguments.py: the advocates' arguments, rebuilt and fenced off for the judges;
+    repair.py: the repair request
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm/           the ONLY package that talks to OpenRouter (streaming, retries, usage/cost)
-    types.py       messages, usage, the demo voice, failure kinds, the client interface
-    fake.py        the fake client (demo mode and tests)
-    fake_text.py   the fake client's sentences: each side's own, and the judges' (text only)
-    openrouter.py  the real OpenRouter client
-    catalog.py     OpenRouter's live list of models, and its cache (ModelCatalog)
+    types.py: messages, usage, the demo voice, failure kinds, the client interface; fake.py: the fake client (demo mode and tests);
+    fake_text.py: the fake client's sentences, each side's own and the judges' (text only); openrouter.py: the real OpenRouter client;
+    catalog.py: OpenRouter's live list of models, and its cache (ModelCatalog)
   lineup/        choose each speaker's model per hearing (seven distinct models, or one model for all seven)
-    types.py       the lineup, its spares and swaps
-    draw.py        the seeded draws (multi-model and single-model)
-    from_settings.py   drawing from settings, checked against the catalog
+    types.py: the lineup, its spares and swaps; draw.py: the seeded draws (multi-model and single-model);
+    from_settings.py: drawing from settings, checked against the catalog
   hearing/       the hearing engine: run one hearing, report events through a callback, return its record
-    records.py     the hearing record
-    events.py      the events reported while it runs
-    engine.py      run_hearing
+    records.py: the hearing record; events.py: the events reported while it runs; engine.py: run_hearing
   answers/       read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
-    text.py        counting words and sentences, tidying a verdict
-    results.py     the problem codes, the models built from the formats, ParseResult
-    parser.py      splitting an answer into sections and items, and parse()
-    count.py       the plain count of the rulings
+    text.py: counting words and sentences, tidying a verdict; results.py: the problem codes, the models built from the formats, ParseResult;
+    parser.py: splitting an answer into sections and items, and parse(); count.py: the plain count of the rulings
   runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once, each ended hearing handed to the store once
   budget.py      cost ceilings and rate limits (planned)
   storage/       save every ended hearing to a database (optional: DATABASE_URL); only it imports sqlmodel/sqlalchemy
-    db.py          the URL (postgres:// -> psycopg 3), the engine and its timeouts, hiding the password
-    models.py      HearingRow, the one table (hearings), STORAGE_VERSION
-    store.py       HearingStore (save, load, find, summaries, close), find's errors (UnreadableHearing, StorageUnavailable), the row of an ended hearing, HearingSummary (one row of the past hearings list), open_store (off / on / error)
+    db.py: the URL (postgres:// -> psycopg 3), the engine and its timeouts, hiding the password; models.py: HearingRow, the one table (hearings), STORAGE_VERSION
+    store.py: HearingStore (save, load, find, summaries, close), find's errors (UnreadableHearing, StorageUnavailable), the row of an ended hearing,
+      HearingSummary (one row of the past hearings list), open_store (off / on / error)
   reopen.py      find a hearing in memory first, then in the store; its JSON export (HearingExport)
   main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the store, the runner), routes and /healthz
   labels.py      the words on the pages (titles, headings, status texts); words only
   page/          the pages' data, built on the server (no routes; main.py renders it)
-    data.py        build_page_data: the cast, headings, count label, words, demo flag, events and export URLs; the message pages' data (not found, by storage state)
-    start.py       build_start_data: the home page's start form (modes, default mode, start URL, words)
-    past.py        build_past_data: the past hearings page (the page number check, each row's text, the paging links)
-    speakers.py    build_speakers: the one speaker list the hearing page, the home page's portrait row and the Characters page share
-    characters.py  build_characters_data: the Characters page's groups (each seat, then the judges), each speaker with its description
-    avatars.py     a speaker's avatar file (SVG, then PNG, then the committed JPEGs) or the initials shown instead
-    static_files.py   NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
+    data.py: build_page_data: the cast, headings, count label, words, demo flag, events and export URLs; the message pages' data (not found, by storage state)
+    start.py: build_start_data: the home page's start form (modes, default mode, start URL, words)
+    past.py: build_past_data: the past hearings page (the page number check, each row's text, the paging links)
+    speakers.py: build_speakers: the one speaker list the hearing page, the home page's portrait row and the Characters page share
+    characters.py: build_characters_data: the Characters page's groups (each seat, then the judges), each speaker with its description
+    avatars.py: a speaker's avatar file (SVG, then PNG, then the committed JPEGs) or the initials shown instead; static_files.py: NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
-  Each package's __init__.py re-exports its public names: import from the package, not its files.
   templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines); partials/snow.html the falling snow's layers (included twice by base.html, outside <main>: the back layers, and with front set the front wind), partials/snow_toggle.html the snow button (before <main>); base.html's scripts block loads js/site/main.js by default, and index.html and hearing.html override it with their own module (one script per page)
   static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors; also the snow tokens, the tiles' file names among them), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg), snow/ (the seven snow tiles, SVG, one flake color), icons/ (the site icon: icon.svg, favicon.ico, apple-touch-icon.png; main.py also serves it at the root addresses)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
-      state.js       the starting state, from the page data            (pure)
-      handlers.js    the event-type -> handler table                   (pure)
-      reducer.js     apply(state, index, event): skip seen indexes, dispatch (pure)
-      view.js        what each card and the page show, announcements    (pure)
-      filter.js      the speaker filter: which parts show, where a shown box goes (pure)
-      stream.js      the EventSource: open, close on a final event, report a closed stream
-      render.js      writes the views into the page, textContent only
-      main.js        wires them together; the only script the page loads
-    js/start/      the home page's start form (#76):
-      reply.js       one request at a time, the reply, the banners, the reset after Back (pure)
-      main.js        wires the form, fetch and pageshow to reply.js; the only script the home page loads
-    js/snow/       the snow button (#99), set up by every page's one script:
-      preference.js  the remembered choice, the storage passed in              (pure)
-      toggle.js      the snow-on class on <html>, aria-pressed, the click, pageshow
+      state.js: the starting state, from the page data (pure); handlers.js: the event-type -> handler table (pure);
+      reducer.js: apply(state, index, event): skip seen indexes, dispatch (pure); view.js: what each card and the page show, announcements (pure);
+      filter.js: the speaker filter: which parts show, where a shown box goes (pure); stream.js: the EventSource: open, close on a final event, report a closed stream;
+      render.js: writes the views into the page, textContent only; main.js: wires them together; the only script the page loads
+    js/start/      the home page's start form (#76): reply.js: one request at a time, the reply, the banners, the reset after Back (pure);
+      main.js: wires the form, fetch and pageshow to reply.js; the only script the home page loads
+    js/snow/       the snow button (#99), set up by every page's one script: preference.js: the remembered choice, the storage passed in (pure);
+      toggle.js: the snow-on class on <html>, aria-pressed, the click, pageshow
     js/site/main.js  the script of the pages with none of their own (Characters, past hearings, message pages): the snow button only
 tests/           pytest, flat: test_<topic>.py
-  js/hearing/    node --test tests for the pure modules, one file per module
-  js/start/      node --test tests for reply.js, and for main.js with a fake page, fetch and timeout
-  js/snow/       node --test tests for preference.js, and for toggle.js with a fake page and window
-  js/browser_names.js   the shared "names no browser object" check for the pure modules' tests
+  js/            node --test: hearing/ (the pure modules, one file per module), start/ (reply.js, and main.js with a fake page, fetch and timeout),
+                 snow/ (preference.js, and toggle.js with a fake page and window), browser_names.js (the shared "names no browser object" check for the pure modules' tests)
   data/events/   event fixtures from real offline hearings, plus the two pages' data, made by tests/make_event_fixtures.py
 docs/            short intent, spec, architecture notes
 ```
@@ -179,8 +151,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 
 ## Approach and scope
 - Build only from the case pack (docs/case-pack.md) and this file. No external code from other projects.
-- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring); live streaming; and a batch mode that runs many hearings and reports how outcomes vary by model and role.
-- A debate where advocates answer each other is an optional extra, not in scope.
+- Focus areas: FastAPI/Python with DevOps depth (Docker, CI, early deploy, cost and latency monitoring) and live streaming. A batch mode (step 12) was planned, then skipped.
 - Code must be small and readable over clever. Every non-obvious decision is explained in short docs.
 
 ## Workflow
@@ -189,14 +160,10 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - Never commit `.env` or any key. Commit `.env.example` with empty values.
 - Do not commit, push, deploy or spend model credits unless I ask.
 - Keep the app working at every merge.
-- Every step adds or updates its section in docs/how-it-works.md, in plain language for a non-technical reader, in the same PR as the code.
-- Bugs are logged in docs/bug-report.md, a short entry each with a 'Fix at' step. A bug is ticked only after an independent review confirms the fix.
-- Each step updates docs/roadmap.md in the same PR, before merging.
 
 ## Spec workflow (OpenSpec)
 - An OpenSpec change (propose, apply, archive) is needed when a change alters how the app behaves. Each one has one issue, one branch and one PR.
 - Docs-only work, tooling and bug fixes that don't change agreed behavior need no OpenSpec change. Bug fixes stay in docs/bug-report.md as normal bug issues.
-- Prompt changes still need a PROMPT_VERSION bump.
 - Setup on a new machine: `brew install openspec`, then `openspec init --tools claude` (skills install to ~/.agents/skills, outside the repo).
 
 ## Commands
