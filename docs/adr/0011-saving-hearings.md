@@ -77,7 +77,8 @@ as the Render service. No code changed.
   reject (not tried here). psycopg 3 also prepares statements.
 - **What a keep-alive pinger may request.** `/healthz` and `/` don't query the database, so a
   pinger may request them without keeping Neon awake. Never ping `/hearings`: it queries the
-  database, and would use up the free plan's 100 compute-hours.
+  database, and would use up most of the free plan's 100 compute-hours a month. A pinger must
+  send GET: HEAD on `/` and `/healthz` returns 405 until B126 is fixed (step 11).
 - **After a failed start, restart.** If the database can't be opened at startup, storage stays
   "error" until the next restart, as the [storage spec](../../openspec/specs/storage/spec.md)
   says. `/healthz` shows it.

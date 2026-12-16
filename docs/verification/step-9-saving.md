@@ -464,4 +464,4 @@ window. The scales icon showed in the tab, and in one demo hearing each side arg
 - Safari check: not needed (no change to the pages in this PR).
 
 ### Review
-- Independent review: see PR #108.
+- Independent review: skipped by owner (docs-only; the owner checked the full diff).
