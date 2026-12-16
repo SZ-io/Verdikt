@@ -20,6 +20,9 @@ hearings is step 9, after the page. The step 8 survey for issue #53 set the rule
 - **One runner per app, in memory.** The app's lifespan creates one `HearingRunner` (in
   `runner.py`), with the settings, one model client and one model catalog. Each hearing runs as
   its own asyncio task, and its id is `uuid4().hex`.
+  *Note, 2026-12-16 (PR for #109):* the app now has one runner per kind of hearing, offline always
+  and real when a key is set ([0012](0012-real-and-offline-hearings.md)). Each has its own client,
+  settings, limit and memory of 20 ended hearings. It is still one process.
 - **One shared event log per hearing.** Each reader keeps its own position in the log. A late
   reader gets every event from the start, nothing is dropped, and the engine never waits for a
   reader.
