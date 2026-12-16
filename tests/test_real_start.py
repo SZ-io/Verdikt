@@ -7,6 +7,7 @@ network (httpx.MockTransport). The credit is always a stand-in: no test makes a 
 import asyncio
 import json
 import logging
+import re
 import time
 
 import httpx
@@ -262,10 +263,30 @@ async def test_each_kind_after_a_restart(serve_real, store):  # noqa: F811
             _, export = await get(f"/hearings/{hearing_id}/export.json")
             _, page = await get(f"/hearings/{hearing_id}")
             assert json.loads(export)["kind"] == kind
-            assert (b"notice-demo" in page) is (kind == "offline")
+            assert (b"notice-offline" in page) is (kind == "offline")
+            # Every card's model line, before any event: no model is ever named for an offline one.
+            assert page.count(b">Ready-made text, no AI</p>") == 7 * (kind == "offline")
+            assert page.count(b">Model: not chosen yet</p>") == 7 * (kind == "real")
             seen.append(export)
         serve_real(store=store)
     assert seen[:2] == seen[2:]
+
+
+async def test_both_kinds_in_the_past_hearings(serve_real, store):  # noqa: F811
+    real = serve_real(store=store)
+    await finished(app.state.runner)
+    for mode in ("multi", "single"):
+        await finished(real, {"kind": "real", "mode": mode})
+    await wait_for_saves(real)
+    await wait_for_saves(app.state.runner)
+
+    _, page = await get("/hearings")
+    cells = re.findall(r'<td class="past-(kind|cost)" role="cell">(.*?)</td>', page.decode())
+
+    kinds = {"Offline", "Real · Multi-model", "Real · Single-model"}
+    assert {text for name, text in cells if name == "kind"} == kinds
+    # The fake client's $0.00 is a total like any other in a real hearing's row.
+    assert sorted(text for name, text in cells if name == "cost") == ["$0.00", "$0.00", "no cost"]
 
 
 # --- Through the lifespan ----------------------------------------------------------------------

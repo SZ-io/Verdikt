@@ -47,8 +47,8 @@ No test reaches the network: `httpx.MockTransport`, fake clients and a fake cred
 
 ## 6. Hearing page and past hearings
 
-- [ ] 6.1 An offline hearing shows the ready-made line, no usage, no totals and "Offline hearing"; a real one shows "Real hearing · <mode>"; the new budget banner (design D9, D7). Verify: the Node replays, one of them with a switch to a spare, hold no model name and no "$" when offline; a credit failure keeps the finished arguments.
-- [ ] 6.2 `/hearings`: the Kind column and "no cost". Verify: the three kinds of row, and an older saved row.
+- [x] 6.1 An offline hearing shows the ready-made line, no usage, no totals and "Offline hearing"; a real one shows "Real hearing · <mode>"; the new budget banner (design D9, D7). Verify: the Node replays, one of them with a switch to a spare, hold no model name and no "$" when offline; a credit failure keeps the finished arguments.
+- [x] 6.2 `/hearings`: the Kind column and "no cost". Verify: the three kinds of row, and an older saved row.
 
 ## 7. Docs
 

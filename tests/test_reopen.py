@@ -15,6 +15,7 @@ import pytest
 from verdikt.config import HearingKind, Settings
 from verdikt.lineup import ModelCatalog
 from verdikt.llm import FakeClient, Hold
+from verdikt.page import cost_text, kind_text
 from verdikt.reopen import HearingExport, HearingNotFound, find_hearing
 from verdikt.runner import HearingRunner
 from verdikt.storage import (
@@ -215,3 +216,4 @@ async def test_a_hearing_saved_before_kinds_opens_as_offline(tmp_path, runners):
     assert export["events"] == json.loads(row["events"])
     assert export["result"] == json.loads(row["result"])
     assert listed.id == row["id"] and listed.simulated is True
+    assert (kind_text(listed), cost_text(listed)) == ("Offline", "no cost")  # its row in the list

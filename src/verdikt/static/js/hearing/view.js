@@ -14,9 +14,18 @@ export function fill(template, values) {
 const number = (n) => n.toLocaleString("en-US");
 const money = (usd) => `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
 
+// An offline hearing ran no model and cost nothing, so its page shows neither (issue 109): the
+// events still carry the fake client's made-up names and zero costs, and these three lines are
+// where the page leaves them out. render.js hides an empty line; a card keeps its space.
+function modelText(card, words, offline) {
+  if (offline) return words.model_offline;
+  const model = card.model ?? words.model_none;
+  return `${words.model_label}: ${card.switchedFrom ? `${card.switchedFrom} → ${model}` : model}`;
+}
+
 function usageText(card, words, offline) {
   const u = card.usage;
-  if (u.calls === 0) return "";
+  if (offline || u.calls === 0) return "";
   const parts = [
     fill(words.usage_line, {
       input: number(u.input),
@@ -26,7 +35,6 @@ function usageText(card, words, offline) {
     }),
   ];
   if (u.calls > 1) parts.push(fill(words.usage_calls, { calls: u.calls }));
-  if (offline) parts.push(words.usage_simulated);
   if (u.incomplete) parts.push(words.usage_incomplete);
   return parts.join(" · ");
 }
@@ -34,14 +42,13 @@ function usageText(card, words, offline) {
 export function cardView(state, key) {
   const card = state.speakers[key];
   const words = state.page.words;
-  const model = card.model ?? words.model_none;
   // The caret says "text is arriving": not once the connection is lost (the label keeps the
   // last state known, since the page cannot know what happened after it).
   const live = (card.state === "speaking" || card.state === "retrying") && !state.connectionLost;
   return {
     stateClass: `s-${card.state.replace("_", "-")}`,
     label: words[`state_${card.state}`],
-    modelText: `${words.model_label}: ${card.switchedFrom ? `${card.switchedFrom} → ${model}` : model}`,
+    modelText: modelText(card, words, state.page.offline),
     usageText: usageText(card, words, state.page.offline),
     noteText: card.note ? words[`note_${card.note}`] : "",
     discarded: card.discarded.map((d) => ({
@@ -129,18 +136,24 @@ function countView(state, words) {
 
 function totalsText(state, words) {
   const t = state.totals;
-  if (!t) return "";
+  if (!t || state.page.offline) return "";
   const parts = [fill(words.totals, { input: number(t.input), output: number(t.output), cost: money(t.cost) })];
-  if (state.page.offline) parts.push(words.usage_simulated);
   if (!t.complete) parts.push(words.usage_incomplete);
   return parts.join(" · ");
+}
+
+// The kind of hearing, where the mode shows: a real one names its mode.
+function kindText(state, words) {
+  if (!state.mode) return "";
+  if (state.page.offline) return words.kind_offline;
+  return fill(words.kind_real, { mode: words[`mode_${state.mode}`] });
 }
 
 export function pageView(state) {
   const words = state.page.words;
   return {
     statusText: statusText(state, words),
-    modeText: state.mode ? `${words.mode_label}: ${words[`mode_${state.mode}`]}` : "",
+    modeText: kindText(state, words),
     seedText:
       state.seed === null ? "" : fill(words.seed_label, { seed: state.seed, prompt_version: state.promptVersion }),
     banner: bannerView(state, words),

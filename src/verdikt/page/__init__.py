@@ -11,10 +11,11 @@ The package is split by job:
   export URLs),
   and the message pages' data: build_not_found_data (its text follows the storage state,
   not_found_text) and build_message_data (the reopen error pages).
-- start.py: build_start_data (the home page's start form: modes, default mode, start URL, words).
+- start.py: build_start_data (the home page's start forms: modes, default mode, the start and state
+  URLs, whether real hearings are known to be not open, words).
 - past.py: the past hearings page (#85): parse_page (checked before the store), each row's
-  text (count_text, cost_text, money, started_text) and build_past_data. It takes the store's
-  summaries through a protocol, so this package never imports the storage package.
+  text (kind_text, count_text, cost_text, money, started_text) and build_past_data. It takes the
+  store's summaries through a protocol, so this package never imports the storage package.
 - speakers.py: build_speakers, the one speaker list (#93) that the hearing page, the home
   page's portrait row and the Characters page all draw from.
 - characters.py: build_characters_data, the Characters page's groups (#93): each seat, then the
@@ -42,6 +43,7 @@ from verdikt.page.past import (
     build_past_data,
     cost_text,
     count_text,
+    kind_text,
     money,
     page_url,
     parse_page,
@@ -70,6 +72,7 @@ __all__ = [
     "count_text",
     "find_avatar",
     "initials_for",
+    "kind_text",
     "money",
     "not_found_text",
     "page_url",

@@ -173,7 +173,7 @@ p {
   border-radius: var(--radius-sm);
 }
 
-.notice-demo {
+.notice-offline {
   color: var(--color-demo-ink);
   background: var(--color-demo-bg);
   border-color: var(--color-demo-line);
@@ -1061,7 +1061,7 @@ p {
   white-space: nowrap;
 }
 
-.past-mode,
+.past-kind,
 .past-state,
 .past-count,
 .past-cost {
@@ -1563,8 +1563,8 @@ p {
     );
   }
 
-  /* The past hearings page (#85): each row one block: the start time and the state, then mode,
-     count and cost, then Open. The headings stay for screen readers. Mode, count and cost are
+  /* The past hearings page (#85): each row one block: the start time and the state, then kind,
+     count and cost, then Open. The headings stay for screen readers. Kind, count and cost are
      parted by a gap, not by dots: a dot could start a wrapped line (#95). Each keeps its words
      on one line, so a part that does not fit moves down whole. */
   .past-table,
@@ -1596,7 +1596,7 @@ p {
   }
 
   /* The order: the start time and the state, an empty full-width item that ends the line,
-     then mode, count and cost, then Open. */
+     then kind, count and cost, then Open. */
   .past-table .past-started {
     order: 1;
     flex: 1 1 auto; /* fills the first line, so the state sits at its end */
@@ -1616,13 +1616,13 @@ p {
     flex-basis: 100%;
   }
 
-  .past-table .past-mode,
+  .past-table .past-kind,
   .past-table .past-count,
   .past-table .past-cost {
     order: 4;
   }
 
-  .past-table .past-mode,
+  .past-table .past-kind,
   .past-table .past-count,
   .past-table .past-cost {
     color: var(--color-muted);

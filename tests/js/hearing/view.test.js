@@ -96,35 +96,112 @@ test("the caret stops when the connection is lost; the label keeps the last stat
   assert.equal(cardView(state, key).label, words.state_speaking);
 });
 
-test("a card's model line, before and after a switch", () => {
+test("a real hearing's model line, before and after a switch", () => {
   const list = events("finished-single-repair");
   const swap = list.find((e) => e.type === "substitution");
 
-  assert.equal(cardView(initialState(pageData()), swap.speaker_key).modelText, `${words.model_label}: ${words.model_none}`);
+  const real = pageData({ offline: false });
+
+  assert.equal(cardView(initialState(real), swap.speaker_key).modelText, `${words.model_label}: ${words.model_none}`);
   assert.equal(
-    cardView(replay(list), swap.speaker_key).modelText,
+    cardView(replay(list, real), swap.speaker_key).modelText,
     `${words.model_label}: ${swap.old_model} → ${swap.new_model}`,
   );
 });
 
-test("usage and totals say simulated for an offline hearing, and not for a real one", () => {
-  const list = events("finished-multi");
-  const offline = replay(list, pageData({ offline: true }));
-  const real = replay(list, pageData({ offline: false }));
-  const key = offline.advocates[0];
+// --- The two kinds (issue 109) ------------------------------------------------------------------
 
-  for (const key of offline.order) {
-    assert.ok(cardView(offline, key).usageText.includes(` · ${words.usage_simulated}`), key);
-    assert.ok(!cardView(real, key).usageText.includes(words.usage_simulated), key);
+test("the kind shows in the mode's place", () => {
+  const list = events("finished-multi");
+  const real = pageData({ offline: false });
+
+  assert.equal(pageView(replay(list)).modeText, "Offline hearing");
+  assert.equal(pageView(replay(list, real)).modeText, "Real hearing · Multi-model");
+  assert.equal(
+    pageView(replay(events("finished-single-repair"), real)).modeText,
+    "Real hearing · Single-model",
+  );
+  assert.equal(pageView(initialState(real)).modeText, "");
+});
+
+// Every text of a card and of the page that could name a model, a token count or a cost.
+function figures(state) {
+  const page = pageView(state);
+  const cards = state.order.map((key) => cardView(state, key));
+  return [page.totalsText, page.modeText, ...cards.flatMap((c) => [c.modelText, c.usageText, c.noteText])];
+}
+
+test("an offline hearing never shows a model, a token count or a cost, at any event", () => {
+  for (const name of FIXTURES) {
+    const list = events(name);
+    const models = new Set(Object.values(list[0].models));
+    for (const e of list) if (e.type === "substitution") models.add(e.new_model);
+    const state = initialState(pageData());
+    const check = (where) => {
+      for (const key of state.order) {
+        assert.equal(cardView(state, key).modelText, words.model_offline, where);
+        assert.equal(cardView(state, key).usageText, "", where);
+      }
+      assert.equal(pageView(state).totalsText, "", where);
+      for (const text of figures(state)) {
+        assert.ok(![...models].some((model) => text.includes(model)), where);
+        assert.ok(!/[$\d]/.test(text), `${where}: ${text}`);
+      }
+    };
+    check(`${name}, before the first event`);
+    list.forEach((event, index) => {
+      apply(state, index, event);
+      check(`${name} #${index}`);
+    });
   }
-  assert.ok(pageView(offline).totalsText.includes(words.usage_simulated));
-  assert.ok(!pageView(real).totalsText.includes(words.usage_simulated));
-  assert.equal(cardView(initialState(pageData()), key).usageText, ""); // no call yet, no line
+});
+
+test("one of those hearings switches to a spare, and a real page would name it", () => {
+  const list = events("finished-single-repair");
+  const swap = list.find((e) => e.type === "substitution");
+  const texts = figures(replay(list, pageData({ offline: false })));
+
+  assert.ok(texts.some((text) => text.includes(swap.new_model)));
+  assert.ok(texts.some((text) => text.includes("$")));
+});
+
+test("a real hearing shows its usage and totals", () => {
+  const list = events("finished-multi");
+  const state = replay(list, pageData({ offline: false }));
+
+  for (const key of state.order) assert.ok(cardView(state, key).usageText.includes("$"), key);
+  assert.ok(pageView(state).totalsText.includes("$"));
+  assert.equal(cardView(initialState(pageData({ offline: false })), state.order[0]).usageText, "");
+});
+
+test("a hearing stopped by the budget says so and keeps the finished arguments", () => {
+  // The first two arguments of a real run, then the third advocate's refusal for the key.
+  const list = events("finished-multi");
+  const done = list.filter((e) => e.type === "argument_done").slice(0, 2);
+  const kept = done.map((e) => e.speaker_key);
+  const before = list.slice(0, list.indexOf(done[1]) + 1);
+  const refused = initialState(pageData()).advocates.find((key) => !kept.includes(key));
+  const failure = events("auth-failed").at(-1);
+  const end = {
+    ...failure,
+    failure: { ...failure.failure, reason: "credit", speaker_key: refused },
+    result: { ...failure.result, speakers: [] },
+  };
+  const state = replay([...before, end], pageData({ offline: false }));
+
+  assert.equal(pageView(state).banner.body, words.banner_failed_credit);
+  assert.equal(pageView(state).count, null);
+  for (const key of kept) {
+    const view = cardView(state, key);
+    assert.equal(view.label, words.state_done);
+    assert.ok(view.sections.length > 0 && view.sections.every((s) => s.text || s.items.length));
+  }
+  assert.equal(cardView(state, refused).label, words.state_failed);
 });
 
 test("an incomplete cost is said on the card and in the totals", () => {
   const list = events("finished-single-repair"); // a failed call there reported no usage
-  const state = replay(list);
+  const state = replay(list, pageData({ offline: false }));
   const key = list.find((e) => e.type === "attempt_failed" && e.usage === null).speaker_key;
 
   assert.ok(cardView(state, key).usageText.includes(words.usage_incomplete));
@@ -191,7 +268,7 @@ test("the mode and seed chips come from hearing_started", () => {
   const list = events("finished-single-repair");
   const view = pageView(replay(list.slice(0, 1)));
 
-  assert.equal(view.modeText, `${words.mode_label}: ${words.mode_single}`);
+  assert.equal(view.modeText, "Offline hearing");
   assert.equal(view.seedText, fill(words.seed_label, { seed: list[0].seed, prompt_version: list[0].prompt_version }));
   assert.equal(pageView(initialState(pageData())).seedText, "");
 });
@@ -217,6 +294,7 @@ test("banners: failed per reason, stopped with the event's message, connection l
     actions: [],
   });
   assert.equal(pageView(replay(events("auth-failed"))).banner.body, words.banner_failed_auth);
+  assert.ok(words.banner_failed_credit.startsWith("The budget for real hearings is used up"));
   const stopped = events("stopped");
   assert.equal(pageView(replay(stopped)).banner.body, stopped.at(-1).message);
   assert.equal(pageView(replay(events("finished-multi"))).banner, null);
