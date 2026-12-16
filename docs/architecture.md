@@ -135,7 +135,7 @@ sequenceDiagram
   E-->>R: emit HearingStarted
   par each of the four advocates
     E->>P: advocate_messages(representative, case)
-    E->>C: stream(model, messages, max_tokens, max_reasoning_tokens)
+    E->>C: stream(model, messages, max_tokens, max_reasoning_tokens, voice)
     C-->>E: text pieces, then one Usage
     E->>A: parse(argument format, text)
     A-->>E: ParseResult
@@ -157,6 +157,10 @@ What the diagram leaves out:
 - Every step also emits events (`attempt_started`, `text`, `attempt_finished`, and so on;
   section 5). `emit` is a plain function that only appends to the runner's log. The engine
   never waits on it, and an error it raises is logged and ignored.
+- `voice` is the advocate's `DemoVoice` (`llm/types.py`, #103): its side, and its place among that
+  side's advocates. The engine builds it from the case and keeps it on the speaker, so a repair and
+  a spare model get the same one; judges have none. Only the fake client uses it;
+  `OpenRouterClient` accepts it and never sends it, as with `output_format`.
 - Token ceilings come from `prompts/turns.py`: the longest answer the format allows, times
   `TOKENS_PER_WORD` and `SAFETY_MARGIN`, plus a cap on hidden reasoning tokens.
 - Each judge reads the arguments in its own order, `judge_argument_order(seed, judge, advocates)`
@@ -396,7 +400,10 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 ### What keeps the tests offline and repeatable
 
 - **The fake client** (`llm/fake.py`, [ADR 0005](adr/0005-fake-client-first.md)). With no
-  script it gives a deterministic, `[SIMULATED]` answer in the requested format. With a script,
+  script it gives a deterministic, `[SIMULATED]` answer in the requested format. Its sentences are
+  in `llm/fake_text.py`. An argument with a `DemoVoice` uses only its side's passages, and only
+  its own half of them (`passages[place % 2 :: 2]`), so no advocate sentence shows twice in a
+  hearing; a ruling draws from one shuffled list of 14, so it never repeats itself. With a script,
   each model gets a list of steps: `Answer` (the normal answer), `Reply` (exact text, for broken
   answers), `Fail` (an `LLMError` of a given kind, optionally after some text) and `Hold`
   (nothing until an `asyncio.Event` is set). It records every call. Every failure path in
@@ -436,8 +443,9 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
   apart. Money rounds an exact half up, as JavaScript's `toFixed` does (0.125 gives $0.13).
 - **Fingerprints.** `tests/test_prompts.py` keeps a SHA-256 of every rendered prompt per
   `PROMPT_VERSION` and roster: changing prompt text without bumping the version fails.
-  `tests/test_llm_fake.py` keeps one for the unscripted fake client's answers, so the demo
-  output cannot drift unnoticed.
+  `tests/test_llm_fake.py` keeps two for the unscripted fake client's answers (plain speech and
+  arguments without a voice; rulings and arguments in each voice), so the demo output cannot
+  drift unnoticed.
 - **Timing margins.** Timing checks assert only safe lower bounds with wide margins, never tight
   upper ones (`LATENCY_FLOOR_S` in `test_hearing.py`, B68 in `test_llm_openrouter.py`), and the
   runner tests use `Hold` steps instead of sleeps. A slow CI runner cannot fail them.
@@ -463,11 +471,11 @@ pull request ([README: Tests and quality](../README.md#tests-and-quality)).
 
 | Area | Test files | What they check |
 |---|---|---|
-| llm | `test_llm_fake.py`, `test_llm_openrouter.py`, `test_catalog.py` | Fake client scripts and determinism; status to kind mapping, retries, streaming, the call deadline, usage kept on failure; the catalog: its cache and refresh, and dropping unlisted models before a draw |
+| llm | `test_llm_fake.py`, `test_llm_openrouter.py`, `test_catalog.py` | Fake client scripts and determinism, each side's own sentences and no repeats (#103); status to kind mapping, retries, streaming, the call deadline, usage kept on failure; the catalog: its cache and refresh, and dropping unlisted models before a draw |
 | lineup | `test_lineup.py` | Seeded draws in both modes, pools and spares, one model per family, the single-model list and its fallback, the mode and pool settings |
 | prompts | `test_prompts.py` | Who sees what, the evidence and side rules, the answer formats, token limits, the repair request, fenced arguments, fingerprints, the name check |
 | answers | `test_answers.py`, `test_outputs.py` | Reading answers back, forgiven noise, errors versus warnings, the count; the one format definition and the fake client answering in it |
-| hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing |
+| hearing | `test_hearing.py` | Order and isolation, seeded argument order, repair then spare, stop rules, cancellation, the record, event order, a full offline hearing, each advocate's demo voice and no sentence twice in a hearing (#103) |
 | runner | `test_runner.py` | Ids, readers from any index, the limit, memory bound, crash and shutdown endings; each ended hearing handed to the saver once (a late finish too), saves that never delay a reader, failed saves, the bounded wait for saves at shutdown |
 | storage | `test_storage.py` | The setting and the URL (both Postgres forms, refused schemes, garbage), the table's columns and types, the row of each end state, round trips (UTC times, a broken row refused), failed saves, the key and the password never saved or logged, off/on/error at startup, end to end through the runner; the list of summaries (newest first, the id tie-break, limit and offset, rows left out, summary columns only, unavailable) |
 | app | `test_app.py`, `test_offline_settings.py`, `test_no_network.py` | Pages and `/healthz` with the storage state, the lifespan (client, store, runner, shutdown order, hearings saved as stopped at shutdown); settings and the network block |
@@ -784,6 +792,12 @@ labeled parts from #101.
   nothing sends `no-store`, which would turn off the back-forward cache the start form's reset
   uses. Cloudflare in front of Render does not store these files (`cf-cache-status: DYNAMIC`),
   so the header is for the browser.
+- **The site icon (#103).** `static/icons/` holds `icon.svg`, `favicon.ico` (one 32 px PNG) and
+  `apple-touch-icon.png` (180 px, its corners filled, because iOS rounds them itself).
+  `base.html` links the ICO, then the SVG, then the Apple icon; in this order Chrome fetches only
+  the SVG. Browsers also ask for `/favicon.ico` and two `/apple-touch-icon` addresses by
+  themselves, so one handler in `main.py` (`root_icon`) serves those through the same
+  `NoCacheStaticFiles` object as `/static`: the same `ETag`, 304 and `no-cache`.
 
 | Rule | Enforced by |
 |---|---|
@@ -806,6 +820,7 @@ labeled parts from #101.
 | Gold means chosen (#99): a hovered unchosen mode tile's border is `--color-line-hover`, never the brass, and no hover rule changes a chosen tile's border | `test_a_hovered_unchosen_tile_is_not_gold` and its bad-sample test in [`tests/test_snow.py`](../tests/test_snow.py) |
 | Readable over the snow (#99): the strip on the status line and the five small lines, no padding on them, the status line's heights unchanged, `--strip-color` transparent in `:root` and the panel in storm; the halo on the back link, the title and the section headings, `none` in `:root` and storm's background in storm | `test_small_text_on_a_hearings_page_sits_on_a_strip` (also the totals and the download line's shared strip) and `test_the_download_line_comes_right_after_the_totals` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) and `test_larger_text_on_a_hearings_page_has_a_halo` in [`tests/test_page_style.py`](../tests/test_page_style.py), each with its bad-sample test |
 | Every `/static` reply (CSS, scripts, avatars), 200 or 304, says `Cache-Control: no-cache` and keeps its `ETag` and `Last-Modified`; `main.py` mounts `NoCacheStaticFiles` (B125) | [`tests/test_static_files.py`](../tests/test_static_files.py) |
+| The site icon (#103): every page links it three ways, the root addresses answer 200 and then 304 with `no-cache`, the SVG's colors are exactly the home theme's `--color-brass` and `--color-bg`, the ICO is 32 px and the Apple icon 180 px | [`tests/test_site_icon.py`](../tests/test_site_icon.py) |
 | Every check reads files in subfolders (`static/js/hearing/`, `static/js/start/`, `templates/partials/`) | `test_every_check_reads_files_in_subfolders` and `test_the_js_checks_read_the_page_modules` in the same file |
 | The speaker filter's CSS: the hiding rule names each part (`.side.is-filtered-out`, `.hearing-part.is-filtered-out`), so it outweighs the part's own `display` (B128); the right column's pin is inside `@media (min-width: 761px)` only; the filter row wraps, its buttons are `--tap-min` tall, and the pressed one is filled brass with dark text (a declared pair) | `test_the_filters_hiding_rule_outweighs_each_parts_display`, `test_the_right_column_is_pinned_only_on_a_wide_screen` and `test_the_filters_look`, each with a bad-sample test, in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |
 | The lanes (#90): the first seat's tail and avatar on the left and the second's on the right, the avatar outside its bubble (and moved nowhere outside `.chat`), on a phone the smaller avatar and a two-line usage line (B150), each seat's lean outside any query, the right lane's offset only on the pinned rule inside `@media (min-width: 761px)`, no tail outside `.chat`, `--bubble-lean` at least `--tail-size`, the judges three columns; `.sides` has the class `chat` and holds the two lanes, with the count, totals and download outside | `test_the_lanes_tails_lean_and_offset`, `test_the_lane_check_catches_bad_samples`, `test_a_phone_bubble_has_a_smaller_avatar_and_room_for_its_usage`, `test_the_phone_bubble_check_catches_bad_samples`, `test_the_seat_columns_are_the_chats_two_lanes` and `test_the_count_the_totals_and_the_download_are_outside_the_chat` in [`tests/test_hearing_page.py`](../tests/test_hearing_page.py) |

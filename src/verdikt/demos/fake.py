@@ -13,7 +13,7 @@ import textwrap
 
 from verdikt.answers import ParseResult, count_verdicts, parse
 from verdikt.case import CASE, Seat
-from verdikt.llm import FakeClient, LLMClient, Message, Usage
+from verdikt.llm import DemoVoice, FakeClient, LLMClient, Message, Usage
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT, OutputFormat
 
 WIDTH = 88  # characters per printed line
@@ -64,6 +64,7 @@ async def main() -> None:
         "fake/speaker-a",
         [{"role": "user", "content": "Write your argument in the advocate format."}],
         output_format=ADVOCATE_FORMAT,
+        voice=DemoVoice(side=advocate.seat.value, place=0),
     )
     _read_back(argument, ADVOCATE_FORMAT)
     print()

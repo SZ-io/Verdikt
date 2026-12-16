@@ -82,8 +82,9 @@ src/verdikt/
     repair.py      the repair request
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm/           the ONLY package that talks to OpenRouter (streaming, retries, usage/cost)
-    types.py       messages, usage, failure kinds, the client interface
+    types.py       messages, usage, the demo voice, failure kinds, the client interface
     fake.py        the fake client (demo mode and tests)
+    fake_text.py   the fake client's sentences: each side's own, and the judges' (text only)
     openrouter.py  the real OpenRouter client
     catalog.py     OpenRouter's live list of models, and its cache (ModelCatalog)
   lineup/        choose each speaker's model per hearing (seven distinct models, or one model for all seven)
@@ -119,7 +120,7 @@ src/verdikt/
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
   Each package's __init__.py re-exports its public names: import from the package, not its files.
   templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines); partials/snow.html the falling snow's layers (included twice by base.html, outside <main>: the back layers, and with front set the front wind), partials/snow_toggle.html the snow button (before <main>); base.html's scripts block loads js/site/main.js by default, and index.html and hearing.html override it with their own module (one script per page)
-  static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors; also the snow tokens, the tiles' file names among them), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg), snow/ (the seven snow tiles, SVG, one flake color)
+  static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors; also the snow tokens, the tiles' file names among them), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg), snow/ (the seven snow tiles, SVG, one flake color), icons/ (the site icon: icon.svg, favicon.ico, apple-touch-icon.png; main.py also serves it at the root addresses)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js       the starting state, from the page data            (pure)
       handlers.js    the event-type -> handler table                   (pure)

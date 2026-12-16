@@ -34,6 +34,18 @@ class Usage:
     client_attempts: int = 1
 
 
+@dataclass(frozen=True)
+class DemoVoice:
+    """Which advocate is speaking, so a simulated argument can argue its own side.
+
+    Only the fake client uses it; the real client never sends it. The side is plain text, so this
+    package needs nothing from the case.
+    """
+
+    side: str  # "defense" or "prosecution", as the case names its seats
+    place: int  # the advocate's place among that side's advocates, counted from 0
+
+
 class FailureKind(StrEnum):
     """What kind of failure ended a model call. The hearing reads this, never the message."""
 
@@ -88,6 +100,7 @@ class LLMClient(Protocol):
         max_tokens: int,
         max_reasoning_tokens: int,
         output_format: "OutputFormat | None" = None,
+        voice: DemoVoice | None = None,
     ) -> AsyncIterator[str | Usage]:
         """Yield the reply as text pieces, then exactly one Usage record.
 
@@ -95,7 +108,9 @@ class LLMClient(Protocol):
         "thinking" inside it, so the prompts package sets it to the room for the answer plus the
         thinking cap. max_reasoning_tokens caps that thinking, which is also billed. output_format
         is the answer format the prompt asks for (outputs.py). The real client cannot enforce it
-        and ignores it; the fake client answers in it.
+        and ignores it; the fake client answers in it. voice says which advocate is speaking
+        (none for a judge): the fake client picks its sentences by it, and the real client
+        ignores it and never sends it.
         """
         ...
 

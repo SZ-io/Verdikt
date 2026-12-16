@@ -2,15 +2,19 @@ import asyncio
 import hashlib
 import json
 import re
+from collections import Counter
 from dataclasses import replace
 
 import pytest
 from pydantic import SecretStr
 
+from verdikt.answers import parse
+from verdikt.case import CASE, Seat
 from verdikt.config import Settings
 from verdikt.llm import (
     SIMULATED_MARKER,
     Answer,
+    DemoVoice,
     Fail,
     FailureKind,
     FakeClient,
@@ -20,7 +24,7 @@ from verdikt.llm import (
     Usage,
     get_client,
 )
-from verdikt.llm.fake import _FAKE_JUDGE_SENTENCES, _FAKE_SPEECH_SENTENCES
+from verdikt.llm.fake_text import ADVOCATE_PASSAGES, JUDGE_SENTENCES, SPEECH_SENTENCES
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
 MESSAGES = [{"role": "user", "content": "Write your argument."}]
@@ -119,13 +123,13 @@ async def test_sentences_are_joined_with_single_spaces():
 
 def test_speech_sentences_do_not_refer_to_an_earlier_speaker():
     # An argument is written alone: there is no earlier speaker to refer to.
-    for sentence in _FAKE_SPEECH_SENTENCES:
+    for sentence in SPEECH_SENTENCES:
         assert "other side" not in sentence.lower()
         assert "that point" not in sentence.lower()
 
 
 def test_judge_sentences_take_no_side():
-    for sentence in _FAKE_JUDGE_SENTENCES:
+    for sentence in JUDGE_SENTENCES:
         assert "side" not in sentence.lower()
 
 
@@ -133,8 +137,8 @@ def test_every_pool_sentence_fits_every_section_it_can_be_used_in():
     # A sentence longer than a section's word guide (less one word for the simulated marker)
     # could never be chosen there, and a section with no fitting sentence says only "Simulated.".
     for fmt, pool in (
-        (ADVOCATE_FORMAT, _FAKE_SPEECH_SENTENCES),
-        (JUDGE_FORMAT, _FAKE_JUDGE_SENTENCES),
+        (ADVOCATE_FORMAT, SPEECH_SENTENCES),
+        (JUDGE_FORMAT, JUDGE_SENTENCES),
     ):
         smallest = min(s.max_words for s in fmt.sections if not s.choices)
         for sentence in pool:
@@ -212,23 +216,25 @@ def test_empty_key_means_demo_mode():
     assert settings.demo_mode
 
 
-# Recorded from the fake client before scripts were added (model-failures, task 1.1). An unscripted
-# fake client must keep giving exactly these replies: same text, same pieces, same usage.
-UNSCRIPTED_FINGERPRINT = "6532b85371fe45bd1545323e69e79fe4bf6f4e827a34e3bf6351a2662bf8f6ea"
+# Recorded on the code of PR #102, before the demo voice (side-aware-demo-and-favicon, design D4):
+# plain speech and arguments without a voice. These must keep giving exactly these replies: same
+# text, same pieces, same usage.
+VOICELESS_FINGERPRINT = "3f460ace5ad45e45bab3d0c1ab9cb589a75e02227e19417187641c41e21de302"
 
 
-async def unscripted_fingerprint(client) -> str:
+async def fingerprint(client, kinds) -> str:
+    """One hash of the replies to three models for each (answer format, demo voice) in kinds."""
     messages = [
         {"role": "system", "content": "You are a test."},
         {"role": "user", "content": "Write your argument."},
     ]
     out = []
     for model in ("fake/a", "fake/b", "vendor/c"):
-        for fmt in (None, ADVOCATE_FORMAT, JUDGE_FORMAT):
+        for kwargs in kinds:
             items = [
                 item
                 async for item in client.stream(
-                    model, messages, max_tokens=300, max_reasoning_tokens=0, output_format=fmt
+                    model, messages, max_tokens=300, max_reasoning_tokens=0, **kwargs
                 )
             ]
             *pieces, usage = items
@@ -246,8 +252,163 @@ async def unscripted_fingerprint(client) -> str:
     return hashlib.sha256(json.dumps(out).encode()).hexdigest()
 
 
-async def test_unscripted_fake_client_is_unchanged():
-    assert await unscripted_fingerprint(FakeClient()) == UNSCRIPTED_FINGERPRINT
+async def voiceless_fingerprint(client) -> str:
+    return await fingerprint(client, [{}, {"output_format": ADVOCATE_FORMAT}])
+
+
+async def test_speech_and_voiceless_arguments_are_unchanged():
+    assert await voiceless_fingerprint(FakeClient()) == VOICELESS_FINGERPRINT
+
+
+# Recorded with the sentences of side-aware-demo-and-favicon: rulings, and an argument in each of
+# the four demo voices.
+VOICED_FINGERPRINT = "23f60dadc3eda5217e5b8e40b50f76464c2e8467165cc6b3a423f302fc12e2a2"
+
+
+async def voiced_fingerprint(client) -> str:
+    arguments = [{"output_format": ADVOCATE_FORMAT, "voice": voice} for voice in VOICES]
+    return await fingerprint(client, [{"output_format": JUDGE_FORMAT}, *arguments])
+
+
+async def test_rulings_and_voiced_arguments_are_unchanged():
+    assert await voiced_fingerprint(FakeClient()) == VOICED_FINGERPRINT
+    paced = FakeClient(pace_s=0.1, sleep=RecordingSleep())
+    assert await voiced_fingerprint(paced) == VOICED_FINGERPRINT
+
+
+# --- The demo voice: each side argues its own case (#103) -------------------------------------
+
+VOICES = [DemoVoice(side=seat.value, place=place) for seat in Seat for place in (0, 1)]
+MANY = 200  # different model names, so different draws
+
+
+def sentences(text):
+    """The sentences of a simulated text, which never holds an abbreviation."""
+    return re.split(r"(?<=[.!?]) ", text)
+
+
+def half(voice, section):
+    """The passages one voice may use in a section, worked out apart from the code."""
+    passages = ADVOCATE_PASSAGES[voice.side][section.key]
+    return [p for number, p in enumerate(passages) if number % 2 == voice.place]
+
+
+def free_texts(answer, fmt):
+    """{section: [its texts]} of a read-back answer, without the marker and the verdict."""
+    texts = {}
+    for section in fmt.sections:
+        if not section.choices:
+            value = getattr(answer, section.key)
+            values = value if section.is_list else [value]
+            texts[section] = [text.removeprefix(f"{SIMULATED_MARKER} ") for text in values]
+    return texts
+
+
+def test_every_side_and_section_has_passages():
+    assert set(ADVOCATE_PASSAGES) == {seat.value for seat in Seat}
+    for passages in ADVOCATE_PASSAGES.values():
+        assert list(passages) == [section.key for section in ADVOCATE_FORMAT.sections]
+
+
+@pytest.mark.parametrize("voice", VOICES, ids=str)
+def test_each_half_has_enough_passages_for_every_section(voice):
+    for section in ADVOCATE_FORMAT.sections:
+        assert len(half(voice, section)) >= section.max_count, section.key
+
+
+def test_no_advocate_sentence_is_written_twice():
+    # So the two halves of a side share none, and neither do the two sides.
+    every = [
+        sentence
+        for passages in ADVOCATE_PASSAGES.values()
+        for section in passages.values()
+        for passage in section
+        for sentence in sentences(passage)
+    ]
+    assert len(every) == 68  # 34 a side
+    assert [s for s, times in Counter(every).items() if times > 1] == []
+
+
+def test_every_passage_fits_its_section():
+    for passages in ADVOCATE_PASSAGES.values():
+        for section in ADVOCATE_FORMAT.sections:
+            for passage in passages[section.key]:
+                assert len(passage.split()) <= section.max_words - 1, passage  # room for the marker
+                assert len(sentences(passage)) == (section.max_sentences or 2), passage
+
+
+def test_the_position_says_each_sides_verdict():
+    for passage in ADVOCATE_PASSAGES["defense"]["position"]:
+        assert passage.startswith("The killing was justified, because ")
+    for passage in ADVOCATE_PASSAGES["prosecution"]["position"]:
+        assert passage.startswith("The killing was not justified, because ")
+
+
+def test_the_sentences_name_nobody_from_the_case():
+    people = [*(rep.name for rep in CASE.representatives), *(j.thinker for j in CASE.judges)]
+    names = {word for name in people for word in re.findall(r"\w+", name)}
+    passages = [
+        passage
+        for sections in ADVOCATE_PASSAGES.values()
+        for section in sections.values()
+        for passage in section
+    ]
+    for text in (*passages, *JUDGE_SENTENCES, *SPEECH_SENTENCES):
+        assert not names & set(re.findall(r"\w+", text)), text
+
+
+@pytest.mark.parametrize("voice", VOICES, ids=str)
+async def test_an_argument_uses_only_its_own_passages_and_never_repeats(voice):
+    for i in range(MANY):
+        text, _ = await collect(
+            FakeClient(), f"fake/m-{i}", MESSAGES, output_format=ADVOCATE_FORMAT, voice=voice
+        )
+        result = parse(ADVOCATE_FORMAT, text)
+        assert result.ok and not result.warnings, result
+        assert text.startswith(f"Position: {SIMULATED_MARKER} ")
+        assert text.count(SIMULATED_MARKER) == 1
+
+        used = []
+        for section, texts in free_texts(result.answer, ADVOCATE_FORMAT).items():
+            assert set(texts) <= set(half(voice, section)), section.key
+            used += [s for passage in texts for s in sentences(passage)]
+        assert len(used) == len(set(used)) == 13
+
+
+async def test_the_side_comes_from_the_voice_never_from_the_messages():
+    # The messages argue for the other side; the Position still follows the voice.
+    messages = [{"role": "user", "content": "You argue for the prosecution: NOT JUSTIFIED."}]
+    defense = DemoVoice(side="defense", place=0)
+
+    text, _ = await collect(
+        FakeClient(), "fake/a", messages, output_format=ADVOCATE_FORMAT, voice=defense
+    )
+
+    assert "The killing was justified, because " in text
+
+
+def test_the_judges_pool_covers_the_longest_ruling():
+    free = [section for section in JUDGE_FORMAT.sections if not section.choices]
+
+    assert len(set(JUDGE_SENTENCES)) == len(JUDGE_SENTENCES)
+    assert len(JUDGE_SENTENCES) >= 2 * sum(section.max_count for section in free)
+
+
+async def test_a_ruling_never_repeats_a_sentence():
+    verdicts = set()
+    for i in range(MANY):
+        text, _ = await collect(FakeClient(), f"fake/m-{i}", MESSAGES, output_format=JUDGE_FORMAT)
+        result = parse(JUDGE_FORMAT, text)
+        assert result.ok and not result.warnings, result
+        assert text.count(SIMULATED_MARKER) == 1
+        verdicts.add(result.answer.verdict)
+
+        texts = free_texts(result.answer, JUDGE_FORMAT).values()
+        used = [s for passages in texts for passage in passages for s in sentences(passage)]
+        assert set(used) <= set(JUDGE_SENTENCES)
+        assert len(used) == len(set(used))
+
+    assert verdicts == {"JUSTIFIED", "NOT JUSTIFIED"}
 
 
 # --- Scripted fake client (B48) -------------------------------------------------------------
@@ -387,7 +548,7 @@ async def test_an_unscripted_client_records_nothing():
 
 
 async def test_a_scripted_client_without_steps_is_unchanged():
-    assert await unscripted_fingerprint(FakeClient(script={})) == UNSCRIPTED_FINGERPRINT
+    assert await voiceless_fingerprint(FakeClient(script={})) == VOICELESS_FINGERPRINT
 
 
 # --- The pace (demo-pace) ---------------------------------------------------------------------
@@ -471,4 +632,4 @@ async def test_same_reply_at_any_pace():
 async def test_a_paced_unscripted_client_keeps_its_fingerprint():
     client = FakeClient(pace_s=0.1, sleep=RecordingSleep())
 
-    assert await unscripted_fingerprint(client) == UNSCRIPTED_FINGERPRINT
+    assert await voiceless_fingerprint(client) == VOICELESS_FINGERPRINT

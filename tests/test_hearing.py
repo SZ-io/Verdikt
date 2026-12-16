@@ -41,7 +41,17 @@ from verdikt.hearing import (
     run_hearing,
 )
 from verdikt.lineup import Pool, draw_lineup, draw_single_lineup
-from verdikt.llm import Answer, Fail, FailureKind, FakeClient, Hold, Reply, Usage
+from verdikt.llm import (
+    SIMULATED_MARKER,
+    Answer,
+    DemoVoice,
+    Fail,
+    FailureKind,
+    FakeClient,
+    Hold,
+    Reply,
+    Usage,
+)
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 from verdikt.prompts import PROMPT_VERSION, advocate_messages, repair_messages
 
@@ -242,6 +252,77 @@ class ClosingWatcher:
 
     async def aclose(self):
         await self.inner.aclose()
+
+
+# --- The demo voice (#103) ------------------------------------------------------------------
+
+
+class VoiceRecorder:
+    """Wraps a client and records the model, the format and the demo voice of every call."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = []
+
+    async def stream(self, model, messages, *, output_format=None, voice=None, **kwargs):
+        self.calls.append((model, output_format, voice))
+        kwargs |= {"output_format": output_format, "voice": voice}
+        async for item in self.inner.stream(model, messages, **kwargs):
+            yield item
+
+    async def aclose(self):
+        await self.inner.aclose()
+
+
+def voice_of(key):
+    """The voice one advocate should have: its side, and its place on that side in the case."""
+    rep = next(r for r in CASE.representatives if r.key == key)
+    same_side = [r.key for r in CASE.representatives if r.seat is rep.seat]
+    return DemoVoice(side=rep.seat.value, place=same_side.index(key))
+
+
+async def test_each_advocate_has_its_own_voice_and_the_judges_have_none():
+    lineup = multi_lineup()
+    client = VoiceRecorder(FakeClient())
+
+    await hear(client, lineup)
+
+    advocates = {model: voice for model, fmt, voice in client.calls if fmt is ADVOCATE_FORMAT}
+    assert advocates == {lineup.model_for(key): voice_of(key) for key in ADVOCATES}
+    assert set(advocates.values()) == {
+        DemoVoice(side=side, place=place) for side in ("defense", "prosecution") for place in (0, 1)
+    }
+    assert [voice for _, fmt, voice in client.calls if fmt is JUDGE_FORMAT] == [None] * len(JUDGES)
+
+
+async def test_a_repair_and_a_spare_keep_the_voice():
+    for key in ADVOCATES:
+        lineup = multi_lineup()
+        model, spare = lineup.model_for(key), next_spare(lineup, key)
+        steps = [Reply(BROKEN_ARGUMENT), Fail(FailureKind.PROVIDER)]
+        client = VoiceRecorder(FakeClient({model: steps}))
+
+        result, _ = await hear(client, lineup)
+
+        assert result.status is HearingStatus.FINISHED
+        calls = [(called, voice) for called, _, voice in client.calls if called in (model, spare)]
+        assert calls == [(model, voice_of(key))] * 2 + [(spare, voice_of(key))]
+
+
+@pytest.mark.parametrize("draw", [multi_lineup, single_lineup])
+async def test_no_advocate_sentence_shows_twice_in_a_demo_hearing(draw):
+    for seed in range(50):
+        result, _ = await hear(FakeClient(), draw(seed))
+
+        said = []
+        for key in ADVOCATES:
+            answer = result.speaker(key).result.answer
+            for text in [answer.position, *answer.argument, answer.strongest_point_against]:
+                said += re.split(r"(?<=[.!?]) ", text.removeprefix(f"{SIMULATED_MARKER} "))
+            for text in [answer.doubt, answer.closing]:
+                said += re.split(r"(?<=[.!?]) ", text)
+        assert len(said) == 13 * len(ADVOCATES)
+        assert len(set(said)) == len(said), seed
 
 
 # --- One attempt ---------------------------------------------------------------------------

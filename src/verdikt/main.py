@@ -33,6 +33,9 @@ with /hearings/{id} (another path).
 GET /hearings/{id}/export.json gives an ended hearing, in memory or saved, as a JSON download
 (verdikt.reopen.HearingExport): 409 while it runs, and 404, 500 or 503 as the stream gives them.
 
+GET /favicon.ico and the two /apple-touch-icon addresses give the site icon (#103): browsers ask
+for them by themselves. The pages link the files under /static/icons.
+
 GET /healthz answers 200 with the storage state: "on" (ended hearings are saved), "off" (no
 DATABASE_URL) or "error" (the database could not be opened at startup; nothing is saved).
 
@@ -141,8 +144,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Verdikt", lifespan=lifespan)
 # Every static reply says Cache-Control: no-cache, so a deploy shows at once (B125).
-app.mount("/static", NoCacheStaticFiles(directory=PACKAGE_DIR / "static"), name="static")
+static_files = NoCacheStaticFiles(directory=PACKAGE_DIR / "static")
+app.mount("/static", static_files, name="static")
 templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
+
+# Browsers ask for these addresses by themselves, whatever the page links (#103).
+ROOT_ICONS = {
+    "/favicon.ico": "icons/favicon.ico",
+    "/apple-touch-icon.png": "icons/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png": "icons/apple-touch-icon.png",
+}
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+async def root_icon(request: Request) -> Response:
+    """The site icon at the root addresses, served by the same object as /static, so it gets the
+    same ETag, 304 and Cache-Control: no-cache."""
+    return await static_files.get_response(ROOT_ICONS[request.url.path], request.scope)
 
 
 @app.get("/", response_class=HTMLResponse)

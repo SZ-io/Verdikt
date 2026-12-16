@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from verdikt.llm.types import FailureKind, LLMError, Message, Usage, _kind_for
+from verdikt.llm.types import DemoVoice, FailureKind, LLMError, Message, Usage, _kind_for
 
 if TYPE_CHECKING:  # for type hints only: at runtime this module imports neither outputs nor case
     from verdikt.outputs import OutputFormat
@@ -175,6 +175,7 @@ class OpenRouterClient:
         max_tokens: int,
         max_reasoning_tokens: int,
         output_format: "OutputFormat | None" = None,
+        voice: DemoVoice | None = None,
     ) -> AsyncIterator[str | Usage]:
         body = _request_body(model, messages, max_tokens, max_reasoning_tokens)
         loop = asyncio.get_running_loop()

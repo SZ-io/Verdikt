@@ -13,6 +13,7 @@ Each piece has its own section below.
 | [#98](https://github.com/SZ-io/Verdikt/pull/98) (look refresh) | [#97](https://github.com/SZ-io/Verdikt/issues/97) | `look-refresh-97` | Merge: see PR #98 | See PR #98 |
 | [#100](https://github.com/SZ-io/Verdikt/pull/100) (snow and button motion) | [#99](https://github.com/SZ-io/Verdikt/issues/99) | `snow-99` | Merge: see PR #100 | See PR #100 |
 | [#102](https://github.com/SZ-io/Verdikt/pull/102) (advocate arguments in labeled parts) | [#101](https://github.com/SZ-io/Verdikt/issues/101) | `labeled-arguments-101` | Merge: see PR #102 | See PR #102 |
+| [#104](https://github.com/SZ-io/Verdikt/pull/104) (demo sentences and the site icon) | [#103](https://github.com/SZ-io/Verdikt/issues/103) | `side-aware-demo-favicon-103` | Merge: see PR #104 | See PR #104 |
 
 ## Hearing page: group-chat layout (#90, PR #92)
 
@@ -825,6 +826,80 @@ judge).
   jumps; the snow fills the window while scrolling; "Show all" and "Show less" work; a hearing
   reopened from `/hearings` shows the same labels; the 375 px window looks right. All of it
   looked good. Phone size was checked only in a simulated 375 px window, not on a real phone.
+
+## Side-aware demo sentences and the site icon (#103, PR #104)
+
+**What it delivers:** in demo mode each side argues its own case, no advocate sentence shows twice
+in one hearing, and no ruling repeats itself. The site has an icon, brass scales on the dark home
+background, linked from every page and served at the root addresses browsers ask for.
+
+Merge: see PR #104.
+
+### Planning
+- The OpenSpec change `side-aware-demo-and-favicon` (proposal, design D1-D5, spec deltas for
+  `llm`, `outputs` and `page`, tasks), issue #103 under umbrella #91. The owner approved the plan
+  with every sentence and the icon's drawing in it, before the build.
+- Built in two parts: the sentences and the demo voice, then the icon. The build stopped for the
+  owner's look at the icon at 16 px. The owner approved it as shown, with the Apple icon's corners
+  filled (not in the plan: iOS rounds them itself and paints see-through pixels black).
+
+### How the icons were made
+- `icon.svg` is the drawing in design.md, word for word.
+- Headless Chrome drew it on a canvas at 32 and 180 px and printed each as a PNG (`toDataURL`). The
+  180 px one is `apple-touch-icon.png`, drawn over a full square of the same background.
+- `favicon.ico` is the 32 px PNG behind a 22-byte ICO header, written with Python's `struct`. No new
+  dependency; the script stayed outside the repo.
+
+### Checks at merge
+- 1515 tests pass offline (1483 on main); `ruff check` and `ruff format --check` clean; 158 Node
+  tests pass (158 on main). The seven event fixtures were made by `tests/make_event_fixtures.py`
+  only; `page-data.json` and `start-data.json` did not change. No prompt text changed, so
+  `PROMPT_VERSION` stays. CI: see PR #104.
+- Plain speech and arguments without a voice have not moved: their fingerprint was recorded before
+  the code changed.
+- New tests: each side's and section's sentences (enough for both advocates, none written twice,
+  within the limits, naming nobody from the case); 200 model names per voice and for the rulings,
+  all read back clean with no repeats; the side taken from the voice even when the messages say
+  the other side; the real client's request equal with and without a voice; four different voices
+  in a hearing and none for the judges; a repair and a spare keeping the voice; no advocate
+  sentence twice in 100 hearings (50 seeds, both modes); the icon links, the root addresses (200,
+  then 304), the drawing's colors and the files' sizes.
+- **Browser check** (headless Chrome, a demo server on port 8002 with a scratch SQLite file, snow
+  on, 16 Dec 2026):
+  - The home page, Characters, past hearings, a not-found page, a hearing's page, the JSON export
+    and `/healthz` were opened and the server log read: no icon request got 404. Chrome fetched
+    only `icon.svg` for the pages, and `/favicon.ico` for the bare JSON of `/healthz`.
+  - On the finished hearing's page: 52 advocate sentences, all different, and 15 different
+    sentences in each ruling.
+- Screenshots: the README's picture (`docs/verification/screenshots/hearing-finished-desktop.png`)
+  was taken again: a finished demo hearing with a split count, 1280 px wide and 3167 px tall, the
+  window as tall as the page, snow on. In `~/verdikt-scratch/sides-favicon/`:
+  `hearing-finished-1280.png`, `hearing-finished-375.png`, and with every argument opened
+  `hearing-all-text-1280.png` and `hearing-all-text-375.png` (375 px is a simulated window).
+  The icon preview: `final/icon-preview-16px.png`.
+
+### What changed
+- `llm/fake_text.py` (new: all the fake client's sentences), `llm/fake.py`, `llm/types.py`
+  (`DemoVoice`), `llm/openrouter.py`, `hearing/engine.py`, `demos/fake.py`.
+- `static/icons/` (new, three files), `templates/base.html` (three links), `main.py` (the root
+  addresses).
+- Docs: how-it-works.md, architecture.md, the roadmap, the CLAUDE.md layout, the README's status
+  line and picture, this section.
+
+### Review
+- **Independent review** (a separate fresh session, 16 Dec 2026, head 7874f6b): READY TO MERGE, no
+  findings, no re-check needed. Not filed: a typo in the README's UI polish line (a colon instead
+  of a semicolon after "the look refresh, #97"), fixed in this final round.
+- **Owner's Safari check** (16 Dec 2026, about 09:49 UTC+2, a local demo run of this branch, in a
+  Private window). Owner's report: the scales show in the tab; no 404 for `favicon.ico` or
+  `apple-touch-icon` in the server log; each side argues only its own case; no line is shared
+  between advocates on one side; no ruling repeats a sentence. The owner's screenshots (not in the
+  repo) show the four advocate cards fully opened in single-model mode, each with its own side's
+  lines and no shared line. The tab icon and the server log are the owner's report only.
+
+## PR #102 live check
+
+PR #102 live check done 15 Dec ~22:39 UTC+2, owner's report, no screenshots: it looks good on the website. The labels, Show all / Show less and the judges' cards were not reported one by one.
 
 ## PR #100 live check
 
