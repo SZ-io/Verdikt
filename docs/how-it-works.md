@@ -1271,9 +1271,10 @@ hearings, so a visitor can find one without knowing its link (#85: see "Finding 
 Saving is turned on by one setting, `DATABASE_URL`: the address of the database, which can hold
 a password. It is treated like the AI key: never shown, never written to the log. Without it,
 nothing is saved and the site works exactly as before. On a computer, the database can be a
-single file (`sqlite:///verdikt.db`); on the live site it will be a Postgres database, because
-the free server's own disk is wiped every time a new version goes live. Connecting the live
-site's database is planned for after step 9.
+single file (`sqlite:///verdikt.db`). The live site uses a Postgres database hosted by another
+service, Neon, because the free server's own disk is wiped every time a new version goes live.
+It has been connected since 16 December 2026. The database sleeps when nobody uses it and wakes
+by itself when a page needs it.
 
 The health check (`/healthz`) says which of three states the app started in:
 
@@ -1341,7 +1342,6 @@ not finished yet.
 
 ### Not built yet
 
-- Connecting the live site to its Postgres database (after step 9).
 - Trying a failed save again: a hearing whose save failed is kept in memory only.
 
 ## Finding a past hearing (the past hearings page)

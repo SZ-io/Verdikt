@@ -142,8 +142,9 @@ Live events reach the browser as Server-Sent Events, through a small streaming r
 own in `main.py` (step 10). Ended hearings are saved to a database when `DATABASE_URL` is set
 (step 9, [Saving hearings](docs/how-it-works.md#saving-hearings-storage)), and a saved hearing
 reopens from its own link after a restart. An ended hearing can be downloaded as JSON from its
-page (`/hearings/<id>/export.json`), with or without a database. The live site does not set
-`DATABASE_URL` yet.
+page (`/hearings/<id>/export.json`), with or without a database. The live site saves its hearings
+to a hosted Postgres database (Neon, free plan), so they are listed at `/hearings` and outlive a
+restart.
 
 ## Run it locally
 
@@ -187,8 +188,8 @@ docker build -t verdikt .
 docker run -p 8000:8000 verdikt
 ```
 
-Then open http://localhost:8000. No key or setup is needed. The local site is the same as the
-live site: choose a mode under the charge sheet and press "Start the hearing" to watch a demo
+Then open http://localhost:8000. No key or setup is needed. The local site works like the live
+site, except that it saves no hearings until you set a database (below): choose a mode under the charge sheet and press "Start the hearing" to watch a demo
 hearing on its own page (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)). The image paces demo answers
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
