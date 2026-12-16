@@ -25,7 +25,7 @@ the operator places the call, waits for the answer, writes down how long the cal
 it cost, and passes the answer back.
 
 The code lives in the [`src/verdikt/llm/`](../src/verdikt/llm/) folder: the shared terms of a
-call (`types.py`), the fake client (`fake.py`), the real OpenRouter client (`openrouter.py`) and
+call (`types.py`), the fake client (`fake.py`, its sentences in `fake_text.py`), the real OpenRouter client (`openrouter.py`) and
 the list of models OpenRouter offers (`catalog.py`).
 
 ### Why only one part of the code talks to the AI
@@ -126,6 +126,20 @@ client, but it never goes on the internet. It writes a simulated answer on the s
   prompt may ever show a model name, so a test feeds fake arguments into the judges' prompts and
   checks that no model name appears.
 
+**Each side argues its own case.** The fake client keeps a separate set of sentences for each side,
+written for each part of the argument: 34 for the Defense and 34 for the Prosecution. So in a demo
+hearing the Defense always says the killing was justified, and the Prosecution always says it was
+not. They are general sentences: they name nobody and quote no facts from the case.
+
+- With each advocate's call, the hearing passes a small note called the **demo voice**: which side
+  is speaking, and whether this is that side's first or second advocate. The fake client never
+  guesses the side from the instructions. The real client ignores the note and never sends it.
+- Each side's sentences are split between its two advocates, so no advocate sentence shows twice
+  in one hearing. The price: there are few sentences to choose from, so some lines of each side's
+  second advocate are the same in every demo hearing.
+- The judges share 14 neutral sentences that fit either verdict. One ruling never repeats a
+  sentence, but two judges may use the same one.
+
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
 need no internet) and demo mode.
 
@@ -144,7 +158,7 @@ step:
 
 When a model's steps run out, it gives the normal answer again. A scripted fake client also
 keeps a list of every call it got (which model, and exactly what it was sent), so a test can
-check what each speaker saw. Without a script, the fake client behaves exactly as before, and
+check what each speaker saw. Without a script, the fake client always gives its normal answer, and
 keeps no such list, because in demo mode it serves every visitor and the list would only grow.
 
 **A pause between pieces, for watching.** On its own, the fake client writes a whole answer in
@@ -962,6 +976,13 @@ and question. The hearing page reuses them and adds its own. The words on the pa
 such as "Charge sheet" or "Start the hearing", are kept together in one place,
 [`src/verdikt/labels.py`](../src/verdikt/labels.py).
 
+The frame also names the site's **icon**, the small picture in the browser tab: brass scales on the
+home page's dark background. It comes in three files: a drawing that stays sharp at any size
+(SVG), a small picture for older browsers (ICO) and a bigger one for Apple devices (PNG). Browsers
+also ask for an icon at fixed addresses such as `/favicon.ico` without being told to, so the site
+answers there too. A drawing can't read the color file, so a test checks that its two colors are
+the home page's own.
+
 The stylesheets and scripts are separate files, and browsers keep copies of such files to load
 pages faster. After one update, a returning visitor's browser showed the new page with its old,
 kept copy of the stylesheet, so the start form looked broken (a private window, which keeps
@@ -1610,6 +1631,8 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
   sends its replies in it.
 - **Fake client**: a stand-in for the real models that writes simulated answers offline, for
   free.
+- **Demo voice**: a small note that tells the fake client which advocate is speaking, so each side
+  argues its own case. The real client never sends it.
 - **Demo mode**: how the site runs when it has no API key: it uses the fake client, so nothing
   is spent.
 - **Lineup**: which model speaks for which character or judge in one hearing.
