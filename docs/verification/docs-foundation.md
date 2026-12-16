@@ -15,6 +15,7 @@ apart from that one test file.
 | [#49](https://github.com/SZ-io/Verdikt/pull/49) | [#38](https://github.com/SZ-io/Verdikt/issues/38) | Docs foundation | None (docs only) |
 | [#50](https://github.com/SZ-io/Verdikt/pull/50) | [#44](https://github.com/SZ-io/Verdikt/issues/44) | Docs foundation | None (docs only) |
 | [#65](https://github.com/SZ-io/Verdikt/pull/65) | [#39](https://github.com/SZ-io/Verdikt/issues/39) | Docs foundation | None (docs, plus a test-only file; no behavior change) |
+| [#106](https://github.com/SZ-io/Verdikt/pull/106) | [#105](https://github.com/SZ-io/Verdikt/issues/105) | None | None (docs only) |
 
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
@@ -24,6 +25,7 @@ apart from that one test file.
 | #49 | `docs/adrs` | `29d9839` | 2026-12-02 |
 | #50 | `docs/verification` | Merge: see PR #50 | See PR #50 |
 | #65 | `docs/architecture` | Merge: see PR #65 | See PR #65 |
+| #106 | `claude-md-short-105` | Merge: see PR #106 | See PR #106 |
 
 ## Checks at merge
 - Tests (PR descriptions): #45 458 tests; #48 468 passed; #49 468 passed; #50 468 passed.
@@ -60,3 +62,26 @@ apart from that one test file.
 - B87 (`SINGLE_MODELS` with one entry accepted at startup): Fix at step 10 (#28).
 - B91 (the ticked B83-B85 still listed under "Open" in `docs/bug-report.md`): Fix at the next
   PR that touches that file.
+
+## CLAUDE.md under 200 lines (#105, PR #106)
+
+**What it delivered:** CLAUDE.md went from 210 to 177 lines (`wc -l`), because the lecturer wants
+it under 200. Docs only: no UI change, no Safari check needed.
+
+- **Compared before replacing:** a word-by-word diff of the old and the new file. Every file and
+  folder name, setting name, rule, number and command is still there. The only differences, all
+  intended:
+  - lines joined, reflowed or moved next to related ones;
+  - the how-it-works, roadmap and bug-report rules moved from "Workflow" into "Definition of done
+    for each PR", said once;
+  - the repeated `PROMPT_VERSION` line in "Spec workflow" and the repeated debate line in
+    "Approach and scope" removed (each rule is still stated once elsewhere);
+  - batch mode now says "A batch mode (step 12) was planned, then skipped.";
+  - "behaviour" is now "behavior".
+- **Who reads CLAUDE.md:** no test or workflow reads it. The docs that link to it, name its
+  sections or quote it are still right, so none changed.
+- **Checks:** 1515 pytest and 158 Node tests pass, the same as on main; `ruff check` and
+  `ruff format --check` clean. CI at merge: see PR #106.
+- **Review:** see PR #106.
+- **Carried forward to the step 11 PR:** the README, `docs/roadmap.md` and `docs/intent.md` still
+  list batch mode as planned or optional. They were out of date before this PR.
