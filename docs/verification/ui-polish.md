@@ -886,10 +886,16 @@ Merge: see PR #104.
 - Docs: how-it-works.md, architecture.md, the roadmap, the CLAUDE.md layout, the README's status
   line and picture, this section.
 
-### Still to do
-- The owner's Safari check (a private window, since Safari keeps old icons): the tab icon, no icon
-  404 in the server log, and each side's text.
-- The independent review, then the archive as the last commit.
+### Review
+- **Independent review** (a separate fresh session, 16 Dec 2026, head 7874f6b): READY TO MERGE, no
+  findings, no re-check needed. Not filed: a typo in the README's UI polish line (a colon instead
+  of a semicolon after "the look refresh, #97"), fixed in this final round.
+- **Owner's Safari check** (16 Dec 2026, about 09:49 UTC+2, a local demo run of this branch, in a
+  Private window). Owner's report: the scales show in the tab; no 404 for `favicon.ico` or
+  `apple-touch-icon` in the server log; each side argues only its own case; no line is shared
+  between advocates on one side; no ruling repeats a sentence. The owner's screenshots (not in the
+  repo) show the four advocate cards fully opened in single-model mode, each with its own side's
+  lines and no shared line. The tab icon and the server log are the owner's report only.
 
 ## PR #102 live check
 
