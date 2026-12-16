@@ -94,8 +94,8 @@ class Settings(BaseSettings):
         return value
 
     @property
-    def demo_mode(self) -> bool:
-        return self.openrouter_api_key is None or not self.openrouter_api_key.get_secret_value()
+    def has_key(self) -> bool:
+        return bool(self.openrouter_api_key and self.openrouter_api_key.get_secret_value())
 
 
 # Every made-up model name starts with this. No real model id on OpenRouter does.

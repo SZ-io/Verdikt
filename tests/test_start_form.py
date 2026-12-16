@@ -219,7 +219,7 @@ def test_the_page_loads_only_the_start_script():
 
 def test_the_servers_ids_fit_the_pattern():
     with TestClient(app) as client:
-        response = client.post("/hearings", json={"mode": "multi"})
+        response = client.post("/hearings", json={"kind": "offline"})
 
     assert response.status_code == 201
     assert PAGE_URL.fullmatch(response.json()["url"])

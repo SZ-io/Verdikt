@@ -38,12 +38,12 @@ from verdikt.lineup import ModelCatalog
 from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.main import (
     BAD_LAST_EVENT_ID_MESSAGE,
-    DEMO_ONLY_MESSAGE,
     KEEPALIVE_COMMENT,
     RETRY_AFTER_S,
     SETUP_FAILED_MESSAGE,
     app,
 )
+from verdikt.real import RealHearings
 from verdikt.runner import KEEP_FINISHED_HEARINGS, RunnerEvent, RunState, UnknownHearing
 from verdikt.storage import HearingStore, StorageState, engine_url, make_engine, open_store
 
@@ -218,6 +218,7 @@ async def serve():
         s = s if s is not None else settings()
         runner = make_runner(client, s, catalog, saver=store)
         app.state.runner, app.state.settings = runner, s
+        app.state.real = RealHearings(settings())  # not open, unless the test calls open_real
         app.state.store = store
         if storage is None:
             storage = StorageState.ON if store is not None else StorageState.OFF
@@ -269,15 +270,18 @@ def spy_on_readers(runner) -> list[ReaderSpy]:
     return spies
 
 
-async def start(mode: str = "multi") -> str:
-    async with Request("POST", "/hearings", json_body={"mode": mode}) as reply:
+OFFLINE = {"kind": "offline"}
+
+
+async def start(body: dict = OFFLINE) -> str:
+    async with Request("POST", "/hearings", json_body=body) as reply:
         assert reply.status == 201, await reply.body_bytes()
         return (await reply.json())["id"]
 
 
-async def finished(runner, mode: str = "multi") -> tuple[str, list]:
+async def finished(runner, body: dict = OFFLINE) -> tuple[str, list]:
     """Start a hearing through the route, wait for its end, and return its id and events."""
-    hearing_id = await start(mode)
+    hearing_id = await start(body)
     return hearing_id, await events_of(runner, hearing_id)
 
 
@@ -295,13 +299,13 @@ async def test_the_request_helper_reads_a_stream_and_always_disconnects(serve):
     assert first["event"] == "hearing_started"
 
 
-# --- A hearing is started over HTTP with a mode only ------------------------------------------
+# --- An offline hearing is started over HTTP (real ones: test_real_start.py) ---------------------
 
 
-async def test_a_multi_mode_start(serve):
+async def test_an_offline_start(serve):
     runner = serve()
 
-    async with Request("POST", "/hearings", json_body={"mode": "multi"}) as reply:
+    async with Request("POST", "/hearings", json_body=OFFLINE) as reply:
         body = await reply.json()
 
     assert reply.status == 201
@@ -311,16 +315,15 @@ async def test_a_multi_mode_start(serve):
     events = await events_of(runner, body["id"])
     assert events[0].type == "hearing_started"
     assert events[0].mode is HearingMode.MULTI
+    assert events[-1].type == "hearing_finished"
 
 
-async def test_a_single_mode_start(serve):
-    s = settings()
-    runner = serve(s=s)
+async def test_an_offline_hearing_is_multi_model_whatever_the_default_mode_is(serve):
+    runner = serve(s=settings(hearing_mode="single"))
 
-    hearing_id, events = await finished(runner, "single")
+    _, events = await finished(runner)
 
-    assert events[0].mode is HearingMode.SINGLE
-    assert set(events[0].models.values()) == {s.single_models[0]}
+    assert events[0].mode is HearingMode.MULTI
 
 
 @pytest.mark.parametrize(
@@ -328,11 +331,12 @@ async def test_a_single_mode_start(serve):
     [
         {},
         None,
-        {"mode": "both"},
-        {"mode": "single", "model": "fake/single-model-2"},
-        {"mode": "multi", "seed": 1},
+        {"mode": "multi"},
+        {"kind": "demo"},
+        {"kind": "offline", "mode": "multi"},
+        {"kind": "offline", "seed": 1},
     ],
-    ids=["empty object", "no body", "unknown mode", "a model", "a seed"],
+    ids=["empty object", "no body", "no kind", "unknown kind", "a mode", "a seed"],
 )
 async def test_a_bad_start_is_refused_and_starts_nothing(serve, body):
     runner = serve()
@@ -353,7 +357,7 @@ async def test_a_lineup_that_cannot_be_drawn(serve, caplog):
 
     runner = serve(s=settings(check_catalog=True), catalog=ModelCatalog(fetch=lists_nothing))
 
-    async with Request("POST", "/hearings", json_body={"mode": "multi"}) as reply:
+    async with Request("POST", "/hearings", json_body=OFFLINE) as reply:
         body = await reply.json()
 
     assert reply.status == 500
@@ -370,7 +374,7 @@ async def test_too_busy(serve):
     runner = serve(held_judges(release), settings(max_running_hearings=1))
     held_id = await start()
 
-    async with Request("POST", "/hearings", json_body={"mode": "multi"}) as reply:
+    async with Request("POST", "/hearings", json_body=OFFLINE) as reply:
         body = await reply.json()
 
     assert reply.status == 503
@@ -385,35 +389,12 @@ async def test_shutting_down(serve):
     runner = serve()
     await runner.aclose()
 
-    async with Request("POST", "/hearings", json_body={"mode": "multi"}) as reply:
+    async with Request("POST", "/hearings", json_body=OFFLINE) as reply:
         body = await reply.json()
 
     assert reply.status == 503
     assert reply.headers["retry-after"] == "30"
     assert "shutting down" in body["detail"]
-
-
-# --- Starting a hearing needs demo mode ----------------------------------------------------------
-
-
-def test_a_key_is_set(monkeypatch):
-    # Any request would fail the test: conftest.py blocks the network.
-    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
-
-    with TestClient(app) as started:
-        reply = started.post("/hearings", json={"mode": "multi"})
-        runner = app.state.runner
-
-        assert reply.status_code == 403
-        assert reply.json() == {"detail": DEMO_ONLY_MESSAGE}
-        assert runner.running == 0 and runner._runs == {}
-
-
-def test_demo_mode_starts():
-    with TestClient(app) as started:
-        reply = started.post("/hearings", json={"mode": "multi"})
-
-    assert reply.status_code == 201
 
 
 # --- Events are sent as Server-Sent Events, unchanged ---------------------------------------------
@@ -971,7 +952,7 @@ def test_a_real_restart_reopens_a_saved_hearing(tmp_path, monkeypatch):
     # Through the lifespan: two apps, one after the other, on the same SQLite file.
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/v.db")
     with TestClient(app) as first:
-        hearing_id = first.post("/hearings", json={"mode": "multi"}).json()["id"]
+        hearing_id = first.post("/hearings", json=OFFLINE).json()["id"]
         before = first.get(f"/hearings/{hearing_id}/events")  # read to the end
         page_before = first.get(f"/hearings/{hearing_id}")
     # Leaving stopped the app: the runner waited for the save.

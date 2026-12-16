@@ -5,10 +5,10 @@ by piece, followed by one Usage record (tokens, cost, time taken). Two clients f
 
 - OpenRouterClient sends the request to OpenRouter over the internet. It costs money.
 - FakeClient makes up a simulated reply on the spot. It is offline, free and always gives the
-  same answer to the same question. It is used in demo mode (no API key) and in every test.
+  same answer to the same question. It is used for offline hearings and in every test.
   Given a script, it can also reply, fail or wait on cue for each model, so every failure the
   hearing must handle can be tested offline. Given a pace (DEMO_PACE_S), it pauses between the
-  pieces of text, so a demo hearing can be watched as it streams.
+  pieces of text, so an offline hearing can be watched as it streams.
 
 Model names always come in as arguments. This package never picks a model.
 
@@ -24,7 +24,7 @@ The package is split by job:
 Import from the package (`from verdikt.llm import FakeClient`); the files are details.
 """
 
-from verdikt.config import Settings
+from verdikt.config import HearingKind, Settings
 from verdikt.llm.catalog import OPENROUTER_MODELS_URL, ModelCatalog, fetch_model_ids
 from verdikt.llm.credit import OPENROUTER_KEY_URL, CreditCheck, CreditUnknown, fetch_credit
 from verdikt.llm.fake import SIMULATED_MARKER, Answer, Fail, FakeClient, Hold, Reply, Step
@@ -58,9 +58,9 @@ __all__ = [
 ]
 
 
-def get_client(settings: Settings) -> LLMClient:
-    """The real client when a key is configured, otherwise the fake one (demo mode), paced by
-    DEMO_PACE_S. The real client is never paced."""
-    if settings.demo_mode:
+def get_client(kind: HearingKind, settings: Settings) -> LLMClient:
+    """The client for this kind of hearing: the fake one for offline hearings, paced by
+    DEMO_PACE_S, or the real one, which needs a key and is never paced."""
+    if kind is HearingKind.OFFLINE:
         return FakeClient(pace_s=settings.demo_pace_s)
     return OpenRouterClient(settings.openrouter_api_key.get_secret_value())

@@ -1,9 +1,9 @@
 """The fake model client: offline, free, deterministic and clearly marked simulated.
 
-It is used in demo mode (no API key) and in every test. Given a script, it can also reply, fail
+It is used for offline hearings and in every test. Given a script, it can also reply, fail
 or wait on cue for each model, so every failure the hearing must handle can be tested offline.
-Given a pace, it pauses between the pieces of text it hands out, so a demo hearing can be watched
-as it streams (DEMO_PACE_S in settings; 0 by default, so tests never wait).
+Given a pace, it pauses between the pieces of text it hands out, so an offline hearing can be
+watched as it streams (DEMO_PACE_S in settings; 0 by default, so tests never wait).
 """
 
 import asyncio
@@ -77,7 +77,7 @@ class FakeClient:
     A script ({model: [steps]}) makes calls to a model reply, fail or wait on cue: each call
     takes that model's next step, and gets the normal answer once its steps run out. A scripted
     client records every call in `calls` as (model, a copy of the messages). An unscripted one
-    records nothing: in demo mode it serves every visitor, so a record would only grow.
+    records nothing: it serves every visitor's offline hearings, so a record would only grow.
 
     A pace above 0 makes it wait pace_s seconds between one piece of text and the next (never
     before the first or after the last), through the sleep function it is given. Tests pass a

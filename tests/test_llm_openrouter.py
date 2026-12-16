@@ -9,7 +9,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from verdikt.config import Settings
+from verdikt.config import HearingKind, Settings
 from verdikt.llm import DemoVoice, FailureKind, LLMError, OpenRouterClient, Usage, get_client
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
 
@@ -354,10 +354,10 @@ async def test_key_never_appears_in_logs_or_errors(caplog):
 def test_key_is_hidden_when_settings_are_printed():
     settings = Settings(_env_file=None, openrouter_api_key=SecretStr(KEY))
 
-    assert not settings.demo_mode
+    assert settings.has_key
     assert KEY not in repr(settings)
     assert KEY not in str(settings)
-    assert isinstance(get_client(settings), OpenRouterClient)
+    assert isinstance(get_client(HearingKind.REAL, settings), OpenRouterClient)
 
 
 # --- Failure kinds (model-failures) ---------------------------------------------------------

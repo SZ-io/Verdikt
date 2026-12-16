@@ -155,7 +155,7 @@ async def test_no_secret_in_the_export(serve, store, monkeypatch):  # noqa: F811
     s = settings()  # holds the fake key and URL, as the app's settings would
     assert s.openrouter_api_key.get_secret_value() == FAKE_KEY
     runner = serve(FakeClient(), s, store=store)  # demo client, real-looking settings
-    hearing_id = await runner.start(seed=1)  # the start route refuses while a key is set
+    hearing_id = await runner.start(seed=1)
     await events_of(runner, hearing_id)
     await wait_for_saves(runner)
     _, from_memory = await export(hearing_id)

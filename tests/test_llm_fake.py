@@ -10,7 +10,7 @@ from pydantic import SecretStr
 
 from verdikt.answers import parse
 from verdikt.case import CASE, Seat
-from verdikt.config import Settings
+from verdikt.config import HearingKind, Settings
 from verdikt.llm import (
     SIMULATED_MARKER,
     Answer,
@@ -203,17 +203,16 @@ async def test_fake_judges_do_not_all_agree():
     assert outcomes == {"JUSTIFIED", "NOT JUSTIFIED"}
 
 
-def test_no_key_means_demo_mode_and_fake_client():
-    settings = Settings(_env_file=None, openrouter_api_key=None)
+@pytest.mark.parametrize("key", [None, "sk-or-not-a-real-key"])
+def test_offline_hearings_get_the_fake_client_with_or_without_a_key(key):
+    settings = Settings(_env_file=None, openrouter_api_key=key)
 
-    assert settings.demo_mode
-    assert isinstance(get_client(settings), FakeClient)
+    assert isinstance(get_client(HearingKind.OFFLINE, settings), FakeClient)
 
 
-def test_empty_key_means_demo_mode():
-    settings = Settings(_env_file=None, openrouter_api_key=SecretStr(""))
-
-    assert settings.demo_mode
+def test_an_empty_key_is_no_key():
+    assert not Settings(_env_file=None, openrouter_api_key=None).has_key
+    assert not Settings(_env_file=None, openrouter_api_key=SecretStr("")).has_key
 
 
 # Recorded on the code of PR #102, before the demo voice (side-aware-demo-and-favicon, design D4):

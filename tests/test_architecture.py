@@ -159,6 +159,14 @@ def test_reopen_joins_the_runner_and_the_store_and_the_runner_knows_neither():
     assert "reopen" not in graph["storage"]
 
 
+def test_real_joins_the_credit_and_the_runner_and_neither_knows_it():
+    graph = package_imports(our_sources())
+
+    assert {"llm", "runner"} <= graph["real"]
+    assert "real" in graph["main"]
+    assert not [part for part, uses in graph.items() if "real" in uses and part != "main"]
+
+
 def test_the_page_package_never_imports_the_store():
     """The past hearings page (#85) takes the store's summaries through a protocol: the page
     package builds data from what it is given and never reads the database itself."""

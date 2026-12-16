@@ -48,7 +48,7 @@ def terminal_settings():
 def test_terminal_settings_never_reach_the_tests(terminal_settings):
     settings = Settings(_env_file=None)
 
-    assert settings.demo_mode
+    assert not settings.has_key
     assert settings.openrouter_api_key is None
     assert settings.judge_models == Settings.model_fields["judge_models"].default
     assert settings.representative_models == Settings.model_fields["representative_models"].default
@@ -70,7 +70,7 @@ def test_a_dot_env_file_never_reaches_the_tests(tmp_path, monkeypatch):
 
     settings = Settings()
 
-    assert settings.demo_mode
+    assert not settings.has_key
     assert settings.judge_models == Settings.model_fields["judge_models"].default
     assert not settings.check_catalog
     assert settings.database_url is None
