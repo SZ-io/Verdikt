@@ -1676,8 +1676,9 @@ The main branch is protected: work can only reach it through a pull request, and
 tests, the Docker build and the secret scan have all passed. Its history cannot be rewritten or
 deleted.
 
-The tests use one made-up key, to check that a key never ends up in an error message. gitleaks
-is told to skip exactly that value in exactly that file, with the reason written next to it.
+The tests use one made-up key, to check that a key never ends up in an error message or on a page.
+gitleaks is told to skip exactly that value, in exactly three named test files, with the reason
+written next to it.
 Nothing else is skipped.
 
 The real key lives only on the server, in a setting outside the project. How to report a
