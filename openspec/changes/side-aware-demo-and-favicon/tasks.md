@@ -30,7 +30,7 @@
 - [x] 4.1 Retake `docs/verification/screenshots/hearing-finished-desktop.png`: a finished demo hearing at 1280 px, the window as tall as the page, snow on, as last time. Verify: no sentence shows twice on an advocate's card or inside one ruling.
 - [x] 4.2 `docs/verification/ui-polish.md`: a section for this PR (what was built, how the icons were made, checks, test counts, "Merge: see PR #M"), and in it PR #102's live check, word for word: "PR #102 live check done 15 Dec ~22:39 UTC+2, owner's report, no screenshots: it looks good on the website. The labels, Show all / Show less and the judges' cards were not reported one by one."
 - [x] 4.3 Update `docs/how-it-works.md` (the fake client, the icon), `docs/architecture.md`, `docs/roadmap.md`, and the CLAUDE.md layout (`fake_text.py`, `static/icons/`). Log any bug found in `docs/bug-report.md`. Commit after the check chain.
-- [ ] 4.4 Push and open the PR ("Closes #N", links #91). Verify: test, docker and secrets are green. Report to the owner and stop.
+- [x] 4.4 Push and open the PR ("Closes #N", links #91). Verify: test, docker and secrets are green. Report to the owner and stop.
 
 ## Workflow follow-up (not part of the build)
 
