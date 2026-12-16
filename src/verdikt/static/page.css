@@ -308,6 +308,12 @@ p {
   border-color: var(--color-line);
 }
 
+/* The offline hearing's start button (#109): quiet, with a brass border and brass text */
+.button-outline {
+  color: var(--color-brass);
+  border-color: var(--color-brass);
+}
+
 /* The two parts of the hearing: arguments, then rulings */
 .hearing-part {
   margin-bottom: var(--space-6);
@@ -1121,11 +1127,28 @@ p {
   margin-left: auto;
 }
 
-/* --- The start form on the home page (#76) ----------------------------------------------------
-   The script changes only text, the disabled flag and the is-busy class; the look is here. */
+/* --- The two start forms on the home page (#76, #109) -----------------------------------------
+   The script changes only text, the disabled flags and three classes; the look is here. */
 
 .start {
   margin-top: var(--space-6);
+}
+
+/* Whether real hearings are open. The texts of all its states share one grid cell and only one is
+   visible, so the line is always as tall as the longest and a change of state moves nothing. It
+   takes the focus when a start is refused with a reason. */
+.real-line {
+  display: grid;
+  margin-bottom: var(--space-5);
+}
+
+.real-text {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.real-text.is-shown {
+  visibility: visible;
 }
 
 /* The two mode tiles (#97): one column on a phone (the spec stacks them at 375 px), two equal
@@ -1217,6 +1240,40 @@ p {
 
 .start-button:disabled {
   cursor: progress;
+}
+
+/* Real hearings are not possible (#109): the mode tiles and the button turn grey, the chosen tile
+   too, and the tiles don't react to the pointer. Colors only, so nothing moves, and no opacity,
+   so the reason above stays bright. */
+.start.is-closed .modes {
+  pointer-events: none;
+}
+
+.start.is-closed .mode {
+  color: var(--color-off-ink);
+  background: var(--color-panel);
+  border-color: var(--color-off-line);
+}
+
+.start.is-closed .mode-hint {
+  color: var(--color-off-ink);
+}
+
+.start.is-closed .start-button {
+  color: var(--color-off-ink);
+  background: var(--color-off-bg);
+  border-color: var(--color-off-line);
+  cursor: default;
+}
+
+/* The offline box is an entry card, whose buttons are flex: a start button keeps its grid, or
+   its two labels would sit side by side. Its form is as wide as the card, for the banner. */
+.entry-card .start-form {
+  justify-self: stretch;
+}
+
+.entry-card .start-button {
+  display: inline-grid;
 }
 
 /* --- Button motion (#99) ----------------------------------------------------------------------

@@ -60,8 +60,8 @@ JS_FILES = style_files(".js")
 # The hearing page's modules (#68): the checks must read them, in their subfolder.
 HEARING_MODULES = ("state", "handlers", "reducer", "view", "filter", "stream", "render", "main")
 HEARING_JS = [f"static/js/hearing/{name}.js" for name in HEARING_MODULES]
-# The start form's modules on the home page (#76).
-START_JS = ["static/js/start/reply.js", "static/js/start/main.js"]
+# The start forms' modules on the home page (#76, #109).
+START_JS = [f"static/js/start/{name}.js" for name in ("real", "reply", "main")]
 # The snow button's modules (#99) and the site script that loads them on the other pages.
 SNOW_JS = ["static/js/snow/preference.js", "static/js/snow/toggle.js"]
 SITE_JS = ["static/js/site/main.js"]
@@ -609,6 +609,12 @@ PAIRS = [
     ("color-ink", "color-panel-hover", TEXT),
     ("color-muted", "color-panel-hover", TEXT),
     ("color-avatar-ink", "color-brass-hover", TEXT),
+    # The offline hearing's outline button (#109), on hover:
+    ("color-brass", "color-panel-hover", TEXT),
+    # The real box while real hearings are not possible (#109): its tiles and its button. They are
+    # disabled, so AA asks nothing of them, but they are still read.
+    ("color-off-ink", "color-panel", TEXT),
+    ("color-off-ink", "color-off-bg", TEXT),
 ]
 TEXT_COLORS = {fg for fg, _, minimum in PAIRS if minimum == TEXT}
 

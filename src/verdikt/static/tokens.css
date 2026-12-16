@@ -30,6 +30,12 @@
      the brass border means "chosen". */
   --color-line-hover: #435468;
 
+  /* The real box while real hearings are not possible (#109): a disabled button and the mode
+     tiles' borders and text. Its reason keeps the normal ink. */
+  --color-off-bg: #2b343e;
+  --color-off-line: #3d4853;
+  --color-off-ink: #a3adb7;
+
   /* The hearing page (#68): sides, states, notes and banners */
   --color-defense: #8db4d6;
   --color-prosecution: #d9798a;

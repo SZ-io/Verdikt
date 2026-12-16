@@ -40,10 +40,10 @@ No test reaches the network: `httpx.MockTransport`, fake clients and a fake cred
 
 ## 5. Home page
 
-- [ ] 5.1 `labels.py`, `page/start.py`, `start_form.html`, the new `offline_form.html`, `index.html` (design D10). Verify: the HTML with and without a key, the exact words of the spec, no amount in the page, and the home page answering while a credit check is held.
-- [ ] 5.2 `static/js/start/real.js` and `reply.js`, both pure. Verify with Node tests: each state's view, unusable replies, a 403 with and without a known reason, one request for both forms, Back asking again.
-- [ ] 5.3 `static/js/start/main.js`: wire both forms and the state request (10 s timeout). Verify with the stand-in page: the `page` scenarios for checking, refused after a press, the focus on the reason, and no request without a key.
-- [ ] 5.4 `page.css` and `tokens.css`: the grey box, the line's shared cell, the offline box. Verify: the style tests (tokens only, contrast of the reason at least 4.5 to 1, no `display: none` on the line's texts).
+- [x] 5.1 `labels.py`, `page/start.py`, `start_form.html`, the new `offline_form.html`, `index.html` (design D10). Verify: the HTML with and without a key, the exact words of the spec, no amount in the page, and the home page answering while a credit check is held.
+- [x] 5.2 `static/js/start/real.js` and `reply.js`, both pure. Verify with Node tests: each state's view, unusable replies, a 403 with and without a known reason, one request for both forms, Back asking again.
+- [x] 5.3 `static/js/start/main.js`: wire both forms and the state request (10 s timeout). Verify with the stand-in page: the `page` scenarios for checking, refused after a press, the focus on the reason, and no request without a key.
+- [x] 5.4 `page.css` and `tokens.css`: the grey box, the line's shared cell, the offline box. Verify: the style tests (tokens only, contrast of the reason at least 4.5 to 1, no `display: none` on the line's texts).
 
 ## 6. Hearing page and past hearings
 

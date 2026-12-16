@@ -1,0 +1,11 @@
+{# A start form's button, banner and status, the same in both forms. Expects `button`: its label,
+   its extra classes and whether it is sent disabled.
+   The alert region has no box of its own and is never display: none, so it is in the
+   accessibility tree from the start (B120). It holds the banner and, during a new try, a hidden
+   copy of the old banner that keeps its space, so nothing moves (B122). #}
+<button type="submit" class="button start-button{% if button.class %} {{ button.class }}{% endif %} js-reveal" autocomplete="off" data-field="button"{% if button.disabled %} disabled{% endif %}>
+  <span class="start-label" data-field="idle">{{ button.label }}</span>
+  <span class="start-label start-label-busy" data-field="busy">{{ labels.starting }}</span>
+</button>
+<div class="start-banner" role="alert"><p class="banner" data-field="banner"></p><p class="banner start-banner-old" aria-hidden="true" data-field="old-banner"></p></div>
+<p class="sr-only" role="status" aria-live="polite" data-field="status"></p>

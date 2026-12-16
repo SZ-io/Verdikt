@@ -181,6 +181,26 @@ async def test_the_state_without_a_key(serve):  # noqa: F811
     assert json.loads(body) == {"state": "not_open"}
 
 
+async def test_the_home_page_does_not_wait_for_the_check(serve_real):
+    serve_real()
+    never = asyncio.Event()
+
+    async def held_check() -> float:
+        await never.wait()
+
+    app.state.real = RealHearings(real_settings(), app.state.real.runner, CreditCheck(held_check))
+    asking = asyncio.create_task(get("/real-hearings"))
+    await asyncio.sleep(0)
+
+    async with asyncio.timeout(5):
+        reply, body = await get("/")
+
+    assert reply.status == 200 and b'data-start="real"' in body
+    assert not asking.done()
+    asking.cancel()
+    await asyncio.wait({asking})
+
+
 async def test_the_database_is_not_asked(serve_real):
     class Unusable:
         def __getattr__(self, name):

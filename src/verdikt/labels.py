@@ -25,11 +25,29 @@ class Labels:
 
     # --- The start form on the home page (#76) ---
     # The mode's legend and the two mode names are shared with the hearing page's status line
-    # (mode_label, mode_multi, mode_single, below).
+    # (mode_label, mode_multi, mode_single, below). This form starts a real hearing.
     start_heading: str = "Start a hearing"
     mode_multi_hint: str = "Each of the seven speakers starts on a different model."
     mode_single_hint: str = "All seven speakers start on the same model."
     start_button: str = "Start the hearing"
+    # The line under the heading: one text per state of real hearings (static/js/start/real.js).
+    real_checking: str = "Checking whether real hearings are open…"
+    real_open: str = "Real AI models argue and judge this case, live. It can take a few minutes."
+    real_budget: str = (
+        "The budget for real hearings is used up. You can still run an offline hearing."
+    )
+    real_not_open: str = (
+        "Real hearings aren't open right now. You can still run an offline hearing."
+    )
+    real_unchecked: str = (
+        "We can't check the budget right now. Try again later, or run an offline hearing."
+    )
+    # The offline box under it (#109). It never changes.
+    offline_heading: str = "Offline hearing"
+    offline_text: str = (
+        "See how a hearing works, for free. No AI runs here. The text is ready-made."
+    )
+    offline_button: str = "Start an offline hearing"
     starting: str = "Starting…"
     noscript_start: str = "Starting a hearing needs JavaScript. Turn it on and reload the page."
     # The busy banner: the wait comes from the reply's Retry-After header, never a fixed number
@@ -39,7 +57,6 @@ class Labels:
     )
     start_busy_one: str = "The site can't start a new hearing right now. Try again in 1 second."
     start_busy_soon: str = "The site can't start a new hearing right now. Try again in a moment."
-    start_demo_only: str = "Starting hearings is turned off on this site for now."
     start_setup_failed: str = "The hearing could not be set up. Try again later."
     start_network: str = "The site could not be reached. Check your connection and try again."
     start_error: str = "The hearing could not be started. Try again."
