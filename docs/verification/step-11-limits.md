@@ -33,6 +33,14 @@ Merge: see PR #110.
   budget right now", a real start is refused with 403, an offline one starts, and no model was
   called (the only address asked for was the credit check's, and it was blocked).
 
+### The secret scan
+The first CI runs of PR #110 failed in the `secrets` job: gitleaks flagged a made-up test key in
+`tests/test_real.py` and `tests/test_start_form.py`. It is not a real key. It is the value that
+`.gitleaks.toml` already allowed in `tests/test_llm_openrouter.py`. The scan reads the whole
+history, so a later commit could not clear it. With the owner's approval, the exception now names
+those two files too. It stays narrow: only that exact value, only in the three named files, and only
+for the one rule that flags it. All three CI jobs have passed since.
+
 ### Tested only with made-up replies
 No real API call was made. These wait for a real key in step 13
 ([#31](https://github.com/SZ-io/Verdikt/issues/31)):
@@ -49,10 +57,24 @@ made-up model names and no key or credit amount: the home page with real hearing
 with both kinds (`past-both`).
 
 ## Review
-- Owner's Safari check: not done yet.
-- Independent review: not done yet.
+- **Owner's Safari check** (16 Dec 2026, about 19:46-19:48 UTC+2, locally on this branch, with fake
+  clients). Owner's report: a real (fake-client) hearing and an offline hearing both worked; with
+  the budget used up, the real part is gray and offline hearings still work. Two Safari screenshots,
+  kept by the owner and not in the repo, show (a) the home page with the budget used up, both mode
+  choices and Start gray, and the offline box normal; (b) `/hearings` with real and offline rows, "no
+  cost" for the offline ones and one partial cost. Opening hearings from the list and phone width
+  were not part of the owner's report; the builder's and the reviewer's browser checks cover them.
+- **Independent review:** one fresh session in two parts, because the first prompt was cut off when
+  pasted. Both parts: READY TO MERGE, no new bugs, B23 and B164 confirmed fixed.
+- **Not filed** (seen by the review, not logged as bugs):
+  - (a) A 403 for the key's limit that comes without `limit_source` would try spare models instead
+    of showing the budget message, and the provider's text could reach the export
+    (`_refusal_kind` in `llm/openrouter.py`). It is in step 13's real checks
+    ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+  - (b) Real starts are checked one at a time, up to 5 seconds each (`RealHearings.start` in
+    `real.py`), so many presses during an OpenRouter outage would make a visitor wait. Offline
+    hearings are not affected.
 
 ## Open items carried forward
-- B23 (a cost that can't be used) is built here, and is ticked only after the review confirms it.
 - Content-Security-Policy and B126 (a HEAD request gets 405): deferred by the owner, not needed for
   this course site.
