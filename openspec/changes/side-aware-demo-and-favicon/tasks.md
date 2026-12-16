@@ -21,9 +21,9 @@
 
 ## 3. Site icon
 
-- [ ] 3.1 Make `icon.svg`, `favicon.ico` and `apple-touch-icon.png` in the scratch folder (D5), and a preview of the SVG and the ICO at 16 px on light and dark. **Show the owner the preview and wait for an OK** before committing the files.
-- [ ] 3.2 Put the files in `static/icons/`, add the three links to `base.html` and the root addresses to `main.py`. Verify with tests: every page spec scenario except the browser one, and the ICO and PNG headers say 32 and 180 px.
-- [ ] 3.3 In headless Chrome, open each kind of page and the JSON export, and read the server log. Verify: no icon request gets 404. Commit after the check chain: "page: a site icon, also at the root addresses (#N)".
+- [x] 3.1 Make `icon.svg`, `favicon.ico` and `apple-touch-icon.png` in the scratch folder (D5), and a preview of the SVG and the ICO at 16 px on light and dark. **Show the owner the preview and wait for an OK** before committing the files.
+- [x] 3.2 Put the files in `static/icons/`, add the three links to `base.html` and the root addresses to `main.py`. Verify with tests: every page spec scenario except the browser one, and the ICO and PNG headers say 32 and 180 px.
+- [x] 3.3 In headless Chrome, open each kind of page and the JSON export, and read the server log. Verify: no icon request gets 404. Commit after the check chain: "page: a site icon, also at the root addresses (#N)".
 
 ## 4. Docs and the PR
 
