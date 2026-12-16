@@ -119,7 +119,7 @@ on the live site takes about 14 seconds.
 | 8 | Hearing engine, including single-model mode | Done |
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
 | 9 | Saving hearings | Done (the B50 fix, #82; saving every ended hearing, #83; reopening and export, #84; the past hearings page, #85) |
-| — | UI polish | In progress (the group-chat layout for the hearing page, #90; the Characters page, #93; layout fixes, #95; the look refresh, #97; snow and button motion, #99; advocate arguments in labeled parts, #101; each side's own demo sentences and the site icon, #103: all done) |
+| — | UI polish | Done (the group-chat layout for the hearing page, #90; the Characters page, #93; layout fixes, #95; the look refresh, #97; snow and button motion, #99; advocate arguments in labeled parts, #101; each side's own demo sentences and the site icon, #103) |
 | 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
 | 12 | Batch mode (optional) | Planned |
 | 13 | First real hearing with real models | Planned |
