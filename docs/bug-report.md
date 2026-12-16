@@ -752,6 +752,7 @@ Bugs we found and how we fixed them.
 - [ ] **B23. The cost field accepts text, true and negative numbers.**
   Found: review of PR #16. Fix at: step 11.
   Fix: accept only a real number of zero or more as the cost.
+  Note: built in #109 (awaiting the review): any other cost is recorded as unknown, the answer is kept, and the hearing's total says it is incomplete.
 - [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
@@ -761,7 +762,7 @@ Bugs we found and how we fixed them.
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
-  Found: survey for B125. Fix at: step 11.
+  Found: survey for B125. Fix at: deferred by owner: not needed for this course site.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
 - [ ] **B141. A password with an unencoded "/" and "@" is accepted again, and its tail is written to the log.**
@@ -818,3 +819,7 @@ Bugs we found and how we fixed them.
   Found: build of the PR for #101 (one failed run of `uv run pytest -q`, green when run again). Fix at: step 13.
   Problem: `test_no_seed_model_id_or_database_url_in_the_page` (tests/test_past_hearings.py) saves a hearing with seed 4242 and asserts "4242" is nowhere in the page. The page holds each hearing's random 32-hex id, which contains "4242" by chance about once in 2,000 runs (that run's id was `…769503f3bd42428d51`). Low (a flaky test; the page never shows the seed).
   Fix: look for the seed only outside the ids (for example remove each `/hearings/<id>` link before the check), or use a seed with a digit pattern a hex id can't make more likely, with the reason in a comment.
+- [ ] **B164. Two links in how-it-works.md point to headings that don't exist.**
+  Found: build of the PR for #109 (a link check). Fix at: the PR for #109.
+  Problem: the links to the start form's and the past hearings page's verification notes lack the PR number that is part of each heading, so they open the file at its top. Low (docs only).
+  Fix: the full heading anchors (`#start-form-76-pr-78`, `#past-hearings-page-85-pr-89`).

@@ -8,7 +8,9 @@ context: |
   A hearing runs in one of two modes: multi-model (each of the seven speakers uses a
   different model) or single-model (all seven use one model from SINGLE_MODELS).
   The llm package (src/verdikt/llm/) is the only code that talks to OpenRouter. Tests run offline with a fake client.
-  No real API calls or spending until step 13. No API key on Render before step 11.
+  A hearing is real (real models, needs a key with credit left) or offline (ready-made text from
+  the fake client, always possible). There is no site-wide demo mode.
+  No real API calls or spending until step 13. No API key on Render before step 13.
   Prompt text changes require a PROMPT_VERSION bump.
   Tooling: ruff, pytest, GitHub Actions CI, Docker, deployed on Render.
   Workflow: one issue, one branch, one PR per change; small commits; the owner merges.
