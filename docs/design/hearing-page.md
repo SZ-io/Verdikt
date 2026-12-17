@@ -42,7 +42,8 @@ repair is asked for.
   only the mode, never a model.
 - **Which model each speaker used,** including a switch to a spare (`model-f → model-h`).
 - **Each call's usage** (tokens in and out, cost, latency), on each card under the model line,
-  and the hearing's total under the count. In demo mode it is marked "simulated".
+  and the hearing's total under the count. An offline hearing shows none of this, and one line,
+  "Ready-made text, no AI", in place of the model (#109).
 - **The arguments** and **the rulings** as they stream in. When an advocate finishes, its
   streamed text is replaced by its argument in five labeled parts (#101): Position, Argument
   (three numbered points), Strongest objection (the page's word for the prompt's "Strongest
@@ -56,12 +57,14 @@ repair is asked for.
 - **The page states:** waiting, arguments live, retrying, judges live, finished, ruling not
   given, hearing failed, hearing stopped, too busy, hearing not found.
 
-### Demo mode
+### Real or offline (#109)
 
-A banner and a chip say "Demo mode" while answers come from the simulated client. The page
-knows this because the server passes it through the template (it knows whether an OpenRouter
-key is set). The events do not say it directly: only each call's `usage.simulated` does, and no
-usage exists before the first call ends.
+The mockup's "Demo mode" banner and chip became the hearing's own kind. An offline hearing has the
+line "Offline hearing. The text is ready-made: no AI runs, and it is free." and the chip "Offline
+hearing"; a real one has the chip "Real hearing" with its mode. The server passes the kind through
+the template, from the runner that holds the hearing or from the saved row. The events do not say
+it directly: only each call's `usage.simulated` does, and no usage exists before the first call
+ends.
 
 ## The speaker filter as built (#73)
 
@@ -145,11 +148,11 @@ alike.
 
 | Event or reply | What changes on the page |
 |---|---|
-| page load | The template draws the cast from `case.py` (keys, names, sides, role lines, judge labels, initials or avatar file), the labels and section headings, and the demo-mode flag. Every card shows "Waiting". |
-| `hearing_started` | The mode chip (`mode`), the seed chip (`seed`, `prompt_version`), and each card's model line (`models`: each speaker's starting model). |
+| page load | The template draws the cast from `case.py` (keys, names, sides, role lines, judge labels, initials or avatar file), the labels and section headings, and whether the hearing is offline. Every card shows "Waiting". |
+| `hearing_started` | The kind chip (with the `mode` for a real hearing), the seed chip (`seed`, `prompt_version`), and each card's model line (`models`: each speaker's starting model). |
 | `attempt_started` | That card shows "Speaking", and "typing" over its empty text box until its first `text` (#90). Its model line keeps the model from `hearing_started` or the last `substitution`: the engine runs every attempt on that model, so the event's `model` is the same. A repair (`purpose: "repair"`) keeps the repair note. |
 | `text` | Added to that speaker's text for that `attempt`. Text tagged with an older attempt is ignored. |
-| `attempt_finished` | The card's usage line adds `usage`: tokens in and out, cost, latency, marked "simulated" when `usage.simulated` is true. |
+| `attempt_finished` | The card's usage line adds `usage`: tokens in and out, cost, latency. An offline hearing shows no usage (#109). |
 | `attempt_failed` | Outcome `call_failed` or `unreadable`: that attempt's text is dropped (kept folded and struck through), the card shows "Retrying", and the failed call's `usage`, if any, is added to the usage line. Outcome `cancelled`: the text is dropped and the card shows "Stopped". |
 | `repair_requested` | Note on the card: the answer could not be read; asking the same model again (a repair). |
 | `substitution` | Note on the card: switched to a spare model; the model line shows `old_model → new_model`. |
@@ -164,7 +167,7 @@ alike.
 | 503 with `Retry-After` | The start page shows "Too busy", with the wait from `Retry-After` and a try-again button. |
 | 404 | The "Hearing not found" page. The page looks in memory first, then in the database when saving is on, so a saved hearing reopens after a restart (#84). The text follows the storage state: with saving on, "Check that the link is complete and correct"; with saving off, hearings are kept in memory only (B135). A saved hearing that can't be read gets "Hearing can't be shown" (500), and a database that can't be read "Saved hearings unavailable" (503). |
 | Download | Once the hearing has ended, "Download this hearing (JSON)" shows under the totals and downloads `/hearings/<id>/export.json` (#84). |
-| start refused (key set) | When an OpenRouter key is set, the start route refuses, so no credits are spent before step 11's limits. Not a mockup state: the live site runs without a key. |
+| start refused (403) | A real hearing can't start: the home page's real box turns gray and says why (budget used up, not open, can't check), with no amount. The offline box below it stays usable. Not a mockup state (#109). |
 
 The engine and the runner do not change for this page.
 

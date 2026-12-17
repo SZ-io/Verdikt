@@ -21,9 +21,9 @@ from verdikt.labels import LABELS, Labels
 
 PAST_URL = "/hearings"
 PAGE_SIZE = 20  # hearings on one page
-# The highest page number checked against the store: 20,000 hearings. Step 11's daily cap keeps
-# the site far below it; it only keeps the offset small. A higher number is "no hearings on
-# this page" without asking the store (design D2).
+# The highest page number checked against the store: 20,000 hearings, far more than this course
+# site will have; it only keeps the offset small. A higher number is "no hearings on this page"
+# without asking the store (design D2).
 MAX_PAGE = 1000
 # Digits only, no sign, no leading zero, at most 4 digits: int() never sees a long string.
 _PAGE = re.compile(r"[1-9][0-9]{0,3}")
@@ -96,11 +96,19 @@ def count_text(
     return ", ".join(parts)
 
 
+def kind_text(summary: SavedSummary, *, labels: Labels = LABELS) -> str:
+    """ "Offline", or "Real" with the mode's name. From the row's own simulated flag, which is
+    true for every offline hearing, also one saved before there were two kinds."""
+    if summary.simulated:
+        return labels.past_kind_offline
+    return labels.past_kind_real.format(mode=getattr(labels, f"mode_{summary.mode}"))
+
+
 def cost_text(summary: SavedSummary, *, labels: Labels = LABELS) -> str:
     """The row's own simulated flag first (never today's settings), then the total in the
-    hearing page's money format, marked partial when a call reported no usage."""
+    hearing page's money format, marked partial when a call's cost is unknown."""
     if summary.simulated:
-        return labels.usage_simulated
+        return labels.past_cost_offline
     if summary.total_cost_usd is None:
         return labels.past_cost_none
     cost = money(summary.total_cost_usd)
@@ -123,7 +131,7 @@ def _row(summary: SavedSummary, labels: Labels) -> dict[str, str]:
         "started": started,
         "datetime": iso,
         "open_label": labels.past_open_label.format(started=started),
-        "mode": getattr(labels, f"mode_{summary.mode}"),
+        "kind": kind_text(summary, labels=labels),
         "state": getattr(labels, f"run_state_{summary.state}"),
         "state_key": str(summary.state),
         "count": count_text(summary.counts, summary.not_given, labels=labels),

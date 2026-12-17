@@ -6,15 +6,22 @@ reports what each call used. The API key is only ever placed in the request head
 
 import asyncio
 import contextlib
+import json
 import logging
 import random
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 
 from verdikt.llm.types import DemoVoice, FailureKind, LLMError, Message, Usage, _kind_for
 
@@ -34,6 +41,51 @@ class _Retryable(Exception):
         self.reason = reason
         self.retry_after = retry_after
         self.status = status
+
+
+# What OpenRouter's error.metadata.limit_source says when a spending limit refused a call
+# (its public docs, read 2026-12-16; to be checked with a real key at step 13).
+KEY_LIMIT = "openrouter_key_limit"  # the key's own limit is used up; sent with 403 or 402
+IN_FLIGHT_BUDGET = "openrouter_in_flight_budget"  # too many calls at once; passes by itself
+
+
+def _read_error(error: object) -> tuple[int | None, str | None]:
+    """The code and the limit_source of an "error" object; None for each one that isn't there.
+
+    The two are read apart, so a strange limit_source never hides the code.
+    """
+    if not isinstance(error, dict):
+        return None, None
+    code, metadata = error.get("code"), error.get("metadata")
+    source = metadata.get("limit_source") if isinstance(metadata, dict) else None
+    return (
+        int(code) if str(code) in ("402", "403") else None,  # the only codes that matter here
+        source if isinstance(source, str) else None,
+    )
+
+
+def _error_in(body: bytes) -> object:
+    """The "error" object of an HTTP error reply, or None when the body holds none."""
+    try:
+        data = json.loads(body)
+    except ValueError:  # not JSON, or not text
+        return None
+    return data.get("error") if isinstance(data, dict) else None
+
+
+def _refusal_kind(code: int, limit_source: str | None) -> FailureKind:
+    """The kind of a refused call: the shared table, with the two exceptions for a spent key."""
+    if code == 402 and limit_source == IN_FLIGHT_BUDGET:
+        return FailureKind.TRANSIENT
+    if code == 403 and limit_source == KEY_LIMIT:
+        return FailureKind.CREDIT
+    return _kind_for(code)
+
+
+# Said instead of the provider's own text whenever a spending limit refused the call: that text
+# can name the key's limit and what was spent, and the message reaches the events and the export.
+OUT_OF_CREDIT = "the OpenRouter key has no credit left"
+LIMIT_REACHED = "refused by a spending limit"
 
 
 # The shape of one streamed piece from OpenRouter. Only the fields we use are listed; others
@@ -56,17 +108,31 @@ class _Chunk(BaseModel):
 
 
 class _ReportedUsage(BaseModel):
-    """What OpenRouter reports at the end of a reply when asked to include usage."""
+    """What OpenRouter reports at the end of a reply when asked to include usage.
+
+    The cost counts only when it is a real number of 0 or more. Any other cost is None,
+    "unknown", and never makes the reply fail: the answer is already paid for (B23).
+    """
 
     prompt_tokens: int
     completion_tokens: int
-    cost: float
+    # strict: no text and no true/false. allow_inf_nan=False: JSON text may hold NaN or Infinity.
+    cost: Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)] | None = None
+
+    @field_validator("cost", mode="wrap")
+    @classmethod
+    def _unusable_is_unknown(cls, value: object, check: ValidatorFunctionWrapHandler):
+        try:
+            return check(value)
+        except ValidationError:
+            return None
 
 
 def _usage_from(
     model: str, reported: dict | None, latency_s: float, client_attempts: int
 ) -> Usage | None:
-    """The Usage record for a reply, or None if OpenRouter did not report tokens and cost.
+    """The Usage record for a reply, or None if OpenRouter did not report its tokens. The
+    cost in it is None when the reported one can't be used.
 
     latency_s is the time of the attempt that produced the reply, and client_attempts that
     attempt's number (B12).
@@ -105,7 +171,7 @@ def _bad_ending(
     if not has_text:
         return FailureKind.INCOMPLETE, "the reply was empty"
     if usage is None:
-        return FailureKind.INCOMPLETE, "the reply did not report its token counts and cost"
+        return FailureKind.INCOMPLETE, "the reply did not report its token counts"
     return None
 
 
@@ -275,19 +341,7 @@ class OpenRouterClient:
     ) -> AsyncIterator[str | Usage]:
         """Check the status, then hand out the reply's text, then its usage."""
         if resp.status_code != 200:
-            kind = _kind_for(resp.status_code)
-            if kind is FailureKind.TRANSIENT:
-                raise _Retryable(
-                    f"HTTP {resp.status_code}", _parse_retry_after(resp), resp.status_code
-                )
-            async with asyncio.timeout_at(deadline):
-                raw = await resp.aread()
-            detail = raw.decode(errors="replace")[:300]
-            raise LLMError(
-                self._scrub(f"{model}: HTTP {resp.status_code}: {detail}"),
-                kind=kind,
-                status=resp.status_code,
-            )
+            await self._refuse(model, resp, deadline)
 
         finished = has_text = False
         finish_reason = None
@@ -303,13 +357,7 @@ class OpenRouterClient:
                 chunk = self._read_chunk(model, payload, state.usage(model))
                 state.reported = chunk.usage or state.reported
                 if chunk.error is not None:
-                    error = chunk.error
-                    message = error.get("message", error) if isinstance(error, dict) else error
-                    raise LLMError(
-                        self._scrub(f"{model}: provider error: {message}"),
-                        kind=FailureKind.PROVIDER,
-                        usage=state.usage(model),
-                    )
+                    raise self._stream_error(model, chunk.error, state.usage(model))
                 for choice in chunk.choices:
                     piece = choice.delta.content if choice.delta else None
                     if piece:
@@ -325,6 +373,52 @@ class OpenRouterClient:
             # whether to retry or use a spare, and must discard any text it received.
             raise LLMError(f"{model}: {reason}", kind=kind, usage=usage)
         yield usage
+
+    async def _refuse(self, model: str, resp: httpx.Response, deadline: float) -> NoReturn:
+        """Raise the failure for a status other than 200. Only a transient one is retried."""
+        status = resp.status_code
+        if _kind_for(status) is FailureKind.TRANSIENT:
+            raise _Retryable(f"HTTP {status}", _parse_retry_after(resp), status)
+        try:
+            async with asyncio.timeout_at(deadline):
+                raw = await resp.aread()
+        except (httpx.HTTPError, TimeoutError):
+            if status != 402:
+                raise
+            raw = b""  # a 402 needs no body to mean that the credit is used up
+        _, limit_source = _read_error(_error_in(raw))
+        kind = _refusal_kind(status, limit_source)
+        if kind is FailureKind.TRANSIENT:
+            raise _Retryable(f"HTTP {status}", _parse_retry_after(resp), status)
+        if kind is FailureKind.CREDIT:
+            detail = OUT_OF_CREDIT
+        elif limit_source:
+            detail = LIMIT_REACHED
+        else:
+            detail = raw.decode(errors="replace")[:300]
+        raise LLMError(self._scrub(f"{model}: HTTP {status}: {detail}"), kind=kind, status=status)
+
+    def _stream_error(
+        self, model: str, error: dict | str, usage: Usage | None
+    ) -> LLMError | _Retryable:
+        """The failure for an error inside the stream: a provider failure, unless it says that a
+        spending limit refused the call (the same rules as for an HTTP refusal)."""
+        code, limit_source = _read_error(error)
+        if code is not None:
+            kind = _refusal_kind(code, limit_source)
+            if kind is FailureKind.TRANSIENT:
+                return _Retryable(f"error {code} in the stream")
+            if kind is FailureKind.CREDIT:
+                return LLMError(f"{model}: error {code}: {OUT_OF_CREDIT}", kind=kind, usage=usage)
+        if limit_source:
+            message = LIMIT_REACHED
+        else:
+            message = error.get("message", error) if isinstance(error, dict) else error
+        return LLMError(
+            self._scrub(f"{model}: provider error: {message}"),
+            kind=FailureKind.PROVIDER,
+            usage=usage,
+        )
 
     def _read_chunk(self, model: str, payload: str, usage: Usage | None) -> _Chunk:
         """One piece of the stream, checked against the shape above.

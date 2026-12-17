@@ -28,7 +28,7 @@
     <thead role="rowgroup">
       <tr role="row">
         <th scope="col" role="columnheader">{{ labels.past_started }}</th>
-        <th scope="col" role="columnheader">{{ labels.past_mode }}</th>
+        <th scope="col" role="columnheader">{{ labels.past_kind }}</th>
         <th scope="col" role="columnheader">{{ labels.past_state }}</th>
         <th scope="col" role="columnheader">{{ data.count_label }}</th>
         <th scope="col" role="columnheader">{{ labels.past_cost }}</th>
@@ -39,7 +39,7 @@
       {% for row in data.rows %}
       <tr class="past-row" role="row" data-state="{{ row.state_key }}">
         <td class="past-started" role="cell"><time datetime="{{ row.datetime }}">{{ row.started }}</time></td>
-        <td class="past-mode" role="cell">{{ row.mode }}</td>
+        <td class="past-kind" role="cell">{{ row.kind }}</td>
         <td class="past-state" role="cell">{{ row.state }}</td>
         <td class="past-count" role="cell">{{ row.count }}</td>
         <td class="past-cost" role="cell">{{ row.cost }}</td>

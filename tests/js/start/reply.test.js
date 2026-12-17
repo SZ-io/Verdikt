@@ -1,4 +1,4 @@
-// reply.js: the start form's rules (page spec, #76). Pure, so no fake page is needed; the words
+// reply.js: the two start forms' rules (page spec, #76, #109). Pure, so no fake page is needed; the words
 // are the real ones, from the start data fixture (made from labels.py).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  KINDS,
   START_TIMEOUT_MS,
   begin,
   failed,
@@ -14,10 +15,13 @@ import {
   outcome,
   pageShown,
   retrySeconds,
-  startState,
+  startBody,
+  startState as freshState,
   takeRequests,
-  view,
+  view as viewOf,
 } from "../../../src/verdikt/static/js/start/reply.js";
+import { REASONS, beginCheck, checked } from "../../../src/verdikt/static/js/start/real.js";
+import { browserNames } from "../browser_names.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = join(HERE, "..", "..", "..", "src", "verdikt", "static", "js", "start", "reply.js");
@@ -28,27 +32,36 @@ const HEX = "0123456789abcdef0123456789abcdef";
 const GOOD = `/hearings/${HEX}`;
 const BUSY_SOON = words.start_busy_soon;
 
+// The forms as they are once the server has said that real hearings are open.
+function startState() {
+  const state = freshState(false);
+  checked(state.real, beginCheck(state.real), "open");
+  return state;
+}
+
+// What a form shows; the real one unless the test names the other.
+const view = (state, w, kind = "real") => viewOf(state, kind, w);
+
 // A state with a start begun, and its token.
-function started() {
+function started(kind = "real") {
   const state = startState();
-  const token = begin(state);
+  const token = begin(state, kind);
   return { state, token };
 }
 
 // The banner text after a start that ended with this reply.
 function bannerFor(status, retryAfter = null, body = undefined) {
   const { state, token } = started();
-  finish(state, token, outcome(status, retryAfter, body));
+  finish(state, token, outcome("real", status, retryAfter, body));
   return view(state, words).banner;
 }
 
 // --- No browser in the rules -----------------------------------------------------------------
 
 test("reply.js names no browser object", () => {
-  const code = readFileSync(SOURCE, "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|\s)\/\/.*$/gm, "$1");
-  assert.deepEqual(code.match(/\b(document|window|fetch|location|navigator)\b/g) ?? [], []);
+  const code = readFileSync(SOURCE, "utf8");
+  assert.deepEqual(browserNames(code), []);
+  assert.ok(!/\bfetch\b/.test(code));
 });
 
 // --- Only one start request at a time ----------------------------------------------------------
@@ -56,8 +69,8 @@ test("reply.js names no browser object", () => {
 test("a second submit is refused", () => {
   const state = startState();
 
-  assert.equal(begin(state), 1);
-  assert.equal(begin(state), null);
+  assert.equal(begin(state, "real"), 1);
+  assert.equal(begin(state, "real"), null);
 });
 
 test("the in-flight view", () => {
@@ -84,13 +97,111 @@ test("the idle view before any start", () => {
   assert.equal(shown.banner, null);
 });
 
+// --- Two forms, one request at a time (#109) -------------------------------------------------
+
+test("the body of each kind of start", () => {
+  assert.deepEqual(startBody("real", "single"), { kind: "real", mode: "single" });
+  assert.deepEqual(startBody("offline", "single"), { kind: "offline" });
+});
+
+test("one request for the two forms", () => {
+  for (const [first, second] of [KINDS, [...KINDS].reverse()]) {
+    const state = startState();
+    assert.equal(begin(state, first), 1);
+    assert.equal(begin(state, second), null);
+
+    assert.equal(view(state, words, first).busy, true);
+    assert.equal(view(state, words, second).busy, false, "only the pressed form says Starting…");
+    assert.equal(view(state, words, second).status, "");
+  }
+});
+
+test("each form has its own banner", () => {
+  const { state, token } = started("offline");
+  finish(state, token, outcome("offline", 503, null, undefined));
+
+  assert.equal(view(state, words, "offline").banner, BUSY_SOON);
+  assert.equal(view(state, words, "offline").label, words.offline_button);
+  assert.equal(view(state, words, "real").banner, null);
+  assert.equal(view(state, words, "real").focus, false);
+});
+
+test("the offline form is the same in every state of real hearings", () => {
+  const open = view(startState(), words, "offline");
+  assert.equal(open.disabled, false);
+  for (const name of ["checking", ...REASONS]) {
+    const state = startState();
+    state.real.name = name;
+    assert.deepEqual(view(state, words, "offline"), open, name);
+    assert.notEqual(begin(state, "offline"), null, name);
+  }
+});
+
+test("no real start before real hearings are known to be open", () => {
+  for (const name of ["checking", ...REASONS]) {
+    const state = startState();
+    state.real.name = name;
+    assert.equal(view(state, words).disabled, true, name);
+    assert.equal(begin(state, "real"), null, name);
+    assert.equal(state.current, null, name);
+  }
+});
+
+test("a real start refused with a reason closes the box, with no banner", () => {
+  for (const reason of REASONS) {
+    const body = { detail: { reason } };
+    const result = outcome("real", 403, null, body);
+    assert.deepEqual(result, { refused: reason });
+
+    const { state, token } = started();
+    assert.equal(finish(state, token, result), null);
+    const shown = view(state, words);
+    assert.equal(state.real.name, reason);
+    assert.equal(state.real.focus, true);
+    assert.equal(shown.banner, null);
+    assert.equal(shown.status, "");
+    assert.equal(shown.disabled, true);
+    assert.equal(shown.focus, false);
+    assert.notEqual(begin(state, "offline"), null, "offline can still start");
+  }
+});
+
+test("only a real start's 403 with a known reason closes the box", () => {
+  const unusable = [undefined, null, {}, { detail: "budget" }, { detail: { reason: "open" } }];
+  for (const body of [...unusable, { detail: { reason: "x" } }, { reason: "budget" }]) {
+    assert.deepEqual(outcome("real", 403, null, body), { banner: "error" }, JSON.stringify(body));
+  }
+  const body = { detail: { reason: "budget" } };
+  assert.deepEqual(outcome("offline", 403, null, body), { banner: "error" });
+  assert.deepEqual(outcome("real", 502, null, body), { banner: "error" });
+});
+
+test("a refusal keeps the old banner's space", () => {
+  const { state, token } = started();
+  finish(state, token, outcome("real", 500, null, undefined));
+  const second = begin(state, "real");
+  finish(state, second, { refused: "budget" });
+
+  assert.equal(view(state, words).banner, null);
+  assert.equal(view(state, words).oldBanner, words.start_setup_failed);
+});
+
+test("a late refusal after Back changes nothing", () => {
+  const { state, token } = started();
+  pageShown(state, true);
+  finish(state, token, { refused: "budget" });
+
+  assert.equal(state.real.name, "checking");
+  assert.equal(state.real.focus, false);
+});
+
 // --- A started hearing opens its page --------------------------------------------------------
 
 test("a good reply", () => {
-  assert.deepEqual(outcome(201, null, { id: HEX, url: GOOD }), { go: GOOD });
+  assert.deepEqual(outcome("real", 201, null, { id: HEX, url: GOOD }), { go: GOOD });
 
   const { state, token } = started();
-  assert.equal(finish(state, token, outcome(201, null, { url: GOOD })), GOOD);
+  assert.equal(finish(state, token, outcome("real", 201, null, { url: GOOD })), GOOD);
   assert.equal(view(state, words).disabled, true, "stays in flight until the page is left");
 });
 
@@ -107,24 +218,24 @@ test("a bad page URL", () => {
     { url: `/hearings/${HEX}/events` },
   ];
   for (const body of bad) {
-    assert.deepEqual(outcome(201, null, body), { banner: "error" }, JSON.stringify(body));
+    assert.deepEqual(outcome("real", 201, null, body), { banner: "error" }, JSON.stringify(body));
     assert.equal(bannerFor(201, null, body), words.start_error);
   }
 });
 
 test("a body that is not JSON", () => {
-  assert.deepEqual(outcome(201, null, undefined), { banner: "error" });
-  assert.deepEqual(outcome(201, null, null), { banner: "error" });
-  assert.deepEqual(outcome(201, null, "/hearings/" + HEX), { banner: "error" });
+  assert.deepEqual(outcome("real", 201, null, undefined), { banner: "error" });
+  assert.deepEqual(outcome("real", 201, null, null), { banner: "error" });
+  assert.deepEqual(outcome("real", 201, null, "/hearings/" + HEX), { banner: "error" });
 });
 
 // --- A refused or failed start shows a banner --------------------------------------------------
 
 test("each status has its banner", () => {
   assert.equal(bannerFor(503), BUSY_SOON);
-  assert.equal(bannerFor(403), words.start_demo_only);
   assert.equal(bannerFor(500), words.start_setup_failed);
-  for (const status of [422, 404, 502]) assert.equal(bannerFor(status), words.start_error);
+  // A 403 with no known reason is an error like any other.
+  for (const status of [422, 404, 502, 403]) assert.equal(bannerFor(status), words.start_error);
 });
 
 test("a network failure, by a rejection or a timeout", () => {
@@ -139,7 +250,7 @@ test("the server's message is never shown", () => {
   const body = { detail: "SECRET from the server" };
   for (const status of [503, 403, 500]) {
     const { state, token } = started();
-    finish(state, token, outcome(status, "30", body));
+    finish(state, token, outcome("real", status, "30", body));
     const shown = JSON.stringify(view(state, words));
     assert.ok(!shown.includes("SECRET"), String(status));
   }
@@ -172,7 +283,7 @@ test("an unusable wait", () => {
 test("ready again after any banner", () => {
   for (const status of [503, 403, 500, 422]) {
     const { state, token } = started();
-    finish(state, token, outcome(status, null, undefined));
+    finish(state, token, outcome("real", status, null, undefined));
     const shown = view(state, words);
     assert.equal(shown.disabled, false);
     assert.equal(shown.label, words.start_button);
@@ -190,9 +301,9 @@ test("ready again after any banner", () => {
 
 test("a new try hides the old banner", () => {
   const { state, token } = started();
-  finish(state, token, outcome(503, "30", undefined));
+  finish(state, token, outcome("real", 503, "30", undefined));
 
-  assert.equal(begin(state), 2);
+  assert.equal(begin(state, "real"), 2);
   const shown = view(state, words);
   assert.equal(shown.banner, null);
   // Hidden, not gone: the old words stay in the hidden copy, which keeps the space (B122).
@@ -201,12 +312,12 @@ test("a new try hides the old banner", () => {
 
 test("the next banner takes the old banner's place", () => {
   const { state, token } = started();
-  finish(state, token, outcome(503, null, undefined));
-  const second = begin(state);
-  finish(state, second, outcome(403, null, undefined));
+  finish(state, token, outcome("real", 503, null, undefined));
+  const second = begin(state, "real");
+  finish(state, second, outcome("real", 403, null, undefined));
 
   const shown = view(state, words);
-  assert.equal(shown.banner, words.start_demo_only);
+  assert.equal(shown.banner, words.start_error);
   assert.equal(shown.oldBanner, null);
 });
 
@@ -233,17 +344,20 @@ test("Back after a start", () => {
   const shown = view(state, words);
 
   assert.equal(state.current, null);
-  assert.equal(shown.disabled, false);
   assert.equal(shown.label, words.start_button);
   assert.equal(shown.banner, null);
   assert.equal(shown.status, "");
-  assert.notEqual(begin(state), null, "a new start can begin");
+  assert.equal(state.real.name, "checking", "the real box asks again");
+  assert.equal(view(state, words, "offline").disabled, false);
+  checked(state.real, beginCheck(state.real), "open");
+  assert.equal(view(state, words).disabled, false);
+  assert.notEqual(begin(state, "real"), null, "a new start can begin");
 });
 
 test("Back after a banner clears it", () => {
   const { state, token } = started();
-  finish(state, token, outcome(500, null, undefined));
-  begin(state);
+  finish(state, token, outcome("real", 500, null, undefined));
+  begin(state, "real");
   pageShown(state, true);
 
   assert.equal(view(state, words).banner, null);
@@ -259,7 +373,7 @@ test("a first load", () => {
 });
 
 test("a late reply after the reset is ignored", () => {
-  for (const result of [outcome(201, null, { url: GOOD }), outcome(503, "30", undefined)]) {
+  for (const result of [outcome("real", 201, null, { url: GOOD }), outcome("real", 503, "30", undefined)]) {
     const { state, token } = started();
     pageShown(state, true);
 
@@ -276,14 +390,15 @@ test("a late reply after the reset is ignored", () => {
 test("a late reply during a newer start is ignored", () => {
   const { state, token: first } = started();
   pageShown(state, true);
-  const second = begin(state);
+  checked(state.real, beginCheck(state.real), "open");
+  const second = begin(state, "real");
 
   assert.notEqual(second, first);
-  assert.equal(finish(state, first, outcome(201, null, { url: GOOD })), null);
-  finish(state, first, outcome(503, "30", undefined));
+  assert.equal(finish(state, first, outcome("real", 201, null, { url: GOOD })), null);
+  finish(state, first, outcome("real", 503, "30", undefined));
   assert.equal(view(state, words).disabled, true, "the second start is still in flight");
   assert.equal(view(state, words).banner, null);
 
-  finish(state, second, outcome(403, null, undefined));
-  assert.equal(view(state, words).banner, words.start_demo_only);
+  finish(state, second, outcome("real", 403, null, undefined));
+  assert.equal(view(state, words).banner, words.start_error);
 });

@@ -38,6 +38,7 @@ from verdikt.page import (
     build_past_data,
     cost_text,
     count_text,
+    kind_text,
     money,
     page_url,
     parse_page,
@@ -129,8 +130,21 @@ def test_money_matches_the_hearing_pages_format(usd, text):
     assert money(usd) == text
 
 
-def test_simulated_wins_over_a_total():
-    assert cost_text(Summary(simulated=True, total_cost_usd=3.0)) == "simulated"
+def test_an_offline_hearing_has_no_cost_whatever_its_total():
+    assert cost_text(Summary(simulated=True, total_cost_usd=3.0)) == "no cost"
+
+
+@pytest.mark.parametrize(
+    ("summary", "text"),
+    [
+        (Summary(simulated=True), "Offline"),
+        (Summary(simulated=True, mode="single"), "Offline"),
+        (Summary(mode="multi"), "Real · Multi-model"),
+        (Summary(mode="single"), "Real · Single-model"),
+    ],
+)
+def test_the_kind_of_each_row(summary, text):
+    assert kind_text(summary) == text
 
 
 def test_a_complete_cost():
@@ -173,7 +187,7 @@ def test_a_list_row():
         "started": "2026-12-13 08:15",
         "datetime": "2026-12-13T08:15:06+00:00",
         "open_label": "Open the hearing that started 2026-12-13 08:15 UTC",
-        "mode": LABELS.mode_single,
+        "kind": "Real · Single-model",
         "state": "Crashed",
         "state_key": "crashed",
         "count": count_text({first: 2, second: 1}, 0),
@@ -221,14 +235,14 @@ def test_the_data_holds_no_seed_or_model_and_is_plain_json():
         "started",
         "datetime",
         "open_label",
-        "mode",
+        "kind",
         "state",
         "state_key",
     } | {
         "count",
         "cost",
     }
-    assert row["mode"] == LABELS.mode_multi  # the mode's word, never a model id
+    assert row["kind"] == "Real · Multi-model"  # the mode's word, never a model id
 
 
 # --- The shared wording fixture (design D5) -----------------------------------------------------
@@ -321,7 +335,7 @@ async def test_every_end_state_and_its_row_text(serve, store):  # noqa: F811
     counts = re.findall(r'<td class="past-count" role="cell">(.*?)</td>', html)
     finished = hearings[0].result.count
     assert counts == ["no count", "no count", "no count", count_text(finished.counts, 0)]
-    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["simulated"] * 4
+    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["no cost"] * 4
     assert '<time datetime="2026-12-09T10:03:00+00:00">2026-12-09 10:03</time>' in html
     assert f">{escape(COUNT_LABEL)}</th>" in html
 
@@ -460,13 +474,13 @@ async def test_a_database_that_fails_while_listing_gets_the_503_page(serve, stor
     assert "Traceback" not in html and "sqlalchemy" not in html.lower()
 
 
-async def test_a_demo_hearing_says_simulated_whatever_the_settings_say_now(serve, store):  # noqa: F811
+async def test_an_offline_hearing_says_no_cost_whatever_the_settings_say_now(serve, store):  # noqa: F811
     serve(s=settings(openrouter_api_key="sk-or-" + "fake" * 4), store=store)
     await save_many(store, 1)
 
     _, _, html = await get("/hearings")
 
-    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["simulated"]
+    assert re.findall(r'<td class="past-cost" role="cell">(.*?)</td>', html) == ["no cost"]
 
 
 async def test_no_seed_model_id_or_database_url_in_the_page(serve, store, store_url):  # noqa: F811
@@ -532,13 +546,13 @@ def test_the_phone_layout_stacks_each_row_and_keeps_the_headings_for_screen_read
 
 
 def row_part_problems(css: str) -> list[str]:
-    """On a phone (#95) mode, count and cost are parted by a gap, not by "·": a dot drawn before
+    """On a phone (#95) kind, count and cost are parted by a gap, not by "·": a dot drawn before
     a cell could start a wrapped line. Each part keeps its words on one line, so one that does
-    not fit moves down whole; their order stays mode, count, cost."""
+    not fit moves down whole; their order stays kind, count, cost."""
     outside = rules_in(css, None)
     phone = rules_in(css, "(max-width: 600px)")
     problems = []
-    for cell in ("past-mode", "past-count", "past-cost"):
+    for cell in ("past-kind", "past-count", "past-cost"):
         if outside.get(f".{cell}", {}).get("white-space") != "nowrap":
             problems.append(f".{cell} wraps inside itself")
         for selector, values in phone.items():
@@ -560,9 +574,9 @@ def test_on_a_phone_a_rows_parts_are_parted_by_a_gap_not_by_dots():
 
 def test_the_row_part_check_catches_bad_samples():
     good = (
-        ".past-mode, .past-state, .past-count, .past-cost { white-space: nowrap; }\n"
+        ".past-kind, .past-state, .past-count, .past-cost { white-space: nowrap; }\n"
         "@media (max-width: 600px) { .past-row { display: flex; column-gap: var(--space-4); }\n"
-        "  .past-table .past-mode, .past-table .past-count, .past-table .past-cost { order: 4; } }"
+        "  .past-table .past-kind, .past-table .past-count, .past-table .past-cost { order: 4; } }"
     )
     assert row_part_problems(good) == []
     dots = good.replace(

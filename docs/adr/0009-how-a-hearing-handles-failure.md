@@ -59,6 +59,10 @@ the `hearing-engine` change set the rules below (issue #26, decisions 1 to 3).
 - Bad: no overall time or cost limit yet. The worst case is four calls of up to 120 s each per
   speaker, about 8 minutes for the advocates and then about 8 more for the judges. A cost
   ceiling for a whole hearing comes later (`budget.py`).
+  *Note, 2026-12-16 (PR for #109):* it was left out on purpose, and `budget.py` was dropped
+  ([0012](0012-real-and-offline-hearings.md)). The key's own $10 limit is the ceiling: a spent
+  key is a `credit` failure, which ends the hearing and keeps what was written. A call whose cost
+  can't be used is kept too, with its cost marked unknown.
 - Bad: a `bad_request` (for example a prompt that is too long) will probably fail on the spare
   too; the limit of two models stops it there.
 

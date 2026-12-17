@@ -4,13 +4,17 @@
 [extend]
 useDefault = true
 
-# tests/test_llm_openrouter.py uses a made-up key to check that the real client never leaks
-# a key into an error message. It is not a real key and never was. The exception matches only
-# this exact value, only in that file, and only for the rule that flags it. Never add a real
+# The three test files below use one made-up key to check that a key never leaks, for example
+# into an error message or a page. It is not a real key and never was. The exception matches only
+# this exact value, only in those files, and only for the rule that flags it. Never add a real
 # or real-looking key here: remove the key from the history and rotate it instead.
 [[allowlists]]
-description = "Made-up key in the OpenRouter client tests"
+description = "Made-up key in three test files"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''^tests/test_llm_openrouter\.py$''']
+paths = [
+  '''^tests/test_llm_openrouter\.py$''',
+  '''^tests/test_real\.py$''',
+  '''^tests/test_start_form\.py$''',
+]
 regexes = ['''^sk-or-test-SECRET-1234567890$''']

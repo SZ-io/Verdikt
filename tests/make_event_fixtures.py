@@ -34,7 +34,7 @@ from typing import Any
 from pydantic import SecretStr
 
 from verdikt.case import CASE
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings
 from verdikt.lineup import ModelCatalog, Pool, lineup_from_settings
 from verdikt.llm import FailureKind
 from verdikt.llm.fake import Answer, Fail, FakeClient, Hold, Reply
@@ -89,9 +89,19 @@ Script = dict[str, list]
 Stopper = Callable[[HearingRunner, str], Awaitable[None]]
 
 
+def offline_runner(script: Script, saver=None) -> HearingRunner:
+    return HearingRunner(
+        FakeClient(script),
+        fixed_settings(),
+        ModelCatalog(),
+        kind=HearingKind.OFFLINE,
+        saver=saver,
+    )
+
+
 async def run_one(mode: HearingMode, seed: int, script: Script, stop: Stopper | None = None):
     """Run one hearing to its end and return its events as plain data, latencies fixed."""
-    runner = HearingRunner(FakeClient(script), fixed_settings(), ModelCatalog())
+    runner = offline_runner(script)
     try:
         async with asyncio.timeout(GUARD_S):
             hearing_id = await runner.start(mode=mode, seed=seed)
@@ -197,15 +207,15 @@ async def reopened_finished_multi() -> list[dict]:
         url = SecretStr(f"sqlite:///{folder}/hearings.db")
         store, state = await open_store(fixed_settings().model_copy(update={"database_url": url}))
         assert state is StorageState.ON
-        first = HearingRunner(FakeClient({}), fixed_settings(), ModelCatalog(), saver=store)
-        restarted = HearingRunner(FakeClient({}), fixed_settings(), ModelCatalog())
+        first = offline_runner({}, saver=store)
+        restarted = offline_runner({})
         try:
             async with asyncio.timeout(GUARD_S):
                 hearing_id = await first.start(mode=HearingMode.MULTI, seed=1)
                 async for _ in first.follow(hearing_id):
                     pass
                 await first.aclose()  # waits for the save
-                found = await find_hearing(restarted, store, hearing_id)
+                found = await find_hearing([restarted], store, hearing_id)
                 assert found.saved is not None  # read from the store, not from memory
                 events = [event async for event in found.follow(0)]
         finally:
@@ -229,7 +239,7 @@ SCENARIOS = {
 async def make_fixtures() -> dict[str, str]:
     """Every fixture file's name and text, made fresh."""
     files = {f"{name}.json": as_text(await make()) for name, make in SCENARIOS.items()}
-    page_data = build_page_data(PAGE_DATA_ID, fixed_settings())
+    page_data = build_page_data(PAGE_DATA_ID, HearingKind.OFFLINE)
     files["page-data.json"] = json.dumps(page_data, ensure_ascii=False, indent=2) + "\n"
     start_data = build_start_data(fixed_settings())
     files["start-data.json"] = json.dumps(start_data, ensure_ascii=False, indent=2) + "\n"

@@ -1,6 +1,7 @@
-"""The start form on the home page (page and case specs, #76). Fake client only, no network.
+"""The two start forms on the home page (page and case specs, #76, #109). Fake client only, no
+network.
 
-The form's behavior in the browser is tested in Node (tests/js/start/); here: the HTML the
+The forms' behavior in the browser is tested in Node (tests/js/start/); here: the HTML the
 server sends, the start data, the words and the CSS rule that hides the button.
 """
 
@@ -20,6 +21,7 @@ from verdikt.labels import LABELS
 from verdikt.main import app
 from verdikt.page import build_start_data, initials_for
 
+KINDS = ("real", "offline")
 PAGE_CSS = Path(__file__).parents[1] / "src" / "verdikt" / "static" / "page.css"
 PAGE_URL = re.compile(r"/hearings/[0-9a-f]{32}")
 START_WORDS = [name for name in asdict(LABELS) if name.startswith("start_")] + [
@@ -27,7 +29,24 @@ START_WORDS = [name for name in asdict(LABELS) if name.startswith("start_")] + [
     "noscript_start",
     "mode_multi_hint",
     "mode_single_hint",
+    "real_checking",
+    "real_open",
+    "real_budget",
+    "real_not_open",
+    "real_unchecked",
+    "offline_heading",
+    "offline_text",
+    "offline_button",
 ]
+KEY = "sk-or-test-SECRET-1234567890"
+# The line's text for each state, word for word from the page spec.
+REAL_TEXTS = {
+    "checking": "Checking whether real hearings are open…",
+    "open": "Real AI models argue and judge this case, live. It can take a few minutes.",
+    "budget": "The budget for real hearings is used up. You can still run an offline hearing.",
+    "not_open": "Real hearings aren't open right now. You can still run an offline hearing.",
+    "unchecked": "We can't check the budget right now. Try again later, or run an offline hearing.",
+}
 
 
 class Elements(HTMLParser):
@@ -76,6 +95,12 @@ def home(monkeypatch=None, **env) -> str:
     return response.text
 
 
+def form_html(page_html: str, kind: str) -> str:
+    """One start form's own HTML."""
+    (form,) = re.findall(rf'<form [^>]*data-start="{kind}".*?</form>', page_html, flags=re.S)
+    return form
+
+
 def button_of(page: Elements) -> dict:
     (button,) = page.find(**{"data-field": "button"})
     return button
@@ -110,11 +135,31 @@ def test_start_data_follows_the_settings(mode):
 
     assert data["default_mode"] == mode
     assert data["start_url"] == "/hearings"
+    assert data["state_url"] == "/real-hearings"
     assert data["words"] == asdict(LABELS)
     assert data["modes"] == [
         {"value": "multi", "label": LABELS.mode_multi, "hint": LABELS.mode_multi_hint},
         {"value": "single", "label": LABELS.mode_single, "hint": LABELS.mode_single_hint},
     ]
+
+
+def test_the_start_data_says_only_whether_a_key_is_missing():
+    """No credit, limit or minimum: the browser gets a state from /real-hearings and no more."""
+    minimum = {"min_credit_per_hearing_usd": 3.21}
+    without = build_start_data(Settings(_env_file=None, **minimum))
+    with_key = build_start_data(Settings(_env_file=None, openrouter_api_key=KEY, **minimum))
+
+    assert without["real_not_open"] is True
+    assert with_key == {**without, "real_not_open": False}
+    assert set(without) == {
+        "modes",
+        "default_mode",
+        "start_url",
+        "state_url",
+        "real_not_open",
+        "words",
+    }
+    assert "3.21" not in json.dumps(with_key) and KEY not in json.dumps(with_key)
 
 
 def test_the_data_block_matches_the_settings_and_the_words():
@@ -138,7 +183,7 @@ def test_the_default_mode_is_checked(monkeypatch, mode):
 
 def test_mode_only():
     page_html = home()
-    page = Elements(page_html)
+    page = Elements(form_html(page_html, "real"))
     settings = Settings()
 
     inputs = page.by_tag("input") + page.by_tag("select") + page.by_tag("textarea")
@@ -151,19 +196,21 @@ def test_mode_only():
 
 
 def test_a_native_submission_goes_home():
-    (form,) = Elements(home()).by_tag("form")
+    forms = Elements(home()).by_tag("form")
 
-    assert form["attrs"]["action"] == "/"
-    assert form["attrs"]["method"] == "get"
+    assert [f["attrs"]["data-start"] for f in forms] == ["real", "offline"]
+    for form in forms:
+        assert form["attrs"]["action"] == "/"
+        assert form["attrs"]["method"] == "get"
 
 
 def test_the_browser_restores_no_form_state():
     # Firefox keeps a button's disabled flag on a reload unless autocomplete is off (B119).
     page = Elements(home())
-    (form,) = page.by_tag("form")
+    parts = page.by_tag("form") + page.find(**{"data-field": "button"})
 
-    assert form["attrs"].get("autocomplete") == "off"
-    assert button_of(page)["attrs"].get("autocomplete") == "off"
+    assert len(parts) == 4
+    assert all(part["attrs"].get("autocomplete") == "off" for part in parts)
 
 
 def test_the_notice_and_the_hidden_button():
@@ -171,25 +218,30 @@ def test_the_notice_and_the_hidden_button():
 
     notice = escape(LABELS.noscript_start)
     assert f'<noscript><p class="notice">{notice}</p></noscript>' in page_html
-    page = Elements(page_html)
-    assert "js-reveal" in page.classes(button_of(page))
+    for kind in KINDS:
+        page = Elements(form_html(page_html, kind))
+        assert "js-reveal" in page.classes(button_of(page)), kind
 
 
-def test_both_labels_are_in_the_button():
-    page = Elements(home())
+@pytest.mark.parametrize(
+    ("kind", "label"), [("real", LABELS.start_button), ("offline", LABELS.offline_button)]
+)
+def test_both_labels_are_in_the_button(kind, label):
+    page = Elements(form_html(home(), kind))
     button = button_of(page)
     tags = page.tags
     inside = tags[tags.index(button) + 1 : tags.index(button) + 3]
 
     assert [(e["attrs"].get("data-field"), e["text"]) for e in inside] == [
-        ("idle", LABELS.start_button),
+        ("idle", label),
         ("busy", LABELS.starting),
     ]
     assert len(page.find(role="status")) == 1
 
 
-def test_one_alert_region_there_from_the_start():
-    page = Elements(home())
+@pytest.mark.parametrize("kind", KINDS)
+def test_one_alert_region_there_from_the_start(kind):
+    page = Elements(form_html(home(), kind))
     alerts = page.find(role="alert")
 
     assert len(alerts) == 1
@@ -202,8 +254,9 @@ def test_one_alert_region_there_from_the_start():
     assert inside[1]["attrs"].get("aria-hidden") == "true"
 
 
-def test_the_banner_sits_right_under_the_button():
-    page = Elements(home())
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_banner_sits_right_under_the_button(kind):
+    page = Elements(form_html(home(), kind))
     tags = page.tags
     button = button_of(page)
     after = tags[tags.index(button) + 3]  # past the button's two label spans
@@ -219,7 +272,7 @@ def test_the_page_loads_only_the_start_script():
 
 def test_the_servers_ids_fit_the_pattern():
     with TestClient(app) as client:
-        response = client.post("/hearings", json={"mode": "multi"})
+        response = client.post("/hearings", json={"kind": "offline"})
 
     assert response.status_code == 201
     assert PAGE_URL.fullmatch(response.json()["url"])
@@ -231,6 +284,167 @@ def test_the_hiding_class_keeps_the_space():
 
     assert re.search(r"visibility:\s*hidden", rule)
     assert "display" not in rule
+
+
+# --- The real box (#109) --------------------------------------------------------------------------
+
+
+def real_line(page_html: str) -> dict[str, tuple[str, bool]]:
+    """Each state's text in the line, and whether it is the one that shows."""
+    page = Elements(page_html)
+    texts = [e for e in page.tags if "data-real" in e["attrs"]]
+    return {e["attrs"]["data-real"]: (e["text"], "is-shown" in page.classes(e)) for e in texts}
+
+
+def closed_parts(page_html: str) -> list[bool]:
+    """Whether the box is grey, its choices disabled and its button disabled."""
+    page = Elements(page_html)
+    (box,) = page.find(**{"data-field": "real-box"})
+    (modes,) = page.find(**{"data-field": "modes"})
+    button = button_of(Elements(form_html(page_html, "real")))
+    return ["is-closed" in page.classes(box), *("disabled" in e["attrs"] for e in (modes, button))]
+
+
+def test_without_a_key_the_box_is_sent_closed():
+    page_html = home()
+
+    assert closed_parts(page_html) == [True, True, True]
+    assert real_line(page_html) == {
+        name: (text, name == "not_open") for name, text in REAL_TEXTS.items()
+    }
+
+
+def test_with_a_key_the_box_is_sent_open_and_names_no_secret(monkeypatch):
+    """The script asks afterwards. With JavaScript off this is what stays: no checking words."""
+    page_html = home(monkeypatch, OPENROUTER_API_KEY=KEY, MIN_CREDIT_PER_HEARING_USD="3.21")
+
+    assert closed_parts(page_html) == [False, False, False]
+    assert real_line(page_html) == {
+        name: (text, name == "open") for name, text in REAL_TEXTS.items()
+    }
+    assert KEY not in page_html and "3.21" not in page_html and "$" not in page_html
+
+
+def test_the_reason_can_take_the_focus():
+    (line,) = Elements(home()).find(**{"data-field": "real-line"})
+
+    assert line["attrs"]["tabindex"] == "-1"
+
+
+SHARED_CELL = {
+    ".real-line": ("display", "grid"),
+    ".real-text": ("grid-area", "1 / 1"),
+    ".real-text.is-shown": ("visibility", "visible"),
+}
+
+
+def real_line_problems(css: str) -> list[str]:
+    """Every text stays in the layout, in one cell, so the line is as tall as the longest."""
+    rules = css_rules(css)
+    problems = [
+        f"{selector} lacks {name}: {value}"
+        for selector, (name, value) in SHARED_CELL.items()
+        if rules.get(selector, {}).get(name) != value
+    ]
+    if rules.get(".real-text", {}).get("visibility") != "hidden":
+        problems.append("the other texts show")
+    problems += [
+        f"{selector} sets display"
+        for selector, declarations in rules.items()
+        if ".real-text" in selector and "display" in declarations
+    ]
+    return problems
+
+
+def test_a_change_of_state_keeps_the_lines_height():
+    css = PAGE_CSS.read_text()
+    assert real_line_problems(css) == []
+    for selector in SHARED_CELL:
+        assert real_line_problems(drop_rule(css, selector)), selector
+    assert real_line_problems(css + "\n.real-text { display: none; }")
+
+
+CLOSED = ".start.is-closed "
+# The only properties the closed box may set: none of them changes a size.
+CLOSED_PROPERTIES = {"color", "background", "border-color", "cursor", "pointer-events"}
+
+
+def closed_box_problems(css: str) -> list[str]:
+    """Grey by color alone, for both tiles and the button, and the reason is left bright."""
+    rules = {s: d for s, d in css_rules(css).items() if s.startswith(CLOSED.strip())}
+    problems = [
+        f"{selector} sets {name}"
+        for selector, declarations in rules.items()
+        for name in declarations
+        if name not in CLOSED_PROPERTIES
+    ]
+    for part, background in ((".mode", "--color-panel"), (".start-button", "--color-off-bg")):
+        colors = {k: rules.get(CLOSED + part, {}).get(k) for k in ("color", "background")}
+        if colors != {"color": "var(--color-off-ink)", "background": f"var({background})"}:
+            problems.append(f"{part} is not grey")
+        if rules.get(CLOSED + part, {}).get("border-color") != "var(--color-off-line)":
+            problems.append(f"{part} keeps its border")
+    if rules.get(CLOSED + ".mode-hint", {}).get("color") != "var(--color-off-ink)":
+        problems.append("the hint is not grey")
+    problems += [f"{s} touches the reason" for s in rules if "real-" in s]
+    return problems
+
+
+def test_the_closed_box_is_grey_by_color_alone():
+    css = PAGE_CSS.read_text()
+    assert closed_box_problems(css) == []
+    for part in (".mode", ".mode-hint", ".start-button"):
+        assert closed_box_problems(drop_rule(css, CLOSED + part)), part
+    assert closed_box_problems(css + "\n.start.is-closed { opacity: 0.5; }")
+    assert closed_box_problems(css + "\n.start.is-closed .real-line { color: var(--color-ink); }")
+
+
+# --- The offline box (#109) ----------------------------------------------------------------------
+
+
+def offline_box(page_html: str) -> str:
+    end = page_html.index("</section>", page_html.index('data-start="offline"'))
+    return page_html[page_html.rindex("<section", 0, end) : end]
+
+
+def test_the_offline_box():
+    page_html = home()
+    box = offline_box(page_html)
+    page = Elements(box)
+
+    assert LABELS.offline_heading == "Offline hearing"
+    assert LABELS.offline_button == "Start an offline hearing"
+    assert (
+        LABELS.offline_text
+        == "See how a hearing works, for free. No AI runs here. The text is ready-made."
+    )
+    assert [h["text"] for h in page.by_tag("h2")] == [LABELS.offline_heading]
+    assert f"{LABELS.offline_text}</p>" in box
+    assert page.by_tag("input") == []
+    assert {"button-quiet", "button-outline"} <= set(page.classes(button_of(page)))
+    # Right after the real box, before the past hearings card.
+    real_end = page_html.index("</section>", page_html.index('data-start="real"'))
+    assert page_html[real_end + len("</section>") :].lstrip().startswith("<section")
+    assert page_html.index(box) == page_html.index("<section", real_end)
+
+
+def test_the_offline_box_is_the_same_with_and_without_a_key(monkeypatch):
+    without = offline_box(home())
+
+    assert offline_box(home(monkeypatch, OPENROUTER_API_KEY=KEY)) == without
+    assert "disabled" not in without
+
+
+def test_the_offline_button_is_an_outline_and_keeps_its_label_swap():
+    rules = css_rules(PAGE_CSS.read_text())
+
+    assert rules[".button-quiet"]["background"] == "transparent"
+    assert rules[".button-outline"] == {
+        "color": "var(--color-brass)",
+        "border-color": "var(--color-brass)",
+    }
+    # An entry card's buttons are flex, which would put the two labels side by side.
+    assert rules[".entry-card .start-button"]["display"] == "inline-grid"
 
 
 # --- The CSS the start form depends on (B120, B121, B122) ---------------------------------------
@@ -431,7 +645,8 @@ def test_the_start_button_is_the_only_solid_button_on_the_home_page():
         for e in page.tags
         if "button" in page.classes(e) and "button-quiet" not in page.classes(e)
     ]
-    assert [e["attrs"].get("data-field") for e in solid] == ["button"]
+    assert [e["text"].strip() for e in solid] == [""]  # its two labels are in spans
+    assert button_of(Elements(form_html(home(), "real"))) in solid
 
 
 # --- The Characters card at the top, with its row of portraits (#93) ----------------------------

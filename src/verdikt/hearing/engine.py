@@ -129,6 +129,7 @@ class _Speaker:
 
     def freeze(self, final_model: str) -> SpeakerRecord:
         known = [a.usage for a in self.attempts if a.usage is not None]
+        costs = [u.cost_usd for u in known if u.cost_usd is not None]
         return SpeakerRecord(
             key=self.key,
             role=self.role,
@@ -142,8 +143,8 @@ class _Speaker:
             gave_up_reason=self.gave_up_reason,
             input_tokens=sum(u.input_tokens for u in known),
             output_tokens=sum(u.output_tokens for u in known),
-            cost_usd=sum(u.cost_usd for u in known),
-            cost_complete=len(known) == len(self.attempts),
+            cost_usd=sum(costs),
+            cost_complete=len(costs) == len(self.attempts),
         )
 
 

@@ -28,7 +28,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PORT=8000
 
-# Demo mode: the fake client waits 0.1 s between pieces of text, so a demo hearing on the live
+# Offline hearings: the fake client waits 0.1 s between pieces of text, so one on the live
 # site streams visibly (about 14 s) with no setting on the host. Tests and `uv run` keep the
 # default of 0. Turn it off with `docker run -e DEMO_PACE_S=0 ...`. Checked by tests/test_app.py.
 ENV DEMO_PACE_S=0.1

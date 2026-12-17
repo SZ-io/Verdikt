@@ -8,16 +8,18 @@ Seven AI models hold a hearing on one fictional case: four argue it, three judge
 **Live site:** https://verdikt-r1dx.onrender.com/
 (on the free hosting plan, the first load after a quiet spell can take up to a minute)
 
-> **In progress.** The live site shows the case file and a start form: choose a mode, press
-> "Start the hearing", and watch the hearing on its own live page, in demo mode (simulated
-> answers). A card at the top leads to the Characters page, which introduces the seven
+> **In progress.** The live site shows the case file and two ways to start a hearing. An
+> **offline hearing** always works: press "Start an offline hearing" and watch it on its own live
+> page, with ready-made text, no AI and no cost. A **real hearing**, with real AI models, isn't
+> open yet (step 13). A card at the top leads to the Characters page, which introduces the seven
 > speakers. See [Starting a hearing](docs/how-it-works.md#starting-a-hearing-from-the-home-page-the-start-form)
 > and [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page).
 > See also [what's built and what's next](#whats-built-and-whats-next).
 
-![A finished demo hearing: four arguments, three separate rulings and the plain count of rulings](docs/verification/screenshots/hearing-finished-desktop.png)
+![A finished offline hearing: four arguments, three separate rulings and the plain count of rulings](docs/verification/screenshots/hearing-finished-desktop.png)
 
-A finished hearing in demo mode (simulated answers). The pages of every other state, on desktop
+A finished offline hearing (ready-made text). The picture is from before step 11: an offline
+hearing no longer shows model names or costs. The pages of every other state, on desktop
 and phone, are in [the verification notes](docs/verification/step-10-hearing-page.md#hearing-page-68-pr-77).
 
 ## Contents
@@ -47,7 +49,7 @@ count of them.
 ## How a hearing works
 
 This is the flow from the case pack. The hearing engine (step 8) runs it end to end, offline
-with simulated answers for now (`python -m verdikt.demos.hearing`, see
+with ready-made answers until step 13 (`python -m verdikt.demos.hearing`, see
 [Run it locally](#run-it-locally)), and the hearing page shows it live in the browser.
 
 ```mermaid
@@ -98,12 +100,18 @@ case data in `src/verdikt/case.py` is copied from it word for word, and a test c
 | Single-model | All seven speakers use one model chosen from a short owner-set list (`SINGLE_MODELS`, at least two). If the model fails for one speaker, only that speaker moves to the next model in the list, and the hearing is recorded as "single-model with substitution". | Built (step 8: the lineup, PR #56, [#34](https://github.com/SZ-io/Verdikt/issues/34); run by the hearing engine, PR #57) |
 
 The `HEARING_MODE` setting (`multi` or `single`, default `multi`) picks the mode. Model ids live
-only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code. With
-no OpenRouter key, the app runs in **demo mode**: a fake client writes simulated answers offline,
-for free. The live site has no key yet, and makes no model calls. In demo mode the
-`DEMO_PACE_S` setting (seconds, 0 to 1, default 0) adds a pause between pieces of simulated
-text, so a hearing can be watched as it streams; the Docker image sets 0.1, so a demo hearing
-on the live site takes about 14 seconds.
+only in settings (`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`), never in code.
+
+Every hearing is one of two kinds, set when it starts:
+
+- **Real:** real models, paid for with the OpenRouter key. It needs a key, real model names in all
+  three lists, and enough credit left on the key, checked again at every start
+  ([how to open real hearings](#open-real-hearings-for-the-owner)). The live site has no key yet,
+  and makes no model calls.
+- **Offline:** ready-made text from a fake client. No AI, no key, no cost, and it always works.
+  The `DEMO_PACE_S` setting (seconds, 0 to 1, default 0) adds a pause between pieces of its text,
+  so a hearing can be watched as it streams; the Docker image sets 0.1, so an offline hearing on
+  the live site takes about 14 seconds.
 
 ## What's built and what's next
 
@@ -120,8 +128,8 @@ on the live site takes about 14 seconds.
 | 10 | Hearing page with live streaming | Done (design mockup, routes and live stream, demo pace, page foundations, the hearing page, the start form, the stale static files fix (#79) and the speaker filter (#73)) |
 | 9 | Saving hearings | Done (the B50 fix, #82; saving every ended hearing, #83; reopening and export, #84; the past hearings page, #85) |
 | — | UI polish | Done (the group-chat layout for the hearing page, #90; the Characters page, #93; layout fixes, #95; the look refresh, #97; snow and button motion, #99; advocate arguments in labeled parts, #101; each side's own demo sentences and the site icon, #103) |
-| 11 | Limits: cost ceiling per hearing, per-visitor limit, daily cap | Planned |
-| 12 | Batch mode (optional) | Planned |
+| 11 | Limits: real and offline hearings side by side, and a spending stop ([what was left out, and why](docs/adr/0012-real-and-offline-hearings.md)) | Done (#109, PR #110) |
+| 12 | Batch mode (optional) | Skipped |
 | 13 | First real hearing with real models | Planned |
 
 Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.md).
@@ -189,8 +197,9 @@ docker run -p 8000:8000 verdikt
 ```
 
 Then open http://localhost:8000. No key or setup is needed. The local site works like the live
-site, except that it saves no hearings until you set a database (below): choose a mode under the charge sheet and press "Start the hearing" to watch a demo
-hearing on its own page (see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)). The image paces demo answers
+site, except that it saves no hearings until you set a database (below): press "Start an offline
+hearing" under the charge sheet to watch one on its own page
+(see [Watching a hearing](docs/how-it-works.md#watching-a-hearing-the-hearing-page)). The image paces offline hearings
 like the live site (`DEMO_PACE_S=0.1`); add `-e DEMO_PACE_S=0` to `docker run` to turn that
 off. To configure the app, copy [`.env.example`](.env.example) to `.env`; never commit `.env`.
 To save every ended hearing to a local file, set `DATABASE_URL=sqlite:///verdikt.db` (in `.env`
@@ -205,6 +214,33 @@ python -m verdikt.demos.hearing
 
 The four advocates argue, the three judges rule, and the count of rulings is printed. Add
 `--failures` to see a repair request and a switch to a spare model.
+
+### Open real hearings (for the owner)
+
+Without this, the real hearing box is gray and everything else works. **Real hearings cost money.**
+The same settings go in `.env` on your computer, or on Render under the service's **Environment**.
+
+1. **In the OpenRouter account:** buy at least $10 of credit, and keep automatic top-up off.
+2. **Create a key** with a total limit of $10 that never resets. A key with no limit does not
+   work here: the site then says it can't check the budget.
+3. **Set the model lists,** as JSON lists of model ids from OpenRouter:
+   - `JUDGE_MODELS`: at least 4 (3 judges and a spare);
+   - `REPRESENTATIVE_MODELS`: at least 5 (4 advocates and a spare);
+   - `SINGLE_MODELS`: at least 2 (one for the whole hearing and a spare).
+
+   Set `REQUIRE_DISTINCT_FAMILIES=true`, so no two speakers share a model family (the part of the id
+   before the "/"); the first two lists then need at least 7 families between them, with no model in
+   both. Until all three lists are set, the site says real hearings aren't open.
+4. **Set `OPENROUTER_API_KEY`** to the key, and restart the app.
+
+The home page then says whether a real hearing can start. Each start needs
+`MIN_CREDIT_PER_HEARING_USD` (default $1) left on the key for every real hearing running, the new
+one included.
+
+**When the $10 is used up,** the real box says so and offline hearings go on working. To add money,
+do **both** by hand: buy credit in the OpenRouter account **and** raise the total limit on the key.
+One alone is not enough ([why](docs/adr/0012-real-and-offline-hearings.md#decision)).
+To close real hearings again, remove the key.
 
 ### Offline demos
 
@@ -225,10 +261,12 @@ These run in the terminal, use simulated answers and cost nothing:
 | Hidden reasoning ("thinking") tokens are capped on every call | Built |
 | Tests and demos run offline with the fake client, so they never spend credits | Built |
 | No API key on the hosting service: the live site makes no model calls | Built |
-| At most a few hearings run at once (`MAX_RUNNING_HEARINGS`, default 3); a start over the limit is refused at once, with no queue | Built (step 8, PR #60) |
+| At most a few hearings of each kind run at once (`MAX_RUNNING_HEARINGS`, default 3); a start over the limit is refused at once, with no queue | Built (step 8, PR #60; per kind, step 11) |
 | The database address (`DATABASE_URL`) is a secret, never logged; a database that is down or misconfigured never stops the site, it only stops saving (`/healthz` says `"storage": "error"`) | Built (step 9, #83) |
-| A cost ceiling per hearing, a limit per visitor and a daily global cap | Planned (step 11) |
-| A hard credit limit on the OpenRouter key, as the last line of defense | Planned (step 13) |
+| A real hearing starts only after a fresh check that the key has enough credit left; a key that runs out ends the hearing and keeps what was written | Built (step 11, #109), tested with made-up replies only |
+| When no real hearing can start, the home page says why, with no amount, and offline hearings go on working | Built (step 11, #109) |
+| A $10 total limit on the OpenRouter key, with no reset: the most that can be spent | The owner sets it when creating the key (step 13) |
+| A limit per visitor, a cap on open streams, a cost ceiling per hearing and a daily cap | Left out on purpose ([ADR 0012](docs/adr/0012-real-and-offline-hearings.md#left-out-on-purpose)) |
 
 How the key is kept on the server, and how to report a security problem:
 [`SECURITY.md`](SECURITY.md).

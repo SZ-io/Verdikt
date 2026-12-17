@@ -25,7 +25,8 @@ function addUsage(card, usage) {
   }
   card.usage.input += usage.input_tokens;
   card.usage.output += usage.output_tokens;
-  card.usage.cost += usage.cost_usd;
+  if (usage.cost_usd === null) card.usage.incomplete = true; // the call's cost is unknown (B23)
+  else card.usage.cost += usage.cost_usd;
   card.usage.latency += usage.latency_s;
 }
 

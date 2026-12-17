@@ -36,7 +36,7 @@ class HearingRow(SQLModel, table=True):
     seed: int = Field(sa_column=Column(BigInteger, nullable=False))
     prompt_version: str = Field(sa_column=Column(String, nullable=False))
     case_id: str = Field(sa_column=Column(String, nullable=False))
-    # True in demo mode: the fake client gave every answer.
+    # True exactly when the hearing is offline: the fake client gave every answer (ADR 0012).
     simulated: bool = Field(sa_column=Column(Boolean, nullable=False))
     # From the result; empty for a crashed or stopped hearing, which has none.
     total_input_tokens: int | None = Field(default=None, sa_column=Column(Integer))

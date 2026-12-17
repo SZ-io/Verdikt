@@ -24,7 +24,7 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float  # a reply that reports no cost is treated as a failed call
+    cost_usd: float | None  # None: unknown, the reply reported no cost that can be used (B23)
     # From the start of the attempt that produced this reply to its last piece; waits between
     # retries are left out (B12).
     latency_s: float
@@ -50,7 +50,7 @@ class FailureKind(StrEnum):
     """What kind of failure ended a model call. The hearing reads this, never the message."""
 
     AUTH = "auth"  # the key was refused (HTTP 401)
-    CREDIT = "credit"  # the key has no credit left (HTTP 402)
+    CREDIT = "credit"  # the key has no credit left (HTTP 402, or 403 at the key's limit)
     BAD_REQUEST = "bad_request"  # the provider refused the request (HTTP 400, 413, 422)
     INCOMPLETE = "incomplete"  # the reply ended badly: cut off, filtered, empty, no usage
     TRANSIENT = "transient"  # rate limits, server errors, network errors, the call deadline
@@ -121,6 +121,8 @@ class LLMClient(Protocol):
 
 # What each HTTP status other than 200 means. 5xx is always transient; a status not listed here
 # is a provider failure, which allows a spare rather than stopping a visitor's hearing.
+# openrouter.py reads two refused model calls more closely: a 403 for the key's own limit is
+# CREDIT, and a 402 for too many calls in flight is TRANSIENT.
 _STATUS_KINDS = {
     401: FailureKind.AUTH,
     402: FailureKind.CREDIT,

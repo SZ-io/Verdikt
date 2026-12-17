@@ -15,7 +15,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from verdikt.case import CASE
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings
 from verdikt.hearing import AttemptFailed, AttemptStarted, Outcome, run_hearing
 from verdikt.lineup import LineupError, ModelCatalog, lineup_from_settings
 from verdikt.llm import Fail, FailureKind, FakeClient, Hold
@@ -54,11 +54,14 @@ def held(models: list[str], event: asyncio.Event, times: int = 1) -> FakeClient:
     return FakeClient({model: [Hold(event)] * times for model in models})
 
 
-def make_runner(client=None, s: Settings | None = None, catalog=None, **kwargs) -> HearingRunner:
+def make_runner(
+    client=None, s: Settings | None = None, catalog=None, *, kind=HearingKind.OFFLINE, **kwargs
+) -> HearingRunner:
     return HearingRunner(
         client if client is not None else FakeClient(),
         s if s is not None else settings(),
         catalog if catalog is not None else ModelCatalog(),
+        kind=kind,
         **kwargs,
     )
 
@@ -696,22 +699,22 @@ async def test_the_handed_over_hearing_is_what_the_runner_holds(runners):
     assert ended.seed == 7 == events[0].seed
     assert ended.mode is events[0].mode
     assert ended.case_id == CASE.charge_sheet.case_id
-    assert ended.simulated is True  # demo mode, as the hearing page shows it
+    assert ended.simulated is True  # an offline hearing
     assert ended.created_at.tzinfo is not None and ended.ended_at >= ended.created_at
 
 
-async def test_simulated_follows_demo_mode_like_the_page():
-    """The row's simulated comes from settings.demo_mode, the hearing page's own source. A fake
-    client with a key set is not a real setup (get_client would give the real client), so the
-    row says not simulated, as the page would."""
+@pytest.mark.parametrize("key", [None, "sk-or-fake-key"])
+@pytest.mark.parametrize("kind", HearingKind)
+async def test_simulated_follows_the_kind_whatever_the_settings_are(runners, kind, key):
     saver = RecordingSaver()
-    runner = make_runner(s=settings(openrouter_api_key="sk-or-fake-key"), saver=saver)
+    runner = runners(s=settings(openrouter_api_key=key), saver=saver, kind=kind)
     hearing_id = await runner.start(seed=1)
     await events_of(runner, hearing_id)
-    await runner.aclose()
+    await wait_for_saves(runner)
 
     [ended] = saver.saved
-    assert ended.simulated is False
+    assert ended.simulated is (kind is HearingKind.OFFLINE)
+    assert runner.snapshot(hearing_id).simulated is ended.simulated
 
 
 async def test_the_hand_over_does_not_delay_the_end(runners, blocking_saver):

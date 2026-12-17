@@ -34,7 +34,7 @@ from sqlalchemy.exc import ArgumentError
 
 from verdikt.answers import ERROR_CODES
 from verdikt.case import CASE
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings
 from verdikt.hearing import HearingResult, HearingStarted, HearingStatus, run_hearing
 from verdikt.lineup import ModelCatalog, draw_lineup
 from verdikt.llm import Fail, FailureKind, FakeClient, Hold
@@ -950,7 +950,11 @@ class CrashingClient:
 
 def runner_with(store, client=None, settings=None) -> HearingRunner:
     return HearingRunner(
-        client or FakeClient(), settings or Settings(_env_file=None), ModelCatalog(), saver=store
+        client or FakeClient(),
+        settings or Settings(_env_file=None),
+        ModelCatalog(),
+        kind=HearingKind.OFFLINE,
+        saver=store,
     )
 
 

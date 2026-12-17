@@ -398,6 +398,18 @@ test("a call with no usage marks the cost incomplete", () => {
   assert.equal(state.speakers[key].usage.calls, 1);
 });
 
+test("a call with an unknown cost keeps its tokens and marks the cost incomplete (B23)", () => {
+  const state = initialState(pageData());
+  const key = state.advocates[0];
+  const usage = (cost) => ({ input_tokens: 10, output_tokens: 5, cost_usd: cost, latency_s: 1 });
+  apply(state, 0, { type: "attempt_finished", speaker_key: key, attempt: 1, usage: usage(0.5) });
+  apply(state, 1, { type: "attempt_finished", speaker_key: key, attempt: 2, usage: usage(null) });
+
+  assert.deepEqual(state.speakers[key].usage, {
+    input: 20, output: 10, cost: 0.5, latency: 2, calls: 2, incomplete: true,
+  });
+});
+
 test("the totals come from the final event's result", () => {
   const list = events("finished-multi");
   const result = list.at(-1).result;

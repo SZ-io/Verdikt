@@ -25,11 +25,29 @@ class Labels:
 
     # --- The start form on the home page (#76) ---
     # The mode's legend and the two mode names are shared with the hearing page's status line
-    # (mode_label, mode_multi, mode_single, below).
+    # (mode_label, mode_multi, mode_single, below). This form starts a real hearing.
     start_heading: str = "Start a hearing"
     mode_multi_hint: str = "Each of the seven speakers starts on a different model."
     mode_single_hint: str = "All seven speakers start on the same model."
     start_button: str = "Start the hearing"
+    # The line under the heading: one text per state of real hearings (static/js/start/real.js).
+    real_checking: str = "Checking whether real hearings are open…"
+    real_open: str = "Real AI models argue and judge this case, live. It can take a few minutes."
+    real_budget: str = (
+        "The budget for real hearings is used up. You can still run an offline hearing."
+    )
+    real_not_open: str = (
+        "Real hearings aren't open right now. You can still run an offline hearing."
+    )
+    real_unchecked: str = (
+        "We can't check the budget right now. Try again later, or run an offline hearing."
+    )
+    # The offline box under it (#109). It never changes.
+    offline_heading: str = "Offline hearing"
+    offline_text: str = (
+        "See how a hearing works, for free. No AI runs here. The text is ready-made."
+    )
+    offline_button: str = "Start an offline hearing"
     starting: str = "Starting…"
     noscript_start: str = "Starting a hearing needs JavaScript. Turn it on and reload the page."
     # The busy banner: the wait comes from the reply's Retry-After header, never a fixed number
@@ -39,16 +57,13 @@ class Labels:
     )
     start_busy_one: str = "The site can't start a new hearing right now. Try again in 1 second."
     start_busy_soon: str = "The site can't start a new hearing right now. Try again in a moment."
-    start_demo_only: str = "Starting hearings is turned off on this site for now."
     start_setup_failed: str = "The hearing could not be set up. Try again later."
     start_network: str = "The site could not be reached. Check your connection and try again."
     start_error: str = "The hearing could not be started. Try again."
 
     # --- The hearing page (#68): notices ---
     hearing_title: str = "Hearing"  # the browser tab's title on a hearing page
-    demo_notice: str = (
-        "Demo mode. Answers come from a simulated client, not real AI models. Nothing is charged."
-    )
+    offline_notice: str = "Offline hearing. The text is ready-made: no AI runs, and it is free."
     noscript_notice: str = (
         "The live hearing needs JavaScript. Turn it on and reload the page to watch it."
     )
@@ -68,6 +83,9 @@ class Labels:
     mode_label: str = "Mode"
     mode_multi: str = "Multi-model"
     mode_single: str = "Single-model"
+    # The chip in the status line (#109): an offline hearing has no mode to show.
+    kind_offline: str = "Offline hearing"
+    kind_real: str = "Real hearing · {mode}"
     seed_label: str = "Seed {seed} · prompts {prompt_version}"
 
     # --- The speaker filter (#73) ---
@@ -90,10 +108,10 @@ class Labels:
     # --- On each card ---
     model_label: str = "Model"
     model_none: str = "not chosen yet"
+    model_offline: str = "Ready-made text, no AI"  # an offline hearing's whole model line
     usage_line: str = "{input} in · {output} out · {cost} · {latency} s"
     usage_calls: str = "{calls} calls"
-    usage_simulated: str = "simulated"
-    usage_incomplete: str = "cost incomplete: a call reported no usage"
+    usage_incomplete: str = "cost incomplete: a call reported no cost"
     text_box: str = "Text of {name}"  # the scrolling text box's accessible name
     # Over the empty text box while a speaker has started but written nothing yet (#90), followed
     # by three dots drawn in CSS (so no ellipsis in the word); the caret takes over once text
@@ -126,7 +144,10 @@ class Labels:
         "An advocate gave no argument, so the judges could not rule. No count is shown."
     )
     banner_failed_auth: str = "The model service refused the key, so the hearing stopped."
-    banner_failed_credit: str = "The model service has no credit left, so the hearing stopped."
+    banner_failed_credit: str = (
+        "The budget for real hearings is used up, so the hearing stopped. "
+        "What was already written is kept."
+    )
     banner_stopped_title: str = "The hearing stopped"
     banner_connection_title: str = "Connection lost"
     banner_connection_body: str = (
@@ -176,7 +197,7 @@ class Labels:
     past_intro: str = "Hearings saved on this site, newest first."
     past_caption: str = "Saved hearings, newest first"  # the table's caption, for screen readers
     past_started: str = "Started (UTC)"
-    past_mode: str = "Mode"
+    past_kind: str = "Kind"
     past_state: str = "State"
     past_cost: str = "Cost"
     past_open: str = "Open"
@@ -200,7 +221,10 @@ class Labels:
     # sits in an aria-hidden span, so a screen reader reads only "Back to the case".
     back_arrow: str = "←"
     # The row text. The count's own words are count_not_given (above) and the verdicts.
+    past_kind_offline: str = "Offline"
+    past_kind_real: str = "Real · {mode}"
     past_no_count: str = "no count"
+    past_cost_offline: str = "no cost"
     past_cost_none: str = "none recorded"
     past_cost_partial: str = "{cost} (partial)"
     # One word per end state (verdikt.runner.RunState, all but running).

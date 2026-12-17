@@ -11,7 +11,7 @@ from markupsafe import escape
 from pydantic import ValidationError
 
 from verdikt.case import CASE
-from verdikt.config import Settings
+from verdikt.config import HearingKind, Settings
 from verdikt.lineup import ModelCatalog
 from verdikt.llm import FakeClient, Hold, OpenRouterClient
 from verdikt.main import app
@@ -88,12 +88,12 @@ async def collect(runner, hearing_id):
     return [event async for event in runner.follow(hearing_id)]
 
 
-def test_demo_mode_at_startup():
+def test_no_key_at_startup():
     with TestClient(app) as started:
+        assert app.state.real.runner is None  # no real runner, so no real client either
         runner = app.state.runner
         assert isinstance(runner._client, FakeClient)
-        assert isinstance(runner._catalog, ModelCatalog)
-        assert app.state.settings.demo_mode
+        assert not app.state.settings.has_key
 
         hearing_id = started.portal.call(lambda: runner.start(seed=1))
         events = started.portal.call(collect, runner, hearing_id)
@@ -102,16 +102,18 @@ def test_demo_mode_at_startup():
     assert runner.status(hearing_id) is RunState.FINISHED
 
 
-def test_a_key_at_startup_gives_the_real_client(monkeypatch):
+def test_a_key_at_startup_gives_each_kind_its_client(monkeypatch):
     # Any request would fail the test: conftest.py blocks the network.
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
 
     with TestClient(app):
-        client = app.state.runner._client
-        assert isinstance(client, OpenRouterClient)
-        assert not app.state.settings.demo_mode
+        real, offline = app.state.real.runner, app.state.runner
+        assert isinstance(real._client, OpenRouterClient)
+        assert isinstance(real._catalog, ModelCatalog)
+        assert isinstance(offline._client, FakeClient)
+        assert (real.kind, offline.kind) == (HearingKind.REAL, HearingKind.OFFLINE)
 
-    assert client._http.is_closed
+    assert real._client._http.is_closed
 
 
 class RecordingClient(FakeClient):
@@ -125,9 +127,13 @@ class RecordingClient(FakeClient):
         self.log.append("client closed")
 
 
-def test_shutdown_closes_the_runner_then_the_client(monkeypatch):
+@pytest.mark.parametrize("key", [None, "sk-or-not-a-real-key"], ids=["no key", "a key"])
+def test_shutdown_closes_the_runners_then_the_clients(monkeypatch, key):
+    if key:
+        monkeypatch.setenv("OPENROUTER_API_KEY", key)
+    kinds = 2 if key else 1
     log = []
-    monkeypatch.setattr("verdikt.main.get_client", lambda settings: RecordingClient(log))
+    monkeypatch.setattr("verdikt.main.get_client", lambda kind, settings: RecordingClient(log))
     original_aclose = HearingRunner.aclose
 
     async def noting_aclose(self):
@@ -140,15 +146,16 @@ def test_shutdown_closes_the_runner_then_the_client(monkeypatch):
         runner = app.state.runner
         assert started.get("/healthz").status_code == 200
 
-    assert log == ["runner closed", "client closed"]
+    assert log == ["runner closed"] * kinds + ["client closed"] * kinds
     with pytest.raises(RunnerClosed):
         asyncio.run(runner.start(seed=1))
 
 
-def test_shutdown_closes_the_store_between_the_runner_and_the_client(monkeypatch, tmp_path):
+def test_shutdown_closes_the_store_between_the_runners_and_the_clients(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/hearings.db")
     log = []
-    monkeypatch.setattr("verdikt.main.get_client", lambda settings: RecordingClient(log))
+    monkeypatch.setattr("verdikt.main.get_client", lambda kind, settings: RecordingClient(log))
     original_aclose, original_close = HearingRunner.aclose, HearingStore.close
 
     async def noting_aclose(self):
@@ -165,7 +172,7 @@ def test_shutdown_closes_the_store_between_the_runner_and_the_client(monkeypatch
     with TestClient(app) as started:
         assert started.get("/healthz").json()["storage"] == "on"
 
-    assert log == ["runner closed", "store closed", "client closed"]
+    assert log == ["runner closed"] * 2 + ["store closed"] + ["client closed"] * 2
 
 
 def healthz_with(monkeypatch, url: str | None) -> dict:
@@ -201,11 +208,11 @@ def test_the_app_stops_with_two_running_hearings_both_saved_as_stopped(monkeypat
     models = [*settings.judge_models, *settings.representative_models]
     monkeypatch.setattr(
         "verdikt.main.get_client",
-        lambda s: FakeClient({model: [Hold(release)] * 2 for model in models}),
+        lambda kind, s: FakeClient({model: [Hold(release)] * 2 for model in models}),
     )
 
     with TestClient(app) as started:
-        ids = [started.post("/hearings", json={"mode": "multi"}).json()["id"] for _ in range(2)]
+        ids = [started.post("/hearings", json={"kind": "offline"}).json()["id"] for _ in range(2)]
         assert all(app.state.runner.status(i) is RunState.RUNNING for i in ids)
 
     # The app has stopped: read the file with a new store.
@@ -278,24 +285,19 @@ def test_the_app_does_not_start_with_a_bad_demo_pace(monkeypatch):
             pass
 
 
-def test_demo_mode_uses_the_pace(monkeypatch):
+@pytest.mark.parametrize("key", [None, "sk-or-not-a-real-key"], ids=["no key", "a key"])
+def test_only_the_offline_client_is_paced(monkeypatch, key):
+    if key:
+        monkeypatch.setenv("OPENROUTER_API_KEY", key)
     monkeypatch.setenv("DEMO_PACE_S", "0.1")
 
     with TestClient(app):
         client = app.state.runner._client
         assert isinstance(client, FakeClient)
         assert client._pace_s == 0.1
-
-
-def test_the_real_client_is_not_paced(monkeypatch):
-    # Any request would fail the test: conftest.py blocks the network.
-    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-not-a-real-key")
-    monkeypatch.setenv("DEMO_PACE_S", "0.1")
-
-    with TestClient(app):
-        client = app.state.runner._client
-        assert isinstance(client, OpenRouterClient)
-        assert not hasattr(client, "_pace_s")
+        if key:
+            assert isinstance(app.state.real.runner._client, OpenRouterClient)
+            assert not hasattr(app.state.real.runner._client, "_pace_s")
 
 
 DOCKERFILE = Path(__file__).parents[1] / "Dockerfile"

@@ -1,0 +1,10 @@
+{# The offline hearing's box (issue 109), under the real one: one button and nothing to choose. It is
+   the same whatever the state of real hearings. A card, with the entry card's look. Its button
+   is the outline style, so the real form's stays the only solid one on the page. #}
+<section class="entry-card" aria-labelledby="offline-heading">
+  <h2 class="entry-card-title" id="offline-heading">{{ labels.offline_heading }}</h2>
+  <p class="entry-card-text">{{ labels.offline_text }}</p>
+  <form class="start-form" action="/" method="get" autocomplete="off" data-start="offline">
+    {% with button = {"label": labels.offline_button, "class": "button-quiet button-outline", "disabled": false} %}{% include "partials/start_controls.html" %}{% endwith %}
+  </form>
+</section>

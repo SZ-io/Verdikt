@@ -1,8 +1,9 @@
-"""The home page's start data (#76): what the start form shows and its script needs.
+"""The home page's start data (#76, #109): what the two start forms show and their script needs.
 
-The template draws the form from it, and the same dict goes into the page as one JSON block for
+The template draws the forms from it, and the same dict goes into the page as one JSON block for
 the script, as on the hearing page. Visitors choose the mode only, never a model, so no model id
-is in it.
+is in it. Nothing about the key's credit is either: the script asks STATE_URL, which answers with
+a state and no amount.
 """
 
 from dataclasses import asdict
@@ -12,6 +13,7 @@ from verdikt.config import HearingMode, Settings
 from verdikt.labels import LABELS, Labels
 
 START_URL = "/hearings"
+STATE_URL = "/real-hearings"
 
 
 def _modes(labels: Labels) -> list[dict[str, str]]:
@@ -27,11 +29,13 @@ def _modes(labels: Labels) -> list[dict[str, str]]:
 
 
 def build_start_data(settings: Settings, *, labels: Labels = LABELS) -> dict[str, Any]:
-    """The start form's data: the modes, the default mode (HEARING_MODE), the start URL and the
-    page words."""
+    """The start forms' data: the modes, the default mode (HEARING_MODE), the two URLs, whether
+    real hearings are already known to be not open (no key), and the page words."""
     return {
         "modes": _modes(labels),
         "default_mode": settings.hearing_mode.value,
         "start_url": START_URL,
+        "state_url": STATE_URL,
+        "real_not_open": not settings.has_key,
         "words": asdict(labels),
     }

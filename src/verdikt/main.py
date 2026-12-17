@@ -14,8 +14,11 @@ the store (verdikt.reopen, #84): a saved hearing reopens as an ended one. The no
 follows the storage state (B135). A saved hearing that can't be read gets 500, and a database
 that can't be read gets 503 with Retry-After: HTML on the page, JSON on the stream.
 
-- POST /hearings with {"mode": "multi" | "single"} starts one and replies 201 with its id and
-  the URL of its page.
+- POST /hearings with {"kind": "real", "mode": "multi" | "single"} or {"kind": "offline"} starts
+  one and replies 201 with its id and the URL of its page. An offline hearing can always be
+  started. A real one that isn't possible gets 403 with {"reason": ...} (verdikt.real).
+- GET /real-hearings tells the home page whether a real hearing can start: {"state": ...}, never
+  an amount.
 - GET /hearings/{id}/events sends its events as Server-Sent Events: each event's id is its
   index, its event name its type, and its data the event's JSON exactly as the runner holds it.
   A Last-Event-ID header picks up after the last event a browser got.
@@ -50,19 +53,20 @@ import re
 from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict
 
 from verdikt.case import CASE
-from verdikt.config import HearingMode, Settings
+from verdikt.config import HearingKind, HearingMode, Settings, offline_settings
 from verdikt.labels import LABELS
 from verdikt.lineup import LineupError, ModelCatalog
-from verdikt.llm import get_client
+from verdikt.llm import CreditCheck, fetch_credit, get_client
 from verdikt.page import (
     AVATARS_DIR,
     PAGE_SIZE,
@@ -78,6 +82,7 @@ from verdikt.page import (
     not_found_text,
     parse_page,
 )
+from verdikt.real import RealHearingRefused, RealHearings, RealState
 from verdikt.reopen import FoundHearing, HearingNotFound, find_hearing
 from verdikt.runner import (
     HearingRunner,
@@ -91,14 +96,11 @@ log = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).parent
 
-# How long a refused start is told to wait (the Retry-After header). A demo hearing takes about
+# How long a refused start is told to wait (the Retry-After header). An offline hearing takes about
 # 14 s on the live site (DEMO_PACE_S=0.1 in the image); a real one takes minutes. Revisit at
 # step 13, with real models.
 RETRY_AFTER_S = 30
 
-DEMO_ONLY_MESSAGE = (
-    "Hearings can only be started in demo mode until the step 11 limits are in place."
-)
 SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."
 EXPORT_RUNNING_MESSAGE = "The hearing is still running. It can be exported once it has ended."
 # A comment line sent after this many seconds without an event, so a proxy or browser does not
@@ -118,28 +120,45 @@ _WHOLE_NUMBER = re.compile(r"[0-9]{1,18}")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Create the shared resources once when the app starts, and close them when it stops.
 
-    Settings are read here, never when the module is imported. One model client (the fake one
-    when no key is set) and one model catalog serve every hearing (B11, B46). The store is
-    opened here too (none when storage is off or the database can't be opened); the runner
-    hands it every hearing that ends, and the routes read saved hearings from it (#84).
+    Settings are read here, never when the module is imported. Each kind of hearing has its own
+    runner, client and settings: offline always, real only when a key is set (B11, B46). The
+    store is opened here too (none when storage is off or the database can't be opened); both
+    runners hand it every hearing that ends, and the routes read saved hearings from it (#84).
     """
     settings = Settings()
-    client = get_client(settings)
     store, storage = await open_store(settings)
-    runner = HearingRunner(client, settings, ModelCatalog(), saver=store)
+    clients = []
+
+    def make_runner(kind: HearingKind, its_settings: Settings) -> HearingRunner:
+        client = get_client(kind, its_settings)
+        clients.append(client)
+        return HearingRunner(client, its_settings, ModelCatalog(), kind=kind, saver=store)
+
+    offline = make_runner(HearingKind.OFFLINE, offline_settings(settings))
+    runners = [offline]
+    if settings.has_key:
+        real_runner = make_runner(HearingKind.REAL, settings)
+        runners.append(real_runner)
+        credit = CreditCheck(partial(fetch_credit, settings.openrouter_api_key))
+        real = RealHearings(settings, real_runner, credit)
+    else:
+        real = RealHearings(settings)
     app.state.settings = settings
-    app.state.runner = runner
+    app.state.runner = offline
+    app.state.real = real
     app.state.store = store
     app.state.storage = storage
     try:
         yield
     finally:
-        # The runner first: it stops running hearings, so no stream is cut mid-record, and
-        # waits for their saves. Then the store, then the client.
-        await runner.aclose()
+        # The runners first, together so that two take no longer than one: they stop running
+        # hearings, so no stream is cut mid-record, and wait for their saves. Then the store,
+        # then the clients.
+        await asyncio.gather(*(runner.aclose() for runner in runners))
         if store is not None:
             await asyncio.to_thread(store.close)
-        await client.aclose()
+        for client in clients:
+            await client.aclose()
 
 
 app = FastAPI(title="Verdikt", lifespan=lifespan)
@@ -200,12 +219,22 @@ def healthz(request: Request) -> dict[str, str]:
 # --- Starting a hearing ------------------------------------------------------------------------
 
 
-class StartRequest(BaseModel):
-    """What a visitor sends: the mode only. Any other field (a model, a seed) is refused."""
+class StartReal(BaseModel):
+    """What a visitor sends for a real hearing: the mode only. Any other field (a model, a seed)
+    is refused."""
 
     model_config = ConfigDict(extra="forbid")
 
+    kind: Literal[HearingKind.REAL]
     mode: HearingMode  # required: no fallback to HEARING_MODE
+
+
+class StartOffline(BaseModel):
+    """What a visitor sends for an offline hearing: nothing to choose, so not even a mode."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[HearingKind.OFFLINE]
 
 
 class StartReply(BaseModel):
@@ -213,16 +242,20 @@ class StartReply(BaseModel):
     url: str  # the hearing's page
 
 
-def require_demo_mode(request: Request) -> None:
-    """Refuse to start hearings while a real key is set, until step 11's limits exist."""
-    if not request.app.state.settings.demo_mode:
-        raise HTTPException(403, DEMO_ONLY_MESSAGE)
-
-
-@app.post("/hearings", status_code=201, dependencies=[Depends(require_demo_mode)])
-async def start_hearing(body: StartRequest, request: Request, response: Response) -> StartReply:
+@app.post("/hearings", status_code=201)
+async def start_hearing(
+    body: Annotated[StartReal | StartOffline, Body(discriminator="kind")],
+    request: Request,
+    response: Response,
+) -> StartReply:
+    state = request.app.state
     try:
-        hearing_id = await request.app.state.runner.start(mode=body.mode)
+        if body.kind is HearingKind.REAL:
+            hearing_id = await state.real.start(body.mode)
+        else:  # always multi-model, so all seven made-up voices differ
+            hearing_id = await state.runner.start(mode=HearingMode.MULTI)
+    except RealHearingRefused as exc:
+        raise HTTPException(403, {"reason": exc.state.value}) from None
     except (RunnerBusy, RunnerClosed) as exc:
         headers = {"Retry-After": str(RETRY_AFTER_S)}
         raise HTTPException(503, str(exc), headers=headers) from None
@@ -232,6 +265,18 @@ async def start_hearing(body: StartRequest, request: Request, response: Response
     url = f"/hearings/{hearing_id}"
     response.headers["Location"] = url
     return StartReply(id=hearing_id, url=url)
+
+
+class RealHearingsReply(BaseModel):
+    state: RealState
+
+
+@app.get("/real-hearings")
+async def real_hearings(request: Request, response: Response) -> RealHearingsReply:
+    """Whether a real hearing can start, for the home page's script. The state and nothing else:
+    no amount leaves the server. It never asks the database."""
+    response.headers["Cache-Control"] = "no-store"
+    return RealHearingsReply(state=await request.app.state.real.state())
 
 
 # --- The past hearings page (#85) ----------------------------------------------------------------
@@ -287,7 +332,8 @@ def _storage_on(request: Request) -> bool:
 async def _find(request: Request, hearing_id: str) -> FoundHearing:
     """The hearing, from memory first, then from the store (none when storage is not on)."""
     state = request.app.state
-    return await find_hearing(state.runner, state.store, hearing_id)
+    runners = [r for r in (state.runner, state.real.runner) if r is not None]
+    return await find_hearing(runners, state.store, hearing_id)
 
 
 async def find_for_api(request: Request, hearing_id: str) -> FoundHearing:
@@ -322,7 +368,7 @@ async def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
     an HTML error page (500, or 503 with Retry-After). They are answered here rather than by an
     app-wide handler, so the API's JSON errors stay as they are."""
     try:
-        await _find(request, hearing_id)
+        found = await _find(request, hearing_id)
     except HearingNotFound:
         return _message_page(request, build_not_found_data(saved=_storage_on(request)), 404)
     except UnreadableHearing:
@@ -331,7 +377,7 @@ async def hearing_page(hearing_id: str, request: Request) -> HTMLResponse:
     except StorageUnavailable:
         data = build_message_data(LABELS.reopen_unavailable_title, LABELS.reopen_unavailable_body)
         return _message_page(request, data, 503, {"Retry-After": str(RETRY_AFTER_S)})
-    data = build_page_data(hearing_id, request.app.state.settings)
+    data = build_page_data(hearing_id, found.kind)
     context = {"case": CASE, "labels": LABELS, "data": data}
     return templates.TemplateResponse(request, "hearing.html", context)
 

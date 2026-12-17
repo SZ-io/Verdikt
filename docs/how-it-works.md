@@ -90,14 +90,19 @@ without reading the error message:
 | Kind | What it means | Examples |
 |---|---|---|
 | auth | Our key was refused | HTTP 401 |
-| credit | Our key has no credit left | HTTP 402 |
+| credit | Our key has no credit left | HTTP 402, or 403 when the key's own limit is reached |
 | bad request | The provider refused the request as we sent it | HTTP 400, 413, 422 |
 | incomplete | The answer arrived but ended badly | cut off at its length limit, stopped by a content filter, empty, no "finished" signal, no cost reported |
-| transient | Something that may pass if tried again | busy (429), server errors (5xx), a timeout (408), a lost connection, the deadline above |
+| transient | Something that may pass if tried again | busy (429), server errors (5xx), a timeout (408), a lost connection, the deadline above, a 402 that OpenRouter marks as temporary |
 | provider | The provider or the model itself failed | an error inside the answer, a reply that cannot be read, a model that does not exist (404), input blocked by moderation (403) |
 
 A failure also carries the web status number (for example 401) when there was one, and the
-cost already spent when the provider reported it.
+cost already spent when the provider reported it. When the credit runs out, the message we keep is
+always our own fixed sentence, because OpenRouter's can name amounts of money.
+
+**A cost that makes no sense.** If an answer arrives with a cost we can't use (a piece of text, a
+number below zero, or none at all), the answer is kept, because it is already paid for, and its
+cost is marked as unknown. The hearing's total then says that it is incomplete.
 
 **The stop rule.** Two kinds stop a hearing: **auth** and **credit**. Every model is called
 with the same key, so if the key is refused or out of credit, a spare model would fail in
@@ -141,7 +146,7 @@ not. They are general sentences: they name nobody and quote no facts from the ca
   sentence, but two judges may use the same one.
 
 It exists for two reasons: testing (all our automatic tests use it, so they cost nothing and
-need no internet) and demo mode.
+need no internet) and offline hearings, which anyone can start for free.
 
 **Scripted failures for testing.** A real model can fail in many ways, and the hearing has to
 handle each of them. To test that without the internet, the fake client can follow a **script**:
@@ -159,7 +164,7 @@ step:
 When a model's steps run out, it gives the normal answer again. A scripted fake client also
 keeps a list of every call it got (which model, and exactly what it was sent), so a test can
 check what each speaker saw. Without a script, the fake client always gives its normal answer, and
-keeps no such list, because in demo mode it serves every visitor and the list would only grow.
+keeps no such list, because on the site it serves every visitor and the list would only grow.
 
 **A pause between pieces, for watching.** On its own, the fake client writes a whole answer in
 a split second, so a demo hearing would be over before anyone could watch it. It can be told to
@@ -183,15 +188,11 @@ address or open a connection to one, it fails at once with a clear message, so a
 never reach a real service or spend money. Only the computer's own internal connections are
 allowed, because the tools that run the tests need them.
 
-### Demo mode
+### Which client a hearing uses
 
-If the server has no API key, Verdikt runs in **demo mode**: it uses the fake client instead of
-real models. Nothing is spent, and every answer is marked as simulated. On the live site the
-simulated answers arrive a piece at a time, with a short pause, so a demo hearing can be
-watched as it happens (about 14 seconds).
-
-Right now the live site doesn't call any models yet. A key will only be added after the
-spending limits are built.
+That depends on the hearing's kind. A **real** hearing uses the real client, and an **offline**
+hearing uses the fake one (see "Real and offline hearings" below). Right now the live site has no
+key, so it runs offline hearings only and calls no models.
 
 ### Try it yourself
 
@@ -225,8 +226,7 @@ mistaken for real models.
 
 ### Not built yet
 
-- Spending limits, rate limits and the daily cap.
-- Showing any of this on the website.
+- Calling real models on the live site (step 13).
 
 ## Choosing the seven models (the lineup)
 
@@ -806,10 +806,11 @@ The second scripts two failures: one character's first answer cannot be read, so
 repair request, and one judge's first model fails, so that judge moves to a spare. `--seed N`
 picks another seed.
 
-### Not built yet
+### Left out
 
-- A time limit and a cost limit for a whole hearing. Today the worst case is four calls of up to
-  two minutes each per speaker.
+- A time limit and a cost limit for one hearing. The worst case is four calls of up to two
+  minutes each per speaker. What stops a hearing that costs too much is the limit on the key
+  itself (see "Real and offline hearings").
 
 ## Running hearings in the app (the runner)
 
@@ -844,12 +845,14 @@ Each hearing keeps a list of everything that has happened so far: the events des
 Only a few hearings may run at the same time: 3 unless the `MAX_RUNNING_HEARINGS` setting says
 otherwise. If that many are already running, a new one is refused straight away with a clear
 message. There is no waiting line. A hearing gives up its place when it ends, however it ends.
-On the live site a demo hearing keeps its place for about 14 seconds, because of the pause
+Real and offline hearings are counted apart, 3 of each, because each kind has a runner of its own:
+many offline hearings never keep a real one out, or the other way round.
+On the live site an offline hearing keeps its place for about 14 seconds, because of the pause
 between pieces of text (see "The fake client").
 
 ### How long a hearing is kept
 
-The last 20 hearings that ended stay in the app's memory, with their record and every event.
+The last 20 hearings of each kind that ended stay in the app's memory, with their record and every event.
 When another one ends, the oldest is forgotten. That keeps the memory the app uses small.
 
 ### When the app stops
@@ -869,38 +872,40 @@ Why this was chosen is in decision record
 
 ### Set up once, when the app starts
 
-When the app starts, it reads the settings once. It creates one connection to the models (the
-fake one when there is no key), one copy of the catalog and, when saving is turned on, one
-connection to the database, and every hearing shares them. When the app stops, it closes them
+When the app starts, it reads the settings once. It creates the fake client for offline hearings,
+a connection to the real models if there is a key and, when saving is turned on, one connection to
+the database, and every hearing shares them. When the app stops, it closes them
 again, after the hearings have stopped and been saved.
 
-### Not built yet
+### Left out
 
-- Limits per visitor, a daily cap and a cost ceiling per hearing (step 11).
+- A limit per visitor, a daily cap and a cost ceiling per hearing (why: decision record
+  [0012](adr/0012-real-and-offline-hearings.md)).
 
 ## Starting and following a hearing from the web (the routes and the live stream)
 
 ### What it is
 
 Two web addresses let a browser use the runner. One starts a hearing; the other sends that
-hearing's events to the browser as they happen. The hearing page uses them (see "Watching a
+hearing's events to the browser as they happen. A third, `/real-hearings`, says in one word whether
+a real hearing can start now. The hearing page uses them (see "Watching a
 hearing"). The code is in [`src/verdikt/main.py`](../src/verdikt/main.py).
 
 ### Starting a hearing
 
-The browser sends a short request to `/hearings` saying which mode it wants: `multi` (seven
-different models) or `single` (one model for all seven). The mode is the only thing a visitor
-chooses: asking for a particular model or seed is refused, and so is a request that leaves the
-mode out. The app answers at once with the new hearing's id and the address of its page,
+The browser sends a short request to `/hearings` saying which kind of hearing it wants. For a real
+one it also says the mode: `multi` (seven different models) or `single` (one model for all seven).
+An offline hearing has nothing to choose. Asking for a particular model or seed is refused, and so
+is a request that leaves the kind out, or a real one without its mode. The app answers at once with the new hearing's id and the address of its page,
 `/hearings/<id>`.
 
 Some answers say no, each with a short message:
 
 - **Too busy, or shutting down** (code 503): too many hearings are already running, or the app
   is restarting. The answer says to try again in 30 seconds. No hearing is started.
-- **Demo mode only** (code 403): while a real OpenRouter key is set, the site refuses to start
-  hearings. It stays this way until the spending limits of step 11 exist, so no visitor can
-  spend real money. In demo mode a hearing uses the free, offline fake models.
+- **No real hearing now** (code 403): the budget is used up, real hearings aren't open, or the
+  budget can't be checked. The answer gives the reason as one word, never an amount. Offline
+  hearings are never refused for this.
 
 ### Following a hearing live
 
@@ -920,7 +925,7 @@ stopped" event.
 - **Not found** (code 404): there is no hearing with that id. Hearings live only in the app's
   memory, so one may have been forgotten (only the last 20 that ended are kept) or lost in a
   restart. This is decided before any stream starts.
-- **Watching it arrive.** On the live site, a demo hearing's text comes a piece at a time, a
+- **Watching it arrive.** On the live site, an offline hearing's text comes a piece at a time, a
   tenth of a second apart (see "The fake client"), so the events arrive spread over about 14
   seconds instead of all at once. That is also how we check that nothing between the site and
   the browser holds the events back and delivers them in one lump.
@@ -941,12 +946,11 @@ connections before it stops. A visitor watching a hearing at that moment is cut 
 "hearing stopped" event. When saving is turned on, the old copy saves the hearing as stopped,
 and the page's reconnect finds it in the database and shows that it stopped; without saving,
 reconnecting finds nothing. Without the limit, one open stream could hold up the release.
-A demo hearing on the live site takes about 14 seconds, so one started in the last few seconds
+An offline hearing on the live site takes about 14 seconds, so one started in the last few seconds
 before a new version goes live can be cut off this way.
 
 ### Not built yet
 
-- Limits per visitor and a limit on open streams (step 11).
 - Checking the 15-second keep-alive on the live site, with real models whose judges think long
   enough (step 13).
 
@@ -1100,9 +1104,14 @@ written on the card as a word, not shown by color alone:
 - **Not given**: a judge gave no ruling. The hearing goes on without it.
 - **Stopped**: the hearing ended while this speaker was writing.
 
-Under each card's model is what that speaker used: the words read and written (tokens), the cost
-and the time taken, added up over every call, failed ones included. In demo mode the cost says
-"simulated". If a model was swapped, the card shows the old model and the new one.
+In a real hearing, under each card's model is what that speaker used: the words read and written
+(tokens), the cost and the time taken, added up over every call, failed ones included. If a model
+was swapped, the card shows the old model and the new one.
+
+An **offline hearing** has no models and no costs to show. Every card says "Ready-made text, no
+AI" instead of a model, and there are no costs and no totals. A line at the top says "Offline
+hearing. The text is ready-made: no AI runs, and it is free.", and the label next to the status says
+"Offline hearing". A real hearing's label says "Real hearing" and its mode.
 
 When the hearing finishes, each judge's ruling is laid out in the case pack's five parts: verdict,
 main principle, reasons, strongest objection and doubt. Below the rulings comes the **count of the
@@ -1112,8 +1121,9 @@ never merged into one verdict, and the page names no winner.
 
 ### When things go wrong
 
-- **The hearing failed**: a red banner says why (an advocate gave no argument, or the model
-  service refused the key or ran out of credit), and there is no count.
+- **The hearing failed**: a red banner says why (an advocate gave no argument, the model service
+  refused the key, or the budget for real hearings was used up), and there is no count. What was
+  already written stays on the page.
 - **The hearing stopped**: the site shut down mid-hearing; a banner says so.
 - **Connection lost**: if the page loses the hearing for good, for example after the site
   restarted, a banner says so and offers to reload the page. The page cannot know more than
@@ -1190,35 +1200,105 @@ framework and no build step. The details are in [`architecture.md`](architecture
 uv run uvicorn verdikt.main:app --reload
 ```
 
-Open http://localhost:8000, choose a mode and press "Start the hearing" (see the next section).
+Open http://localhost:8000 and press "Start an offline hearing" (see the next sections).
 A hearing can also be started without the page:
 
 ```sh
-curl -s -X POST localhost:8000/hearings -H 'content-type: application/json' -d '{"mode":"multi"}'
+curl -s -X POST localhost:8000/hearings -H 'content-type: application/json' -d '{"kind":"offline"}'
 ```
 
 Then open the `url` from the reply (`/hearings/<id>`) in a browser. With `DEMO_PACE_S=0.1` set,
 the text arrives piece by piece, as on the live site.
 
+## Real and offline hearings (the two kinds)
+
+### What they are
+
+- A **real hearing** uses real AI models. It costs money, so it can start only while there is money
+  left for it.
+- An **offline hearing** shows how a hearing works with ready-made text. No AI runs, nothing is
+  sent to the internet and it is free. It can always be started, also when the money has run out.
+
+A hearing gets its kind when it starts and keeps it. The kind shows on the hearing's page, in the
+list of past hearings and in the downloaded file. Hearings saved before this was built were all
+offline, and they still open.
+
+### How the spending stops
+
+The key that pays for the models has a limit of **$10 in total**, set by the owner at OpenRouter.
+It never refills by itself. OpenRouter holds that limit, not our code, so nothing on the site can
+spend more.
+
+Before each real hearing the site asks OpenRouter, at that moment, how much is left on the key.
+A hearing starts only if there is at least $1 (the `MIN_CREDIT_PER_HEARING_USD` setting) for it
+and for each real hearing already running. Two visitors pressing at the same moment are checked one
+after the other, so they can't both count on the same last dollar. If the site can't find out how
+much is left, it does not start the hearing.
+
+If the money runs out **during** a hearing, the hearing ends there. What was already written is
+kept, saved and shown, with a banner that says why. No other model is tried, since every model is
+paid for with the same key.
+
+A visitor never sees an amount: the browser is told only whether a real hearing can start, or
+which of three reasons stops it.
+
+### When the $10 is used up
+
+Offline hearings go on working. To open real ones again, the owner does **both** of these by hand:
+buy credit in the OpenRouter account, **and** raise the total limit on the key. Only one of them is
+not enough. The steps are in the README, under
+["Open real hearings"](../README.md#open-real-hearings-for-the-owner).
+
+### Left out on purpose
+
+A limit per visitor, a limit on open live streams, a cost ceiling for each hearing and a daily cap.
+This is a course site with few visitors, and the $10 limit is the protection. The price is that one
+visitor could use it all up. The reasons are in decision record
+[0012](adr/0012-real-and-offline-hearings.md).
+
+### Not checked yet
+
+Everything here was tested with made-up answers in place of OpenRouter's, never with a real key.
+Step 13 checks it for real.
+
 ## Starting a hearing from the home page (the start form)
 
 ### What it is
 
-Under the charge sheet, the home page has a small form: two tiles for the mode and a button,
-"Start the hearing". "Multi-model" means each of the seven speakers starts on a different model;
-"single-model" means all seven start on the same model. The choice the site is set up with is
-picked already. A visitor only chooses the mode, never a model.
+Under the charge sheet, the home page has two boxes, one under the other:
+
+- **"Start a hearing"**, for a real one: a line that says whether real hearings are open, two tiles
+  for the mode and a button, "Start the hearing". "Multi-model" means each of the seven speakers
+  starts on a different model; "single-model" means all seven start on the same model. The choice
+  the site is set up with is picked already. A visitor only chooses the mode, never a model.
+- **"Offline hearing"**: one line of text and one button, "Start an offline hearing". This box
+  never changes.
+
+### When a real hearing can't start
+
+When the page opens, it asks the site whether real hearings are open, and the line says "Checking
+whether real hearings are open…". If they are, the button can be pressed. If not, both tiles and the
+button turn gray and can't be used, and the line says why:
+
+- "The budget for real hearings is used up. You can still run an offline hearing."
+- "Real hearings aren't open right now. You can still run an offline hearing." (the site has no key,
+  or its list of models is not filled in)
+- "We can't check the budget right now. Try again later, or run an offline hearing."
+
+Room for the longest of these texts is kept from the start, so nothing on the page moves when the
+line changes. The site remembers the answer for a minute, so many visitors cause few questions. A
+press of the button always asks again: if the money ran out in between, the box turns gray then.
 
 ### What happens when you press start
 
 The button stops responding and reads "Starting…", at the same size, so nothing on the page
 moves, and a screen reader hears "Starting…". Pressing it again, or pressing Enter again, does
-nothing: only one hearing is started. When the site answers, the browser goes to the new hearing's own page.
+nothing: only one hearing is started, whichever of the two boxes was used. When the site answers, the browser goes to the new hearing's own page.
 The Back button brings the form back, ready to start another hearing.
 
 ### When the site says no
 
-If the hearing cannot start, a message appears right under the button, the button can be pressed
+If the hearing cannot start for another reason, a message appears right under the button, the button can be pressed
 again, and the keyboard focus goes back to it. Pressing it again hides the message but keeps its
 place until the new answer comes, so the button does not jump on a phone. The words always come from the site's own word
 list, never from the server's technical reply:
@@ -1226,8 +1306,6 @@ list, never from the server's technical reply:
 - **Busy:** "The site can't start a new hearing right now. Try again in 30 seconds." The number
   is an example: the wait comes from the site's answer, so the page never makes one up. When the
   answer gives no usable wait, the message says "in a moment".
-- **Turned off:** "Starting hearings is turned off on this site for now." (the site has a real
-  model key, and real hearings wait for the spending limits of step 11).
 - **Set-up failed:** "The hearing could not be set up. Try again later."
 - **No connection:** "The site could not be reached. Check your connection and try again." This
   also shows when the site has not answered after 60 seconds. A sleeping free-plan site wakes in
@@ -1237,7 +1315,7 @@ list, never from the server's technical reply:
 
 ### Without JavaScript
 
-The button keeps its place but stays hidden, and a notice says that starting a hearing needs
+The buttons keep their place but stay hidden, and a notice says that starting a hearing needs
 JavaScript. Pressing Enter only reloads the home page.
 
 ### How it is tested
@@ -1247,12 +1325,7 @@ Back) are in one small file that never touches the browser, so Node tests every 
 replies that arrive late. A second file connects the rules to the page and is tested with a
 stand-in page. Each message was also checked in a real browser, on a computer screen and at
 phone width; the screenshots are in the
-[verification notes](verification/step-10-hearing-page.md#start-form-76).
-
-### Not built yet
-
-- Limits per visitor and a daily cap (step 11). Until then the only limit is how many hearings
-  run at once.
+[verification notes](verification/step-10-hearing-page.md#start-form-76-pr-78).
 
 ## Saving hearings (storage)
 
@@ -1304,8 +1377,8 @@ well inside the 30 seconds the hosting service allows.
 ### What a saved hearing looks like
 
 Each hearing is one row in one table, with a column for each summary fact (when it started and
-ended, how it ended, the mode, the seed, the totals, the count of rulings) and two columns that
-hold everything else exactly as the page received it. A demo hearing takes about 95 kB. When a
+ended, how it ended, whether it was offline, the mode, the seed, the totals, the count of rulings) and two columns that
+hold everything else exactly as the page received it. An offline hearing takes about 95 kB. When a
 saved hearing is read back, it goes through the same checks as any other record, so a damaged
 row is refused instead of being shown wrong. Why it is built this way is in decision record
 [0011](adr/0011-saving-hearings.md).
@@ -1334,7 +1407,7 @@ server's log says which hearing, with the password hidden.
 ### Downloading a hearing
 
 Once a hearing has ended, its page shows a link: "Download this hearing (JSON)". It gives one
-file with the hearing's id, how it ended, when it started and ended, every event exactly as the
+file with the hearing's id, its kind (real or offline), how it ended, when it started and ended, every event exactly as the
 page received it, and the full record (empty for a crashed or stopped hearing). The file is the
 same whether the hearing comes from memory or from the database, and it holds no key and no
 database address. While the hearing is still running, the download is refused, because it is
@@ -1350,11 +1423,11 @@ not finished yet.
 
 A page at `/hearings` that lists the hearings saved on the site, newest first, so a visitor can
 find one and read it again without knowing its link. Each row shows when the hearing started
-(in UTC, the same clock for every visitor), its mode, how it ended, the plain count of the
+(in UTC, the same clock for every visitor), its kind, how it ended, the plain count of the
 rulings, what it cost, and an "Open" button that goes to the hearing's own page (see "Reopening a
 saved hearing"). Twenty hearings fit on a page; "Newer" and "Older" move between pages.
 
-The home page has a card, "Past hearings", under the start form, with a "Browse past hearings"
+The home page has a card, "Past hearings", under the two start boxes, with a "Browse past hearings"
 button. The hearing page shows the same card, under the download link, once the hearing has
 ended. The home page never asks the database anything: the card is always there, and only the
 list page reads the list.
@@ -1365,9 +1438,10 @@ list page reads the list.
   0 not given"), under the same label, "Count of rulings (not the court's verdict)". It is never a
   winner or a majority. A hearing that stopped or crashed before the judges spoke has
   "no count".
-- **The cost** is the hearing's own: "simulated" for a demo hearing (taken from the saved row,
-  not from how the site runs today), a dollar amount for a real one, and "(partial)" after it
-  when some call's cost wasn't reported.
+- **The kind** is "Offline", or "Real" with the mode, such as "Real · Multi-model". It is taken from
+  the saved hearing, not from how the site runs today.
+- **The cost** is the hearing's own: "no cost" for an offline hearing, a dollar amount for a real
+  one, and "(partial)" after it when some call's cost wasn't reported.
 - **The state** is one of finished, failed, crashed or stopped. Hearings still running are not
   listed: they are not saved yet.
 
@@ -1393,7 +1467,7 @@ again shortly" message (status 503), as reopening a saved hearing does.
 ### On a phone
 
 Below about 600 pixels wide, the table turns into a list of small blocks, one per hearing: the
-time and the state on top, then mode, count and cost, then "Open". Nothing scrolls sideways.
+time and the state on top, then kind, count and cost, then "Open". Nothing scrolls sideways.
 The "Back to the case" button moves under "Newer" and "Older" when they don't fit on one line.
 
 ### How it is tested
@@ -1403,7 +1477,7 @@ wording file the hearing page's own tests use, so the two can't drift apart), pa
 21, a page past the end), each state of the page, the 503, that the database is never asked when
 it shouldn't be, and the table's structure for screen readers. The list query was also run once
 by hand against a real Postgres database in Docker; the result is in the
-[verification notes](verification/step-9-saving.md#past-hearings-page-85).
+[verification notes](verification/step-9-saving.md#past-hearings-page-85-pr-89).
 
 ## Meeting the speakers (the Characters page)
 
@@ -1602,8 +1676,9 @@ The main branch is protected: work can only reach it through a pull request, and
 tests, the Docker build and the secret scan have all passed. Its history cannot be rewritten or
 deleted.
 
-The tests use one made-up key, to check that a key never ends up in an error message. gitleaks
-is told to skip exactly that value in exactly that file, with the reason written next to it.
+The tests use one made-up key, to check that a key never ends up in an error message or on a page.
+gitleaks is told to skip exactly that value, in exactly three named test files, with the reason
+written next to it.
 Nothing else is skipped.
 
 The real key lives only on the server, in a setting outside the project. How to report a
@@ -1633,8 +1708,9 @@ security problem, and the other ways the app protects itself, are in `SECURITY.m
   free.
 - **Demo voice**: a small note that tells the fake client which advocate is speaking, so each side
   argues its own case. The real client never sends it.
-- **Demo mode**: how the site runs when it has no API key: it uses the fake client, so nothing
-  is spent.
+- **Offline hearing**: a hearing with ready-made text from the fake client: no AI, no cost.
+- **Real hearing**: a hearing with real AI models, paid for with the key.
+- **Credit**: the money left for real hearings, on the key and in the account behind it.
 - **Lineup**: which model speaks for which character or judge in one hearing.
 - **Hearing engine**: the code that runs one hearing from start to end and records it.
 - **Runner**: the part of the app that starts hearings in the background, keeps their events and

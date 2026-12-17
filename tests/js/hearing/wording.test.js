@@ -27,7 +27,7 @@ test("the hearing page writes each shared count exactly as the fixture says", ()
 });
 
 test("the hearing page writes each shared amount exactly as the fixture says", () => {
-  const data = pageData({ demo: false });
+  const data = pageData({ offline: false });
   for (const { usd, text } of WORDING.money) {
     const state = initialState(data);
     state.totals = { input: 0, output: 0, cost: usd, complete: true };

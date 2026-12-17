@@ -1,16 +1,24 @@
-{# The start form (#76): the mode only, never a model. Its words come from labels.py and the
-   start data; the script in static/js/start/ sends the request and writes every message.
+{# The real hearings' start form (#76, issue 109): the mode only, never a model. Its words come from
+   labels.py and the start data; the script in static/js/start/ asks whether real hearings are
+   open, sends the request and writes every message.
+   The line under the heading holds the text of every state in one grid cell, so it is always as
+   tall as the longest and no change of state moves anything. With no key the box is sent
+   closed (grey, "not open"); otherwise it is sent open, so it also reads well with JavaScript off.
    With JavaScript off the button stays invisible (js-reveal keeps its space) and the noscript
    notice says why; a native submission (Enter on a radio) only reloads the home page.
-   autocomplete="off" stops Firefox from restoring a disabled button on a reload (B119).
-   The alert region has no box of its own and is never display: none, so it is in the
-   accessibility tree from the start (B120). It holds the banner and, during a new try, a hidden
-   copy of the old banner that keeps its space, so nothing moves (B122). #}
-<section class="start" aria-labelledby="start-heading">
+   autocomplete="off" stops Firefox from restoring a disabled button on a reload (B119). #}
+{% set closed = data.real_not_open %}
+{% set shown = "not_open" if closed else "open" %}
+<section class="start{% if closed %} is-closed{% endif %}" aria-labelledby="start-heading" data-field="real-box">
   <h2 id="start-heading">{{ labels.start_heading }}</h2>
   {% with notice = labels.noscript_start %}{% include "partials/noscript.html" %}{% endwith %}
-  <form class="start-form" action="/" method="get" autocomplete="off" data-field="form">
-    <fieldset class="modes">
+  <p class="real-line" tabindex="-1" data-field="real-line">
+    {% for state in ("checking", "open", "budget", "not_open", "unchecked") %}
+    <span class="real-text{% if state == shown %} is-shown{% endif %}" data-real="{{ state }}">{{ labels["real_" ~ state] }}</span>
+    {% endfor %}
+  </p>
+  <form class="start-form" action="/" method="get" autocomplete="off" data-start="real">
+    <fieldset class="modes" data-field="modes"{% if closed %} disabled{% endif %}>
       <legend>{{ labels.mode_label }}</legend>
       {% for mode in data.modes %}
       <label class="mode">
@@ -20,11 +28,6 @@
       </label>
       {% endfor %}
     </fieldset>
-    <button type="submit" class="button start-button js-reveal" autocomplete="off" data-field="button">
-      <span class="start-label" data-field="idle">{{ labels.start_button }}</span>
-      <span class="start-label start-label-busy" data-field="busy">{{ labels.starting }}</span>
-    </button>
-    <div class="start-banner" role="alert"><p class="banner" data-field="banner"></p><p class="banner start-banner-old" aria-hidden="true" data-field="old-banner"></p></div>
-    <p class="sr-only" role="status" aria-live="polite" data-field="status"></p>
+    {% with button = {"label": labels.start_button, "class": "", "disabled": closed} %}{% include "partials/start_controls.html" %}{% endwith %}
   </form>
 </section>

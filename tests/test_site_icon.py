@@ -39,7 +39,7 @@ class IconLinks(HTMLParser):
 
 
 def test_every_page_links_the_icon_three_ways(client):
-    hearing = client.post("/hearings", json={"mode": "multi"}).json()["url"]
+    hearing = client.post("/hearings", json={"kind": "offline"}).json()["url"]
     pages = {"/": 200, "/characters": 200, "/hearings": 200, hearing: 200, "/hearings/none": 404}
 
     for page, status in pages.items():

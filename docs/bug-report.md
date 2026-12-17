@@ -743,15 +743,23 @@ Bugs we found and how we fixed them.
   Fix (owner's choice): the boxes are 7 (and 9) lines plus one padding, `calc(7 * var(--text-md) * var(--leading) + var(--space-1))` (194.4 px; the judges' 248.8 px), so a following box's top edge lands on a line's start, and a box at its start ends on a line's end. `test_each_text_box_holds_whole_lines` fails on the old two-padding formula. Checked in headless Chrome at 1280 and 375 px: while streaming, nothing of the line above shows at the top edge (the line above's letters end above it) and the top line is not cut (its letters start 0.19 px below the edge for an advocate, 1.19 px for a judge); a finished plain-text box (a saved hearing without `answer`) scrolled to its start shows 7 whole lines, the last ending 2.27 px above the bottom edge (a judge's box at its start: 9 lines, 2.3 px); no card moves at the switch (0 px).
   Fixed: PR #102.
   Note: confirmed by the review of PR #102. Headless Chrome, paced demo hearings at 1280 and 375 px (device-metrics emulation), sampled while each box followed its newest line: advocates' boxes 194 px and judges' 249 px; the top line's letters start 0.18–0.75 px (advocates, up to 1.13 later in the scroll) and 0.94–1.75 px (judges) below the box's top edge, and the line above's letters start 25.4–27 px above it, so nothing of it shows and the top line is not cut. A finished labeled box is the same 194.39 px, and no card moved at any of the four switches (0 px) at either width.
+- [x] **B23. The cost field accepts text, true and negative numbers.**
+  Found: review of PR #16. Fix at: step 11.
+  Fix: accept only a real number of zero or more as the cost.
+  Fixed: PR #110. Any cost that is not a finite number of 0 or more is recorded as unknown, the answer is kept, and the totals are marked incomplete.
+  Note: confirmed by the review of PR #110. Costs read from JSON text: 0, 1 and 0.0123 count; "0.01", true, false, -0.01, NaN, Infinity, -Infinity, null, a list and a missing cost are all unknown, with the token counts kept. A whole hearing through the real client on a mocked network, every cost NaN, finished with all seven answers in seven calls, no switch, and `cost_complete` false.
+- [x] **B164. Two links in how-it-works.md point to headings that don't exist.**
+  Found: build of the PR for #109 (a link check). Fix at: the PR for #109.
+  Problem: the links to the start form's and the past hearings page's verification notes lack the PR number that is part of each heading, so they open the file at its top. Low (docs only).
+  Fix: the full heading anchors (`#start-form-76-pr-78`, `#past-hearings-page-85-pr-89`).
+  Fixed: PR #110.
+  Note: confirmed by the review of PR #110. Both links in docs/how-it-works.md use the full anchors, and a check of every relative link and anchor in the repo's Markdown files found no broken one outside this file's own quoted examples.
 
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B23. The cost field accepts text, true and negative numbers.**
-  Found: review of PR #16. Fix at: step 11.
-  Fix: accept only a real number of zero or more as the cost.
 - [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
@@ -761,7 +769,7 @@ Bugs we found and how we fixed them.
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
   Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
-  Found: survey for B125. Fix at: step 11.
+  Found: survey for B125. Fix at: deferred by owner: not needed for this course site.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
   Fix: answer HEAD on the GET pages and `/healthz` (for example `@app.api_route(..., methods=["GET", "HEAD"])`), with a test.
 - [ ] **B141. A password with an unencoded "/" and "@" is accepted again, and its tail is written to the log.**

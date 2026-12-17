@@ -71,9 +71,9 @@ src/verdikt/
     repair.py: the repair request
   outputs.py     the one definition of the advocate and judge answer formats (sections, pack wording, limits)
   llm/           the ONLY package that talks to OpenRouter (streaming, retries, usage/cost)
-    types.py: messages, usage, the demo voice, failure kinds, the client interface; fake.py: the fake client (demo mode and tests);
+    types.py: messages, usage, the demo voice, failure kinds, the client interface; fake.py: the fake client (offline hearings and tests);
     fake_text.py: the fake client's sentences, each side's own and the judges' (text only); openrouter.py: the real OpenRouter client;
-    catalog.py: OpenRouter's live list of models, and its cache (ModelCatalog)
+    catalog.py: OpenRouter's live list of models, and its cache (ModelCatalog); credit.py: the credit left on the key, remembered for a minute (CreditCheck)
   lineup/        choose each speaker's model per hearing (seven distinct models, or one model for all seven)
     types.py: the lineup, its spares and swaps; draw.py: the seeded draws (multi-model and single-model);
     from_settings.py: drawing from settings, checked against the catalog
@@ -82,37 +82,37 @@ src/verdikt/
   answers/       read advocate and judge answers back against outputs.py (Pydantic), and the verdict count
     text.py: counting words and sentences, tidying a verdict; results.py: the problem codes, the models built from the formats, ParseResult;
     parser.py: splitting an answer into sections and items, and parse(); count.py: the plain count of the rulings
-  runner.py      run hearings in the background: an id each, readers that follow the events, a limit on how many run at once, each ended hearing handed to the store once
-  budget.py      cost ceilings and rate limits (planned)
+  runner.py      run hearings of one kind (real or offline) in the background: an id each, readers that follow the events, a limit on how many run at once, each ended hearing handed to the store once
+  real.py        may a real hearing start: joins the key's credit and the real runner (RealHearings, RealState)
   storage/       save every ended hearing to a database (optional: DATABASE_URL); only it imports sqlmodel/sqlalchemy
     db.py: the URL (postgres:// -> psycopg 3), the engine and its timeouts, hiding the password; models.py: HearingRow, the one table (hearings), STORAGE_VERSION
     store.py: HearingStore (save, load, find, summaries, close), find's errors (UnreadableHearing, StorageUnavailable), the row of an ended hearing,
       HearingSummary (one row of the past hearings list), open_store (off / on / error)
   reopen.py      find a hearing in memory first, then in the store; its JSON export (HearingExport)
-  main.py        FastAPI app, its lifespan (settings, one model client, one catalog, the store, the runner), routes and /healthz
+  main.py        FastAPI app, its lifespan (settings, the store, and one runner per kind with its own client and catalog: offline always, real with a key), routes and /healthz
   labels.py      the words on the pages (titles, headings, status texts); words only
   page/          the pages' data, built on the server (no routes; main.py renders it)
-    data.py: build_page_data: the cast, headings, count label, words, demo flag, events and export URLs; the message pages' data (not found, by storage state)
-    start.py: build_start_data: the home page's start form (modes, default mode, start URL, words)
+    data.py: build_page_data: the cast, headings, count label, words, the hearing's kind, events and export URLs; the message pages' data (not found, by storage state)
+    start.py: build_start_data: the home page's two start boxes (modes, default mode, start and state URLs, words)
     past.py: build_past_data: the past hearings page (the page number check, each row's text, the paging links)
     speakers.py: build_speakers: the one speaker list the hearing page, the home page's portrait row and the Characters page share
     characters.py: build_characters_data: the Characters page's groups (each seat, then the judges), each speaker with its description
     avatars.py: a speaker's avatar file (SVG, then PNG, then the committed JPEGs) or the initials shown instead; static_files.py: NoCacheStaticFiles: the /static mount, Cache-Control: no-cache on every file (B125)
   demos/         offline demo scripts: hearing, fake, lineup, prompts (python -m verdikt.demos.<name>)
-  templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines); partials/snow.html the falling snow's layers (included twice by base.html, outside <main>: the back layers, and with front set the front wind), partials/snow_toggle.html the snow button (before <main>); base.html's scripts block loads js/site/main.js by default, and index.html and hearing.html override it with their own module (one script per page)
+  templates/     Jinja2: base.html (the one base layout; its theme block names the page's theme on <body>: home by default, winter on characters.html, storm on hearing.html), partials/ (one per page part), one file per page (hearings.html: the past hearings list; message.html: not found, or a saved hearing that can't be reopened); partials/entry_card.html is the reusable card that links to another page; partials/back_link.html is the link back to the case at the top of the past hearings page, of a hearing's page and of the Characters page; characters.html is the Characters page (partials/character_card.html one speaker, partials/portrait_row.html the home card's row of portraits); partials/role_line.html is a speaker's role line (an advocate's in two lines); partials/start_form.html is the box that starts a real hearing, partials/offline_form.html the one below it, partials/start_controls.html the button and messages both share; partials/snow.html the falling snow's layers (included twice by base.html, outside <main>: the back layers, and with front set the front wind), partials/snow_toggle.html the snow button (before <main>); base.html's scripts block loads js/site/main.js by default, and index.html and hearing.html override it with their own module (one script per page)
   static/        tokens.css (every color, font family, font size, spacing, radius and shadow; three dark themes: :root = home, .theme-winter and .theme-storm override colors; also the snow tokens, the tiles' file names among them), page.css (uses only the tokens), avatars/ (the seven speakers' pictures, <key>.jpg), snow/ (the seven snow tiles, SVG, one flake color), icons/ (the site icon: icon.svg, favicon.ico, apple-touch-icon.png; main.py also serves it at the root addresses)
     js/hearing/    the hearing page's ES modules, no framework, no build step:
       state.js: the starting state, from the page data (pure); handlers.js: the event-type -> handler table (pure);
       reducer.js: apply(state, index, event): skip seen indexes, dispatch (pure); view.js: what each card and the page show, announcements (pure);
       filter.js: the speaker filter: which parts show, where a shown box goes (pure); stream.js: the EventSource: open, close on a final event, report a closed stream;
       render.js: writes the views into the page, textContent only; main.js: wires them together; the only script the page loads
-    js/start/      the home page's start form (#76): reply.js: one request at a time, the reply, the banners, the reset after Back (pure);
-      main.js: wires the form, fetch and pageshow to reply.js; the only script the home page loads
+    js/start/      the home page's two start boxes (#76, #109): reply.js: one request at a time for both, the reply, the banners, the reset after Back (pure);
+      real.js: the real box's states: which line shows, what is gray (pure); main.js: wires the forms, fetch and pageshow to them; the only script the home page loads
     js/snow/       the snow button (#99), set up by every page's one script: preference.js: the remembered choice, the storage passed in (pure);
       toggle.js: the snow-on class on <html>, aria-pressed, the click, pageshow
     js/site/main.js  the script of the pages with none of their own (Characters, past hearings, message pages): the snow button only
 tests/           pytest, flat: test_<topic>.py
-  js/            node --test: hearing/ (the pure modules, one file per module), start/ (reply.js, and main.js with a fake page, fetch and timeout),
+  js/            node --test: hearing/ (the pure modules, one file per module), start/ (reply.js, real.js, and main.js with a fake page, fetch and timeout),
                  snow/ (preference.js, and toggle.js with a fake page and window), browser_names.js (the shared "names no browser object" check for the pure modules' tests)
   data/events/   event fixtures from real offline hearings, plus the two pages' data, made by tests/make_event_fixtures.py
 docs/            short intent, spec, architecture notes
@@ -144,10 +144,11 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 
 ## Cost and abuse protection
 - The OpenRouter key lives only on the server (env var). Never in the repo, the client or logs.
-- Hard credit limit on the key in the OpenRouter dashboard (last line of defense).
-- Per-hearing cost ceiling: stop and record the failure when exceeded.
-- Rate limit per IP and a daily global cap. At the cap, the site keeps working and shows past hearings plus a clear message.
-- Show tokens, cost and latency per call and in total in the UI.
+- The spending stop: a $10 total limit on the key in the OpenRouter dashboard, with no reset. A real hearing starts only after a fresh check that the key has enough left
+  (MIN_CREDIT_PER_HEARING_USD for each one running); a key that runs out ends the hearing and keeps what was written. No amount ever reaches the browser.
+- Offline hearings (ready-made text, no AI, no cost) always work, with no key or a spent one.
+- Left out on purpose (ADR 0012): a limit per visitor, a cap on open streams, a cost ceiling per hearing, a daily cap.
+- Show a real hearing's tokens, cost and latency per call and in total in the UI. An offline hearing shows none.
 
 ## Approach and scope
 - Build only from the case pack (docs/case-pack.md) and this file. No external code from other projects.
@@ -171,7 +172,7 @@ Both answer in the labeled sections defined in `outputs.py`, never JSON. No rebu
 - `uv run uvicorn verdikt.main:app --reload`: run the server
 - `uv run pytest`: tests (must work offline, with a fake model client)
 - `uv run ruff check . && uv run ruff format .`: lint and format
-- Provide a demo mode with simulated model responses when no key is set, so tests and local runs cost nothing.
+- Every hearing has a kind, set when it starts: real (real models, needs a key) or offline (the fake client's ready-made text). Offline needs no key, so tests and local runs cost nothing.
 
 ## README must contain
 Link to the live site at the top, a screenshot, 3-line description, architecture diagram, how to run locally in 2 to 3 commands, how the seven models are chosen, cost and safety limits, how to run tests, CI badge.

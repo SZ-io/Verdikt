@@ -27,6 +27,7 @@ from test_stream import (
 )
 
 from verdikt.case import CASE
+from verdikt.config import HearingKind
 from verdikt.labels import LABELS
 from verdikt.llm import Fail, FailureKind, FakeClient
 from verdikt.main import RETRY_AFTER_S, app, templates
@@ -183,7 +184,7 @@ async def test_no_model_id_in_the_page(app_runner):
     assert models and not [model for model in models if model in html]
 
 
-async def test_javascript_off_and_demo_notices(app_runner):
+async def test_javascript_off_and_offline_notices(app_runner):
     app_runner()
     hearing_id = await start()
 
@@ -191,7 +192,7 @@ async def test_javascript_off_and_demo_notices(app_runner):
     page = Page(html)
 
     assert page.noscript.strip() == LABELS.noscript_notice
-    assert LABELS.demo_notice in html
+    assert LABELS.offline_notice in html
 
 
 async def test_one_polite_live_region(app_runner):
@@ -210,7 +211,7 @@ async def test_the_data_block_equals_the_page_data(app_runner):
     _, _, html = await get(f"/hearings/{hearing_id}")
 
     data = json.loads(Page(html).data_text)
-    assert data == build_page_data(hearing_id, app.state.settings)
+    assert data == build_page_data(hearing_id, HearingKind.OFFLINE)
     assert data["events_url"] == f"/hearings/{hearing_id}/events"
 
 
@@ -825,7 +826,9 @@ async def test_a_running_hearings_page_links_back_to_the_case_first(app_runner):
     release.set()
 
     assert_back_link_first(html)
-    assert html.index(BACK_LINK) < html.index(LABELS.demo_notice)  # before the demo notice too
+    assert html.index(BACK_LINK) < html.index(
+        LABELS.offline_notice
+    )  # before the offline notice too
 
 
 async def test_an_ended_hearings_page_links_back_to_the_case_first(app_runner):
