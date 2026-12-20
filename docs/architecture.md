@@ -164,7 +164,10 @@ What the diagram leaves out:
   a spare model get the same one; judges have none. Only the fake client uses it;
   `OpenRouterClient` accepts it and never sends it, as with `output_format`.
 - Token ceilings come from `prompts/turns.py`: the longest answer the format allows, times
-  `TOKENS_PER_WORD` and `SAFETY_MARGIN`, plus a cap on hidden reasoning tokens.
+  `TOKENS_PER_WORD` and `SAFETY_MARGIN` (1216 for an argument, 1431 for a ruling), plus a budget
+  of 2000 hidden reasoning tokens (`THINKING_TOKENS`), never 0: some models refuse 0, others think
+  anyway (#111). So `max_tokens` is 3216 and 3431. It guards against a runaway reply and is not a
+  length rule: only the Closing has a hard word limit, checked in `answers/`.
 - Each judge reads the arguments in its own order, `judge_argument_order(seed, judge, advocates)`
   in `hearing/engine.py`, so the order is fixed by the seed and differs per judge.
 - `argument_from` rebuilds each argument from its checked sections, and the judge prompt fences

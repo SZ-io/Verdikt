@@ -124,6 +124,18 @@ def test_max_tokens_follows_the_word_limit():
         assert limits.extra_tokens > 0  # room for the labels and item numbers
 
 
+def test_the_budgets():
+    for turn in Turn:
+        assert LIMITS[turn].max_reasoning_tokens == 2000
+    assert LIMITS[Turn.ARGUMENT].max_tokens == 1216 + 2000 == 3216
+    assert LIMITS[Turn.RULING].max_tokens == 1431 + 2000 == 3431
+
+
+def test_the_room_for_the_answer_is_the_same_as_in_v6():
+    assert LIMITS[Turn.ARGUMENT].answer_tokens == 1216
+    assert LIMITS[Turn.RULING].answer_tokens == 1431
+
+
 def test_thinking_can_never_use_up_the_room_for_the_answer():
     for limits in LIMITS.values():
         assert limits.max_tokens == limits.answer_tokens + limits.max_reasoning_tokens

@@ -8,6 +8,7 @@ import copy
 import dataclasses
 import json
 import re
+from pathlib import Path
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
@@ -53,7 +54,7 @@ from verdikt.llm import (
     Usage,
 )
 from verdikt.outputs import ADVOCATE_FORMAT, JUDGE_FORMAT
-from verdikt.prompts import PROMPT_VERSION, advocate_messages, repair_messages
+from verdikt.prompts import LIMITS, PROMPT_VERSION, Turn, advocate_messages, repair_messages
 
 # Generous: a fake hearing takes milliseconds. Only stops a test that would otherwise hang.
 HANG_GUARD_S = 10
@@ -614,6 +615,102 @@ async def test_an_answer_with_only_warnings_needs_no_repair():
     assert len(record.attempts) == 1
     assert record.result.warnings
     assert not [e for e in events if isinstance(e, RepairRequested)]
+
+
+# --- Token ceilings and real answers on one line (#111) -------------------------------------
+
+
+class BudgetRecorder:
+    """Wraps a client and records the model, the ceiling and the thinking budget of every call."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = []
+
+    async def stream(self, model, messages, *, max_tokens, max_reasoning_tokens, **kwargs):
+        self.calls.append((model, max_tokens, max_reasoning_tokens))
+        kwargs |= {"max_tokens": max_tokens, "max_reasoning_tokens": max_reasoning_tokens}
+        async for item in self.inner.stream(model, messages, **kwargs):
+            yield item
+
+    async def aclose(self):
+        await self.inner.aclose()
+
+
+async def test_each_call_carries_its_turns_ceiling_and_thinking_budget():
+    lineup = multi_lineup()
+    client = BudgetRecorder(FakeClient())
+
+    await hear(client, lineup)
+
+    expected = [(lineup.model_for(key), 3216, 2000) for key in ADVOCATES]
+    expected += [(lineup.model_for(key), 3431, 2000) for key in JUDGES]
+    assert sorted(client.calls) == sorted(expected)
+
+
+def argument_with(label, words):
+    """The valid ARGUMENT with one section's text replaced by this many words."""
+    text = re.sub(rf"(?m)^{label}: .*$", f"{label}: " + " ".join(["word"] * words), ARGUMENT)
+    assert text != ARGUMENT
+    return text
+
+
+async def test_a_long_doubt_within_the_ceiling_is_accepted_with_a_warning():
+    lineup = multi_lineup()
+    rep = ADVOCATES[0]
+    guide = next(s.max_words for s in ADVOCATE_FORMAT.sections if s.key == "doubt")
+    client = FakeClient({lineup.model_for(rep): [Reply(argument_with("Doubt", guide + 30))]})
+
+    result, events = await hear(client, lineup)
+
+    record = result.speaker(rep)
+    assert record.status is SpeakerStatus.GIVEN
+    assert [a.outcome for a in record.attempts] == [Outcome.OK]
+    assert [(p.section, p.code) for p in record.result.warnings] == [("doubt", "over_word_guide")]
+    assert not [e for e in events if isinstance(e, RepairRequested)]
+
+
+async def test_a_closing_over_its_hard_limit_gets_a_repair_whatever_the_ceiling():
+    lineup = multi_lineup()
+    rep = ADVOCATES[0]
+    closing = argument_with("Closing", 121)
+    assert len(closing.split()) < LIMITS[Turn.ARGUMENT].max_tokens / 2  # far from the ceiling
+    client = FakeClient({lineup.model_for(rep): [Reply(closing), Reply(ARGUMENT)]})
+
+    result, events = await hear(client, lineup)
+
+    assert [a.purpose for a in result.speaker(rep).attempts] == [Purpose.FIRST, Purpose.REPAIR]
+    assert [e.speaker_key for e in events if isinstance(e, RepairRequested)] == [rep]
+
+
+# A real model's answer, its three points on one line (its source: tests/test_answers.py).
+REAL_INLINE_LIST = Path(__file__).parent / "data" / "real-answers" / "nova-pro-inline-list.txt"
+
+
+async def test_lists_on_one_line_need_no_repair_in_a_full_hearing():
+    lineup = multi_lineup()
+    rep, judge = "grey_worm", JUDGES[0]
+    inline_ruling = re.sub(r"\n(\d\. )", r" \1", RULING)
+    assert "Reasons: 1. There was no trial. 2. She was not attacking." in inline_ruling
+    client = FakeClient(
+        {
+            lineup.model_for(rep): [Reply(REAL_INLINE_LIST.read_text(encoding="utf-8"))],
+            lineup.model_for(judge): [Reply(inline_ruling)],
+        }
+    )
+
+    result, events = await hear(client, lineup)
+
+    assert result.status is HearingStatus.FINISHED
+    for key in (rep, judge):
+        assert [a.outcome for a in result.speaker(key).attempts] == [Outcome.OK]
+    assert len(result.speaker(rep).result.data["argument"]) == 3
+    assert result.speaker(judge).result.data["reasons"] == (
+        "There was no trial.",
+        "She was not attacking.",
+    )
+    assert not [e for e in events if isinstance(e, RepairRequested)]
+    assert result.count.not_given == 0 and sum(result.count.counts.values()) == len(JUDGES)
 
 
 @pytest.mark.parametrize(("kind", "status"), [(FailureKind.AUTH, 401), (FailureKind.CREDIT, 402)])

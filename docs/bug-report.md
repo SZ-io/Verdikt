@@ -764,6 +764,7 @@ Bugs we found and how we fixed them.
   Found: pre-step-8 audit. Fix at: step 13.
   Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
   Fix: check the cap and the reported usage on each real model before the first real hearing.
+  Note (2026-12-20): the first real hearings (17 Dec) showed both. Nemotron 3 Super was cut off at 1216 output tokens, and DeepSeek V4.1 Flash, MiniMax M3 and MiMo V2.6 Pro at 2431; MiniMax M3.1 Flash refused a budget of 0 (HTTP 400). The #111 PR gives both turns a budget of 2000 on top of the room for the answer (ceilings 3216 and 3431). Stays open until a real hearing shows no cut-off.
 - [ ] **B71. Some prompt text and code names use British spelling.**
   Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
   Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.

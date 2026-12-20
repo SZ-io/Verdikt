@@ -42,8 +42,9 @@ the list of models OpenRouter offers (`catalog.py`).
 1. It sends the model everything it needs in one go. Models have no memory, so each call
    carries the whole prompt: for an advocate the case file, for a judge the case file and every
    advocate's argument.
-2. It sets a limit on how long the answer may be (a cap on **tokens**), including the hidden
-   "thinking" some models do before they answer. This keeps each call cheap.
+2. It sets a limit on the whole reply (a cap on **tokens**): room for the answer, plus up to
+   2000 tokens for the hidden "thinking" some models do before they answer. This keeps the cost
+   of each call small and known.
 3. It receives the answer by **streaming**: word by word, as it is written, not all at once at
    the end. This is what lets the hearing page show an argument appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
@@ -554,11 +555,17 @@ Each section has a word limit, set in the answer formats:
 
 From these limits, the program works out how much room each answer needs, with some to spare.
 Change one limit and both the instruction and the room follow. The program also holds a cap on
-each model's hidden "thinking" (none for advocates, a small one for judges). The hard ceiling sent to the model (its `max_tokens`) is
-the room for the answer plus the thinking cap. Some models count their thinking inside that
-ceiling, and adding the cap on top means the thinking can never crowd out the answer. These
-caps will be checked with real models before the first real hearing, because models handle
-them differently.
+each model's hidden "thinking": 2000 tokens, for advocates and judges alike. The hard ceiling
+sent to the model (its `max_tokens`) is the room for the answer plus the thinking cap: 1216 +
+2000 = 3216 tokens for an argument, 1431 + 2000 = 3431 for a ruling. Some models count their
+thinking inside that ceiling, and adding the cap on top keeps room for the answer.
+
+The first real hearings, on 17 December 2026, showed why the cap can't be 0. Some models refuse
+to run with no thinking at all. Others think anyway, and were cut off in the middle.
+
+The ceiling only guards against a reply that never ends. It is not a rule about length: that is
+the job of the checks in "Reading the answers back". Of the word limits, only the Closing's 120
+words is a hard limit. Going over any other one gives a warning, and the answer is kept.
 
 ### Prompt versions
 

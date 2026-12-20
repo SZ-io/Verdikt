@@ -25,14 +25,14 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 
 ## 4. Thinking budgets (prompts/turns.py)
 
-- [ ] 4.1 `prompts/turns.py`: `max_reasoning_tokens=2000` for both turns. Rewrite the comment on `TurnLimits.max_reasoning_tokens` from "Verify in step 13" to what is now known: some models think anyway, and some refuse 0 (design D3). Verify with tests: the scenarios "The budgets" and "The room for the answer is unchanged" (3216 / 3431; 1216 / 1431), and the existing `test_max_tokens_follows_the_word_limit` still passing.
-- [ ] 4.2 The budget reaches the request: an engine test with the scripted fake client records each call's `max_tokens` and `max_reasoning_tokens` for one argument and one ruling. Verify: the scenario "The budget reaches the request"; `tests/test_llm_openrouter.py`'s body test still passes unchanged.
-- [ ] 4.3 "The token ceiling is not a length rule": a test with the scripted fake client where a valid argument has a Doubt 30 words over its guide (accepted with `over_word_guide`, no repair), and one with a 121-word Closing (repair requested). Verify: both scenarios pass.
-- [ ] 4.4 Docs for this group: `docs/how-it-works.md` lines about thinking ("none for advocates, a small one for judges", and the cost line near the top) and `docs/architecture.md`'s ceiling paragraph, with the new numbers and the sentence that only the Closing has a hard limit. `docs/bug-report.md`: a dated note under B47 (budget 2000 for both turns in this PR; B47 stays open until a real hearing shows no cut-off). Verify: `grep -rnE "1216|2431|max_reasoning_tokens=0|no thinking" docs` shows only accurate or historical lines.
+- [x] 4.1 `prompts/turns.py`: `max_reasoning_tokens=2000` for both turns. Rewrite the comment on `TurnLimits.max_reasoning_tokens` from "Verify in step 13" to what is now known: some models think anyway, and some refuse 0 (design D3). Verify with tests: the scenarios "The budgets" and "The room for the answer is unchanged" (3216 / 3431; 1216 / 1431), and the existing `test_max_tokens_follows_the_word_limit` still passing.
+- [x] 4.2 The budget reaches the request: an engine test with the scripted fake client records each call's `max_tokens` and `max_reasoning_tokens` for one argument and one ruling. Verify: the scenario "The budget reaches the request"; `tests/test_llm_openrouter.py`'s body test still passes unchanged.
+- [x] 4.3 "The token ceiling is not a length rule": a test with the scripted fake client where a valid argument has a Doubt 30 words over its guide (accepted with `over_word_guide`, no repair), and one with a 121-word Closing (repair requested). Verify: both scenarios pass.
+- [x] 4.4 Docs for this group: `docs/how-it-works.md` lines about thinking ("none for advocates, a small one for judges", and the cost line near the top) and `docs/architecture.md`'s ceiling paragraph, with the new numbers and the sentence that only the Closing has a hard limit. `docs/bug-report.md`: a dated note under B47 (budget 2000 for both turns in this PR; B47 stays open until a real hearing shows no cut-off). Verify: `grep -rnE "1216|2431|max_reasoning_tokens=0|no thinking" docs` shows only accurate or historical lines.
 
 ## 5. The engine with both fixes
 
-- [ ] 5.1 An offline full hearing through the scripted fake client where one advocate's first reply is the fixture text and one judge's first reply has its Reasons on one line. Verify: the hearing finishes, neither speaker gets a repair request, and the count shows all three rulings.
+- [x] 5.1 An offline full hearing through the scripted fake client where one advocate's first reply is the fixture text and one judge's first reply has its Reasons on one line. Verify: the hearing finishes, neither speaker gets a repair request, and the count shows all three rulings.
 
 ## 6. The owner's records
 
