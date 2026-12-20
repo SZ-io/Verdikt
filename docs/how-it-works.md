@@ -445,7 +445,7 @@ The task comes last on purpose, so the last thing the model reads is what it has
 - The case file: the charge, the agreed facts, the question, the open questions and the rules
   for using evidence, all word for word.
 - How to speak: use only the evidence the case file allows (see below); no invented facts; in
-  the first person, to the judges; recognisably themselves but measured; inside each section,
+  the first person, to the judges; recognizably themselves but measured; inside each section,
   only their own words, with no stage directions.
 - One line for a special case: some speakers are people the case concerns, including the
   person who died. They speak as their profile describes, without commenting on how that is
@@ -562,7 +562,7 @@ them differently.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v6`. Each hearing records which version it
+The prompts have a version name, currently `v7`. Each hearing records which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt: every advocate's prompt, every judge's prompt with a set of sample
 arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
@@ -586,6 +586,11 @@ prompts read exactly as in `v4`.
 
 Version `v6` changes one word: the prompts now say the judges write a "ruling", the case pack's
 word, instead of an "opinion". Nothing else changed.
+
+Version `v7` adds a few words to the answer format: each numbered item goes on its own line.
+Some real models wrote the whole list on one line. The repair request repeats the format, so it
+says this too. `v7` also changes two British spellings to American ones ("recognizably",
+"favors").
 
 ### Nobody sees a model name
 
@@ -683,7 +688,7 @@ sentences are written so a model can act on them.
 A rejected answer gets one more chance. The model is shown the same instructions again, its
 own answer, the list of problems and the answer format, and asked to write the whole answer
 again, changing only what is needed. Only real problems are listed, never warnings. The
-repair request is part of the prompts, so it has a version like every other prompt (`v6`).
+repair request is part of the prompts, so it has a version like every other prompt (`v7`).
 The hearing engine runs it, and decides what happens if the second answer is rejected too: see
 "Running a hearing" below.
 

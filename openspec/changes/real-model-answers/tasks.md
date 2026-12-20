@@ -18,10 +18,10 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 
 ## 3. The answer format, B71 and v7 (prompts)
 
-- [ ] 3.1 `prompts/shared.py`: `format_instructions` says, for list sections only, that each numbered item goes on its own line (design D2). Verify with tests in `tests/test_prompts.py`: the scenario "Each numbered item on its own line" for every advocate and judge prompt and for a repair request in each format; no other section's line has the phrase.
-- [ ] 3.2 B71: "recognizably" (`prompts/advocate.py`), "favors" (`prompts/judge.py`), `_neutralize` (`prompts/arguments.py` and its caller), and the quote in `docs/how-it-works.md`. Verify: `grep -rnE "recognis|favour|neutralis" src tests docs/how-it-works.md` finds nothing.
-- [ ] 3.3 `PROMPT_VERSION = "v7"` and the v7 fingerprints in `tests/test_prompts.py`, with the earlier versions kept. Verify: the fingerprint test fails before the bump and passes after; `python -m verdikt.demos.prompts` shows the new phrase.
-- [ ] 3.4 Docs for this group: `docs/how-it-works.md` "Prompt versions" (a short v7 paragraph: the own-line phrase and B71's spellings) and every "currently `v6`" or "(`v6`)" line that means the current version. Verify: `grep -rn "v6" docs README.md src` shows only lines about history.
+- [x] 3.1 `prompts/shared.py`: `format_instructions` says, for list sections only, that each numbered item goes on its own line (design D2). Verify with tests in `tests/test_prompts.py`: the scenario "Each numbered item on its own line" for every advocate and judge prompt and for a repair request in each format; no other section's line has the phrase.
+- [x] 3.2 B71: "recognizably" (`prompts/advocate.py`), "favors" (`prompts/judge.py`), `_neutralize` (`prompts/arguments.py` and its caller), and the quote in `docs/how-it-works.md`. Verify: `grep -rnE "recognis|favour|neutralis" src tests docs/how-it-works.md` finds nothing.
+- [x] 3.3 `PROMPT_VERSION = "v7"` and the v7 fingerprints in `tests/test_prompts.py`, with the earlier versions kept. Verify: the fingerprint test fails before the bump and passes after; `python -m verdikt.demos.prompts` shows the new phrase.
+- [x] 3.4 Docs for this group: `docs/how-it-works.md` "Prompt versions" (a short v7 paragraph: the own-line phrase and B71's spellings) and every "currently `v6`" or "(`v6`)" line that means the current version. Verify: `grep -rn "v6" docs README.md src` shows only lines about history.
 
 ## 4. Thinking budgets (prompts/turns.py)
 

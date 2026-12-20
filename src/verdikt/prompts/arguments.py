@@ -69,12 +69,12 @@ def arguments_block(arguments: list[Argument], case: Case = CASE) -> str:
         if rep is None:
             raise ValueError(f"{argument.speaker_key!r} is not an advocate in this case.")
         parts.append(f'<argument speaker="{rep.name}" side="{rep.seat.value}">')
-        parts.append(_neutralise(argument.text.strip()))
+        parts.append(_neutralize(argument.text.strip()))
         parts.append("</argument>")
     parts.append("</arguments>")
     return "\n".join(parts)
 
 
-def _neutralise(text: str) -> str:
+def _neutralize(text: str) -> str:
     """Make every tag-like piece of an argument harmless by replacing each "<"."""
     return text.replace("<", NEUTRAL_LT)

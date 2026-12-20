@@ -100,8 +100,8 @@ def text_of(messages) -> str:
 # --- Version, turns and limits -------------------------------------------------------------
 
 
-def test_version_is_v6():
-    assert PROMPT_VERSION == "v6"
+def test_version_is_v7():
+    assert PROMPT_VERSION == "v7"
 
 
 def test_every_turn_has_a_format_and_limits():
@@ -292,7 +292,7 @@ def test_advocates_are_told_the_advocate_format():
         assert format_lines_in_order(request, ADVOCATE_FORMAT)
         for section in ADVOCATE_FORMAT.sections:
             assert limit_text(section) in request
-        assert "Number them 1 to 3." in request
+        assert "Number them 1 to 3, each on its own line." in request
         assert "Write nothing before the first label or after the last section." in request
 
 
@@ -309,6 +309,26 @@ def test_judges_are_told_the_judge_format():
         assert "at least 2, at most 4" in system
         assert "Write exactly one of: JUSTIFIED, NOT JUSTIFIED." in system
         assert "Write nothing before the first label or after the last section." in system
+
+
+def assert_only_list_lines_say_own_line(text, fmt):
+    """The list section's line says it; no other section's line, and it is said only once."""
+    for section in fmt.sections:
+        [line] = [x for x in text.splitlines() if x.startswith(f"{section.label}: ")]
+        assert ("each on its own line" in line) == section.is_list, line
+    assert text.count("each on its own line") == 1
+
+
+def test_each_numbered_item_goes_on_its_own_line():
+    for _, messages in all_advocate_messages():
+        assert_only_list_lines_say_own_line(messages[1]["content"], ADVOCATE_FORMAT)
+    for _, messages in all_judge_messages():
+        assert_only_list_lines_say_own_line(messages[0]["content"], JUDGE_FORMAT)
+
+
+def test_a_repair_request_says_each_numbered_item_goes_on_its_own_line():
+    for messages, fmt in zip(sample_repairs(), [ADVOCATE_FORMAT, JUDGE_FORMAT], strict=True):
+        assert_only_list_lines_say_own_line(messages[-1]["content"], fmt)
 
 
 def test_no_prompt_asks_for_json():
@@ -549,7 +569,7 @@ def test_no_tag_inside_an_argument_can_open_or_close_a_block(attack):
     assert block.rstrip().endswith("</argument>\n</arguments>")
 
 
-def test_the_neutralising_character_is_a_harmless_look_alike():
+def test_the_neutralizing_character_is_a_harmless_look_alike():
     assert NEUTRAL_LT == "‹"
     first = CASE.representatives[0]
 
@@ -1053,6 +1073,12 @@ FINGERPRINTS = {
         "this case": "810e82da12fc2158d1e5efc992a894a6647b2c8bf3565e3e09067d4f8996ff80",
         "without the deceased": "f7ad7b90123854618669631da32031d4d12f7b1112567edc329a4634d3e29f1c",
         "one judge": "5fe8d414cd64bf042ec693f7ef2aaca050310ccf6c43385ef4df0ac7ea094066",
+    },
+    # v7: each numbered item goes on its own line (#111), and American spellings (B71).
+    "v7": {
+        "this case": "679f14c74177a111595a59b7baef59bd414990b73eff4e805da2f49eb3348b79",
+        "without the deceased": "a44033e48b54a7c0efa6a5620e0ffead7767d7119d1da51c8bdfd693135bda38",
+        "one judge": "032991401f073918dffca0653df680573efa35d2dc15daebf6319c5dc38d5642",
     },
 }
 

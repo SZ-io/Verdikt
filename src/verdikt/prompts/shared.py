@@ -49,11 +49,11 @@ def format_instructions(fmt: OutputFormat) -> str:
             line += f" Write exactly one of: {', '.join(section.choices)}."
         elif section.is_list:
             if section.min_count == section.max_count:
-                line += f" Number them 1 to {section.max_count}."
+                line += f" Number them 1 to {section.max_count}, each on its own line."
             else:
                 line += (
-                    f" Number them 1, 2 and so on: at least {section.min_count}, at most "
-                    f"{section.max_count}."
+                    f" Number them 1, 2 and so on, each on its own line: at least "
+                    f"{section.min_count}, at most {section.max_count}."
                 )
             line += f" (At most {section.max_words} words each.)"
         else:
