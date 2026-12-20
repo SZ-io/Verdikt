@@ -9,7 +9,8 @@ stays open for its other checks ([#31](https://github.com/SZ-io/Verdikt/issues/3
 ## Planning
 Issue [#111](https://github.com/SZ-io/Verdikt/issues/111), a sub-issue of
 [#31](https://github.com/SZ-io/Verdikt/issues/31), milestone "Step 13: First real hearing".
-OpenSpec change `real-model-answers` (`answers` and `prompts` deltas). The plan came from the four
+OpenSpec change `real-model-answers` (`answers` and `prompts` deltas), archived as
+[`2026-12-20-real-model-answers`](../../openspec/changes/archive/2026-12-20-real-model-answers/). The plan came from the four
 real hearings below.
 
 ## The key and the first real hearings (owner's report, 17 Dec 2026)
