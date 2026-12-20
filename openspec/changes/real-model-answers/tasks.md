@@ -70,7 +70,7 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 ## 8. Check, PR and review
 
 - [x] 8.1 Run the full check chain with no pipe. Verify: ruff, pytest and Node all green; the counts go in the PR description.
-- [ ] 8.2 Push and open the PR ("Closes #<N>"), with the definition-of-done checklist. Verify: `gh pr checks` is all green (test, docker, secrets).
+- [x] 8.2 Push and open the PR ("Closes #<N>"), with the definition-of-done checklist. Verify: `gh pr checks` is all green (test, docker, secrets).
 - [ ] 8.3 An independent fresh-session review. Its findings go to `docs/bug-report.md`, each with a "Fix at" step, and the ones for this PR are fixed. B71 is ticked only if the review confirms it. Verify: no open finding says "Fix at: this PR".
 
 ## Workflow follow-up
