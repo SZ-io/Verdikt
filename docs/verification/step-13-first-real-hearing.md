@@ -2,8 +2,9 @@
 
 **What it delivered so far:** the OpenRouter key with its $10 limit, the first four hearings with
 real models (on the owner's computer), and the fixes for what they showed: a numbered list written
-on one line is read as separate items, and both turns have a thinking budget of 2000 tokens. The
-step stays open until a real hearing runs with these fixes.
+on one line is read as separate items, and both turns have a thinking budget of 2000 tokens. Two
+more real hearings then ran with these fixes, and both finished with all seven answers. The step
+stays open for its other checks ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 
 ## Planning
 Issue [#111](https://github.com/SZ-io/Verdikt/issues/111), a sub-issue of
@@ -48,9 +49,27 @@ All four ran locally, with prompts `v6`. All the tests of that day cost about $0
 - **A list on one line** counted as one point, and the repair didn't help. Fixed in this PR: the
   reader splits it, and the prompts ask for one line per item (`PROMPT_VERSION` `v7`).
 - **Thinking** used up the ceiling (1216 for an argument, 2431 for a ruling), or a budget of 0 was
-  refused. Changed in this PR: 2000 tokens for both turns, so the ceilings are 3216 and 3431. B47
-  stays open until a real hearing shows no cut-off.
+  refused. Changed in this PR: 2000 tokens for both turns, so the ceilings are 3216 and 3431. The
+  hearings of 20 Dec below show the result (B47).
 - **A Closing over 120 words** is the case pack's own limit, so nothing changes there.
+
+## Two real hearings with the fixes (owner's runs, 20 Dec 2026)
+Both ran locally, multi-model, with prompts `v7` and the models from the owner's `.env`. The numbers
+were read from the owner's local database, read only.
+
+- **980b03f6: finished, all seven answers given.** Count of rulings (not the court's verdict): 1
+  justified, 2 not justified, 0 not given. $0.028.
+  - Judge C's MiniMax M3 finished at 3116 output tokens. On 17 Dec it was cut off at 2431.
+  - Daenerys Targaryen's Gemini 3.1 Flash-Lite needed one repair: its Closing had 123 words, and 114
+    in the repair.
+- **337ec04f: finished, all seven answers given.** Count of rulings (not the court's verdict): 1
+  justified, 2 not justified, 0 not given. $0.017.
+  - Grey Worm's Nemotron 3 Super finished at 2764 output tokens. On 17 Dec it was cut off at 1216.
+  - Judge C's MiMo V2.6 Pro was cut off at 3431 output tokens, after 44 s. The spare, DeepSeek V4.1
+    Flash, gave the ruling.
+
+**The owner's decision after these runs:** MiMo V2.6 Pro is removed from the judge list, because it
+ignores the thinking budget. The lists are settings, so no code changed.
 
 ## Branch, PR and merge
 Branch `real-model-answers-111`, PR [#112](https://github.com/SZ-io/Verdikt/pull/112).
@@ -67,11 +86,15 @@ Merge: see PR #112.
   sentences from the prompt text. The order and the types of the events are unchanged.
 
 ## Review
-- **Independent review:** not done yet.
+- **Independent review** (fresh session, 20 Dec 2026): READY TO MERGE, no findings.
+- **Not filed** (seen by the review, not logged as bugs):
+  - The split can cut a first item whose text holds "2." or "2)". Accepted and deferred by the owner;
+    the cases are in the change's `design.md`, under Risks.
+  - Some docs were overtaken by the hearings of 20 Dec. Fixed in the final round of this PR.
+  - B47 was still open. Closed in the final round, with the hearings of 20 Dec.
+  - Other one-line styles, such as "(1) … (2) …", are not split. The spec doesn't ask for it.
 
 ## Open items carried forward
-- B47: closes only when a real multi-model hearing shows no cut-off at `max_tokens`.
-- MiMo V2.6 Pro took 74 s to write 2431 tokens. At that speed the new ceiling of 3431 takes about
-  104 s, close to the 120 s limit per call. A call over the limit moves to a spare model.
+- The split risk above, deferred by the owner.
 - The checks that need a real key and are still open are listed in
   [#31](https://github.com/SZ-io/Verdikt/issues/31).

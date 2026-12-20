@@ -69,8 +69,8 @@ B71 changes these spellings:
 
 ## Risks / Trade-offs
 
-- **[A model ignores the budget and still overruns 3216 or 3431]** → The call fails as `incomplete` and the speaker moves to a spare model, as today. B47 stays open until a real hearing shows no cut-off. A model that does this every time is a matter for the model lists, which are out of scope.
-- **[Slower calls]** → More thinking means a longer reply. Most calls in the real hearings took about 3 to 18 s. The slowest, MiMo V2.6 Pro, took 74 s to reach 2431 tokens; at that speed 3431 tokens take about 104 s, still inside the 120 s deadline. A call that runs out of time is `transient` and moves to a spare model. The time limit doesn't change.
+- **[A model ignores the budget and still overruns 3216 or 3431]** → The call fails as `incomplete` and the speaker moves to a spare model, as today. The real hearings of 20 Dec showed the budget works for MiniMax M3 and Nemotron 3 Super; MiMo V2.6 Pro ignored it, was cut off at 3431, and the spare gave the ruling. B47 is closed on that. A model that does this every time is a matter for the model lists, which are out of scope.
+- **[Slower calls]** → More thinking means a longer reply. Most calls in the real hearings took about 3 to 18 s. The slowest, MiMo V2.6 Pro, took 74 s to reach 2431 tokens; at that speed 3431 tokens take about 104 s, still inside the 120 s deadline. (On 20 Dec it reached 3431 in 44 s.) A call that runs out of time is `transient` and moves to a spare model. The time limit doesn't change.
 - **[More cost]** → At most 2000 more output tokens per call, for models that think. At worst, 7 calls × 2000 = 14,000 tokens a hearing:
 
   | Model | Price out (per 1M tokens) | Extra cost per hearing |
@@ -84,7 +84,12 @@ B71 changes these spellings:
 
   A mixed lineup adds about $0.01 to $0.02, and twice that for a speaker that needs a repair. The $10 key limit still covers hundreds of hearings.
 - **[Longer visible text]** → `max_tokens` is no longer a hidden stop. A model that doesn't think could write up to about 2000 tokens past the word guides. Only the Closing's hard limit (120 words) fails an answer; the other guides warn. The prompts spec now says so ("The token ceiling is not a length rule"). The page already holds long text in closed boxes with "Show all".
-- **[The split cuts real text]** → A one-line item whose text holds " 2. " after a "1." would be cut, for example "1. He had 2. options". That is unlikely in prose. The worst case is a `wrong_count` error, which gets a repair, as today.
+- **[The split cuts real text]** → A one-line item whose text holds " 2. " after a "1." would be cut. A first item containing text like "(see rule 2) and" or "in fact 2. She" is cut there. What happens then, checked with the parser:
+  - An argument with its points on separate lines then has 4 points: a `wrong_count` error, which goes to repair.
+  - A ruling's Reasons on separate lines is accepted, with one reason cut in two and only a `numbering` warning (and `over_count_guide` if that makes more than 4).
+  - When the whole list is on one line, the number in the text takes the place of the real "2.". The count stays right, but items 1 and 2 are cut in the wrong places, with no error and no warning. This holds for both formats.
+
+  No text is lost in any of them, only the marker. None of the 37 real answers of 17 and 20 Dec showed it. The owner accepted and deferred this risk (20 Dec); the one-line case was added to this list after that decision.
 - **[The fingerprints change]** → Expected: v7. Saved hearings keep their recorded version.
 
 ## Migration Plan

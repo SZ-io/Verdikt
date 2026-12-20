@@ -130,7 +130,7 @@ Every hearing is one of two kinds, set when it starts:
 | — | UI polish | Done (the group-chat layout for the hearing page, #90; the Characters page, #93; layout fixes, #95; the look refresh, #97; snow and button motion, #99; advocate arguments in labeled parts, #101; each side's own demo sentences and the site icon, #103) |
 | 11 | Limits: real and offline hearings side by side, and a spending stop ([what was left out, and why](docs/adr/0012-real-and-offline-hearings.md)) | Done (#109, PR #110) |
 | 12 | Batch mode (optional) | Skipped |
-| 13 | First real hearing with real models | In progress (first runs done locally; fixes for lists on one line and thinking budgets, #111) |
+| 13 | First real hearing with real models | In progress (first runs done locally; fixes for lists on one line and thinking budgets, #111, done) |
 
 Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.md).
 

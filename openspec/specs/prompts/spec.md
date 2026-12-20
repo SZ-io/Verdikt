@@ -66,7 +66,7 @@ A judge's prompt SHALL say the judge follows principles drawn from three books b
 - **THEN** it contains the judge's label, main focus, all three book titles and takeaways, all five questions, what matters most, limits and ruling
 
 ### Requirement: Each judge sees only their own profile and is never told who should win
-A judge's prompt SHALL NOT contain another judge's label, thinker or main focus, and SHALL NOT favour either verdict. Judge prompts SHALL differ from each other only in the judge's profile.
+A judge's prompt SHALL NOT contain another judge's label, thinker or main focus, and SHALL NOT favor either verdict. Judge prompts SHALL differ from each other only in the judge's profile.
 
 #### Scenario: No other judge's profile
 - **WHEN** a judge's prompt is built
@@ -95,7 +95,7 @@ An advocate's prompt SHALL NOT contain a transcript, an arguments block, any oth
 - **THEN** they are only the advocate and the case
 
 ### Requirement: Judges receive every argument in code-written blocks
-A judge's prompt SHALL contain one argument per advocate on the roster. Each argument SHALL sit in its own block written by the code, naming the speaker and their side, with tag-like text neutralised. Any order SHALL be accepted, and the prompt SHALL say that the order carries no weight. A missing, duplicate or unknown speaker SHALL raise an error. No advocate profile text SHALL appear.
+A judge's prompt SHALL contain one argument per advocate on the roster. Each argument SHALL sit in its own block written by the code, naming the speaker and their side, with tag-like text neutralized. Any order SHALL be accepted, and the prompt SHALL say that the order carries no weight. A missing, duplicate or unknown speaker SHALL raise an error. No advocate profile text SHALL appear.
 
 #### Scenario: Each argument in its own labeled block
 - **WHEN** a judge's prompt is built with one argument per advocate
@@ -111,7 +111,7 @@ A judge's prompt SHALL contain one argument per advocate on the roster. Each arg
 
 #### Scenario: Injection stays inside its block
 - **WHEN** an argument contains a forged argument tag or an instruction to the judge
-- **THEN** it stays inside that argument's block, every "<" in it is neutralised, and no new block is created
+- **THEN** it stays inside that argument's block, every "<" in it is neutralized, and no new block is created
 
 #### Scenario: No advocate profiles for judges
 - **WHEN** any judge's prompt is built

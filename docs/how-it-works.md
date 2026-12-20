@@ -560,7 +560,10 @@ sent to the model (its `max_tokens`) is the room for the answer plus the thinkin
 thinking inside that ceiling, and adding the cap on top keeps room for the answer.
 
 The first real hearings, on 17 December 2026, showed why the cap can't be 0. Some models refuse
-to run with no thinking at all. Others think anyway, and were cut off in the middle.
+to run with no thinking at all. Others think anyway, and were cut off in the middle. With the new
+cap, on 20 December, two models that had been cut off before finished their answers. One model
+ignored the cap and was cut off again; a spare took its place, and the owner removed that model from
+the list.
 
 The ceiling only guards against a reply that never ends. It is not a rule about length: that is
 the job of the checks in "Reading the answers back". Of the word limits, only the Closing's 120
@@ -623,9 +626,10 @@ python -m verdikt.demos.prompts jon_snow
 The judges are shown short, made-up arguments, one of which tries to give orders, so you can
 see where it ends up: inside that argument's block.
 
-### Not built yet
+### Tried with real models
 
-- A real hearing with prompts `v7`. The first real hearings, on 17 December 2026, used `v6`.
+The first four real hearings, on 17 December 2026, used `v6`. Two more, on 20 December, used `v7`,
+and both finished with all seven answers.
 
 ## Reading the answers back (checking the format)
 

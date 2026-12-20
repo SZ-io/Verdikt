@@ -538,7 +538,8 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9.
   ([ADR 0012](adr/0012-real-and-offline-hearings.md)). Step 11 is done.
 - **Step 12, batch mode.** Skipped.
 - **Step 13, the first real hearing (in progress).** The first real hearings ran locally on 17 Dec
-  2026 and led to the inline list split and the thinking budgets (#111). Still to come: a real key on
+  2026 and led to the inline list split and the thinking budgets (#111); two more, on 20 Dec, finished
+  with them. Still to come: a real key on
   the server, and the checks that need one, such as OpenRouter's refusals, tested only with made-up
   replies so far ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 

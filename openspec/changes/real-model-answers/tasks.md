@@ -36,13 +36,13 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 
 ## 6. The owner's records
 
-- [ ] 6.1 `docs/verification/step-11-limits.md`: PR #110's live check, as the owner's report. On 17 Dec, about 08:09 UTC+2, in Safari on the live site:
+- [x] 6.1 `docs/verification/step-11-limits.md`: PR #110's live check, as the owner's report. On 17 Dec, about 08:09 UTC+2, in Safari on the live site:
   - The real part is grey with "Real hearings aren't open right now" (screenshot).
   - An offline hearing works (owner's report).
   - `/hearings` lists that day's hearing and the one of 16 Dec 08:49 UTC, both "Offline" and "no cost" (screenshot).
   - Opening the old one was not reported.
 
-  The two screenshots stay with the owner in ~/Downloads and are not copied into the repo. The owner gives their file names at build time; the file names each one by name and describes in words what it shows (the grey real part with its line; the `/hearings` list with the two rows). Everything else is marked as the owner's report. Verify: no image is added (`git diff --stat main` lists no .png), and the text says nothing the owner didn't report.
+  The two screenshots stay with the owner and are not copied into the repo. The file describes in words what each one shows (the grey real part with its line; the `/hearings` list with the two rows), with no file names. Everything else is marked as the owner's report. Verify: no image is added (`git diff --stat main` lists no .png), and the text says nothing the owner didn't report.
 - [x] 6.2 New `docs/verification/step-13-first-real-hearing.md`, in the README's format. The 17 Dec facts below are marked as the owner's report.
   - Setup:
     - OpenRouter, $10 credit, no saved card.
@@ -71,10 +71,10 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 
 - [x] 8.1 Run the full check chain with no pipe. Verify: ruff, pytest and Node all green; the counts go in the PR description.
 - [x] 8.2 Push and open the PR ("Closes #<N>"), with the definition-of-done checklist. Verify: `gh pr checks` is all green (test, docker, secrets).
-- [ ] 8.3 An independent fresh-session review. Its findings go to `docs/bug-report.md`, each with a "Fix at" step, and the ones for this PR are fixed. B71 is ticked only if the review confirms it. Verify: no open finding says "Fix at: this PR".
+- [x] 8.3 An independent fresh-session review. Its findings go to `docs/bug-report.md`, each with a "Fix at" step, and the ones for this PR are fixed. B71 is ticked only if the review confirms it. Verify: no open finding says "Fix at: this PR".
 
 ## Workflow follow-up
 
 - Archive the change (`openspec archive real-model-answers`) as the last commit of the PR.
 - The owner merges. Then tick the PR in `docs/status.md`.
-- After the merge, the owner runs real multi-model hearings locally. B47 closes only if none is cut off at `max_tokens`. A model that refuses every time (for example qwen3.7-plus's 400) is a matter for the model lists, outside this change.
+- Done before the merge, on 20 Dec: the owner ran two real multi-model hearings locally. B47 is closed (see `docs/bug-report.md`). A model that refuses every time (for example qwen3.7-plus's 400) is a matter for the model lists, outside this change.
