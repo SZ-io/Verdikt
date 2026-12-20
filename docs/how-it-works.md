@@ -637,6 +637,10 @@ Models lay out text in many small ways. None of these matter:
   number in front (`1. Position:`), as the case pack's own list has;
 - points numbered `1.`, `1)` or `(1)`, or marked with `-`, `*` or `•`, and points that run over
   two lines;
+- a whole numbered list on one line, such as `Argument: 1. First. 2. Second. 3. Third.`, which
+  some real models write. It is read as three points. The line must start with 1, and only the
+  next number in order starts a new point. So "Season 8. Episode 5" stays text, and a list with
+  a gap (1, then 3) is not split at the gap;
 - blank lines and extra spaces;
 - a sentence before the first label, such as "Here is my ruling." It is ignored, with a note;
 - a verdict written as "not justified", "**Not Justified.**" and so on. It is stored as

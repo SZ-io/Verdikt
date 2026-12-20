@@ -64,15 +64,39 @@ _ITEM = re.compile(
 )
 
 
+# A line that starts with item 1 ("1." or "1)"): the only kind of line that may hold a whole list.
+_STARTS_WITH_1 = re.compile(rf"\s*{_BOLD}?1[.)]{_BOLD}?\s")
+
+
+def _split_inline(line: str) -> list[str]:
+    """A list written on one line ("1. a 2. b 3. c") as one line per item, else the line alone.
+
+    Only the next number in order is a marker, so "Season 8. Episode 5" or a gap in the numbers
+    stays text. Every piece keeps the line's indentation.
+    """
+    if not _STARTS_WITH_1.match(line):
+        return [line]
+    indent = line[: len(line) - len(line.lstrip())]
+    pieces, rest, number = [], line, 2
+    while marker := re.search(rf"(?<=\s){_BOLD}?{number}[.)]{_BOLD}?\s+\S", rest):
+        pieces.append(rest[: marker.start()])
+        rest = indent + rest[marker.start() :]
+        number += 1
+    return [*pieces, rest]
+
+
 def _items(section: Section, lines: list[str]) -> tuple[list[str], list[Problem], list[Problem]]:
     """The numbered or bulleted items of a list section, plus errors and warnings.
 
-    lines[0] is what followed the label on its own line. The reference indentation is the
-    smallest indentation among markers that start their own line. The very first marker always
-    starts an item (even on the label line); after it, a marker at the reference indentation or
-    less starts a new item. A marker indented deeper (a sub-bullet under "2.") joins the current
-    item, marker and all, so no text is lost and the count is not inflated.
+    lines[0] is what followed the label on its own line. First, a list written on one line is
+    split into one line per item (_split_inline). Then the indentation decides. The reference
+    indentation is the smallest indentation among markers that start their own line. The very
+    first marker always starts an item (even on the label line); after it, a marker at the
+    reference indentation or less starts a new item. A marker indented deeper (a sub-bullet
+    under "2.") joins the current item, marker and all, so no text is lost and the count is not
+    inflated.
     """
+    lines = [piece for line in lines for piece in _split_inline(line)]
     errors: list[Problem] = []
     warnings: list[Problem] = []
     lead: list[str] = []

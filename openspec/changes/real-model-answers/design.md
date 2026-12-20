@@ -70,7 +70,7 @@ B71 changes these spellings:
 ## Risks / Trade-offs
 
 - **[A model ignores the budget and still overruns 3216 or 3431]** → The call fails as `incomplete` and the speaker moves to a spare model, as today. B47 stays open until a real hearing shows no cut-off. A model that does this every time is a matter for the model lists, which are out of scope.
-- **[Slower calls]** → More thinking means a longer reply. Calls in the real hearings took about 3 to 15 s, so the 120 s deadline has room. A call that runs out of time is `transient` and moves to a spare model. The time limit doesn't change.
+- **[Slower calls]** → More thinking means a longer reply. Most calls in the real hearings took about 3 to 18 s. The slowest, MiMo V2.6 Pro, took 74 s to reach 2431 tokens; at that speed 3431 tokens take about 104 s, still inside the 120 s deadline. A call that runs out of time is `transient` and moves to a spare model. The time limit doesn't change.
 - **[More cost]** → At most 2000 more output tokens per call, for models that think. At worst, 7 calls × 2000 = 14,000 tokens a hearing:
 
   | Model | Price out (per 1M tokens) | Extra cost per hearing |

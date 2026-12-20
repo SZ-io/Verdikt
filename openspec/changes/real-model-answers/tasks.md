@@ -12,9 +12,9 @@ One PR, no halves. No test reaches the network. No real API call in the whole ch
 
 ## 2. Inline numbered lists (answers)
 
-- [ ] 2.1 `tests/data/real-answers/nova-pro-inline-list.txt`: the answer text of Grey Worm's Nova Pro attempt in hearing e1a074d0, read once from `~/verdikt-scratch/step13/real.db` with a read-only connection (`mode=ro`). Only the text, nothing else from the row (design D4). Verify: the file's text equals both Nova Pro attempts' text in the database; a scan for `sk-`, "key", "token", "secret" and runs of 24 or more letters and digits finds nothing; `.gitleaks.toml` is unchanged.
-- [ ] 2.2 `answers/parser.py`: split a line that starts with "1." or "1)" at the next numbers in order, before the indentation rule (design D1). Update `_items`'s docstring. Verify with tests in `tests/test_answers.py`: every scenario of "A numbered list written on one line is split into its items", including the fixture (a comment there names its source); "1)" and bold "**1.**" variants; and every existing B34 test passing unchanged.
-- [ ] 2.3 Docs for this group: the reading section of `docs/how-it-works.md` ("Reading the answers back"), in plain words with a one-line example, and `docs/architecture.md` if it describes the list rule. Verify: the section names the in-order rule and the gap case.
+- [x] 2.1 `tests/data/real-answers/nova-pro-inline-list.txt`: the answer text of Grey Worm's Nova Pro attempt in hearing e1a074d0, read once from `~/verdikt-scratch/step13/real.db` with a read-only connection (`mode=ro`). Only the text, nothing else from the row (design D4). Verify: the file's text equals both Nova Pro attempts' text in the database; a scan for `sk-`, "key", "token", "secret" and runs of 24 or more letters and digits finds nothing; `.gitleaks.toml` is unchanged.
+- [x] 2.2 `answers/parser.py`: split a line that starts with "1." or "1)" at the next numbers in order, before the indentation rule (design D1). Update `_items`'s docstring. Verify with tests in `tests/test_answers.py`: every scenario of "A numbered list written on one line is split into its items", including the fixture (a comment there names its source); "1)" and bold "**1.**" variants; and every existing B34 test passing unchanged.
+- [x] 2.3 Docs for this group: the reading section of `docs/how-it-works.md` ("Reading the answers back"), in plain words with a one-line example, and `docs/architecture.md` if it describes the list rule. Verify: the section names the in-order rule and the gap case.
 
 ## 3. The answer format, B71 and v7 (prompts)
 

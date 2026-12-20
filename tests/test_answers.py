@@ -1,5 +1,6 @@
 import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -255,6 +256,80 @@ def test_top_level_bullets_are_still_items():
     result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
 
     assert result.ok and len(result.data["argument"]) == 3
+
+
+# --- A numbered list written on one line (#111) ---------------------------------------------
+
+# The answer Amazon Nova Pro wrote for Grey Worm in the real hearing e1a074d0 (17 Dec 2026), its
+# three points on the label line. Its repair was the same text, byte for byte. Only the answer's
+# text is kept here.
+REAL_INLINE_LIST = Path(__file__).parent / "data" / "real-answers" / "nova-pro-inline-list.txt"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "1. First point. 2. Second point. 3. Third point.",
+        "1) First point. 2) Second point. 3) Third point.",
+        "**1.** First point. **2.** Second point. **3.** Third point.",
+        "\n1. First point. 2. Second point. 3. Third point.",
+        "\n   1. First point. 2. Second point. 3. Third point.",
+        "1. First point. 2. Second point.\n3. Third point.",
+    ],
+    ids=["1.", "1)", "bold", "next line", "indented next line", "two on one line"],
+)
+def test_points_on_one_line_are_separate_points(body):
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", body))
+
+    assert result.errors == () and result.warnings == ()
+    assert result.data["argument"] == ("First point.", "Second point.", "Third point.")
+
+
+def test_a_real_answer_written_on_one_line():
+    result = parse(ADVOCATE_FORMAT, REAL_INLINE_LIST.read_text(encoding="utf-8"))
+
+    assert result.ok, result.errors
+    points = result.data["argument"]
+    assert len(points) == 3
+    assert points[0].startswith("Jon swore loyalty")
+    assert points[1].startswith("Daenerys was not attacking")
+    assert points[2].startswith("Jon had alternatives")
+
+
+def test_reasons_on_one_line_are_separate_reasons():
+    body = "1. First reason. 2. Second reason."
+    result = parse(JUDGE_FORMAT, with_section(RULING, "Reasons", body))
+
+    assert result.errors == ()
+    assert result.data["reasons"] == ("First reason.", "Second reason.")
+
+
+def test_a_number_inside_the_text_is_not_a_marker():
+    points = "\n1. In Season 8. Episode 5 she burns the city.\n2. Second.\n3. Third, in season 4. "
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
+
+    assert result.ok, result.errors
+    assert result.data["argument"] == (
+        "In Season 8. Episode 5 she burns the city.",
+        "Second.",
+        "Third, in season 4.",
+    )
+
+
+def test_a_gap_in_the_numbers_stops_the_split():
+    body = "1. First point. 3. Third point."
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", body))
+
+    assert [p.code for p in result.errors] == ["wrong_count"]
+    assert "has 1 items" in result.errors[0].message
+
+
+def test_the_staircase_layout_is_still_one_point():
+    points = "\n1. First.\n  2. Second.\n    3. Third."
+    result = parse(ADVOCATE_FORMAT, with_section(ARGUMENT, "Argument", points))
+
+    assert [p.code for p in result.errors] == ["wrong_count"]
+    assert "has 1 items" in result.errors[0].message
 
 
 # --- The pack's rules are errors -----------------------------------------------------------
