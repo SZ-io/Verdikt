@@ -115,6 +115,7 @@ tests/           pytest, flat: test_<topic>.py
   js/            node --test: hearing/ (the pure modules, one file per module), start/ (reply.js, real.js, and main.js with a fake page, fetch and timeout),
                  snow/ (preference.js, and toggle.js with a fake page and window), browser_names.js (the shared "names no browser object" check for the pure modules' tests)
   data/events/   event fixtures from real offline hearings, plus the two pages' data, made by tests/make_event_fixtures.py
+  data/real-answers/  answer texts real models wrote, text only (no ids, keys or costs)
 docs/            short intent, spec, architecture notes
 ```
 

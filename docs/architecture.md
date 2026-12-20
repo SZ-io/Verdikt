@@ -537,9 +537,10 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9.
   cap are left out on purpose, and the `budget.py` planned for them was dropped
   ([ADR 0012](adr/0012-real-and-offline-hearings.md)). Step 11 is done.
 - **Step 12, batch mode.** Skipped.
-- **Step 13, the first real hearing (planned).** A real key on the server, and the checks that need
-  one: OpenRouter's refusals and the remaining credit have been tested only with made-up replies
-  ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+- **Step 13, the first real hearing (in progress).** The first real hearings ran locally on 17 Dec
+  2026 and led to the inline list split and the thinking budgets (#111). Still to come: a real key on
+  the server, and the checks that need one, such as OpenRouter's refusals, tested only with made-up
+  replies so far ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 
 ## 8. Front end
 

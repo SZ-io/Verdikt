@@ -269,9 +269,9 @@ changed without touching the program. There are two lists, called **pools**:
 
 No model is used twice in the same hearing, even if it appears in both pools.
 
-For now, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
-and 7 representative models, so there are always some left over. Real model names go in just
-before the first real hearing.
+By default, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
+and 7 representative models, so there are always some left over. Real model names are set only
+where real hearings run: for now, on the owner's computer.
 
 ### Spares
 
@@ -388,8 +388,7 @@ It works offline and costs nothing. It prints:
 
 ### Not built yet
 
-- Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
-  hearing.
+- Real model names in the pools and in `SINGLE_MODELS` on the live site.
 - A visitor cannot choose the single model. The mode is chosen on the home page (see
   "Starting a hearing from the home page").
 
@@ -626,7 +625,7 @@ see where it ends up: inside that argument's block.
 
 ### Not built yet
 
-- Trying the prompts with real models. That happens just before the first real hearing.
+- A real hearing with prompts `v7`. The first real hearings, on 17 December 2026, used `v6`.
 
 ## Reading the answers back (checking the format)
 
@@ -1274,8 +1273,9 @@ visitor could use it all up. The reasons are in decision record
 
 ### Not checked yet
 
-Everything here was tested with made-up answers in place of OpenRouter's, never with a real key.
-Step 13 checks it for real.
+The tests use made-up answers in place of OpenRouter's. On 17 December 2026 a real key answered
+the credit question in the expected form. How OpenRouter refuses a key that has run out has not been
+seen for real yet; step 13 checks it.
 
 ## Starting a hearing from the home page (the start form)
 
