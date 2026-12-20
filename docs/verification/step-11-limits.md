@@ -75,6 +75,17 @@ with both kinds (`past-both`).
     `real.py`), so many presses during an OpenRouter outage would make a visitor wait. Offline
     hearings are not affected.
 
+## Live check after the merge (owner's report)
+On 17 Dec 2026, about 08:09 UTC+2, in Safari on the live site:
+- The real part is gray, with the line "Real hearings aren't open right now" (owner's screenshot).
+- An offline hearing works (owner's report, no screenshot).
+- `/hearings` lists that day's hearing and the one of 16 Dec 08:49 UTC, both "Offline" and
+  "no cost" (owner's screenshot).
+- Opening the old hearing was not reported.
+
+The two screenshots are kept by the owner and are not in the repo. One shows the home page's gray
+real part with its line; the other shows the `/hearings` list with the two rows.
+
 ## Open items carried forward
 - Content-Security-Policy and B126 (a HEAD request gets 405): deferred by the owner, not needed for
   this course site.

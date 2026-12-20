@@ -164,7 +164,10 @@ What the diagram leaves out:
   a spare model get the same one; judges have none. Only the fake client uses it;
   `OpenRouterClient` accepts it and never sends it, as with `output_format`.
 - Token ceilings come from `prompts/turns.py`: the longest answer the format allows, times
-  `TOKENS_PER_WORD` and `SAFETY_MARGIN`, plus a cap on hidden reasoning tokens.
+  `TOKENS_PER_WORD` and `SAFETY_MARGIN` (1216 for an argument, 1431 for a ruling), plus a budget
+  of 2000 hidden reasoning tokens (`THINKING_TOKENS`), never 0: some models refuse 0, others think
+  anyway (#111). So `max_tokens` is 3216 and 3431. It guards against a runaway reply and is not a
+  length rule: only the Closing has a hard word limit, checked in `answers/`.
 - Each judge reads the arguments in its own order, `judge_argument_order(seed, judge, advocates)`
   in `hearing/engine.py`, so the order is fixed by the seed and differs per judge.
 - `argument_from` rebuilds each argument from its checked sections, and the judge prompt fences
@@ -534,9 +537,11 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9.
   cap are left out on purpose, and the `budget.py` planned for them was dropped
   ([ADR 0012](adr/0012-real-and-offline-hearings.md)). Step 11 is done.
 - **Step 12, batch mode.** Skipped.
-- **Step 13, the first real hearing (planned).** A real key on the server, and the checks that need
-  one: OpenRouter's refusals and the remaining credit have been tested only with made-up replies
-  ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+- **Step 13, the first real hearing (in progress).** The first real hearings ran locally on 17 Dec
+  2026 and led to the inline list split and the thinking budgets (#111); two more, on 20 Dec, finished
+  with them. Still to come: a real key on
+  the server, and the checks that need one, such as OpenRouter's refusals, tested only with made-up
+  replies so far ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 
 ## 8. Front end
 

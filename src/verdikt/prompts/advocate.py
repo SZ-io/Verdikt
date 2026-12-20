@@ -74,7 +74,7 @@ def advocate_system_prompt(rep: Representative, case: Case = CASE) -> str:
                     "- Do not invent facts. When you draw an inference from the record, present "
                     "it as an inference.",
                     f"- Speak in the first person, as {rep.name}, to the judges. Stay "
-                    "recognisably yourself, but measured: this is a hearing, not a battlefield.",
+                    "recognizably yourself, but measured: this is a hearing, not a battlefield.",
                     "- Inside each section, give only your own words: no stage directions or "
                     "narration.",
                 ]

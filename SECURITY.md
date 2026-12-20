@@ -25,7 +25,7 @@ roadmap step that adds them.
   can't check). The amount left on the key never leaves the server and is never logged
   (`src/verdikt/real.py`, `src/verdikt/llm/credit.py`). When OpenRouter refuses a call because the
   credit ran out, the hearing records our own fixed sentence, because the original can name amounts.
-- The live site makes no model calls yet: no key is set on the hosting service before step 13.
+- The live site makes no model calls yet: no key is set on the hosting service.
 
 ### The database address
 
@@ -53,8 +53,8 @@ roadmap step that adds them.
   single answer can grow without limit.
 - At most a few hearings of each kind run at once: `MAX_RUNNING_HEARINGS`, 3 by default. A start
   over the limit is refused at once, with no queue (`src/verdikt/runner.py`).
-- Planned (step 13, before the first real hearing): the key gets a $10 total limit in the
-  OpenRouter dashboard, with no reset. OpenRouter enforces it, so it holds even if our code fails.
+- The key has a $10 total limit in the OpenRouter dashboard, with no reset (set by the owner on
+  17 Dec 2026). OpenRouter enforces it, so it holds even if our code fails.
   A key that runs out ends the hearing, which keeps what was written.
 - Left out on purpose: a limit per visitor, a cap on open streams, a cost ceiling per hearing and
   a daily cap. One visitor could use up the $10; offline hearings would go on working. Why:

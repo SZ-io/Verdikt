@@ -42,8 +42,9 @@ the list of models OpenRouter offers (`catalog.py`).
 1. It sends the model everything it needs in one go. Models have no memory, so each call
    carries the whole prompt: for an advocate the case file, for a judge the case file and every
    advocate's argument.
-2. It sets a limit on how long the answer may be (a cap on **tokens**), including the hidden
-   "thinking" some models do before they answer. This keeps each call cheap.
+2. It sets a limit on the whole reply (a cap on **tokens**): room for the answer, plus up to
+   2000 tokens for the hidden "thinking" some models do before they answer. This keeps the cost
+   of each call small and known.
 3. It receives the answer by **streaming**: word by word, as it is written, not all at once at
    the end. This is what lets the hearing page show an argument appearing live.
 4. At the end it records a short receipt: tokens in, tokens out, the cost, and how long it took.
@@ -268,9 +269,9 @@ changed without touching the program. There are two lists, called **pools**:
 
 No model is used twice in the same hearing, even if it appears in both pools.
 
-For now, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
-and 7 representative models, so there are always some left over. Real model names go in just
-before the first real hearing.
+By default, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
+and 7 representative models, so there are always some left over. Real model names are set only
+where real hearings run: for now, on the owner's computer.
 
 ### Spares
 
@@ -387,8 +388,7 @@ It works offline and costs nothing. It prints:
 
 ### Not built yet
 
-- Real model names in the pools and in `SINGLE_MODELS`. They go in just before the first real
-  hearing.
+- Real model names in the pools and in `SINGLE_MODELS` on the live site.
 - A visitor cannot choose the single model. The mode is chosen on the home page (see
   "Starting a hearing from the home page").
 
@@ -445,7 +445,7 @@ The task comes last on purpose, so the last thing the model reads is what it has
 - The case file: the charge, the agreed facts, the question, the open questions and the rules
   for using evidence, all word for word.
 - How to speak: use only the evidence the case file allows (see below); no invented facts; in
-  the first person, to the judges; recognisably themselves but measured; inside each section,
+  the first person, to the judges; recognizably themselves but measured; inside each section,
   only their own words, with no stage directions.
 - One line for a special case: some speakers are people the case concerns, including the
   person who died. They speak as their profile describes, without commenting on how that is
@@ -554,15 +554,24 @@ Each section has a word limit, set in the answer formats:
 
 From these limits, the program works out how much room each answer needs, with some to spare.
 Change one limit and both the instruction and the room follow. The program also holds a cap on
-each model's hidden "thinking" (none for advocates, a small one for judges). The hard ceiling sent to the model (its `max_tokens`) is
-the room for the answer plus the thinking cap. Some models count their thinking inside that
-ceiling, and adding the cap on top means the thinking can never crowd out the answer. These
-caps will be checked with real models before the first real hearing, because models handle
-them differently.
+each model's hidden "thinking": 2000 tokens, for advocates and judges alike. The hard ceiling
+sent to the model (its `max_tokens`) is the room for the answer plus the thinking cap: 1216 +
+2000 = 3216 tokens for an argument, 1431 + 2000 = 3431 for a ruling. Some models count their
+thinking inside that ceiling, and adding the cap on top keeps room for the answer.
+
+The first real hearings, on 17 December 2026, showed why the cap can't be 0. Some models refuse
+to run with no thinking at all. Others think anyway, and were cut off in the middle. With the new
+cap, on 20 December, two models that had been cut off before finished their answers. One model
+ignored the cap and was cut off again; a spare took its place, and the owner removed that model from
+the list.
+
+The ceiling only guards against a reply that never ends. It is not a rule about length: that is
+the job of the checks in "Reading the answers back". Of the word limits, only the Closing's 120
+words is a hard limit. Going over any other one gives a warning, and the answer is kept.
 
 ### Prompt versions
 
-The prompts have a version name, currently `v6`. Each hearing records which version it
+The prompts have a version name, currently `v7`. Each hearing records which version it
 used, so results can be compared fairly later. A test takes a fingerprint of the full text of
 every prompt: every advocate's prompt, every judge's prompt with a set of sample
 arguments, and a sample repair request for each answer format. It does this for three versions of the cast: this
@@ -586,6 +595,11 @@ prompts read exactly as in `v4`.
 
 Version `v6` changes one word: the prompts now say the judges write a "ruling", the case pack's
 word, instead of an "opinion". Nothing else changed.
+
+Version `v7` adds a few words to the answer format: each numbered item goes on its own line.
+Some real models wrote the whole list on one line. The repair request repeats the format, so it
+says this too. `v7` also changes two British spellings to American ones ("recognizably",
+"favors").
 
 ### Nobody sees a model name
 
@@ -612,9 +626,10 @@ python -m verdikt.demos.prompts jon_snow
 The judges are shown short, made-up arguments, one of which tries to give orders, so you can
 see where it ends up: inside that argument's block.
 
-### Not built yet
+### Tried with real models
 
-- Trying the prompts with real models. That happens just before the first real hearing.
+The first four real hearings, on 17 December 2026, used `v6`. Two more, on 20 December, used `v7`,
+and both finished with all seven answers.
 
 ## Reading the answers back (checking the format)
 
@@ -637,6 +652,10 @@ Models lay out text in many small ways. None of these matter:
   number in front (`1. Position:`), as the case pack's own list has;
 - points numbered `1.`, `1)` or `(1)`, or marked with `-`, `*` or `•`, and points that run over
   two lines;
+- a whole numbered list on one line, such as `Argument: 1. First. 2. Second. 3. Third.`, which
+  some real models write. It is read as three points. The line must start with 1, and only the
+  next number in order starts a new point. So "Season 8. Episode 5" stays text, and a list with
+  a gap (1, then 3) is not split at the gap;
 - blank lines and extra spaces;
 - a sentence before the first label, such as "Here is my ruling." It is ignored, with a note;
 - a verdict written as "not justified", "**Not Justified.**" and so on. It is stored as
@@ -679,7 +698,7 @@ sentences are written so a model can act on them.
 A rejected answer gets one more chance. The model is shown the same instructions again, its
 own answer, the list of problems and the answer format, and asked to write the whole answer
 again, changing only what is needed. Only real problems are listed, never warnings. The
-repair request is part of the prompts, so it has a version like every other prompt (`v6`).
+repair request is part of the prompts, so it has a version like every other prompt (`v7`).
 The hearing engine runs it, and decides what happens if the second answer is rejected too: see
 "Running a hearing" below.
 
@@ -1258,8 +1277,9 @@ visitor could use it all up. The reasons are in decision record
 
 ### Not checked yet
 
-Everything here was tested with made-up answers in place of OpenRouter's, never with a real key.
-Step 13 checks it for real.
+The tests use made-up answers in place of OpenRouter's. On 17 December 2026 a real key answered
+the credit question in the expected form. How OpenRouter refuses a key that has run out has not been
+seen for real yet; step 13 checks it.
 
 ## Starting a hearing from the home page (the start form)
 

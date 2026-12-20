@@ -66,7 +66,7 @@ A judge's prompt SHALL say the judge follows principles drawn from three books b
 - **THEN** it contains the judge's label, main focus, all three book titles and takeaways, all five questions, what matters most, limits and ruling
 
 ### Requirement: Each judge sees only their own profile and is never told who should win
-A judge's prompt SHALL NOT contain another judge's label, thinker or main focus, and SHALL NOT favour either verdict. Judge prompts SHALL differ from each other only in the judge's profile.
+A judge's prompt SHALL NOT contain another judge's label, thinker or main focus, and SHALL NOT favor either verdict. Judge prompts SHALL differ from each other only in the judge's profile.
 
 #### Scenario: No other judge's profile
 - **WHEN** a judge's prompt is built
@@ -95,7 +95,7 @@ An advocate's prompt SHALL NOT contain a transcript, an arguments block, any oth
 - **THEN** they are only the advocate and the case
 
 ### Requirement: Judges receive every argument in code-written blocks
-A judge's prompt SHALL contain one argument per advocate on the roster. Each argument SHALL sit in its own block written by the code, naming the speaker and their side, with tag-like text neutralised. Any order SHALL be accepted, and the prompt SHALL say that the order carries no weight. A missing, duplicate or unknown speaker SHALL raise an error. No advocate profile text SHALL appear.
+A judge's prompt SHALL contain one argument per advocate on the roster. Each argument SHALL sit in its own block written by the code, naming the speaker and their side, with tag-like text neutralized. Any order SHALL be accepted, and the prompt SHALL say that the order carries no weight. A missing, duplicate or unknown speaker SHALL raise an error. No advocate profile text SHALL appear.
 
 #### Scenario: Each argument in its own labeled block
 - **WHEN** a judge's prompt is built with one argument per advocate
@@ -111,14 +111,14 @@ A judge's prompt SHALL contain one argument per advocate on the roster. Each arg
 
 #### Scenario: Injection stays inside its block
 - **WHEN** an argument contains a forged argument tag or an instruction to the judge
-- **THEN** it stays inside that argument's block, every "<" in it is neutralised, and no new block is created
+- **THEN** it stays inside that argument's block, every "<" in it is neutralized, and no new block is created
 
 #### Scenario: No advocate profiles for judges
 - **WHEN** any judge's prompt is built
 - **THEN** it contains no advocate's role line, task or must-admit text
 
 ### Requirement: Prompts state the answer format
-An advocate's prompt SHALL state every section of the advocate format, and a judge's prompt every section of the judge format, in order, with label, instruction and word limit or count, and ask for nothing before the first section or after the last. The judge's verdict line SHALL be exactly one of the case's allowed verdicts. No prompt SHALL ask for JSON.
+An advocate's prompt SHALL state every section of the advocate format, and a judge's prompt every section of the judge format, in order, with label, instruction and word limit or count, and ask for nothing before the first section or after the last. For a numbered section it SHALL say that each numbered item goes on its own line. The judge's verdict line SHALL be exactly one of the case's allowed verdicts. No prompt SHALL ask for JSON.
 
 #### Scenario: Advocate format in the prompt
 - **WHEN** any advocate's prompt is built
@@ -127,6 +127,10 @@ An advocate's prompt SHALL state every section of the advocate format, and a jud
 #### Scenario: Judge format in the prompt
 - **WHEN** any judge's prompt is built
 - **THEN** it contains each judge section's "{label}: {instruction}" in order, the word limit of each section except the Verdict line, which states the allowed values instead, and the allowed verdicts "JUSTIFIED" and "NOT JUSTIFIED"
+
+#### Scenario: Each numbered item on its own line
+- **WHEN** any advocate's or judge's prompt is built, or a repair request in either format
+- **THEN** the line for Argument (advocates) or Reasons (judges) says that each numbered item goes on its own line, and no line for a section without numbered items says so
 
 #### Scenario: No JSON
 - **WHEN** any advocate or judge prompt is built
@@ -199,3 +203,29 @@ The argument a judge reads SHALL be rebuilt from the advocate's checked answer: 
 #### Scenario: A broken answer cannot be rebuilt
 - **WHEN** an answer with errors is rebuilt
 - **THEN** it raises an error
+
+### Requirement: Each turn has a thinking budget on top of the room for its answer
+Each turn SHALL send a thinking budget of 2000 tokens, for the argument and for the ruling, never 0. The ceiling sent as `max_tokens` SHALL be the room for the answer, worked out from the format's word limit as before, plus that budget, so the room for visible text does not change.
+
+#### Scenario: The budgets
+- **WHEN** the limits of the argument turn and of the ruling turn are read
+- **THEN** each thinking budget is 2000, the argument's ceiling is 1216 + 2000 = 3216 and the ruling's is 1431 + 2000 = 3431
+
+#### Scenario: The room for the answer is unchanged
+- **WHEN** the room for the answer of each turn is read
+- **THEN** it is 1216 tokens for an argument and 1431 for a ruling, as in v6
+
+#### Scenario: The budget reaches the request
+- **WHEN** the hearing engine calls a model for an argument or a ruling
+- **THEN** the call carries that turn's thinking budget of 2000 and its ceiling of 3216 or 3431
+
+### Requirement: The token ceiling is not a length rule
+The `max_tokens` ceiling SHALL be a guard against a runaway reply, not a limit on the answer's length. The length of an answer SHALL be checked only by the answer checks: the Closing's hard limit of 120 words is the only word limit that makes an answer fail; every other word limit is a guide that gives a warning.
+
+#### Scenario: A long answer within the ceiling
+- **WHEN** a model with no thinking writes a valid argument whose Doubt is 30 words over its guide, within the ceiling
+- **THEN** the reply is not cut off, the answer is accepted with an `over_word_guide` warning, and no repair is requested
+
+#### Scenario: A Closing over the hard limit
+- **WHEN** an argument's Closing has 121 words
+- **THEN** it is an error and the answer gets a repair request, whatever the ceiling

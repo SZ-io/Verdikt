@@ -49,7 +49,7 @@ from verdikt.prompts.turns import (
 
 # Recorded with every hearing, so we know which prompts produced it. Change it whenever the
 # text of any prompt changes (tests/test_prompts.py fails as a reminder).
-PROMPT_VERSION = "v6"
+PROMPT_VERSION = "v7"
 
 __all__ = [
     "ARGUMENTS_WARNING",

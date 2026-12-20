@@ -21,8 +21,9 @@ SAFETY_MARGIN = 1.5
 @dataclass(frozen=True)
 class TurnLimits:
     max_words: int  # the longest answer the turn's format allows
-    # Cap on hidden "thinking" before the answer. Verify in step 13: some models reject 0, and
-    # some count thinking against max_tokens, which could cut the answer short.
+    # Cap on hidden "thinking" before the answer, never 0: the first real hearings (17 Dec 2026)
+    # showed that some models refuse 0 (HTTP 400), and that some think anyway and count it
+    # against max_tokens, which cut them off at the old ceilings.
     max_reasoning_tokens: int
     extra_tokens: int = 0  # room for anything around the words, such as labels and numbers
 
@@ -47,16 +48,19 @@ FORMATS = {Turn.ARGUMENT: ADVOCATE_FORMAT, Turn.RULING: JUDGE_FORMAT}
 # Labels and item numbers take a few tokens on top of the words.
 FORMAT_EXTRA_TOKENS = 40
 
+# The thinking budget of each turn, on top of the room for the answer.
+THINKING_TOKENS = 2000
+
 # Token ceilings, worked out from the formats: change a section limit in outputs.py, not here.
 LIMITS = {
     Turn.ARGUMENT: TurnLimits(
         max_words=ADVOCATE_FORMAT.max_words,
-        max_reasoning_tokens=0,
+        max_reasoning_tokens=THINKING_TOKENS,
         extra_tokens=FORMAT_EXTRA_TOKENS,
     ),
     Turn.RULING: TurnLimits(
         max_words=JUDGE_FORMAT.max_words,
-        max_reasoning_tokens=1000,
+        max_reasoning_tokens=THINKING_TOKENS,
         extra_tokens=FORMAT_EXTRA_TOKENS,
     ),
 }

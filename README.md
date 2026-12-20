@@ -130,7 +130,7 @@ Every hearing is one of two kinds, set when it starts:
 | — | UI polish | Done (the group-chat layout for the hearing page, #90; the Characters page, #93; layout fixes, #95; the look refresh, #97; snow and button motion, #99; advocate arguments in labeled parts, #101; each side's own demo sentences and the site icon, #103) |
 | 11 | Limits: real and offline hearings side by side, and a spending stop ([what was left out, and why](docs/adr/0012-real-and-offline-hearings.md)) | Done (#109, PR #110) |
 | 12 | Batch mode (optional) | Skipped |
-| 13 | First real hearing with real models | Planned |
+| 13 | First real hearing with real models | In progress (first runs done locally; fixes for lists on one line and thinking budgets, #111, done) |
 
 Details, with the pull request for each step: [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -265,7 +265,7 @@ These run in the terminal, use simulated answers and cost nothing:
 | The database address (`DATABASE_URL`) is a secret, never logged; a database that is down or misconfigured never stops the site, it only stops saving (`/healthz` says `"storage": "error"`) | Built (step 9, #83) |
 | A real hearing starts only after a fresh check that the key has enough credit left; a key that runs out ends the hearing and keeps what was written | Built (step 11, #109), tested with made-up replies only |
 | When no real hearing can start, the home page says why, with no amount, and offline hearings go on working | Built (step 11, #109) |
-| A $10 total limit on the OpenRouter key, with no reset: the most that can be spent | The owner sets it when creating the key (step 13) |
+| A $10 total limit on the OpenRouter key, with no reset: the most that can be spent | Set by the owner on 17 Dec 2026 (step 13) |
 | A limit per visitor, a cap on open streams, a cost ceiling per hearing and a daily cap | Left out on purpose ([ADR 0012](docs/adr/0012-real-and-offline-hearings.md#left-out-on-purpose)) |
 
 How the key is kept on the server, and how to report a security problem:

@@ -754,20 +754,25 @@ Bugs we found and how we fixed them.
   Fix: the full heading anchors (`#start-form-76-pr-78`, `#past-hearings-page-85-pr-89`).
   Fixed: PR #110.
   Note: confirmed by the review of PR #110. Both links in docs/how-it-works.md use the full anchors, and a check of every relative link and anchor in the repo's Markdown files found no broken one outside this file's own quoted examples.
+- [x] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
+  Found: pre-step-8 audit. Fix at: step 13.
+  Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
+  Fix: check the cap and the reported usage on each real model before the first real hearing.
+  Note (2026-12-20): the first real hearings (17 Dec) showed both. Nemotron 3 Super was cut off at 1216 output tokens, and DeepSeek V4.1 Flash, MiniMax M3 and MiMo V2.6 Pro at 2431; MiniMax M3.1 Flash refused a budget of 0 (HTTP 400). PR #112 gives both turns a budget of 2000 on top of the room for the answer (ceilings 3216 and 3431).
+  Fixed: PR #112.
+  Note: the 2000 thinking budget fixed the cut-offs. In the real hearings of 20 Dec 2026, MiniMax M3 finished at 3116 output tokens and Nemotron 3 Super at 2764, both past their old ceilings (2431 and 1216). MiMo V2.6 Pro ignores the budget and was cut off at 3431, so the owner removed it from the judge list; the spare covered it.
+- [x] **B71. Some prompt text and code names use British spelling.**
+  Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
+  Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
+  Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
+  Fixed: PR #112.
+  Note: in prompts v7. The independent review of PR #112 had no findings.
 
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
   Found: health check. Fix at: step 13.
   Fix: warn at startup if real model ids are set but the rule is off.
-- [ ] **B47. The caps on hidden reasoning ("thinking") tokens are not checked with real providers.**
-  Found: pre-step-8 audit. Fix at: step 13.
-  Problem: every call sends a reasoning cap, but only the fake client and a mocked network have seen it. A provider may ignore it or reject it.
-  Fix: check the cap and the reported usage on each real model before the first real hearing.
-- [ ] **B71. Some prompt text and code names use British spelling.**
-  Found: build of PR #57. Fix at: the next PR that changes prompt text (it needs a `PROMPT_VERSION` bump).
-  Problem: the advocate prompt says "recognisably yourself" (src/verdikt/prompts/advocate.py) and the judge prompt says "favours either" (src/verdikt/prompts/judge.py); the helper that makes tag-like text harmless is named `_neutralise` (src/verdikt/prompts/arguments.py), and docs/how-it-works.md quotes "recognisably". The project uses American spelling. Changing the prompt words changes the prompt fingerprints, so it cannot be done in a PR that must keep v6.
-  Fix: "recognizably", "favors" and `_neutralize`, with a new prompt version and fingerprints, and the quote in docs/how-it-works.md.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
   Found: survey for B125. Fix at: deferred by owner: not needed for this course site.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.

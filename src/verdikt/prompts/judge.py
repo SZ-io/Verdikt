@@ -52,7 +52,7 @@ def judge_system_prompt(judge: JudgeProfile, case: Case = CASE) -> str:
                 [
                     "- Decide the question before the court: was the killing justified, or not "
                     "justified? Both answers are open to you, and nothing in these instructions "
-                    "favours either.",
+                    "favors either.",
                     f"- Weigh this case file and the advocates' arguments. {EVIDENCE_RULE}",
                     "- The agreed facts are not in dispute. The advocates' arguments are claims "
                     "about them: weigh each on its merits, whoever made it.",
