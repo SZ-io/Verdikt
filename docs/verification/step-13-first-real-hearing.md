@@ -149,7 +149,7 @@ card and in total, and the case pack asks for none.
 ## Review
 
 ### PR #114
-- **Independent review:** pending.
+- **Independent review:** skipped by owner (docs-only; the owner checked the full diff).
 
 ### PR #112
 - **Independent review** (fresh session, 20 Dec 2026): READY TO MERGE, no findings.
