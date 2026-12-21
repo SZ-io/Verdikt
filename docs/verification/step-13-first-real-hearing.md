@@ -184,7 +184,8 @@ The tests named here use made-up replies.
 ## Review
 
 ### PR #116
-- **Independent review:** pending.
+- **Independent review** (fresh session, 21 Dec 2026): READY TO MERGE. B152 and B162 confirmed as
+  fixed. Two new low findings, both about comments and docs, deferred by the owner: B165 and B166.
 
 ### PR #114
 - **Independent review:** skipped by owner (docs-only; the owner checked the full diff).
@@ -202,4 +203,6 @@ The tests named here use made-up replies.
 - The split risk above, deferred by the owner.
 - B13 (no warning at startup when the "one model per company" rule is off) and B161 (rulings stay in
   raw text when a hearing fails while the judges write): deferred by the owner.
+- B165 (comments and lists that PR #116 left behind) and B166 (the B152 notes leave out one case of a
+  third line on a phone): deferred by the owner.
 - The key expires 180 days after it was made (see "The key"). After that, real hearings need a new one.
