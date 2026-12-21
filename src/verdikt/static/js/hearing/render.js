@@ -19,6 +19,19 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// The model line, each word in its own span (.model-word), so a line breaks between two models'
+// names and not inside one (B152). The text itself stays exactly the view's.
+export function writeModel(element, text) {
+  if (element.textContent === text) return;
+  const words = text.split(" ").map((word) => {
+    const span = element.ownerDocument.createElement("span");
+    span.className = "model-word";
+    span.textContent = word;
+    return span;
+  });
+  element.replaceChildren(...words.flatMap((span, i) => (i === 0 ? [span] : [" ", span])));
+}
+
 function show(element, visible) {
   element.hidden = !visible;
 }
@@ -216,7 +229,7 @@ function writeCard(card, view) {
   const last = card.last ?? {};
   card.element.className = `${card.baseClass} ${view.stateClass}`;
   setText(card.label, view.label);
-  setText(card.model, view.modelText);
+  writeModel(card.model, view.modelText);
   setText(card.usage, view.usageText);
   show(card.usage, view.usageText !== "");
   setText(card.note, view.noteText);
