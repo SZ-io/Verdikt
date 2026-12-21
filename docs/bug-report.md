@@ -772,8 +772,9 @@ Bugs we found and how we fixed them.
 ## Open
 
 - [ ] **B13. Nothing forces "one model per company" once real models are used.**
-  Found: health check. Fix at: step 13.
+  Found: health check. Fix at: deferred by owner.
   Fix: warn at startup if real model ids are set but the rule is off.
+  Deferred by owner (2026-12-21): the rule is on in the live site's settings (`REQUIRE_DISTINCT_FAMILIES=true`), and the README says to set it. The warning at startup is not built.
 - [ ] **B126. A HEAD request to a page or to `/healthz` gets 405.**
   Found: survey for B125. Fix at: deferred by owner: not needed for this course site.
   Problem: routes declared with `@app.get` answer only GET, so `curl -I` on `/`, `/hearings/<id>` or `/healthz` gets 405 Method Not Allowed. `/static` answers HEAD. A monitor or link checker that sends HEAD would see the site as broken. Low.
@@ -799,11 +800,12 @@ Bugs we found and how we fixed them.
   Fix: `.text-area:has(> .text-box[hidden]) { display: none; }`, read by the typing CSS check with a bad sample.
   Fixed: the PR for #90.
 - [ ] **B152. On a phone a bubble grows at the start when a long model name arrives.**
-  Found: review of PR #92. Fix at: deferred by owner.
+  Found: review of PR #92. Fix at: step 13.
   Problem: the model line (`data-field="model"`, src/verdikt/templates/partials/speaker_card.html:15) starts as "Model: not chosen yet" and gets the id from `hearing_started`. With the avatar outside the bubble, the bubble's inside at 375 px is 227 px (293 px on main), so an id longer than about 30 characters wraps: measured in headless Chrome in a 375 px iframe, "Model: meta-llama/llama-3.3-70b-instruct" and "Model: google/gemini-2.5-flash-preview-09-2025" take two lines (20.8 to 41.6 px), "anthropic/claude-sonnet-4.5" and "deepseek/deepseek-chat" one. Each such advocate card then grows one line and every card below it moves, on the same first event as B148's shift. B148's planned fix (reserving the chips' height) does not cover it. Depends on the configured model ids; demo ids are short. Low (one jump at the start, on a phone).
   Fix: on a phone keep two lines for a bubble's model line from the start (as B150 does for the usage line), or let a long id break inside one line; a browser check with a long id.
   Deferred by owner: demo model ids are short; fix at step 13 when real ids exist (reserving a line now leaves an empty line in every phone bubble).
   Note (2026-12-21): the switched-model line ("old → new") also wraps on desktop, in the middle of a name: Judge B's card in the live hearing 5be3fc08 (owner's report).
+  Fixed: PR #116. Each word of the model line is its own box, so a line breaks between names; on a phone a real hearing's model line keeps two lines from the start. Left as it is: a name longer than a whole line still breaks inside itself, and can take a third line (a 33-character name at 320 px, a 43-character one in the judges' columns at 1000 px).
 - [ ] **B153. The Characters card sat almost against the case number below it, with extra space above it.**
   Found: build of the PR for #93 (browser checks, home page at 1280 and 375 px). Fix at: the PR for #93.
   Problem: `.entry-card` has `margin-top: var(--space-6)` and no bottom margin, which suits a card under the start form. As the home page's first part, the Characters card got 32 px above it on top of the page's own padding, and about 10 px between its bottom edge and "Case TRB-JS-001", so the card and the case header looked joined. Low (look only).
@@ -826,10 +828,12 @@ Bugs we found and how we fixed them.
   Deferred by owner: in one column, a ruling growing as it streams is expected; revisit with 'Show all' on the judges' cards in UI polish item 5 (advocate arguments in labeled parts).
   Note (PR for #101): item 5 left "Show all" on the judges' cards out on purpose, so B157 stays deferred by owner. The judges' text box is now 9 whole lines plus one padding (248.8 px, was 240 px), 8.8 px taller from the start, so the numbers above shift a little; nothing else changed.
 - [ ] **B161. When a hearing fails during the judges, the judges who already ruled keep their raw text.**
-  Found: survey for UI polish item 5 (#101). Fix at: step 13.
+  Found: survey for UI polish item 5 (#101). Fix at: deferred by owner.
   Problem: `hearing_failed` (static/js/hearing/handlers.js) never builds the judges' sections from its `result`; only `hearing_finished` does. So when a refused key or used-up credit (`auth`, `credit`) ends a hearing after some judges ruled, their cards keep the streamed text with the verdict line on top, not the five labeled sections. Low (the rulings are all there, only not split into parts).
   Fix: build the given judges' sections in `hearing_failed` too, with the same helper (`sectionsFrom`), and a Node test on the auth-failed fixture.
+  Deferred by owner (2026-12-21): it needs a key that is refused or runs out while the judges write, which is unlikely, and no ruling is lost.
 - [ ] **B162. A past hearings test fails about once in 2,000 runs because a random id can hold the seed it looks for.**
   Found: build of the PR for #101 (one failed run of `uv run pytest -q`, green when run again). Fix at: step 13.
   Problem: `test_no_seed_model_id_or_database_url_in_the_page` (tests/test_past_hearings.py) saves a hearing with seed 4242 and asserts "4242" is nowhere in the page. The page holds each hearing's random 32-hex id, which contains "4242" by chance about once in 2,000 runs (that run's id was `…769503f3bd42428d51`). Low (a flaky test; the page never shows the seed).
   Fix: look for the seed only outside the ids (for example remove each `/hearings/<id>` link before the check), or use a seed with a digit pattern a hex id can't make more likely, with the reason in a comment.
+  Fixed: PR #116. The test's hearing has a fixed id, so nothing random is on the page; it still searches the whole page.

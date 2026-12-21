@@ -67,7 +67,10 @@ refuses the calls, because the app can read the key's limit but not the account'
 - Good: little code. No per-visitor data is kept, and nothing counts days.
 - Bad: one visitor can use up the whole $10. If that happens, a limit per visitor is the next step.
 - Bad: $1 per hearing is a guess. Step 13 sets it from the first real hearings' costs.
+  (2026-12-21: the finished ones cost $0.0062 to $0.029, and the owner keeps $1 as a safe margin.)
 - Bad: adding money takes two steps by hand, and forgetting one is confusing (above).
 - Bad: OpenRouter's refusals and the remaining credit were tested only against its public
   documentation, with made-up replies. Step 13
   ([#31](https://github.com/SZ-io/Verdikt/issues/31)) checks them with a real key.
+  (2026-12-21: the credit was read with a real key; the owner skipped the refusals,
+  [with the reasons](../verification/step-13-first-real-hearing.md#the-checks-that-were-skipped).)

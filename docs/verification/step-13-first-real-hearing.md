@@ -4,8 +4,9 @@
 real models (on the owner's computer), and the fixes for what they showed: a numbered list written
 on one line is read as separate items, and both turns have a thinking budget of 2000 tokens. Two
 more real hearings then ran with these fixes, and both finished with all seven answers. Since 21
-December 2026 real hearings are open on the live site, and the first two there finished too. The step
-stays open for its other checks ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+December 2026 real hearings are open on the live site, and the first two there finished too. The last
+pull request fixed two small bugs and closed the step; the owner skipped the checks listed under
+"The checks that were skipped".
 
 ## Planning
 Issue [#111](https://github.com/SZ-io/Verdikt/issues/111), a sub-issue of
@@ -16,6 +17,9 @@ real hearings below.
 
 Issue [#113](https://github.com/SZ-io/Verdikt/issues/113), also a sub-issue of #31: the README, and
 the records of 21 December. Docs only, so no OpenSpec change.
+
+Issue [#115](https://github.com/SZ-io/Verdikt/issues/115), also a sub-issue of #31: B152, B162 and
+the end of the step. Bug fixes that change no agreed behavior, and docs, so no OpenSpec change.
 
 ## The key and the first real hearings (owner's report, 17 Dec 2026)
 Everything in this section is the owner's report. The hearings' outcomes, models, token counts and
@@ -117,11 +121,26 @@ from the hearings' pages. The files are not in the repo.
 **The owner's decision:** no separate pull request for showing costs. The cost already shows on each
 card and in total, and the case pack asks for none.
 
+## The checks that were skipped
+The owner's decision, 21 Dec 2026: one OpenRouter key is used, and the checks still open in
+[#31](https://github.com/SZ-io/Verdikt/issues/31) are not run, nor is the keep-alive check on the live site. **None of the skipped ones was seen for real.**
+The tests named here use made-up replies.
+
+| Check | Decision | Why, and what covers it |
+|---|---|---|
+| `GET /api/v1/key` answers as documented; how soon `limit_remaining` drops after a hearing | First half seen on 17 Dec (owner's report, "The key" above). The delay: skipped | Each start needs $1 left for every hearing running, and a finished one has cost less than $0.03, so a late number matters little. OpenRouter enforces the $10 itself. `test_llm_credit.py` covers the reading |
+| A key with a very small limit: 402 or 403, which `limit_source`, and the budget banner | Skipped | Both codes are handled, and the $1 makes running out during a hearing unlikely. `test_a_spent_key_is_a_credit_failure_at_once_with_no_amount`, `test_a_spent_key_ends_the_hearing_and_keeps_what_was_written`, and the banner in `view.test.js` |
+| Does a 403 for the key's limit always carry `limit_source`? | Skipped; **not known** | Without it, that hearing would try spare models and could fail with an unclear reason, and the provider's text, perhaps with an amount, could reach its export. The key itself is removed from that text. `test_any_other_403_stays_a_provider_failure` shows that such a 403 is not read as a spent key |
+| Do four calls at once ever get `openrouter_in_flight_budget`? | Skipped | The call waits and tries again, then the speaker moves to a spare. `test_too_much_in_flight_waits_and_tries_again`, `test_too_much_in_flight_every_time_is_transient` |
+| The real cost of one hearing, and `MIN_CREDIT_PER_HEARING_USD` from it | **Done** | The finished hearings above cost $0.0062 to $0.029. The setting stays at $1, a safe margin; the price is that about the last $1 on the key can't be used |
+| A quiet stream on the live site gets its keep-alive note every 15 seconds | Skipped | If a quiet connection is closed, the browser reconnects and carries on. The first two live hearings finished (43 s and 45 s); whether a note was sent in them is not recorded. `test_a_held_hearing_gets_a_keep_alive`, `test_the_keep_alive_interval_is_15_s`, `test_resume_without_repeats_or_gaps` |
+
 ## Branches, PRs and merges
 | PR | Branch | Merge commit | Date |
 |---|---|---|---|
 | [#112](https://github.com/SZ-io/Verdikt/pull/112) (inline lists and thinking budgets, #111) | `real-model-answers-111` | Merge: see PR #112 | See PR #112 |
 | [#114](https://github.com/SZ-io/Verdikt/pull/114) (README and live real hearings, #113) | `readme-live-hearings-113` | Merge: see PR #114 | See PR #114 |
+| [#116](https://github.com/SZ-io/Verdikt/pull/116) (B152, B162 and the end of the step, #115) | `close-step-13-115` | Merge: see PR #116 | See PR #116 |
 
 ## Checks
 
@@ -146,7 +165,26 @@ card and in total, and the case pack asks for none.
   (opened only, no hearing started) and a finished offline hearing from the fresh clone.
 - No real API call was made for this PR.
 
+### PR #116
+- 1690 pytest and 192 Node tests pass, with `ruff check` and `ruff format --check`. CI at merge: see
+  PR #116.
+- **B152**, headless Chrome, a real-kind hearing with the fake client and long model names, no
+  network. Before: at 1280 px "deepseek/deepseek-v4.1-" and "flash" were on two lines, and at 375 px
+  three of the four bubbles grew 20.8 px when the names arrived. After: at 1280 px no name breaks,
+  and at 375 px no bubble grows. No sideways scrolling at 1280, 1000, 375 or 320 px.
+  - Still so: a name longer than a whole line breaks inside itself and can take a third line (a
+    33-character name at 320 px, a 43-character one in the judges' columns at 1000 px).
+  - Before: [desktop](screenshots/b152-before-desktop.png), [phone](screenshots/b152-before-phone.png).
+    After: [desktop](screenshots/b152-after-desktop.png), [phone](screenshots/b152-after-phone.png).
+- **B162:** with an id that holds "4242", the old test fails; the new one has a fixed id. It still
+  fails when "4242" is put into the page.
+- The new style and template checks fail with the old files.
+- No real API call was made for this PR.
+
 ## Review
+
+### PR #116
+- **Independent review:** pending.
 
 ### PR #114
 - **Independent review:** skipped by owner (docs-only; the owner checked the full diff).
@@ -162,5 +200,6 @@ card and in total, and the case pack asks for none.
 
 ## Open items carried forward
 - The split risk above, deferred by the owner.
-- The checks that need a real key and are still open are listed in
-  [#31](https://github.com/SZ-io/Verdikt/issues/31).
+- B13 (no warning at startup when the "one model per company" rule is off) and B161 (rulings stay in
+  raw text when a hearing fails while the judges write): deferred by the owner.
+- The key expires 180 days after it was made (see "The key"). After that, real hearings need a new one.
