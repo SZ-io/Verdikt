@@ -52,7 +52,7 @@ the list of models OpenRouter offers (`catalog.py`).
    next point) is left out, and the receipt says which attempt that was (1 when there was no
    retry). If
    OpenRouter does not report the tokens and the cost, the call counts as
-   failed: the spending limits (built later) need a cost for every call.
+   failed: the hearing's totals need a cost for every call.
 5. If the service is busy or briefly broken, it waits and tries again (a **retry**), up to three
    times in total. Each wait is longer than the last, plus a small random extra so that many
    waiting callers do not all try again at the same moment. If the service says how long to
@@ -74,7 +74,7 @@ the list of models OpenRouter offers (`catalog.py`).
    The client does not retry these itself, because part of the text may already have been
    passed on. The hearing engine decides whether to try again or switch to a spare model,
    and throws away any text that arrived (see "Running a hearing" below). If the failed call
-   was still paid for, its cost travels with the failure, so the spending limits can count it.
+   was still paid for, its cost travels with the failure, so the hearing's totals count it.
 8. It never waits forever. Each call has one **deadline**, two minutes by default, counted from
    the moment the call starts. Connecting, waiting for each piece of the answer, every retry
    and every wait between retries all count against it. Some providers keep sending "still
@@ -192,8 +192,8 @@ allowed, because the tools that run the tests need them.
 ### Which client a hearing uses
 
 That depends on the hearing's kind. A **real** hearing uses the real client, and an **offline**
-hearing uses the fake one (see "Real and offline hearings" below). Right now the live site has no
-key, so it runs offline hearings only and calls no models.
+hearing uses the fake one (see "Real and offline hearings" below). The live site has a key
+since 21 December 2026, so it runs both kinds.
 
 ### Try it yourself
 
@@ -224,10 +224,6 @@ That reads: the question was about 10 tokens long, the answer about 67, it cost 
 a tenth of a millisecond, and it was simulated. (The fake client counts words as a stand-in for
 tokens.) The model names, such as `fake/speaker-a`, are made up on purpose so they can never be
 mistaken for real models.
-
-### Not built yet
-
-- Calling real models on the live site (step 13).
 
 ## Choosing the seven models (the lineup)
 
@@ -271,7 +267,7 @@ No model is used twice in the same hearing, even if it appears in both pools.
 
 By default, both pools hold made-up names, such as `fake/judge-model-1`. There are 5 judge models
 and 7 representative models, so there are always some left over. Real model names are set only
-where real hearings run: for now, on the owner's computer.
+where real hearings run: on the live site and on the owner's computer.
 
 ### Spares
 
@@ -388,7 +384,6 @@ It works offline and costs nothing. It prints:
 
 ### Not built yet
 
-- Real model names in the pools and in `SINGLE_MODELS` on the live site.
 - A visitor cannot choose the single model. The mode is chosen on the home page (see
   "Starting a hearing from the home page").
 
@@ -563,7 +558,8 @@ The first real hearings, on 17 December 2026, showed why the cap can't be 0. Som
 to run with no thinking at all. Others think anyway, and were cut off in the middle. With the new
 cap, on 20 December, two models that had been cut off before finished their answers. One model
 ignored the cap and was cut off again; a spare took its place, and the owner removed that model from
-the list.
+the list. On 21 December three models were cut off at the new ceiling, one of which had finished
+the day before. A spare took over each time, and the owner removed two of the three.
 
 The ceiling only guards against a reply that never ends. It is not a rule about length: that is
 the job of the checks in "Reading the answers back". Of the word limits, only the Closing's 120
@@ -628,8 +624,9 @@ see where it ends up: inside that argument's block.
 
 ### Tried with real models
 
-The first four real hearings, on 17 December 2026, used `v6`. Two more, on 20 December, used `v7`,
-and both finished with all seven answers.
+The first four real hearings, on 17 December 2026, used `v6`. Five more used `v7`: two on 20
+December and three on 21 December, two of those on the live site. All five finished with all seven
+answers.
 
 ## Reading the answers back (checking the format)
 
@@ -1278,7 +1275,8 @@ visitor could use it all up. The reasons are in decision record
 ### Not checked yet
 
 The tests use made-up answers in place of OpenRouter's. On 17 December 2026 a real key answered
-the credit question in the expected form. How OpenRouter refuses a key that has run out has not been
+the credit question in the expected form, and since 21 December the live site starts real hearings
+after that check. How OpenRouter refuses a key that has run out has not been
 seen for real yet; step 13 checks it.
 
 ## Starting a hearing from the home page (the start form)

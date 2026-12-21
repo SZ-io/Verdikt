@@ -39,7 +39,7 @@ A finished Verdikt:
   labeled as not the court's verdict.
 - Shows the tokens, cost and time of every call and in total.
 - Runs in multi-model mode (a different model per speaker) or single-model mode (one model for
-  all seven), chosen by the visitor on the hearing page.
+  all seven), chosen by the visitor on the home page.
 - Saves every finished hearing, so it can be reopened without running it again.
 - Keeps spending bounded: the key has a $10 total limit, and a real hearing starts only while
   enough of it is left. Offline hearings, with ready-made text, are free and always work.
@@ -73,7 +73,7 @@ A finished Verdikt:
 | Multi-model mode: a different model per speaker, drawn with a recorded seed | CLAUDE.md, Models | `lineup/` (step 5, PR #9); used by the hearing engine (step 8, PR #57) | Built |
 | Single-model mode: all seven on one model | Lecturer requirement; CLAUDE.md and [#34](https://github.com/SZ-io/Verdikt/issues/34) | `lineup/` (step 8, PR #56); run by the hearing engine (PR #57) | Built |
 | Tokens, cost and latency tracked per call and in total | CLAUDE.md, Cost and abuse protection | Per call: `llm/` (step 4, PR #7); in the UI: each speaker's tokens, cost and latency and the hearing's totals on the hearing page (step 10, PR #77) | Built |
-| A spending stop: a $10 limit on the key, and a fresh check before every real hearing | CLAUDE.md, Cost and abuse protection | `real.py` and `llm/credit.py` (step 11, [#109](https://github.com/SZ-io/Verdikt/issues/109)); the key itself: step 13 ([#31](https://github.com/SZ-io/Verdikt/issues/31)). A cost ceiling per hearing, a limit per visitor, a cap on open streams and a daily cap are left out on purpose ([ADR 0012](adr/0012-real-and-offline-hearings.md)) | Check built, tested with made-up replies; key planned |
+| A spending stop: a $10 limit on the key, and a fresh check before every real hearing | CLAUDE.md, Cost and abuse protection | `real.py` and `llm/credit.py` (step 11, [#109](https://github.com/SZ-io/Verdikt/issues/109)); the key and its limit: step 13 ([#31](https://github.com/SZ-io/Verdikt/issues/31)). A cost ceiling per hearing, a limit per visitor, a cap on open streams and a daily cap are left out on purpose ([ADR 0012](adr/0012-real-and-offline-hearings.md)) | Built; the key is on the live site since 2026-12-21. A key that runs out is tested only with made-up replies |
 | Every finished hearing saved and reopened without re-running | CLAUDE.md, Memory rules | Step 9 ([#27](https://github.com/SZ-io/Verdikt/issues/27)): saving every ended hearing, `storage/` ([#83](https://github.com/SZ-io/Verdikt/issues/83)); reopening and export ([#84](https://github.com/SZ-io/Verdikt/issues/84)): `reopen.py`; past hearings page ([#85](https://github.com/SZ-io/Verdikt/issues/85)): `GET /hearings`, `page/past.py` | Saving and reopening built (when `DATABASE_URL` is set; it is set on the live site since 2026-12-16); export built; past hearings page built |
 | A live site that works on the first try, with no setup and no key | CLAUDE.md, Definition of done | Live and auto-deployed since step 2 (PR #3); the hearing page (step 10, PR #77); starting a hearing from the site: the start form ([#76](https://github.com/SZ-io/Verdikt/issues/76), PR #78) | Site live; hearing page and start form built |
 
@@ -82,8 +82,8 @@ A finished Verdikt:
 - All models are reached through OpenRouter, from one package (`llm/`). Model ids live only in
   settings.
 - The site is hosted on Render's free plan, so the first load after a quiet spell is slow.
-- No model credits are spent before step 13. Until then the live site runs offline hearings only,
-  with a fake client, and the hosting service has no API key.
+- No model credits were spent before step 13. Since 21 December 2026 the live site has a key and runs
+  real hearings next to the offline ones.
 - Models will mostly follow the answer format, and the one repair request is expected to fix
   most broken answers. When an answer still fails after the repair, the speaker moves to a spare
   model, at most two models per speaker. If both fail, an advocate stops the hearing and a judge

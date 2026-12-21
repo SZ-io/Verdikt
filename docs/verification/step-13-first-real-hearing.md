@@ -3,7 +3,8 @@
 **What it delivered so far:** the OpenRouter key with its $10 limit, the first four hearings with
 real models (on the owner's computer), and the fixes for what they showed: a numbered list written
 on one line is read as separate items, and both turns have a thinking budget of 2000 tokens. Two
-more real hearings then ran with these fixes, and both finished with all seven answers. The step
+more real hearings then ran with these fixes, and both finished with all seven answers. Since 21
+December 2026 real hearings are open on the live site, and the first two there finished too. The step
 stays open for its other checks ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 
 ## Planning
@@ -12,6 +13,9 @@ Issue [#111](https://github.com/SZ-io/Verdikt/issues/111), a sub-issue of
 OpenSpec change `real-model-answers` (`answers` and `prompts` deltas), archived as
 [`2026-12-20-real-model-answers`](../../openspec/changes/archive/2026-12-20-real-model-answers/). The plan came from the four
 real hearings below.
+
+Issue [#113](https://github.com/SZ-io/Verdikt/issues/113), also a sub-issue of #31: the README, and
+the records of 21 December. Docs only, so no OpenSpec change.
 
 ## The key and the first real hearings (owner's report, 17 Dec 2026)
 Everything in this section is the owner's report. The hearings' outcomes, models, token counts and
@@ -72,11 +76,56 @@ were read from the owner's local database, read only.
 **The owner's decision after these runs:** MiMo V2.6 Pro is removed from the judge list, because it
 ignores the thinking budget. The lists are settings, so no code changed.
 
-## Branch, PR and merge
-Branch `real-model-answers-111`, PR [#112](https://github.com/SZ-io/Verdikt/pull/112).
-Merge: see PR #112.
+## One more local hearing (owner's run, 21 Dec 2026)
+Local, multi-model, prompts `v7`. The numbers were read from the owner's local database, read only.
+
+- **76d30617: finished, all seven answers given.** Count of rulings (not the court's verdict): 1
+  justified, 2 not justified, 0 not given. $0.029, 38 s.
+  - Grey Worm's Kimi K2.5 was cut off at 3216 output tokens. The spare, Llama 3.3 70B, gave the
+    argument.
+  - Judge C's MiniMax M3 was cut off at 3431 output tokens. The spare, Claude Haiku 5.5, gave the
+    ruling. On 20 Dec the same model had finished, at 3116.
+
+**The owner's decision after this run:** Kimi K2.5 and MiniMax M3 are removed from the lists.
+
+## Real hearings on the live site (21 Dec 2026)
+
+### The settings on Render (owner's report)
+At about 14:56 UTC+2 the owner set, by hand, `OPENROUTER_API_KEY`, the three model lists
+(`JUDGE_MODELS`, `REPRESENTATIVE_MODELS`, `SINGLE_MODELS`) and `REQUIRE_DISTINCT_FAMILIES=true`.
+`MIN_CREDIT_PER_HEARING_USD` stays at its default.
+
+### The first two live hearings
+Both ran with prompts `v7`. The numbers were checked against the two JSON files the owner downloaded
+from the hearings' pages. The files are not in the repo.
+
+- **5be3fc08, multi-model, 14:58 UTC+2: finished, all seven answers given.** Count of rulings (not
+  the court's verdict): 1 justified, 2 not justified, 0 not given. $0.018, 43 s.
+  - The seven starting models came from seven different families.
+  - Tyrion Lannister's Mistral Small needed one repair: its Closing had 121 words; the limit is 120.
+  - Judge B's DeepSeek V4.1 Flash was cut off at 3431 output tokens. The spare, GPT-6 Luna, gave the
+    ruling.
+- **c93b5969, single-model, GPT-6 Luna, 15:00 UTC+2: finished, all seven answers given.** Count of
+  rulings (not the court's verdict): 1 justified, 2 not justified, 0 not given. $0.0063, 45 s. No
+  repairs and no switches.
+
+### What the screen showed (owner's report)
+- The cards, the costs and the verdicts appeared.
+- On desktop, Judge B's model line, "old → new" after the switch, wrapped in the middle of a name
+  (added to B152).
+
+**The owner's decision:** no separate pull request for showing costs. The cost already shows on each
+card and in total, and the case pack asks for none.
+
+## Branches, PRs and merges
+| PR | Branch | Merge commit | Date |
+|---|---|---|---|
+| [#112](https://github.com/SZ-io/Verdikt/pull/112) (inline lists and thinking budgets, #111) | `real-model-answers-111` | Merge: see PR #112 | See PR #112 |
+| [#114](https://github.com/SZ-io/Verdikt/pull/114) (README and live real hearings, #113) | `readme-live-hearings-113` | Merge: see PR #114 | See PR #114 |
 
 ## Checks
+
+### PR #112
 - At the opening of the PR: 1686 pytest tests pass offline, with `ruff check` and
   `ruff format --check`, and 190 Node tests. CI at merge: see PR #112.
 - No real API call was made in the build or the tests.
@@ -86,7 +135,23 @@ Merge: see PR #112.
 - The sample hearings in `tests/data/events/` were made again, because the fake client picks its
   sentences from the prompt text. The order and the types of the events are unchanged.
 
+### PR #114
+- 1686 pytest and 190 Node tests pass, the same as main, with `ruff check`. CI at merge: see PR #114.
+- The README's commands were run in a fresh clone on macOS, with no `.env`: the pip and uv
+  installs, the server from each, the tests and lint from each, and every offline demo. The Docker
+  image was built and run under another name, so that an older local `verdikt` image was kept. Each
+  server answered `/healthz` with `ok` and said real hearings are not open, as expected with no key.
+  The Windows commands were not run.
+- The README's two pictures were taken with headless Chrome, 1280 px wide: the live site's home page
+  (opened only, no hearing started) and a finished offline hearing from the fresh clone.
+- No real API call was made for this PR.
+
 ## Review
+
+### PR #114
+- **Independent review:** skipped by owner (docs-only; the owner checked the full diff).
+
+### PR #112
 - **Independent review** (fresh session, 20 Dec 2026): READY TO MERGE, no findings.
 - **Not filed** (seen by the review, not logged as bugs):
   - The split can cut a first item whose text holds "2." or "2)". Accepted and deferred by the owner;

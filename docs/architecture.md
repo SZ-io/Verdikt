@@ -539,9 +539,9 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9.
 - **Step 12, batch mode.** Skipped.
 - **Step 13, the first real hearing (in progress).** The first real hearings ran locally on 17 Dec
   2026 and led to the inline list split and the thinking budgets (#111); two more, on 20 Dec, finished
-  with them. Still to come: a real key on
-  the server, and the checks that need one, such as OpenRouter's refusals, tested only with made-up
-  replies so far ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+  with them. Since 21 Dec the live site has a key and runs real hearings (#113). Still to come: the
+  other checks that need a key, such as OpenRouter's refusals, tested only with made-up replies so far
+  ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
 
 ## 8. Front end
 

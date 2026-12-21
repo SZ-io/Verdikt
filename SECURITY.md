@@ -25,7 +25,7 @@ roadmap step that adds them.
   can't check). The amount left on the key never leaves the server and is never logged
   (`src/verdikt/real.py`, `src/verdikt/llm/credit.py`). When OpenRouter refuses a call because the
   credit ran out, the hearing records our own fixed sentence, because the original can name amounts.
-- The live site makes no model calls yet: no key is set on the hosting service.
+- On the live site the key is set in the hosting service's environment (since 21 December 2026).
 
 ### The database address
 
