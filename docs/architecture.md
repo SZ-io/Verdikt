@@ -537,11 +537,11 @@ The order is in [`docs/roadmap.md`](roadmap.md): step 10 comes before step 9.
   cap are left out on purpose, and the `budget.py` planned for them was dropped
   ([ADR 0012](adr/0012-real-and-offline-hearings.md)). Step 11 is done.
 - **Step 12, batch mode.** Skipped.
-- **Step 13, the first real hearing (in progress).** The first real hearings ran locally on 17 Dec
+- **Step 13, the first real hearing.** Done. The first real hearings ran locally on 17 Dec
   2026 and led to the inline list split and the thinking budgets (#111); two more, on 20 Dec, finished
-  with them. Since 21 Dec the live site has a key and runs real hearings (#113). Still to come: the
-  other checks that need a key, such as OpenRouter's refusals, tested only with made-up replies so far
-  ([#31](https://github.com/SZ-io/Verdikt/issues/31)).
+  with them. Since 21 Dec the live site has a key and runs real hearings (#113). The
+  owner skipped the other checks that need a key, so OpenRouter's refusals are tested only with
+  made-up replies ([the reasons](verification/step-13-first-real-hearing.md#the-checks-that-were-skipped)).
 
 ## 8. Front end
 
@@ -717,7 +717,8 @@ labeled parts from #101.
   the page's view and the announcements, every word from `labels.py`) and `filter.js` (the
   speaker filter, below). Three browser modules only
   carry out what those decide: `stream.js` opens the `EventSource` with one listener per event
-  type and closes it after the final event; `render.js` writes the views with `textContent`,
+  type and closes it after the final event; `render.js` writes the views with `textContent`
+  (the model line word by word, so a line breaks between two models' names, B152),
   classes, `hidden` and `createElement`, appends new text as a tail and follows it unless the
   reader scrolled up; `main.js` wires them and holds no rules. What each event does to a card is
   the event-to-page contract in [`docs/design/hearing-page.md`](design/hearing-page.md).

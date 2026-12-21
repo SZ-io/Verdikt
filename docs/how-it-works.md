@@ -965,10 +965,11 @@ reconnecting finds nothing. Without the limit, one open stream could hold up the
 An offline hearing on the live site takes about 14 seconds, so one started in the last few seconds
 before a new version goes live can be cut off this way.
 
-### Not built yet
+### Not checked on the live site
 
-- Checking the 15-second keep-alive on the live site, with real models whose judges think long
-  enough (step 13).
+The 15-second keep-alive note is checked by tests, not on the live site. The owner skipped that check:
+if a quiet connection is closed, the browser reconnects and carries on where it was
+([the reasons](verification/step-13-first-real-hearing.md#the-checks-that-were-skipped)).
 
 ## How the pages get their look (page foundations)
 
@@ -1122,7 +1123,9 @@ written on the card as a word, not shown by color alone:
 
 In a real hearing, under each card's model is what that speaker used: the words read and written
 (tokens), the cost and the time taken, added up over every call, failed ones included. If a model
-was swapped, the card shows the old model and the new one.
+was swapped, the card shows the old model and the new one. A long model name moves to the next line
+whole; only one longer than a whole line is broken. On a phone the model's line has room for two
+lines from the start, so a card doesn't grow when an ordinary name arrives.
 
 An **offline hearing** has no models and no costs to show. Every card says "Ready-made text, no
 AI" instead of a model, and there are no costs and no totals. A line at the top says "Offline
@@ -1272,12 +1275,14 @@ This is a course site with few visitors, and the $10 limit is the protection. Th
 visitor could use it all up. The reasons are in decision record
 [0012](adr/0012-real-and-offline-hearings.md).
 
-### Not checked yet
+### Checked only with made-up answers
 
 The tests use made-up answers in place of OpenRouter's. On 17 December 2026 a real key answered
 the credit question in the expected form, and since 21 December the live site starts real hearings
 after that check. How OpenRouter refuses a key that has run out has not been
-seen for real yet; step 13 checks it.
+seen for real, and the owner skipped that check
+([the reasons](verification/step-13-first-real-hearing.md#the-checks-that-were-skipped)). The $1 kept for each hearing makes it
+unlikely: the finished real hearings recorded so far cost less than $0.03 each.
 
 ## Starting a hearing from the home page (the start form)
 

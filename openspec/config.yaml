@@ -10,7 +10,7 @@ context: |
   The llm package (src/verdikt/llm/) is the only code that talks to OpenRouter. Tests run offline with a fake client.
   A hearing is real (real models, needs a key with credit left) or offline (ready-made text from
   the fake client, always possible). There is no site-wide demo mode.
-  No real API calls or spending until step 13. No API key on Render before step 13.
+  No real API calls or spending in a build or a test. The live site has a key since step 13.
   Prompt text changes require a PROMPT_VERSION bump.
   Tooling: ruff, pytest, GitHub Actions CI, Docker, deployed on Render.
   Workflow: one issue, one branch, one PR per change; small commits; the owner merges.

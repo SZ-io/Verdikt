@@ -97,8 +97,8 @@ log = logging.getLogger(__name__)
 PACKAGE_DIR = Path(__file__).parent
 
 # How long a refused start is told to wait (the Retry-After header). An offline hearing takes about
-# 14 s on the live site (DEMO_PACE_S=0.1 in the image); a real one takes minutes. Revisit at
-# step 13, with real models.
+# 14 s on the live site (DEMO_PACE_S=0.1 in the image); the first two real ones there took 43 s
+# and 45 s (step 13).
 RETRY_AFTER_S = 30
 
 SETUP_FAILED_MESSAGE = "The hearing could not be set up: the model settings need fixing."

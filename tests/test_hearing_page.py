@@ -814,6 +814,56 @@ def test_the_phone_bubble_check_catches_bad_samples():
     ]
 
 
+# --- A model's name stays whole, and moves nothing on a phone (B152) ------------------------------
+
+
+def model_line_problems(css: str) -> list[str]:
+    """A word of the model line is its own box, so a line breaks between names, not inside one;
+    on a phone a real hearing's model line keeps two lines from the start."""
+    word: dict[str, str] = {}
+    phone: dict[str, str] = {}
+    for media, sels, body in css_rules_in_media(css):
+        if media is None and ".model-word" in sels:
+            word.update(declared(body))
+        if media == PHONE and ".model-real" in sels:
+            phone.update(declared(body))
+    problems = []
+    if (word.get("display"), word.get("max-width")) != ("inline-block", "100%"):
+        problems.append("a model's name can break in its middle, or widen the card")
+    if phone.get("min-height") != "calc(2 * var(--one-line))":
+        problems.append("the phone's model line does not keep two lines")
+    return problems
+
+
+def test_a_models_name_stays_whole_and_has_room_on_a_phone():
+    assert model_line_problems(PAGE_CSS.read_text()) == []
+
+
+def test_the_model_line_check_catches_bad_samples():
+    word = ".model-word { display: inline-block; max-width: 100%; }\n"
+    room = f"@media {PHONE} {{ .model-real {{ min-height: calc(2 * var(--one-line)); }} }}"
+    broken_name = "a model's name can break in its middle, or widen the card"
+    no_room = "the phone's model line does not keep two lines"
+
+    assert model_line_problems(word + room) == []
+    assert model_line_problems(room) == [broken_name]
+    assert model_line_problems(word.replace(" max-width: 100%;", "") + room) == [broken_name]
+    assert model_line_problems(word) == [no_room]
+    assert model_line_problems(word + room.replace("2 * ", "1 * ")) == [no_room]
+
+
+@pytest.mark.parametrize("kind", HearingKind)
+def test_only_a_real_hearings_model_lines_keep_that_room(kind):
+    data = build_page_data("a" * 32, kind)
+    card = templates.env.get_template("partials/speaker_card.html")
+
+    for speaker in data["speakers"]:
+        html = card.render(speaker=speaker, data=data)
+
+        [classes] = re.findall(r'<p class="([^"]*)" data-field="model">', html)
+        assert ("model-real" in classes.split()) == (kind is HearingKind.REAL)
+
+
 # --- The link back to the case (group-chat-layout, #90) -------------------------------------------
 
 
