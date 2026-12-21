@@ -485,12 +485,15 @@ async def test_an_offline_hearing_says_no_cost_whatever_the_settings_say_now(ser
 
 async def test_no_seed_model_id_or_database_url_in_the_page(serve, store, store_url):  # noqa: F811
     serve(store=store)
-    [hearing] = [await finished_hearing(seed=4242)]
+    # A fixed id: the page links each hearing by its id, and a random one holds "4242" by chance
+    # about once in 2,000 runs (B162). The time is fixed too, so the whole page can be searched.
+    hearing = dataclasses.replace(await finished_hearing(seed=4242), id="a" * 32)
     store.save(hearing)
     s = settings()
 
     _, _, html = await get("/hearings")
 
+    assert hearing.seed == 4242 and f"/hearings/{hearing.id}" in html  # this hearing is listed
     assert "4242" not in html
     for model in {*s.judge_models, *s.representative_models, *s.single_models}:
         assert model not in html
